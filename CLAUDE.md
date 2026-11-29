@@ -150,3 +150,9 @@ generated once per release (below).
 - **Rows missing after a fresh install** usually mean a release shipped without its metadata migration. Hand that to the build engineer rather than changing the installer.
 
 The model, and the Open App steps that differ from core (`--schema`, the `${mjSchema}` substitution): [Release Metadata Migrations Guide](https://github.com/MemberJunction/MJ/blob/next/guides/RELEASE_METADATA_MIGRATIONS_GUIDE.md).
+
+## Showcase & Screenshot Refresh Skill
+
+- **Public Showcase Guide**: [`docs/SHOWCASE_GUIDE.md`](docs/SHOWCASE_GUIDE.md) — International Cheese Federation (ICF) functional, AI, and security showcase.
+- **Screenshot Refresh Skill**: [`.claude/skills/refresh-readme-screenshots/SKILL.md`](.claude/skills/refresh-readme-screenshots/SKILL.md) (mirrored at [`.agents/skills/refresh-readme-screenshots/SKILL.md`](.agents/skills/refresh-readme-screenshots/SKILL.md)) and [`docs/README_SCREENSHOTS_PLAYBOOK.md`](docs/README_SCREENSHOTS_PLAYBOOK.md).
+- **Commands**: `pnpm run seed:showcase`, `pnpm run test:integration:live`, and `pnpm run screenshots:refresh`.
