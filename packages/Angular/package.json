@@ -35,11 +35,13 @@
     "@memberjunction/ng-base-application": "^6.3.0-edge.1",
     "@memberjunction/ng-base-forms": "^6.3.0-edge.1",
     "@memberjunction/ng-base-types": "^6.3.0-edge.1",
+    "@memberjunction/ng-dashboard-viewer": "^6.3.0-edge.1",
     "@memberjunction/ng-entity-viewer": "^6.3.0-edge.1",
     "@memberjunction/ng-link-directives": "^6.3.0-edge.1",
     "@memberjunction/ng-shared": "^6.3.0-edge.1",
     "@memberjunction/ng-shared-generic": "^6.3.0-edge.1",
     "@memberjunction/ng-ui-components": "^6.3.0-edge.1",
+    "@memberjunction/ui-primitives-core": "^6.3.0-edge.1",
     "@mj-biz-apps/committees-entities": ">=1.5.0 <7.0.0"
   },
   "devDependencies": {
@@ -51,11 +53,13 @@
     "@memberjunction/ng-base-application": "6.3.0-edge.1",
     "@memberjunction/ng-base-forms": "6.3.0-edge.1",
     "@memberjunction/ng-base-types": "6.3.0-edge.1",
+    "@memberjunction/ng-dashboard-viewer": "6.3.0-edge.1",
     "@memberjunction/ng-entity-viewer": "6.3.0-edge.1",
     "@memberjunction/ng-link-directives": "6.3.0-edge.1",
     "@memberjunction/ng-shared": "6.3.0-edge.1",
     "@memberjunction/ng-shared-generic": "6.3.0-edge.1",
     "@memberjunction/ng-ui-components": "6.3.0-edge.1",
+    "@memberjunction/ui-primitives-core": "6.3.0-edge.1",
     "@mj-biz-apps/committees-entities": "1.5.0",
     "typescript": "^5.9.3"
   }
