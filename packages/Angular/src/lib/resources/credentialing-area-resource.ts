@@ -48,11 +48,14 @@ export class AreaResourceGuard {
 
     /** Subscribes to Explorer's tab reattach stream and unsubscribes on destroy. */
     public BindReattach(
-        navigationService: NavigationService,
+        navigationService: NavigationService | null | undefined,
         resource: object,
         destroy$: AreaSubscribable<void>,
         onReattached: () => void,
     ): void {
+        if (!navigationService?.ResourceReattached$) {
+            return;
+        }
         const reattached = navigationService.ResourceReattached$.subscribe((reattachedResource) => {
             if (reattachedResource === resource) {
                 onReattached();

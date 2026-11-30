@@ -6,7 +6,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewChild, inject } from '@angular/core';
 import { ResourceData } from '@memberjunction/core-entities';
 import { RegisterClass } from '@memberjunction/global';
-import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
+import { BaseResourceComponent } from '@memberjunction/ng-shared';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import {
     MJAlertComponent,
@@ -210,7 +210,6 @@ export interface PipelineStageSummary {
 })
 export class CredentialingPipelineResource extends BaseResourceComponent implements OnInit {
     private readonly cdr = inject(ChangeDetectorRef, { optional: true });
-    private readonly navigation = inject(NavigationService, { optional: true });
     private readonly areaGuard = new AreaResourceGuard();
     public Organizations: StaffOrganization[] = [];
     public SelectedApplicationID: string | null = null;
@@ -252,7 +251,10 @@ export class CredentialingPipelineResource extends BaseResourceComponent impleme
     }
 
     public get PipelineApplications(): readonly PipelineApplicationRow[] {
-        return this.PipelinePageRef?.Snapshot.Applications ?? this.StageApplicationsOverride ?? [];
+        if (this.StageApplicationsOverride !== null) {
+            return this.StageApplicationsOverride;
+        }
+        return this.PipelinePageRef?.Snapshot.Applications ?? [];
     }
 
     public get StageSummary(): PipelineStageSummary {
@@ -292,7 +294,7 @@ export class CredentialingPipelineResource extends BaseResourceComponent impleme
     }
 
     public OpenProgramStudio(): void {
-        void this.navigation?.OpenNavItemByName('Program Studio');
+        void this.navigationService?.OpenNavItemByName('Program Studio');
     }
 
     protected override OnQueryParamsChanged(params: Record<string, string>, _source: 'popstate' | 'deeplink'): void {
