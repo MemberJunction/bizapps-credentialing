@@ -40,9 +40,16 @@ const PROHIBITED_WORD_PATTERNS: ReadonlyArray<RegExp> = [
 describe('Credentialing compiled widgets hygiene & token compliance', () => {
     it('discovers all widget source files and enforces strict TypeScript, --mj-* tokens, FA6 solid icons, and zero localStorage', () => {
         expect(WIDGET_SOURCE_FILES).toEqual([
+            'credentialing-pending-reviews-helpers.ts',
             'credentialing-pending-reviews-widget.component.ts',
+            'credentialing-pipeline-summary-helpers.ts',
             'credentialing-pipeline-summary-widget.component.ts',
             'credentialing-widget-base.ts',
+            'credentialing-widget-helpers.ts',
+            'credentialing-widget-schemas.ts',
+            'credentialing-widget-styles.ts',
+            'credentialing-widget-types.ts',
+            'index.ts',
         ]);
 
         for (const file of WIDGET_SOURCE_FILES) {
@@ -84,6 +91,7 @@ describe('Credentialing compiled widgets hygiene & token compliance', () => {
     it('keeps prohibited trademark terms absent from all widget sources, specs, docs, and changesets', () => {
         const filesToCheck: string[] = [
             ...ALL_WIDGET_FILES.map((f) => join(WIDGETS_DIR, f)),
+            join(WIDGETS_DIR, 'README.md'),
             join(ANGULAR_PKG_ROOT, 'README.md'),
             join(REPO_ROOT, '.changeset/s6-credentialing-pluggable-widgets.md'),
         ];
