@@ -12,8 +12,21 @@ Client bootstrap and Angular UI package for **BizApps Credentialing**, loaded by
   - `CredentialingPipelineResource` (`staff-pipeline.resource.ts`)
   - `CredentialingApplicantStandardsResource`, `CredentialingApplicantDocumentsResource`, `CredentialingProgramStudioResource`, `CredentialingOrganizationSetupResource`
 - **`src/lib/applicant/` & `src/lib/staff/`** — Feature pages and widgets for My Applications, Standards Runner, Document Library, Review & Submit, Program Studio, Organization Setup, and Staff Pipeline.
+- **`src/lib/widgets/`** — Pluggable compiled Angular dashboard widgets (`CredentialingPipelineSummaryWidgetComponent` and `CredentialingPendingReviewsWidgetComponent`) extending `BaseCredentialingWidgetComponent` (`BaseDashboardPart`), retained in `LoadBizAppsCredentialingClient()`, and exported from `src/public-api.ts`.
 - **`src/lib/shared/`** — `StandingService` and `SubjectContext`.
 - **`src/lib/generated/`** — CodeGen-generated entity form components (never hand-edited).
+
+## Pluggable Compiled Dashboard Widgets
+
+Both compiled widgets register via `@RegisterClass(BaseDashboardPart, ...)` with static `WidgetDiscoveryMetadata` (`Kind: 'compiled-angular'`) for `DiscoverCompiledWidgets(BaseDashboardPart)` and `ComponentPartComponent`, compose `@memberjunction/ui-primitives-core/angular` primitives exclusively with `--mj-*` CSS design tokens, and query data via `RunView.FromMetadataProvider(...)` (`ResultType: 'simple'`, `SkipTotalRowCount: true`, batched filters) alongside `CredentialingEngineBase.Instance`:
+
+| Component | Registration Key | Icon | Supported Surfaces | Default Span |
+|---|---|---|---|---|
+| `CredentialingPipelineSummaryWidgetComponent` | `CredentialingPipelineSummaryWidgetComponent` | `fa-solid fa-inbox` | `home`, `dashboard`, `tray`, `desktop-widget`, `companion` | `4×2` (`md`) |
+| `CredentialingPendingReviewsWidgetComponent` | `CredentialingPendingReviewsWidgetComponent` | `fa-solid fa-clipboard-check` | `home`, `dashboard`, `tray`, `desktop-widget`, `companion` | `4×2` (`md`) |
+
+- **Usage in Card Grid / Dashboard placements**: Configure a `Component` panel with `compiledWidgetClassName` set to the widget's registration key (`CredentialingPipelineSummaryWidgetComponent` or `CredentialingPendingReviewsWidgetComponent`), optional `programId` / `includeHistorical` / `maxItems` placement settings, and handle upward `recordOpenRequested`, `NavigationRequested`, and `UserSettingsChanged` intents.
+- **Metadata & Source App**: Each widget exposes both MJ `static readonly WidgetDiscoveryMetadata` (`Kind: 'compiled-angular'`) and `static readonly WIDGET_METADATA` (`sourceApp: 'Credentialing'`, `category: 'Credentialing'`).
 
 ## MJ UI Primitives Adoption
 
