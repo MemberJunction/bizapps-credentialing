@@ -6,7 +6,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ResourceData } from '@memberjunction/core-entities';
 import { RegisterClass, UUIDsEqual } from '@memberjunction/global';
-import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
+import { BaseResourceComponent } from '@memberjunction/ng-shared';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import {
     MJAlertComponent,
@@ -116,7 +116,6 @@ import { AREA_NOT_AVAILABLE_MESSAGE, AreaResourceGuard, type AreaResourceState }
 })
 export class CredentialingApplicantStandardsResource extends BaseResourceComponent implements OnInit {
     private readonly cdr = inject(ChangeDetectorRef, { optional: true });
-    private readonly navigation = inject(NavigationService, { optional: true });
     private readonly subjectContext = inject(SubjectContext);
     private readonly areaGuard = new AreaResourceGuard();
     private readonly subjectController = new ApplicantSubjectController();
@@ -228,7 +227,7 @@ export class CredentialingApplicantStandardsResource extends BaseResourceCompone
     public OnNavigateToGap(link: SubmitGapLink): void {
         const subjectID = this.ActiveSubject?.SubjectID ?? null;
         if (link.Screen === 'Documents') {
-            void this.navigation?.OpenNavItemByName('Documents', undefined, undefined, {
+            void this.navigationService?.OpenNavItemByName('Documents', undefined, undefined, {
                 queryParams: {
                     [SUBJECT_ID_PARAM]: subjectID,
                     requirementId: link.RequirementID ?? null,

@@ -8,7 +8,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewChild, inject } from '@angular/core';
 import { ResourceData } from '@memberjunction/core-entities';
 import { RegisterClass } from '@memberjunction/global';
-import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
+import { BaseResourceComponent } from '@memberjunction/ng-shared';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import {
     MJAlertComponent,
@@ -211,7 +211,6 @@ export interface ApplicantHomeSummary {
 })
 export class CredentialingApplicantHomeResource extends BaseResourceComponent implements OnInit {
     private readonly cdr = inject(ChangeDetectorRef, { optional: true });
-    private readonly navigation = inject(NavigationService, { optional: true });
     private readonly areaGuard = new AreaResourceGuard();
     public QueryParams: Record<string, string> = {};
     public StandingSnapshot: Standing | null = null;
@@ -253,7 +252,10 @@ export class CredentialingApplicantHomeResource extends BaseResourceComponent im
     }
 
     public get SubjectsList(): readonly MySubject[] {
-        return this.MyApplicationsRef?.Subjects ?? this.SubjectsOverride ?? [];
+        if (this.SubjectsOverride !== null) {
+            return this.SubjectsOverride;
+        }
+        return this.MyApplicationsRef?.Subjects ?? [];
     }
 
     public get ActiveSubject(): MySubject | null {
@@ -307,7 +309,7 @@ export class CredentialingApplicantHomeResource extends BaseResourceComponent im
     }
 
     public OnOpenApplication(intent: OpenApplicationIntent): void {
-        void this.navigation?.OpenNavItemByName('Standards', undefined, undefined, {
+        void this.navigationService?.OpenNavItemByName('Standards', undefined, undefined, {
             queryParams: {
                 [SUBJECT_ID_PARAM]: intent.SubjectID,
                 applicationId: intent.ApplicationID,
@@ -317,7 +319,7 @@ export class CredentialingApplicantHomeResource extends BaseResourceComponent im
 
     public OpenStandardsNav(): void {
         const subject = this.ActiveSubject;
-        void this.navigation?.OpenNavItemByName(
+        void this.navigationService?.OpenNavItemByName(
             'Standards',
             undefined,
             undefined,
@@ -327,7 +329,7 @@ export class CredentialingApplicantHomeResource extends BaseResourceComponent im
 
     public OpenDocumentsNav(): void {
         const subject = this.ActiveSubject;
-        void this.navigation?.OpenNavItemByName(
+        void this.navigationService?.OpenNavItemByName(
             'Documents',
             undefined,
             undefined,

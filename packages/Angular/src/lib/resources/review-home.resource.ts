@@ -6,7 +6,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ResourceData } from '@memberjunction/core-entities';
 import { RegisterClass } from '@memberjunction/global';
-import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
+import { BaseResourceComponent } from '@memberjunction/ng-shared';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import {
     MJAlertComponent,
@@ -183,7 +183,6 @@ import { AREA_NOT_AVAILABLE_MESSAGE, AreaResourceGuard, type AreaResourceState }
 })
 export class CredentialingReviewHomeResource extends BaseResourceComponent implements OnInit {
     private readonly cdr = inject(ChangeDetectorRef, { optional: true });
-    private readonly navigation = inject(NavigationService, { optional: true });
     private readonly areaGuard = new AreaResourceGuard();
     public RoleNames: readonly string[] = [];
 
@@ -225,10 +224,6 @@ export class CredentialingReviewHomeResource extends BaseResourceComponent imple
 
     public get HasCommitteeRole(): boolean {
         return this.RoleNames.includes(CredentialingRole.Committee);
-    }
-
-    public get HasNavigationService(): boolean {
-        return this.navigation != null;
     }
 
     async GetResourceDisplayName(_data: ResourceData): Promise<string> {

@@ -249,6 +249,35 @@ describe('CredentialingApplicantHomeResource', () => {
         expect(host.querySelector('mj-stat-tile')).toBeNull();
     });
 
+    it('emits NotifyLoadComplete and renders Error card when standing fails to load', async () => {
+        const navStub = createNavStub();
+        const failingStanding = new StubStandingService(APPLICANT_STANDING);
+        vi.spyOn(failingStanding, 'Load').mockRejectedValue(new Error('standing load failed'));
+        vi.spyOn(StandingService, 'ForProvider').mockReturnValue(failingStanding);
+
+        TestBed.configureTestingModule({
+            providers: [{ provide: NavigationService, useValue: navStub }],
+        });
+        TestBed.overrideComponent(CredentialingApplicantHomeResource, {
+            remove: { imports: [MyApplicationsPage] },
+            add: { imports: [MyAppsStubComponent] },
+        });
+
+        const fixture = TestBed.createComponent(CredentialingApplicantHomeResource);
+        const component = fixture.componentInstance;
+        const loadCompleteSpy = vi.fn();
+        component.LoadCompleteEvent = loadCompleteSpy;
+
+        fixture.detectChanges();
+        await flushMicrotasks();
+        fixture.detectChanges();
+
+        expect(loadCompleteSpy).toHaveBeenCalledTimes(1);
+        expect(component.State).toBe('Error');
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('mj-alert')).not.toBeNull();
+    });
+
     it('uses --mj-* tokens only, FA6 solid icons, OnPush change detection, and strict TypeScript', () => {
         const src = readFileSync(RESOURCE_SOURCE_PATH, 'utf8');
         const strictTypePattern = new RegExp(
