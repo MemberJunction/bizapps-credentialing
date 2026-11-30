@@ -6,7 +6,7 @@ Client bootstrap and Angular UI package for **BizApps Credentialing**, loaded by
 
 - **`src/public-api.ts`** — Client bootstrap and tree-shaking anchors (`LoadBizAppsCredentialingClient`) registering `CredentialingApplication`, generated entity forms (`GeneratedFormsModule`), and all Explorer resource components.
 - **`src/lib/application/`** — `CredentialingApplication` and `AreaNav`, which resolve the signed-in user's area navigation items (`Staff`, `Review`, `Applicant`) from `Standing`.
-- **`src/lib/resources/`** — Explorer `BaseResourceComponent` wrappers guarded by `CredentialingAreaResource` / `ApplicantSubjectResource`:
+- **`src/lib/resources/`** — Explorer `BaseResourceComponent` wrappers (all 7 registered resources directly extend `BaseResourceComponent`, wrap templates in `<mj-page-layout>`, invoke `NotifyLoadComplete()`, and compose `AreaResourceGuard` / `ApplicantSubjectController`):
   - `CredentialingApplicantHomeResource` (`applicant-home.resource.ts`)
   - `CredentialingReviewHomeResource` (`review-home.resource.ts`)
   - `CredentialingPipelineResource` (`staff-pipeline.resource.ts`)
