@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { Component, Input } from '@angular/core';
 import { TestBed, getTestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import type { IMetadataProvider } from '@memberjunction/core';
 import { MJGlobal } from '@memberjunction/global';
 import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
-import { BehaviorSubject, Subject } from 'rxjs';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Standing } from '../../application/area-nav';
 import { StandingService } from '../../shared/standing.service';
@@ -111,9 +111,38 @@ const SAMPLE_APPLICATIONS: readonly PipelineApplicationRow[] = [
     template: '<div class="pipeline-stub"></div>',
 })
 class PipelineStubComponent {
-    @Input() public Provider: unknown;
+    @Input() public Provider: IMetadataProvider | null = null;
     @Input() public SelectedApplicationID: string | null = null;
     @Input() public RefreshKey: number | null = null;
+}
+
+class StubStandingService extends StandingService {
+    constructor(private readonly standing: Standing) {
+        super({ CurrentUser: null, RunViews: async () => [] });
+    }
+
+    public override Load(): Promise<Standing> {
+        return Promise.resolve(this.standing);
+    }
+}
+
+interface SubscribableStub<T> {
+    pipe(..._ops: ReadonlyArray<object>): SubscribableStub<T>;
+    subscribe(next?: (value: T) => void): { unsubscribe(): void };
+}
+
+function createSubscribable<T>(initialValue?: T, emitOnSubscribe = false): SubscribableStub<T> {
+    return {
+        pipe(..._ops: ReadonlyArray<object>): SubscribableStub<T> {
+            return this;
+        },
+        subscribe(next?: (value: T) => void) {
+            if (emitOnSubscribe && next && initialValue !== undefined) {
+                next(initialValue);
+            }
+            return { unsubscribe: () => {} };
+        },
+    };
 }
 
 beforeAll(() => {
@@ -126,17 +155,15 @@ beforeAll(() => {
 
 function configurePipeline(standing: Standing) {
     const navStub = {
-        QueryParamChanged$: new Subject(),
-        ResourceReattached$: new Subject(),
-        ObserveTabQueryParams: () => new BehaviorSubject({}),
+        QueryParamChanged$: createSubscribable<Record<string, string>>(),
+        ResourceReattached$: createSubscribable<object>(),
+        ObserveTabQueryParams: () => createSubscribable({}, true),
         IsTabShowingResource: () => true,
         GetTabQueryParams: () => ({}),
         UpdateTabQueryParams: vi.fn(),
         OpenNavItemByName: vi.fn(),
     };
-    vi.spyOn(StandingService, 'ForProvider').mockReturnValue({
-        Load: vi.fn().mockResolvedValue(standing),
-    } as unknown as StandingService);
+    vi.spyOn(StandingService, 'ForProvider').mockReturnValue(new StubStandingService(standing));
 
     TestBed.configureTestingModule({
         providers: [{ provide: NavigationService, useValue: navStub }],
