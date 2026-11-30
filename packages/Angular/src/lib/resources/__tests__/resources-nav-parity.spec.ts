@@ -221,7 +221,6 @@ describe('Explorer Resource OpenApp navParity', () => {
             expect(src, `${entry.FileName} uses OnPush`).toContain('ChangeDetectionStrategy.OnPush');
             expect(src, `${entry.FileName} strict TS`).not.toMatch(strictTypePattern);
             expect(src, `${entry.FileName} no Get/Set`).not.toMatch(/\.(?:Get|Set)\s*\(\s*['"`]/);
-            expect(src, `${entry.FileName} no raw colors`).toMatch(/^[\s\S]*$/);
             expect(src.match(RAW_COLOR_PATTERN) ?? [], `${entry.FileName} zero raw colors`).toEqual([]);
         }
     });

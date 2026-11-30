@@ -265,6 +265,43 @@ describe('CredentialingPipelineResource', () => {
         expect(host.querySelector('mj-empty-state')).not.toBeNull();
     });
 
+    it('renders Error card and emits NotifyLoadComplete when standing fails to load', async () => {
+        const navStub = {
+            QueryParamChanged$: createSubscribable<Record<string, string>>(),
+            ResourceReattached$: createSubscribable<object>(),
+            ObserveTabQueryParams: () => createSubscribable({}, true),
+            IsTabShowingResource: () => true,
+            GetTabQueryParams: () => ({}),
+            UpdateTabQueryParams: vi.fn(),
+            OpenNavItemByName: vi.fn(),
+        };
+        const failingStanding = new StubStandingService(STAFF_STANDING);
+        vi.spyOn(failingStanding, 'Load').mockRejectedValue(new Error('standing load failed'));
+        vi.spyOn(StandingService, 'ForProvider').mockReturnValue(failingStanding);
+
+        TestBed.configureTestingModule({
+            providers: [{ provide: NavigationService, useValue: navStub }],
+        });
+        TestBed.overrideComponent(CredentialingPipelineResource, {
+            remove: { imports: [PipelinePage] },
+            add: { imports: [PipelineStubComponent] },
+        });
+
+        const fixture = TestBed.createComponent(CredentialingPipelineResource);
+        const component = fixture.componentInstance;
+        const loadCompleteSpy = vi.fn();
+        component.LoadCompleteEvent = loadCompleteSpy;
+
+        fixture.detectChanges();
+        await flushMicrotasks();
+        fixture.detectChanges();
+
+        expect(loadCompleteSpy).toHaveBeenCalledTimes(1);
+        expect(component.State).toBe('Error');
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('mj-alert')).not.toBeNull();
+    });
+
     it('uses --mj-* tokens only, FA6 solid icons, OnPush change detection, and strict TypeScript', () => {
         const src = readFileSync(RESOURCE_SOURCE_PATH, 'utf8');
         const strictTypePattern = new RegExp(
