@@ -68,7 +68,11 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/__tests__/**/*.{test,spec}.ts', 'src/lib/resources/**/*.spec.ts'],
+    include: [
+      'src/**/__tests__/**/*.{test,spec}.ts',
+      'src/lib/resources/**/*.spec.ts',
+      'src/lib/widgets/**/*.spec.ts',
+    ],
     passWithNoTests: true,
     server: {
       deps: {
