@@ -15,16 +15,22 @@
  * to `/app/credentialing/New%20organization`. The tab keeps its component (the tab container's
  * content signature does not include `navItemName`), so the success sentence stays on screen.
  */
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ResourceData } from '@memberjunction/core-entities';
 import { RegisterClass } from '@memberjunction/global';
 import { WorkspaceStateManager } from '@memberjunction/ng-base-application';
 import { BaseResourceComponent } from '@memberjunction/ng-shared';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
-import { MJAlertComponent, MJEmptyStateComponent } from '@memberjunction/ng-ui-components';
+import {
+    MJAlertComponent,
+    MJEmptyStateComponent,
+    MJPageBodyComponent,
+    MJPageLayoutComponent,
+} from '@memberjunction/ng-ui-components';
 import { AreaNav, CredentialingResource, type Standing } from '../application/area-nav';
+import { StandingService } from '../shared/standing.service';
 import { OrganizationSetupComponent } from '../staff/organization-setup/organization-setup.component';
-import { CredentialingAreaResource } from './credentialing-area-resource';
+import { AREA_NOT_AVAILABLE_MESSAGE, AreaResourceGuard, type AreaResourceState } from './credentialing-area-resource';
 
 const FIRST_RUN_HEADING = 'Set up organization';
 const NEW_ORGANIZATION_HEADING = 'New organization';
@@ -33,45 +39,83 @@ const NEW_ORGANIZATION_HEADING = 'New organization';
 @Component({
     standalone: true,
     selector: 'bizapps-cred-organization-setup-resource',
-    imports: [SharedGenericModule, MJAlertComponent, MJEmptyStateComponent, OrganizationSetupComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        SharedGenericModule,
+        MJAlertComponent,
+        MJEmptyStateComponent,
+        MJPageLayoutComponent,
+        MJPageBodyComponent,
+        OrganizationSetupComponent,
+    ],
     template: `
-        @switch (State) {
-            @case ('Loading') {
-                <mj-loading Text="Loading..."></mj-loading>
-            }
-            @case ('NotAvailable') {
-                <div class="cred-resource"><mj-empty-state Icon="fa-solid fa-lock" [Message]="NotAvailableMessage" Role="status"></mj-empty-state></div>
-            }
-            @case ('Error') {
-                <div class="cred-resource"><mj-alert Variant="error" Title="Organization setup could not load" [Message]="ErrorMessage"></mj-alert></div>
-            }
-            @case ('Open') {
-                <bizapps-cred-organization-setup [Heading]="Heading" [Provider]="Provider" (OrganizationCreated)="OnOrganizationCreated()"></bizapps-cred-organization-setup>
-            }
-        }
+        <mj-page-layout>
+            <mj-page-body [Padding]="false">
+                @switch (State) {
+                    @case ('Loading') {
+                        <div class="cred-resource"><mj-loading Text="Loading..."></mj-loading></div>
+                    }
+                    @case ('NotAvailable') {
+                        <div class="cred-resource"><mj-empty-state Icon="fa-solid fa-lock" [Message]="NotAvailableMessage" Role="status"></mj-empty-state></div>
+                    }
+                    @case ('Error') {
+                        <div class="cred-resource"><mj-alert Variant="error" Title="Organization setup could not load" [Message]="ErrorMessage"></mj-alert></div>
+                    }
+                    @case ('Open') {
+                        <bizapps-cred-organization-setup [Heading]="Heading" [Provider]="Provider" (OrganizationCreated)="OnOrganizationCreated()"></bizapps-cred-organization-setup>
+                    }
+                }
+            </mj-page-body>
+        </mj-page-layout>
     `,
     styles: [`
         :host { display: block; width: 100%; height: 100%; }
         .cred-resource { padding: var(--mj-space-6); }
     `],
 })
-export class CredentialingOrganizationSetupResource extends CredentialingAreaResource {
+export class CredentialingOrganizationSetupResource extends BaseResourceComponent implements OnInit {
+    private readonly cdr = inject(ChangeDetectorRef, { optional: true });
     private readonly workspace = inject(WorkspaceStateManager);
+    private readonly areaGuard = new AreaResourceGuard();
     public Heading = FIRST_RUN_HEADING;
 
-    protected get DriverClass(): string {
-        return CredentialingResource.OrganizationSetup;
+    public get State(): AreaResourceState {
+        return this.areaGuard.State;
     }
 
-    protected override async OnOpen(standing: Standing): Promise<void> {
-        this.applyStanding(standing);
+    public get ErrorMessage(): string {
+        return this.areaGuard.ErrorMessage;
+    }
+
+    public readonly NotAvailableMessage = AREA_NOT_AVAILABLE_MESSAGE;
+
+    public get RefreshKey(): number {
+        return this.areaGuard.RefreshKey;
+    }
+
+    override ngOnInit(): void {
+        super.ngOnInit();
+        this.areaGuard.BindReattach(this.navigationService, this, this.destroy$, () =>
+            this.areaGuard.OnReattached(() => this.cdr?.markForCheck()),
+        );
+        void this.areaGuard.GuardAndOpen({
+            driverClass: CredentialingResource.OrganizationSetup,
+            standingLoader: () => StandingService.ForProvider(this.ProviderToUse),
+            onOpen: async (standing: Standing) => {
+                this.applyStanding(standing);
+            },
+            onFinally: () => {
+                this.cdr?.markForCheck();
+                this.NotifyLoadComplete();
+            },
+        });
     }
 
     /** The organization count changed: reload the cached standing so navigation and the heading follow. */
     public async OnOrganizationCreated(): Promise<void> {
         let standing: Standing;
         try {
-            standing = await this.StandingLoader().Reload();
+            standing = await StandingService.ForProvider(this.ProviderToUse).Reload();
         } catch {
             // The setup itself succeeded; a failed reload only leaves the previous standing in place.
             return;
@@ -88,7 +132,11 @@ export class CredentialingOrganizationSetupResource extends CredentialingAreaRes
             return;
         }
         const current = tab.configuration?.['navItemName'];
-        const label = AreaNav.RetargetTab(typeof current === 'string' ? current : null, this.DriverClass, standing);
+        const label = AreaNav.RetargetTab(
+            typeof current === 'string' ? current : null,
+            CredentialingResource.OrganizationSetup,
+            standing,
+        );
         if (label == null) {
             return;
         }
@@ -98,7 +146,7 @@ export class CredentialingOrganizationSetupResource extends CredentialingAreaRes
 
     private applyStanding(standing: Standing): void {
         this.Heading = AreaNav.StaffState(standing) === 'FirstRunSetup' ? FIRST_RUN_HEADING : NEW_ORGANIZATION_HEADING;
-        this.cdr.markForCheck();
+        this.cdr?.markForCheck();
     }
 
     async GetResourceDisplayName(_data: ResourceData): Promise<string> {
