@@ -31,6 +31,8 @@ import { LoadCredentialingApplicantHomeResource } from './lib/resources/applican
 import { LoadCredentialingApplicantStandardsResource } from './lib/resources/applicant-standards.resource';
 import { LoadCredentialingApplicantDocumentsResource } from './lib/resources/applicant-documents.resource';
 import { LoadApplicationRecordRedirectForm } from './lib/staff/pipeline/application-record-redirect.form';
+import { LoadCredentialingPipelineSummaryWidget } from './lib/widgets/credentialing-pipeline-summary-widget.component';
+import { LoadCredentialingPendingReviewsWidget } from './lib/widgets/credentialing-pending-reviews-widget.component';
 
 export * from './lib/application/area-nav';
 export { CredentialingApplication, LoadCredentialingApplication } from './lib/application/credentialing.application';
@@ -161,6 +163,45 @@ export {
     type SubmitGapLink,
     type EvaluatedSubmitState,
 } from './lib/applicant/submit/submit-model';
+export {
+    BaseCredentialingWidgetComponent,
+    BuildQuotedInFilter,
+    ParseCredentialingWidgetSettings,
+    CREDENTIALING_WIDGET_SUPPORTED_SURFACES,
+    CREDENTIALING_WIDGET_SHARED_STYLES,
+    CREDENTIALING_PIPELINE_SUMMARY_SETTINGS_SCHEMA,
+    CREDENTIALING_PENDING_REVIEWS_SETTINGS_SCHEMA,
+    DEFAULT_CREDENTIALING_WIDGET_MAX_ITEMS,
+    MAX_CREDENTIALING_WIDGET_ITEMS,
+    type CredentialingWidgetMetadata,
+    type CredentialingWidgetSpan,
+    type CredentialingWidgetSettings,
+    type CredentialingProgramRefContext,
+} from './lib/widgets/credentialing-widget-base';
+export {
+    CredentialingPipelineSummaryWidgetComponent,
+    LoadCredentialingPipelineSummaryWidget,
+    SummarizePipelineApplications,
+    CREDENTIALING_PIPELINE_SUMMARY_WIDGET_KEY,
+    PIPELINE_SUMMARY_WIDGET_METADATA,
+    type RawPipelineApplicationRow,
+    type CredentialingPipelineSummaryData,
+} from './lib/widgets/credentialing-pipeline-summary-widget.component';
+export {
+    CredentialingPendingReviewsWidgetComponent,
+    LoadCredentialingPendingReviewsWidget,
+    BuildPendingReviewItems,
+    PendingReviewToneForStatus,
+    PendingReviewIconForStatus,
+    CREDENTIALING_PENDING_REVIEWS_WIDGET_KEY,
+    PENDING_REVIEWS_WIDGET_METADATA,
+    PENDING_REVIEW_STATUSES,
+    type RawPendingReviewApplicationRow,
+    type RawPendingReviewSubjectRow,
+    type PendingReviewTone,
+    type PendingReviewIconName,
+    type PendingReviewQueueItem,
+} from './lib/widgets/credentialing-pending-reviews-widget.component';
 
 /**
  * Bootstrap function named by mj-app.json packages.client[0].startupExport.
@@ -178,4 +219,6 @@ export function LoadBizAppsCredentialingClient(): void {
     LoadCredentialingApplicantStandardsResource();
     LoadCredentialingApplicantDocumentsResource();
     LoadApplicationRecordRedirectForm();
+    LoadCredentialingPipelineSummaryWidget();
+    LoadCredentialingPendingReviewsWidget();
 }
