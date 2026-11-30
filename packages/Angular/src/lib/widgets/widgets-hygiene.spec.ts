@@ -94,6 +94,7 @@ describe('Credentialing compiled widgets hygiene & token compliance', () => {
             join(WIDGETS_DIR, 'README.md'),
             join(ANGULAR_PKG_ROOT, 'README.md'),
             join(REPO_ROOT, '.changeset/s6-credentialing-pluggable-widgets.md'),
+            join(REPO_ROOT, '.changeset/s6-credentialing-widgets-modularization.md'),
         ];
 
         for (const absPath of filesToCheck) {
