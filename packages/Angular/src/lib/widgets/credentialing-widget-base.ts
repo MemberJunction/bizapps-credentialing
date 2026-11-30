@@ -4,16 +4,12 @@ import {
     RunView,
     type RunViewParams,
 } from '@memberjunction/core';
-import { EscapeSQLString } from '@memberjunction/global';
 import type {
     JsonObject,
-    JsonValue,
     WidgetHostProps as MjWidgetHostProps,
     WidgetInvokeActionRequest,
     WidgetOpenRecordRequest,
-    WidgetSettingsSchema,
     WidgetSizeClass,
-    WidgetStandardSizeClass,
     WidgetSurface,
 } from '@memberjunction/interactive-component-types';
 import { BaseDashboardPart, CompiledWidgetComponentInstance } from '@memberjunction/ng-dashboard-viewer';
@@ -23,200 +19,36 @@ import {
     type mjBizAppsCredentialingProgramEntity,
     type mjBizAppsCredentialingProgramVersionEntity,
 } from '@mj-biz-apps/credentialing-entities';
+import { BuildQuotedInFilter, ParseCredentialingWidgetSettings } from './credentialing-widget-helpers';
+import {
+    CREDENTIALING_PENDING_REVIEWS_SETTINGS_SCHEMA,
+    CREDENTIALING_PIPELINE_SUMMARY_SETTINGS_SCHEMA,
+} from './credentialing-widget-schemas';
+import { CREDENTIALING_WIDGET_SHARED_STYLES } from './credentialing-widget-styles';
+import {
+    CREDENTIALING_WIDGET_SUPPORTED_SURFACES,
+    type CredentialingProgramRefContext,
+    type CredentialingWidgetMetadata,
+    type CredentialingWidgetSettings,
+    type CredentialingWidgetSpan,
+    DEFAULT_CREDENTIALING_WIDGET_MAX_ITEMS,
+    MAX_CREDENTIALING_WIDGET_ITEMS,
+} from './credentialing-widget-types';
 
-/** Supported host surfaces for Credentialing compiled Angular widgets. */
-export const CREDENTIALING_WIDGET_SUPPORTED_SURFACES: readonly WidgetSurface[] = [
-    'home',
-    'dashboard',
-    'tray',
-    'desktop-widget',
-    'companion',
-] as const;
-
-/** Default grid span descriptor for Credentialing compiled widgets. */
-export interface CredentialingWidgetSpan {
-    readonly colSpan: number;
-    readonly rowSpan: number;
-    readonly sizeClass: WidgetStandardSizeClass;
-}
-
-/** Complete widget discovery descriptor including Credentialing app and category metadata. */
-export interface CredentialingWidgetMetadata {
-    readonly id: string;
-    readonly name: string;
-    readonly title: string;
-    readonly description: string;
-    readonly category: 'Credentialing';
-    readonly icon: string;
-    readonly kind: 'compiled-angular';
-    readonly classRegistrationKey: string;
-    readonly supportedSurfaces: readonly WidgetSurface[];
-    readonly defaultSpan: CredentialingWidgetSpan;
-    readonly sourceApp: 'Credentialing';
-}
-
-/** Parsed per-placement settings accepted by Credentialing compiled widgets. */
-export interface CredentialingWidgetSettings {
-    readonly programId: string | null;
-    readonly includeHistorical: boolean;
-    readonly maxItems: number;
-}
-
-/** Default number of rows displayed by list-oriented Credentialing widgets. */
-export const DEFAULT_CREDENTIALING_WIDGET_MAX_ITEMS = 8;
-
-/** Maximum number of rows allowed by widget settings schemas. */
-export const MAX_CREDENTIALING_WIDGET_ITEMS = 25;
-
-/** Bounded program reference lookup resolved via CredentialingEngineBase. */
-export interface CredentialingProgramRefContext {
-    readonly ProgramsById: ReadonlyMap<string, Pick<mjBizAppsCredentialingProgramEntity, 'ID' | 'Name' | 'ProgramType' | 'AccreditingOrganizationID'>>;
-    readonly VersionsById: ReadonlyMap<string, Pick<mjBizAppsCredentialingProgramVersionEntity, 'ID' | 'ProgramID' | 'Label' | 'Status'>>;
-    readonly ProgramCount: number;
-}
-
-/** Shared CSS ruleset for Credentialing compiled widgets using --mj-* semantic design tokens only. */
-export const CREDENTIALING_WIDGET_SHARED_STYLES = `
-    :host {
-        display: block;
-        width: 100%;
-        height: 100%;
-        box-sizing: border-box;
-        font-family: var(--mj-font-family, inherit);
-        color: var(--mj-text-primary);
-    }
-
-    .cw-surface {
-        display: block;
-        width: 100%;
-        height: 100%;
-    }
-
-    .cw-card {
-        width: 100%;
-        height: 100%;
-    }
-
-    .cw-header {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: var(--mj-space-2, 0.5rem);
-    }
-
-    .cw-title-group {
-        display: flex;
-        flex-direction: column;
-        gap: var(--mj-space-1, 0.25rem);
-        min-width: 0;
-    }
-
-    .cw-title-row {
-        display: flex;
-        align-items: center;
-        gap: var(--mj-space-2, 0.4rem);
-    }
-
-    .cw-title-icon {
-        color: var(--mj-brand-primary);
-        font-size: var(--mj-text-sm, 0.875rem);
-        flex-shrink: 0;
-    }
-
-    .cw-title {
-        margin: 0;
-        font-size: var(--mj-text-sm, 0.875rem);
-        font-weight: var(--mj-font-semibold, 600);
-        color: var(--mj-text-primary);
-        line-height: 1.3;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .cw-subtitle {
-        font-size: var(--mj-text-xs, 0.75rem);
-        color: var(--mj-text-secondary);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .cw-header-actions {
-        display: flex;
-        align-items: center;
-        gap: var(--mj-space-2, 0.35rem);
-        flex-shrink: 0;
-    }
-
-    .cw-body {
-        display: flex;
-        flex-direction: column;
-        gap: var(--mj-space-3, 0.75rem);
-    }
-
-    .widget-compact .cw-body {
-        gap: var(--mj-space-2, 0.5rem);
-    }
-`;
-
-function readStringValue(value: JsonValue | string | null | undefined): string | null {
-    if (typeof value !== 'string') {
-        return null;
-    }
-    const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : null;
-}
-
-function readBooleanValue(value: JsonValue | boolean | null | undefined, fallback: boolean): boolean {
-    return typeof value === 'boolean' ? value : fallback;
-}
-
-function readPositiveInt(value: JsonValue | number | null | undefined, fallback: number): number {
-    if (typeof value === 'number' && Number.isFinite(value) && value >= 1) {
-        return Math.min(MAX_CREDENTIALING_WIDGET_ITEMS, Math.floor(value));
-    }
-    return fallback;
-}
-
-/** Parses strongly typed widget settings from `WidgetHostProps.userSettings` and `Panel.config`. */
-export function ParseCredentialingWidgetSettings(
-    userSettings: Readonly<JsonObject> | null | undefined,
-    panelProps: Readonly<JsonObject> | null | undefined,
-): CredentialingWidgetSettings {
-    const rawProgramId =
-        readStringValue(userSettings?.['programId']) ??
-        readStringValue(userSettings?.['ProgramID']) ??
-        readStringValue(panelProps?.['programId']) ??
-        readStringValue(panelProps?.['ProgramID']);
-
-    const includeHistorical = readBooleanValue(
-        userSettings?.['includeHistorical'] ?? panelProps?.['includeHistorical'],
-        false,
-    );
-
-    const maxItems = readPositiveInt(
-        userSettings?.['maxItems'] ?? userSettings?.['MaxItems'] ?? panelProps?.['maxItems'] ?? panelProps?.['MaxItems'],
-        DEFAULT_CREDENTIALING_WIDGET_MAX_ITEMS,
-    );
-
-    return {
-        programId: rawProgramId,
-        includeHistorical,
-        maxItems,
-    };
-}
-
-/** Builds a safe SQL `IN ('...')` filter list for GUIDs/IDs, escaping every value. */
-export function BuildQuotedInFilter(columnName: string, ids: readonly string[]): string {
-    const escaped = Array.from(new Set(ids.map((id) => id.trim()).filter((id) => id.length > 0))).map(
-        (id) => `'${EscapeSQLString(id)}'`,
-    );
-    if (escaped.length === 0) {
-        return '1 = 0';
-    }
-    return `${columnName} IN (${escaped.join(', ')})`;
-}
+export {
+    BuildQuotedInFilter,
+    CREDENTIALING_PENDING_REVIEWS_SETTINGS_SCHEMA,
+    CREDENTIALING_PIPELINE_SUMMARY_SETTINGS_SCHEMA,
+    CREDENTIALING_WIDGET_SHARED_STYLES,
+    CREDENTIALING_WIDGET_SUPPORTED_SURFACES,
+    DEFAULT_CREDENTIALING_WIDGET_MAX_ITEMS,
+    MAX_CREDENTIALING_WIDGET_ITEMS,
+    ParseCredentialingWidgetSettings,
+    type CredentialingProgramRefContext,
+    type CredentialingWidgetMetadata,
+    type CredentialingWidgetSettings,
+    type CredentialingWidgetSpan,
+};
 
 /**
  * Shared abstract base class for compiled Credentialing dashboard widgets.
@@ -313,7 +145,10 @@ export abstract class BaseCredentialingWidgetComponent
 
         const programsById = new Map<
             string,
-            Pick<mjBizAppsCredentialingProgramEntity, 'ID' | 'Name' | 'ProgramType' | 'AccreditingOrganizationID'>
+            Pick<
+                mjBizAppsCredentialingProgramEntity,
+                'ID' | 'Name' | 'ProgramType' | 'AccreditingOrganizationID'
+            >
         >();
         for (const p of engine.Programs) {
             programsById.set(p.ID.toLowerCase(), {
@@ -416,45 +251,3 @@ export abstract class BaseCredentialingWidgetComponent
         return null;
     }
 }
-
-/** Shared settings schema for Credentialing Pipeline Summary widget. */
-export const CREDENTIALING_PIPELINE_SUMMARY_SETTINGS_SCHEMA: WidgetSettingsSchema = {
-    type: 'object',
-    title: 'Pipeline Summary Settings',
-    properties: {
-        programId: {
-            type: 'string',
-            title: 'Program ID',
-            description: 'Optional Program UUID filter (defaults to all accessible programs).',
-        },
-        includeHistorical: {
-            type: 'boolean',
-            title: 'Include historical applications',
-            description: 'Include imported historical applications in pipeline counts.',
-            default: false,
-        },
-    },
-    additionalProperties: false,
-};
-
-/** Shared settings schema for Credentialing Pending Reviews widget. */
-export const CREDENTIALING_PENDING_REVIEWS_SETTINGS_SCHEMA: WidgetSettingsSchema = {
-    type: 'object',
-    title: 'Pending Reviews Settings',
-    properties: {
-        programId: {
-            type: 'string',
-            title: 'Program ID',
-            description: 'Optional Program UUID filter (defaults to all accessible programs).',
-        },
-        maxItems: {
-            type: 'integer',
-            title: 'Maximum rows',
-            description: 'Maximum pending review rows displayed.',
-            minimum: 1,
-            maximum: MAX_CREDENTIALING_WIDGET_ITEMS,
-            default: DEFAULT_CREDENTIALING_WIDGET_MAX_ITEMS,
-        },
-    },
-    additionalProperties: false,
-};
