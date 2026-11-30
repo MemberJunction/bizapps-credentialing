@@ -3,7 +3,7 @@
  * Guarded by {@link CredentialingAreaResource}: only a holder of Credentialing Reviewer or Credentialing Committee opens it.
  * Each message is a live region (`mj-empty-state` with `role="status"`).
  */
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ResourceData } from '@memberjunction/core-entities';
 import { RegisterClass } from '@memberjunction/global';
 import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
@@ -30,7 +30,8 @@ import {
     MJSurfaceComponent,
 } from '@memberjunction/ui-primitives-core/angular';
 import { CredentialingResource, CredentialingRole, type Standing } from '../application/area-nav';
-import { CredentialingAreaResource } from './credentialing-area-resource';
+import { StandingService } from '../shared/standing.service';
+import { AREA_NOT_AVAILABLE_MESSAGE, AreaResourceGuard, type AreaResourceState } from './credentialing-area-resource';
 
 @RegisterClass(BaseResourceComponent, 'CredentialingReviewHomeResource')
 @Component({
@@ -180,12 +181,42 @@ import { CredentialingAreaResource } from './credentialing-area-resource';
         .cred-resource-rows { display: flex; flex-direction: column; gap: var(--mj-space-1); }
     `],
 })
-export class CredentialingReviewHomeResource extends CredentialingAreaResource {
+export class CredentialingReviewHomeResource extends BaseResourceComponent implements OnInit {
+    private readonly cdr = inject(ChangeDetectorRef, { optional: true });
     private readonly navigation = inject(NavigationService, { optional: true });
+    private readonly areaGuard = new AreaResourceGuard();
     public RoleNames: readonly string[] = [];
 
-    protected get DriverClass(): string {
-        return CredentialingResource.ReviewHome;
+    public get State(): AreaResourceState {
+        return this.areaGuard.State;
+    }
+
+    public get ErrorMessage(): string {
+        return this.areaGuard.ErrorMessage;
+    }
+
+    public readonly NotAvailableMessage = AREA_NOT_AVAILABLE_MESSAGE;
+
+    public get RefreshKey(): number {
+        return this.areaGuard.RefreshKey;
+    }
+
+    override ngOnInit(): void {
+        super.ngOnInit();
+        this.areaGuard.BindReattach(this.navigationService, this, this.destroy$, () =>
+            this.areaGuard.OnReattached(() => this.cdr?.markForCheck()),
+        );
+        void this.areaGuard.GuardAndOpen({
+            driverClass: CredentialingResource.ReviewHome,
+            standingLoader: () => StandingService.ForProvider(this.ProviderToUse),
+            onOpen: async (standing: Standing) => {
+                this.RoleNames = [...standing.RoleNames];
+            },
+            onFinally: () => {
+                this.cdr?.markForCheck();
+                this.NotifyLoadComplete();
+            },
+        });
     }
 
     public get HasReviewerRole(): boolean {
@@ -198,10 +229,6 @@ export class CredentialingReviewHomeResource extends CredentialingAreaResource {
 
     public get HasNavigationService(): boolean {
         return this.navigation != null;
-    }
-
-    protected override async OnOpen(standing: Standing): Promise<void> {
-        this.RoleNames = [...standing.RoleNames];
     }
 
     async GetResourceDisplayName(_data: ResourceData): Promise<string> {

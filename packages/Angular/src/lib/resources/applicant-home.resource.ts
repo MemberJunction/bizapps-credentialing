@@ -5,7 +5,7 @@
  * Carries `subjectId` on the URL via `UpdateQueryParams` and routes `Continue` / `View` to the
  * `Standards` nav item with `subjectId` and `applicationId`.
  */
-import { ChangeDetectionStrategy, Component, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewChild, inject } from '@angular/core';
 import { ResourceData } from '@memberjunction/core-entities';
 import { RegisterClass } from '@memberjunction/global';
 import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
@@ -34,8 +34,9 @@ import {
 import type { MyApplication, MySubject } from '@mj-biz-apps/credentialing-core';
 import { CredentialingResource, type Standing } from '../application/area-nav';
 import { MyApplicationsPage, type OpenApplicationIntent } from '../applicant/my-applications/my-applications.page';
+import { StandingService } from '../shared/standing.service';
 import { SUBJECT_ID_PARAM } from '../shared/subject-context.service';
-import { CredentialingAreaResource } from './credentialing-area-resource';
+import { AREA_NOT_AVAILABLE_MESSAGE, AreaResourceGuard, type AreaResourceState } from './credentialing-area-resource';
 
 /** Summary metrics derived from the applicant's standing and loaded subjects/applications. */
 export interface ApplicantHomeSummary {
@@ -208,16 +209,47 @@ export interface ApplicantHomeSummary {
         .cred-resource-rows { display: flex; flex-direction: column; gap: var(--mj-space-1); }
     `],
 })
-export class CredentialingApplicantHomeResource extends CredentialingAreaResource {
+export class CredentialingApplicantHomeResource extends BaseResourceComponent implements OnInit {
+    private readonly cdr = inject(ChangeDetectorRef, { optional: true });
     private readonly navigation = inject(NavigationService, { optional: true });
+    private readonly areaGuard = new AreaResourceGuard();
     public QueryParams: Record<string, string> = {};
     public StandingSnapshot: Standing | null = null;
     public SubjectsOverride: readonly MySubject[] | null = null;
 
     @ViewChild(MyApplicationsPage) public MyApplicationsRef?: MyApplicationsPage;
 
-    protected get DriverClass(): string {
-        return CredentialingResource.ApplicantHome;
+    public get State(): AreaResourceState {
+        return this.areaGuard.State;
+    }
+
+    public get ErrorMessage(): string {
+        return this.areaGuard.ErrorMessage;
+    }
+
+    public readonly NotAvailableMessage = AREA_NOT_AVAILABLE_MESSAGE;
+
+    public get RefreshKey(): number {
+        return this.areaGuard.RefreshKey;
+    }
+
+    override ngOnInit(): void {
+        super.ngOnInit();
+        this.areaGuard.BindReattach(this.navigationService, this, this.destroy$, () =>
+            this.areaGuard.OnReattached(() => this.cdr?.markForCheck()),
+        );
+        void this.areaGuard.GuardAndOpen({
+            driverClass: CredentialingResource.ApplicantHome,
+            standingLoader: () => StandingService.ForProvider(this.ProviderToUse),
+            onOpen: async (standing: Standing) => {
+                this.StandingSnapshot = standing;
+                this.QueryParams = this.GetQueryParams();
+            },
+            onFinally: () => {
+                this.cdr?.markForCheck();
+                this.NotifyLoadComplete();
+            },
+        });
     }
 
     public get SubjectsList(): readonly MySubject[] {
@@ -263,11 +295,6 @@ export class CredentialingApplicantHomeResource extends CredentialingAreaResourc
         };
     }
 
-    protected override async OnOpen(standing: Standing): Promise<void> {
-        this.StandingSnapshot = standing;
-        this.QueryParams = this.GetQueryParams();
-    }
-
     public OnSubjectSelected(subjectId: string | null): void {
         const next = { ...this.QueryParams };
         if (subjectId) {
@@ -310,7 +337,7 @@ export class CredentialingApplicantHomeResource extends CredentialingAreaResourc
 
     protected override OnQueryParamsChanged(params: Record<string, string>, _source: 'popstate' | 'deeplink'): void {
         this.QueryParams = params;
-        this.cdr.markForCheck();
+        this.cdr?.markForCheck();
     }
 
     async GetResourceDisplayName(_data: ResourceData): Promise<string> {

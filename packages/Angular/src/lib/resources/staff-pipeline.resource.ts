@@ -3,7 +3,7 @@
  *
  * Guarded by {@link CredentialingAreaResource}: only a holder of Credentialing Staff opens it.
  */
-import { ChangeDetectionStrategy, Component, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewChild, inject } from '@angular/core';
 import { ResourceData } from '@memberjunction/core-entities';
 import { RegisterClass } from '@memberjunction/global';
 import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
@@ -29,9 +29,10 @@ import {
     MJSurfaceComponent,
 } from '@memberjunction/ui-primitives-core/angular';
 import { CredentialingResource, type StaffOrganization, type Standing } from '../application/area-nav';
+import { StandingService } from '../shared/standing.service';
 import { RequestedPipelineApplicationID, type PipelineApplicationRow } from '../staff/pipeline/pipeline-data';
 import { PipelinePage } from '../staff/pipeline/pipeline.page';
-import { CredentialingAreaResource } from './credentialing-area-resource';
+import { AREA_NOT_AVAILABLE_MESSAGE, AreaResourceGuard, type AreaResourceState } from './credentialing-area-resource';
 
 /** Aggregated application stage counts displayed in the Staff Pipeline KPI strip. */
 export interface PipelineStageSummary {
@@ -207,16 +208,47 @@ export interface PipelineStageSummary {
         .cred-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--mj-space-3); }
     `],
 })
-export class CredentialingPipelineResource extends CredentialingAreaResource {
+export class CredentialingPipelineResource extends BaseResourceComponent implements OnInit {
+    private readonly cdr = inject(ChangeDetectorRef, { optional: true });
     private readonly navigation = inject(NavigationService, { optional: true });
+    private readonly areaGuard = new AreaResourceGuard();
     public Organizations: StaffOrganization[] = [];
     public SelectedApplicationID: string | null = null;
     public StageApplicationsOverride: readonly PipelineApplicationRow[] | null = null;
 
     @ViewChild(PipelinePage) public PipelinePageRef?: PipelinePage;
 
-    protected override get DriverClass(): string {
-        return CredentialingResource.Pipeline;
+    public get State(): AreaResourceState {
+        return this.areaGuard.State;
+    }
+
+    public get ErrorMessage(): string {
+        return this.areaGuard.ErrorMessage;
+    }
+
+    public readonly NotAvailableMessage = AREA_NOT_AVAILABLE_MESSAGE;
+
+    public get RefreshKey(): number {
+        return this.areaGuard.RefreshKey;
+    }
+
+    override ngOnInit(): void {
+        super.ngOnInit();
+        this.areaGuard.BindReattach(this.navigationService, this, this.destroy$, () =>
+            this.areaGuard.OnReattached(() => this.cdr?.markForCheck()),
+        );
+        void this.areaGuard.GuardAndOpen({
+            driverClass: CredentialingResource.Pipeline,
+            standingLoader: () => StandingService.ForProvider(this.ProviderToUse),
+            onOpen: async (standing: Standing) => {
+                this.Organizations = [...standing.StaffOrganizations];
+                this.SelectedApplicationID = this.resolveRequestedApplicationID(this.GetQueryParams());
+            },
+            onFinally: () => {
+                this.cdr?.markForCheck();
+                this.NotifyLoadComplete();
+            },
+        });
     }
 
     public get PipelineApplications(): readonly PipelineApplicationRow[] {
@@ -263,14 +295,9 @@ export class CredentialingPipelineResource extends CredentialingAreaResource {
         void this.navigation?.OpenNavItemByName('Program Studio');
     }
 
-    protected override async OnOpen(standing: Standing): Promise<void> {
-        this.Organizations = [...standing.StaffOrganizations];
-        this.SelectedApplicationID = this.resolveRequestedApplicationID(this.GetQueryParams());
-    }
-
     protected override OnQueryParamsChanged(params: Record<string, string>, _source: 'popstate' | 'deeplink'): void {
         this.SelectedApplicationID = this.resolveRequestedApplicationID(params);
-        this.cdr.markForCheck();
+        this.cdr?.markForCheck();
     }
 
     private resolveRequestedApplicationID(params: Record<string, string>): string | null {
@@ -287,5 +314,5 @@ export class CredentialingPipelineResource extends CredentialingAreaResource {
 }
 
 export function LoadCredentialingPipelineResource(): void {
-    // Module import registers @RegisterClass(BaseResourceComponent, 'CredentialingPipelineResource').
+    void CredentialingPipelineResource;
 }
