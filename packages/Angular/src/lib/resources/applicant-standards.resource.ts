@@ -3,14 +3,20 @@
  * {@link ApplicantSubjectResource}. Hosts the Standards Runner and synchronizes `subjectId`,
  * `applicationId`, `sectionId`, and `filter` with the URL.
  */
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ResourceData } from '@memberjunction/core-entities';
 import { RegisterClass, UUIDsEqual } from '@memberjunction/global';
-import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
+import { BaseResourceComponent } from '@memberjunction/ng-shared';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
-import { MJAlertComponent, MJEmptyStateComponent } from '@memberjunction/ng-ui-components';
+import {
+    MJAlertComponent,
+    MJEmptyStateComponent,
+    MJPageBodyComponent,
+    MJPageLayoutComponent,
+} from '@memberjunction/ng-ui-components';
 import type { MySubject } from '@mj-biz-apps/credentialing-core';
 import { CredentialingResource } from '../application/area-nav';
+import type { ApplicantViewResolution } from '../applicant/my-applications/my-applications-model';
 import {
     ParseRunnerFilter,
     type RunnerFilter,
@@ -21,75 +27,84 @@ import {
 } from '../applicant/standards-runner/standards-runner.page';
 import { ReviewSubmitPage } from '../applicant/submit/review-submit.page';
 import type { SubmitGapLink } from '../applicant/submit/submit-model';
-import { SUBJECT_ID_PARAM } from '../shared/subject-context.service';
-import { ApplicantSubjectResource } from './applicant-subject-resource';
+import { StandingService } from '../shared/standing.service';
+import { SUBJECT_ID_PARAM, SubjectContext } from '../shared/subject-context.service';
+import { ApplicantSubjectController, type ApplicantSubjectHost } from './applicant-subject-resource';
+import { AREA_NOT_AVAILABLE_MESSAGE, AreaResourceGuard, type AreaResourceState } from './credentialing-area-resource';
 
 @RegisterClass(BaseResourceComponent, 'CredentialingApplicantStandardsResource')
 @Component({
     standalone: true,
     selector: 'bizapps-cred-applicant-standards-resource',
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         SharedGenericModule,
         MJAlertComponent,
         MJEmptyStateComponent,
+        MJPageLayoutComponent,
+        MJPageBodyComponent,
         StandardsRunnerPage,
         ReviewSubmitPage,
     ],
     template: `
-        <div class="cred-resource">
-            @switch (State) {
-                @case ('Loading') {
-                    <mj-loading Text="Loading Standards..."></mj-loading>
-                }
-                @case ('NotAvailable') {
-                    <mj-empty-state Icon="fa-solid fa-lock" [Message]="NotAvailableMessage" Role="status"></mj-empty-state>
-                }
-                @case ('Error') {
-                    <mj-alert Variant="error" Title="Standards could not load" [Message]="ErrorMessage"></mj-alert>
-                }
-                @case ('Open') {
-                    @if (Resolution.Kind === 'PickSubject') {
-                        <section class="cred-picker" aria-labelledby="cred-standards-picker-heading">
-                            <h1 id="cred-standards-picker-heading" class="cred-picker__title">{{ PickerHeading }}</h1>
-                            <ul class="cred-picker__list">
-                                @for (subject of Resolution.Subjects; track subject.SubjectID) {
-                                    <li>
-                                        <button type="button" class="cred-picker__btn" (click)="SelectSubject(subject)">
-                                            {{ subject.DisplayName }}
-                                        </button>
-                                    </li>
+        <mj-page-layout>
+            <mj-page-body [Padding]="false">
+                <div class="cred-resource">
+                    @switch (State) {
+                        @case ('Loading') {
+                            <mj-loading Text="Loading Standards..."></mj-loading>
+                        }
+                        @case ('NotAvailable') {
+                            <mj-empty-state Icon="fa-solid fa-lock" [Message]="NotAvailableMessage" Role="status"></mj-empty-state>
+                        }
+                        @case ('Error') {
+                            <mj-alert Variant="error" Title="Standards could not load" [Message]="ErrorMessage"></mj-alert>
+                        }
+                        @case ('Open') {
+                            @if (Resolution.Kind === 'PickSubject') {
+                                <section class="cred-picker" aria-labelledby="cred-standards-picker-heading">
+                                    <h1 id="cred-standards-picker-heading" class="cred-picker__title">{{ PickerHeading }}</h1>
+                                    <ul class="cred-picker__list">
+                                        @for (subject of Resolution.Subjects; track subject.SubjectID) {
+                                            <li>
+                                                <button type="button" class="cred-picker__btn" (click)="SelectSubject(subject)">
+                                                    {{ subject.DisplayName }}
+                                                </button>
+                                            </li>
+                                        }
+                                    </ul>
+                                </section>
+                            } @else if (ActiveSubject) {
+                                @if (ViewMode === 'submit') {
+                                    <bizapps-cred-review-submit
+                                        [Provider]="Provider"
+                                        [Subject]="ActiveSubject"
+                                        [ApplicationID]="ApplicationID"
+                                        [RefreshKey]="RefreshKey"
+                                        (BackToStandards)="OnBackToStandards()"
+                                        (NavigateToGap)="OnNavigateToGap($event)"
+                                        (Submitted)="OnApplicationSubmitted()">
+                                    </bizapps-cred-review-submit>
+                                } @else {
+                                    <bizapps-cred-standards-runner
+                                        [Provider]="Provider"
+                                        [Subject]="ActiveSubject"
+                                        [ApplicationID]="ApplicationID"
+                                        [SectionID]="SectionID"
+                                        [StandardID]="StandardID"
+                                        [Filter]="Filter"
+                                        [RefreshKey]="RefreshKey"
+                                        (SelectionChanged)="OnRunnerSelectionChanged($event)"
+                                        (Withdrawn)="OnApplicationWithdrawn()"
+                                        (ReviewAndSubmit)="OnReviewAndSubmit($event)">
+                                    </bizapps-cred-standards-runner>
                                 }
-                            </ul>
-                        </section>
-                    } @else if (ActiveSubject) {
-                        @if (ViewMode === 'submit') {
-                            <bizapps-cred-review-submit
-                                [Provider]="Provider"
-                                [Subject]="ActiveSubject"
-                                [ApplicationID]="ApplicationID"
-                                [RefreshKey]="RefreshKey"
-                                (BackToStandards)="OnBackToStandards()"
-                                (NavigateToGap)="OnNavigateToGap($event)"
-                                (Submitted)="OnApplicationSubmitted()">
-                            </bizapps-cred-review-submit>
-                        } @else {
-                            <bizapps-cred-standards-runner
-                                [Provider]="Provider"
-                                [Subject]="ActiveSubject"
-                                [ApplicationID]="ApplicationID"
-                                [SectionID]="SectionID"
-                                [StandardID]="StandardID"
-                                [Filter]="Filter"
-                                [RefreshKey]="RefreshKey"
-                                (SelectionChanged)="OnRunnerSelectionChanged($event)"
-                                (Withdrawn)="OnApplicationWithdrawn()"
-                                (ReviewAndSubmit)="OnReviewAndSubmit($event)">
-                            </bizapps-cred-standards-runner>
+                            }
                         }
                     }
-                }
-            }
-        </div>
+                </div>
+            </mj-page-body>
+        </mj-page-layout>
     `,
     styles: [`
         :host { display: block; width: 100%; height: 100%; }
@@ -99,8 +114,11 @@ import { ApplicantSubjectResource } from './applicant-subject-resource';
         .cred-picker__btn { width: 100%; min-height: 44px; padding: var(--mj-space-3); text-align: left; border: 1px solid var(--mj-border-default); border-radius: var(--mj-radius-md, 6px); background: var(--mj-bg-surface); color: var(--mj-text-primary); cursor: pointer; }
     `],
 })
-export class CredentialingApplicantStandardsResource extends ApplicantSubjectResource {
-    private readonly navigation = inject(NavigationService, { optional: true });
+export class CredentialingApplicantStandardsResource extends BaseResourceComponent implements OnInit {
+    private readonly cdr = inject(ChangeDetectorRef, { optional: true });
+    private readonly subjectContext = inject(SubjectContext);
+    private readonly areaGuard = new AreaResourceGuard();
+    private readonly subjectController = new ApplicantSubjectController();
     public ActiveSubject: MySubject | null = null;
     public ApplicationID: string | null = null;
     public SectionID: string | null = null;
@@ -108,26 +126,61 @@ export class CredentialingApplicantStandardsResource extends ApplicantSubjectRes
     public Filter: RunnerFilter = 'needs-review';
     public ViewMode: 'standards' | 'submit' = 'standards';
 
-    protected get DriverClass(): string {
-        return CredentialingResource.ApplicantStandards;
+    public get State(): AreaResourceState {
+        return this.areaGuard.State;
     }
 
-    protected override async OnSubjectResolved(subject: MySubject, params: Record<string, string>): Promise<void> {
-        this.ActiveSubject = subject;
-        this.applyRunnerParams(params);
+    public get ErrorMessage(): string {
+        return this.areaGuard.ErrorMessage;
     }
 
-    protected override OnQueryParamsChanged(params: Record<string, string>, source: 'popstate' | 'deeplink'): void {
+    public readonly NotAvailableMessage = AREA_NOT_AVAILABLE_MESSAGE;
+
+    public get RefreshKey(): number {
+        return this.areaGuard.RefreshKey;
+    }
+
+    public get PickerHeading(): string {
+        return this.subjectController.PickerHeading;
+    }
+
+    public get Resolution(): ApplicantViewResolution {
+        return this.subjectController.Resolution;
+    }
+
+    override ngOnInit(): void {
+        super.ngOnInit();
+        this.areaGuard.BindReattach(this.navigationService, this, this.destroy$, () =>
+            this.areaGuard.OnReattached(() => this.cdr?.markForCheck()),
+        );
+        void this.areaGuard.GuardAndOpen({
+            driverClass: CredentialingResource.ApplicantStandards,
+            standingLoader: () => StandingService.ForProvider(this.ProviderToUse),
+            onOpen: async () => {
+                await this.subjectController.Open(this.subjectHost());
+            },
+            onFinally: () => {
+                this.cdr?.markForCheck();
+                this.NotifyLoadComplete();
+            },
+        });
+    }
+
+    public async SelectSubject(subject: MySubject): Promise<void> {
+        await this.subjectController.SelectSubject(subject, this.subjectHost());
+    }
+
+    protected override OnQueryParamsChanged(params: Record<string, string>, _source: 'popstate' | 'deeplink'): void {
         const incomingSubject = params[SUBJECT_ID_PARAM]?.trim() || null;
         if (incomingSubject && (!this.ActiveSubject || !UUIDsEqual(incomingSubject, this.ActiveSubject.SubjectID))) {
-            super.OnQueryParamsChanged(params, source);
+            this.subjectController.OnQueryParamsChanged(params, this.subjectHost());
             return;
         }
         if (!this.ActiveSubject) {
             return;
         }
         this.applyRunnerParams(params);
-        this.cdr.markForCheck();
+        this.cdr?.markForCheck();
     }
 
     public OnRunnerSelectionChanged(state: RunnerNavigationState): void {
@@ -155,7 +208,7 @@ export class CredentialingApplicantStandardsResource extends ApplicantSubjectRes
             sectionId: null,
             standardId: null,
         });
-        this.cdr.markForCheck();
+        this.cdr?.markForCheck();
     }
 
     public OnBackToStandards(): void {
@@ -168,13 +221,13 @@ export class CredentialingApplicantStandardsResource extends ApplicantSubjectRes
             filter: this.Filter,
             view: null,
         });
-        this.cdr.markForCheck();
+        this.cdr?.markForCheck();
     }
 
     public OnNavigateToGap(link: SubmitGapLink): void {
         const subjectID = this.ActiveSubject?.SubjectID ?? null;
         if (link.Screen === 'Documents') {
-            void this.navigation?.OpenNavItemByName('Documents', undefined, undefined, {
+            void this.navigationService?.OpenNavItemByName('Documents', undefined, undefined, {
                 queryParams: {
                     [SUBJECT_ID_PARAM]: subjectID,
                     requirementId: link.RequirementID ?? null,
@@ -194,17 +247,33 @@ export class CredentialingApplicantStandardsResource extends ApplicantSubjectRes
             filter: this.Filter,
             view: null,
         });
-        this.cdr.markForCheck();
+        this.cdr?.markForCheck();
     }
 
     public async OnApplicationSubmitted(): Promise<void> {
-        const standing = await this.StandingLoader().Load();
-        await this.OnOpen(standing);
+        await this.subjectController.Open(this.subjectHost());
     }
 
     public async OnApplicationWithdrawn(): Promise<void> {
-        const standing = await this.StandingLoader().Load();
-        await this.OnOpen(standing);
+        await this.subjectController.Open(this.subjectHost());
+    }
+
+    private subjectHost(): ApplicantSubjectHost {
+        return {
+            Provider: this.ProviderToUse,
+            SubjectContext: this.subjectContext,
+            GetQueryParams: () => this.GetQueryParams(),
+            UpdateQueryParams: (params) => this.UpdateQueryParams(params),
+            GetState: () => this.areaGuard.State,
+            SetState: (state) => {
+                this.areaGuard.State = state;
+            },
+            OnSubjectResolved: async (subject, params) => {
+                this.ActiveSubject = subject;
+                this.applyRunnerParams(params);
+            },
+            MarkForCheck: () => this.cdr?.markForCheck(),
+        };
     }
 
     private applyRunnerParams(params: Record<string, string>): void {

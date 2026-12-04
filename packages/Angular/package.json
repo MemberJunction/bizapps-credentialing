@@ -1,6 +1,6 @@
 {
   "name": "@mj-biz-apps/credentialing-ng",
-  "version": "0.0.0",
+  "version": "6.3.0-edge.1",
   "type": "module",
   "description": "Client bootstrap package - Angular components loaded by MJExplorer via the generated open-app bootstrap import. TODO(template): rename.",
   "main": "dist/public-api.js",
@@ -21,8 +21,8 @@
   },
   "license": "BUSL-1.1",
   "dependencies": {
-    "@mj-biz-apps/credentialing-core": "0.0.0",
-    "@mj-biz-apps/credentialing-entities": "0.0.0"
+    "@mj-biz-apps/credentialing-core": "6.3.0-edge.1",
+    "@mj-biz-apps/credentialing-entities": "6.3.0-edge.1"
   },
   "peerDependencies": {
     "@angular/common": "^21.2.22",
@@ -32,15 +32,18 @@
     "@memberjunction/core": "^6.3.0-edge.1",
     "@memberjunction/core-entities": "^6.3.0-edge.1",
     "@memberjunction/global": "^6.3.0-edge.1",
+    "@memberjunction/interactive-component-types": "^6.3.0-edge.1",
     "@memberjunction/ng-base-application": "^6.3.0-edge.1",
     "@memberjunction/ng-base-forms": "^6.3.0-edge.1",
     "@memberjunction/ng-base-types": "^6.3.0-edge.1",
+    "@memberjunction/ng-dashboard-viewer": "^6.3.0-edge.1",
     "@memberjunction/ng-entity-viewer": "^6.3.0-edge.1",
     "@memberjunction/ng-link-directives": "^6.3.0-edge.1",
     "@memberjunction/ng-shared": "^6.3.0-edge.1",
     "@memberjunction/ng-shared-generic": "^6.3.0-edge.1",
     "@memberjunction/ng-ui-components": "^6.3.0-edge.1",
-    "@mj-biz-apps/committees-entities": "^1.5.0"
+    "@memberjunction/ui-primitives-core": "^6.3.0-edge.1",
+    "@mj-biz-apps/committees-entities": ">=1.5.0 <7.0.0"
   },
   "devDependencies": {
     "@angular/compiler": "21.2.22",
@@ -48,14 +51,17 @@
     "@memberjunction/core": "6.3.0-edge.1",
     "@memberjunction/core-entities": "6.3.0-edge.1",
     "@memberjunction/global": "6.3.0-edge.1",
+    "@memberjunction/interactive-component-types": "6.3.0-edge.1",
     "@memberjunction/ng-base-application": "6.3.0-edge.1",
     "@memberjunction/ng-base-forms": "6.3.0-edge.1",
     "@memberjunction/ng-base-types": "6.3.0-edge.1",
+    "@memberjunction/ng-dashboard-viewer": "6.3.0-edge.1",
     "@memberjunction/ng-entity-viewer": "6.3.0-edge.1",
     "@memberjunction/ng-link-directives": "6.3.0-edge.1",
     "@memberjunction/ng-shared": "6.3.0-edge.1",
     "@memberjunction/ng-shared-generic": "6.3.0-edge.1",
     "@memberjunction/ng-ui-components": "6.3.0-edge.1",
+    "@memberjunction/ui-primitives-core": "6.3.0-edge.1",
     "@mj-biz-apps/committees-entities": "1.5.0",
     "typescript": "^5.9.3"
   }

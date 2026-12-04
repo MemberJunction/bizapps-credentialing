@@ -1,6 +1,6 @@
 {
   "name": "bizapps-credentialing",
-  "version": "0.0.0",
+  "version": "6.3.0-edge.1",
   "private": true,
   "license": "BUSL-1.1",
   "description": "BizApps Credentialing - Credentialing, certification, and licensure management built on MemberJunction",
@@ -20,6 +20,9 @@
     "probe:isolation": "node scripts/dev/probe-isolation.mjs",
     "test": "turbo --log-order=stream test --filter=\"@mj-biz-apps/credentialing-*\"",
     "test:integration": "node test-harnesses/integration.mjs",
+    "test:integration:live": "node test-harnesses/integration-live.mjs",
+    "seed:showcase": "node scripts/seed-more-cheese-credentialing.mjs",
+    "screenshots:refresh": "node scripts/capture-readme-screenshots.mjs",
     "seed:dev": "node test-harnesses/integration.mjs cred-world",
     "seed:users": "node test-harnesses/integration.mjs cred-users",
     "mj": "mj",
