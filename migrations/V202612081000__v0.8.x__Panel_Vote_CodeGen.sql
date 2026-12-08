@@ -1251,7 +1251,7 @@ LEFT OUTER JOIN
   ON
     [p].[ProgramID] = mjBizAppsCredentialingProgram_ProgramID.[ID]
 LEFT OUTER JOIN
-    [__mj_BizAppsCommittees].[Committee] AS mjBizAppsCommitteesCommittee_CommitteeID
+    [__mj_BizAppsCommittees].[vwCommittees] AS mjBizAppsCommitteesCommittee_CommitteeID
   ON
     [p].[CommitteeID] = mjBizAppsCommitteesCommittee_CommitteeID.[ID]
 LEFT OUTER JOIN
