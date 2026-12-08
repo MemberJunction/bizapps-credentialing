@@ -1479,9 +1479,6 @@ REVOKE EXECUTE ON [${flyway:defaultSchema}].[spDeleteCredential] FROM [cdp_Devel
 REVOKE EXECUTE ON [${flyway:defaultSchema}].[spDeleteCredential] FROM [cdp_Integration]
 GRANT EXECUTE ON [${flyway:defaultSchema}].[spDeleteCredential] TO [cdp_Developer], [cdp_Integration];
 
-/* SQL text to delete unneeded entity fields */
-EXEC [${mjSchema}].[spDeleteUnneededEntityFields] @ExcludedSchemaNames='sys,staging,dbo,${mjSchema},__mj_BizAppsCommon,__mj_BizAppsTasks,__mj_BizAppsCommittees,__mj_BizAppsCollaboration,__mj_BizAppsForms', @IncludedSchemaNames='${flyway:defaultSchema}';
-
 /* SQL text to update existing entity fields from schema (2 scoped entities) */
 EXEC [${mjSchema}].[spUpdateExistingEntityFieldsFromSchema] @ExcludedSchemaNames='sys,staging,dbo,${mjSchema},__mj_BizAppsCommon,__mj_BizAppsTasks,__mj_BizAppsCommittees,__mj_BizAppsCollaboration,__mj_BizAppsForms', @EntityIDs='02F0D154-9852-4DB0-82C5-18820344019C,600451BF-66CC-424D-B0ED-3D88261E60C4', @IncludedSchemaNames='${flyway:defaultSchema}';
 

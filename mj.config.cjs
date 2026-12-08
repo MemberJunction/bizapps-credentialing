@@ -144,7 +144,9 @@ module.exports = {
     folderPath: './migrations/codegen/',
     appendToFile: false,
     convertCoreSchemaToFlywayMigrationFile: true,
-    omitRecurringScriptsFromLog: false,
+    // true: spDeleteUnneededEntityFields is a live reconciler and must never be captured into a versioned migration,
+    // where a clean replay would delete fields (the CI migration-no-prune check refuses it).
+    omitRecurringScriptsFromLog: true,
     schemaPlaceholders: [
       // Order matters: more-specific schema names must come first (greedy
       // sequential substitution).

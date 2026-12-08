@@ -1649,9 +1649,6 @@ REVOKE EXECUTE ON [${flyway:defaultSchema}].[spDeleteTeamReport] FROM [cdp_Devel
 REVOKE EXECUTE ON [${flyway:defaultSchema}].[spDeleteTeamReport] FROM [cdp_Integration]
 GRANT EXECUTE ON [${flyway:defaultSchema}].[spDeleteTeamReport] TO [cdp_Developer], [cdp_Integration];
 
-/* SQL text to delete unneeded entity fields */
-EXEC [${mjSchema}].[spDeleteUnneededEntityFields] @ExcludedSchemaNames='sys,staging,dbo,${mjSchema},__mj_BizAppsCommon,__mj_BizAppsTasks,__mj_BizAppsCommittees,__mj_BizAppsCollaboration,__mj_BizAppsForms', @IncludedSchemaNames='${flyway:defaultSchema}';
-
 /* SQL text to insert 32 new entity field(s) */
 
       IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '626a8b2b-2f56-4efb-93da-2431b45c5a7c' OR (EntityID = '32C23034-191B-412A-98DA-837F13525AAA' AND Name = 'SpaceTypeID')) BEGIN
@@ -15172,9 +15169,6 @@ GRANT EXECUTE ON [${flyway:defaultSchema}].[spDeleteTeamReport] TO [cdp_Develope
 REVOKE EXECUTE ON [${flyway:defaultSchema}].[spDeleteTeamReport] FROM [cdp_Developer]
 REVOKE EXECUTE ON [${flyway:defaultSchema}].[spDeleteTeamReport] FROM [cdp_Integration]
 GRANT EXECUTE ON [${flyway:defaultSchema}].[spDeleteTeamReport] TO [cdp_Developer], [cdp_Integration];
-
-/* SQL text to delete unneeded entity fields */
-EXEC [${mjSchema}].[spDeleteUnneededEntityFields] @ExcludedSchemaNames='sys,staging,dbo,${mjSchema},__mj_BizAppsCommon,__mj_BizAppsTasks,__mj_BizAppsCommittees,__mj_BizAppsCollaboration,__mj_BizAppsForms', @IncludedSchemaNames='${flyway:defaultSchema}';
 
 /* SQL text to insert 19 new entity field(s) */
 

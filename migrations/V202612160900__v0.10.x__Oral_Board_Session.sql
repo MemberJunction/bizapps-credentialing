@@ -1576,9 +1576,6 @@ GRANT EXECUTE ON [${flyway:defaultSchema}].[spDeleteOralBoardSession] TO [cdp_De
 
 GRANT EXECUTE ON [${flyway:defaultSchema}].[spDeleteOralBoardSession] TO [cdp_Developer], [cdp_Integration];
 
-/* SQL text to delete unneeded entity fields */
-EXEC [${mjSchema}].[spDeleteUnneededEntityFields] @ExcludedSchemaNames='sys,staging,dbo,${mjSchema},__mj_BizAppsCommon,__mj_BizAppsTasks,__mj_BizAppsCommittees,__mj_BizAppsCollaboration,__mj_BizAppsForms', @IncludedSchemaNames='${flyway:defaultSchema}';
-
 /* SQL text to insert 2 new entity field(s) */
 
       IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '03399ede-ceb2-414e-bd85-2de5f159dcf8' OR (EntityID = '8A5C692E-333A-43CD-BF6F-48FC8BA5538B' AND Name = 'Application')) BEGIN

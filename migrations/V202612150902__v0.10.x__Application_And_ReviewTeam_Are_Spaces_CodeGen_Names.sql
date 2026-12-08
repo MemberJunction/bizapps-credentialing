@@ -5632,9 +5632,6 @@ REVOKE EXECUTE ON [${flyway:defaultSchema}].[spDeleteTeamReportFinding] FROM [cd
 REVOKE EXECUTE ON [${flyway:defaultSchema}].[spDeleteTeamReportFinding] FROM [cdp_Developer]
 GRANT EXECUTE ON [${flyway:defaultSchema}].[spDeleteTeamReportFinding] TO [cdp_Developer], [cdp_Integration];
 
-/* SQL text to delete unneeded entity fields */
-EXEC [${mjSchema}].[spDeleteUnneededEntityFields] @ExcludedSchemaNames='sys,staging,dbo,${mjSchema},__mj_BizAppsCommon,__mj_BizAppsTasks,__mj_BizAppsCommittees,__mj_BizAppsCollaboration,__mj_BizAppsForms', @IncludedSchemaNames='${flyway:defaultSchema}';
-
 /* SQL text to insert 17 new entity field(s) */
 
       IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '2868c02c-5d11-4561-be0d-6346bf80ed7f' OR (EntityID = 'D98D5426-65AF-4827-8C37-3EA42F391F0C' AND Name = 'TriggerObservation')) BEGIN
