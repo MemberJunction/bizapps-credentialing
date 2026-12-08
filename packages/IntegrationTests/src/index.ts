@@ -2,6 +2,7 @@ import { DatabaseProviderBase, Metadata } from '@memberjunction/core';
 import { LoadGeneratedEntities as LoadCommonEntities } from '@mj-biz-apps/common-entities';
 import { LoadBizAppsCommonServer } from '@mj-biz-apps/common-server';
 import { LoadGeneratedEntities as LoadCommitteesEntities } from '@mj-biz-apps/committees-entities';
+import { LoadCommitteeSpaceDrivers } from '@mj-biz-apps/committees-core-entities-server';
 import { LoadGeneratedEntities as LoadFormsEntities } from '@mj-biz-apps/forms-entities';
 import { LoadGeneratedEntities as LoadTasksEntities } from '@mj-biz-apps/tasks-entities';
 import { LoadBizAppsTasksEntitiesServer } from '@mj-biz-apps/tasks-entities-server';
@@ -28,6 +29,9 @@ LoadCommonEntities();
 // in this process too, and `mj test run` loads only `testing.checkModules`, never the dynamic packages.
 LoadBizAppsCommonServer();
 LoadCommitteesEntities();
+// Committees' Space drivers (CommitteeSpaceServerDriver, TermSpaceServerDriver), as MJAPI registers them: a committee
+// and its terms are Spaces of Committees' own types, so the world's committee-term saves need its driver here too.
+LoadCommitteeSpaceDrivers();
 LoadFormsEntities();
 // BizApps Tasks' meeting rules (organizer, attendees, links, status moves), as MJAPI runs them through tasks-server:
 // a site visit writes its team's Tasks meeting in-process here (cred-teams.11).
