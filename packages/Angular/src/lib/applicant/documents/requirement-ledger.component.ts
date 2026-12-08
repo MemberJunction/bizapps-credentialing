@@ -10,7 +10,7 @@ import { BaseAngularComponent } from '@memberjunction/ng-base-types';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import { MJButtonDirective, MJEmptyStateComponent } from '@memberjunction/ng-ui-components';
 import type { DocumentLedger, LedgerRow, LibraryDocument } from '@mj-biz-apps/credentialing-core';
-import type { UploadResult } from './evidence-client';
+import type { UploadResult } from '../../shared/evidence-client';
 import {
     DocumentRowStatusLabel,
     FormatAttestedNotice,
@@ -20,6 +20,7 @@ import {
     type LedgerRowActions,
 } from './library-model';
 import { UploadDropzoneComponent } from './upload-dropzone.component';
+import { UUIDsEqual } from '@memberjunction/global';
 
 @Component({
     standalone: true,
@@ -67,7 +68,7 @@ export class RequirementLedgerComponent extends BaseAngularComponent {
     }
 
     public OnToggleUpload(requirementID: string): void {
-        const next = this.ActiveUploadRequirementID === requirementID ? null : requirementID;
+        const next = UUIDsEqual(this.ActiveUploadRequirementID, requirementID) ? null : requirementID;
         this.ToggleUpload.emit(next);
     }
 }

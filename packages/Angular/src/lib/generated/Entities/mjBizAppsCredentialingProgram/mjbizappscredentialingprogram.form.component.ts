@@ -17,7 +17,11 @@ export class mjBizAppsCredentialingProgramFormComponent extends BaseFormComponen
         await super.ngOnInit();
         this.initSections([
             { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
-            { sectionKey: 'mJBizAppsCredentialingProgramVersions', sectionName: 'Program Versions', isExpanded: false }
+            { sectionKey: 'mJBizAppsCredentialingProgramVersions', sectionName: 'Program Versions', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingCredentials', sectionName: 'Credentials', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingAgreementStatistics', sectionName: 'Agreement Statistics', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingProgramOutcomes', sectionName: 'Program Outcomes', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingAccreditedCredentials', sectionName: 'Accredited Credentials', isExpanded: false }
         ]);
     }
 }

@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-35 - Stage plan",
+    "Description": "Stage plan transitions (layering plan Task 4): transitions follow the version's stage plan, activation validates the plan, cloning copies stage and hook rows, Active versions refuse stage writes, ApplicationEntityServer refuses illegal edges on updates inside OperationWrite, signing/withdrawal/import continue to work, and docket/pipeline preserve screening-off behavior.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-stage-plan checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-stage-plan"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "4A9C7E21-5B3D-4F8A-9C12-7D6E5F4A3B21"
+  }
+}

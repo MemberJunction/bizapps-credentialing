@@ -1,0 +1,56 @@
+:host { display: block; }
+
+.cred-rq {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-2, 0.5rem);
+    padding: var(--mj-space-3, 0.75rem);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-md, 6px);
+    background: var(--mj-bg-surface);
+}
+
+.cred-rq__head { display: flex; align-items: center; justify-content: space-between; gap: var(--mj-space-2, 0.5rem); }
+.cred-rq__title { margin: 0; font-size: var(--mj-text-md, 1rem); color: var(--mj-text-primary); }
+.cred-rq__lead, .cred-rq__muted, .cred-rq__confirm { margin: 0; color: var(--mj-text-secondary); font-size: var(--mj-text-sm, 0.875rem); }
+.cred-rq__error { margin: 0; color: var(--mj-status-error); }
+
+.cred-rq__list { display: flex; flex-direction: column; gap: var(--mj-space-3, 0.75rem); margin: 0; padding: 0; list-style: none; }
+
+.cred-rq__item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-2, 0.5rem);
+    padding: var(--mj-space-3, 0.75rem);
+    border: 1px solid var(--mj-status-warning, var(--mj-border-default));
+    border-radius: var(--mj-radius-md, 6px);
+}
+
+.cred-rq__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mj-space-2, 0.5rem); color: var(--mj-text-secondary); font-size: var(--mj-text-sm, 0.875rem); strong { color: var(--mj-text-primary); } }
+.cred-rq__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--mj-text-primary); }
+
+.cred-rq__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-1, 0.25rem);
+    color: var(--mj-text-primary);
+
+    textarea, input {
+        font: inherit;
+        padding: var(--mj-space-2, 0.5rem);
+        border: 1px solid var(--mj-border-default);
+        border-radius: var(--mj-radius-sm, 4px);
+        background: var(--mj-bg-surface);
+        color: var(--mj-text-primary);
+    }
+}
+
+.cred-rq__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mj-space-2, 0.5rem); }
+
+/* 44 px targets for this component's text fields and pickers (release verification interface pass);
+   MJ's form controls are 38 px by default. */
+input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='file']),
+select {
+    min-height: 44px;
+    box-sizing: border-box;
+}

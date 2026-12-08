@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-31 - Replay",
+    "Description": "Replay evaluation (review plan Task 17, FR-15.6), with a fixture reviewer and judge: StartEvaluation pins a SHA-256 configuration hash over the reviewer's template, model list and version and plans one Replay run per historical application carrying imported human commentary; the runs write Agent rows only in the evaluation lane (EvaluationRunID set, every non-interpretive standard, no automated result, summary or notification); the registered Replay.Advance sweep step judges each agent/human pair on the same application and lineage once, writes EvaluationMatch rows and the replay floors on the ALL statistics and completes the evaluation with no browser call; a lineage with no human commentary has no floor (Not measured, not zero); production statistics, the review workspace, pipeline detail, applicant workspace and Trust read the same after an evaluation and never show an evaluation-lane row; a stop during judging resumes with no duplicate match; a changed reviewer prompt pins a different hash; a second start while one runs, a program with no historical review, staff-b and external roles are refused.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-replay checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-replay"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "2CBB4628-7E84-4005-B93E-BFE0A9EBC880"
+  }
+}

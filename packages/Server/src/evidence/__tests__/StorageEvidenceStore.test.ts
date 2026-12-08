@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RemoveEachCandidate, RemoveEvidenceFile, type EvidenceObjectDriver } from '../StorageEvidenceStore.js';
+import { UUIDsEqual } from '@memberjunction/global';
 
 interface Candidate {
     ID: string;
@@ -72,7 +73,7 @@ describe('StorageEvidenceStore orphan removal', () => {
         const rows = new Set([A.ID, B.ID]);
         const removed = await RemoveEachCandidate([A, B], (file) =>
             RemoveEvidenceFile(driver, file.Key, async () => {
-                if (file.ID === A.ID) throw new Error('row delete failed');
+                if (UUIDsEqual(file.ID, A.ID)) throw new Error('row delete failed');
                 rows.delete(file.ID);
             }),
         );

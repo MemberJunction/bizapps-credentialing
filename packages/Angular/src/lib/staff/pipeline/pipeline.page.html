@@ -2,65 +2,346 @@
     <header class="cred-pipeline__header">
         <div>
             <h1 class="cred-pipeline__title">Pipeline</h1>
-            <p class="cred-pipeline__subtitle">Applications and applicant invitations for your accrediting organizations.</p>
+            <p class="cred-pipeline__subtitle">
+                Applications, review stages, clocks, and invitations{{ SelectedOrganizationName ? ' for ' + SelectedOrganizationName : '' }}.
+            </p>
         </div>
-        <button mjButton Variant="primary" type="button" (click)="OpenInviteWizard()">
-            <i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i>
-            Invite applicant
-        </button>
+        <div class="cred-pipeline__header-actions">
+            @if (Organizations.length > 1) {
+                <div class="cred-pipeline__org-picker">
+                    <label id="cred-pipeline-org-label" class="cred-pipeline__filter-label">Organization</label>
+                    <mj-dropdown
+                        name="PipelineOrganization"
+                        AriaLabelledBy="cred-pipeline-org-label"
+                        [Data]="Organizations"
+                        TextField="Name"
+                        ValueField="ID"
+                        [ValuePrimitive]="true"
+                        [ngModel]="SelectedOrganizationID"
+                        (ngModelChange)="OnOrganizationChange($event)">
+                    </mj-dropdown>
+                </div>
+            }
+            <button mjButton Variant="primary" type="button" (click)="OpenInviteWizard()">
+                <i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i>
+                Invite applicant
+            </button>
+        </div>
     </header>
 
     @if (RequestedNotFoundMessage) {
         <mj-alert Variant="warning" Role="status" [Message]="RequestedNotFoundMessage" [Dismissible]="true" (Dismissed)="RequestedNotFoundMessage = ''"></mj-alert>
     }
 
-    @if (ReissueError) {
-        <mj-alert Variant="error" [Message]="ReissueError" [Dismissible]="true" (Dismissed)="ReissueError = ''"></mj-alert>
+    @if (ActionError) {
+        <mj-alert Variant="error" [Message]="ActionError" [Dismissible]="true" (Dismissed)="ActionError = ''"></mj-alert>
     }
 
-    <div class="cred-pipeline__filters">
-        <div class="cred-pipeline__filter-item">
-            <label id="cred-pipeline-status-label" class="cred-pipeline__filter-label">Status</label>
-            <mj-dropdown
-                name="StatusFilter"
-                AriaLabelledBy="cred-pipeline-status-label"
-                [Data]="StatusChoices"
-                TextField="Label"
-                ValueField="ID"
-                [ValuePrimitive]="true"
-                [(ngModel)]="StatusFilter">
-            </mj-dropdown>
+    <section class="cred-pipeline__kpis" aria-label="Pipeline key performance indicators">
+        <div class="cred-pipeline__kpi-card">
+            <span class="cred-pipeline__kpi-label">Active</span>
+            <strong class="cred-pipeline__kpi-value">{{ Pipeline.Kpis.Active }}</strong>
         </div>
-        <div class="cred-pipeline__filter-item">
-            <label id="cred-pipeline-program-label" class="cred-pipeline__filter-label">Program</label>
-            <mj-dropdown
-                name="ProgramFilter"
-                AriaLabelledBy="cred-pipeline-program-label"
-                [Data]="ProgramChoices"
-                TextField="Label"
-                ValueField="ID"
-                [ValuePrimitive]="true"
-                [(ngModel)]="ProgramFilter">
-            </mj-dropdown>
+        <div class="cred-pipeline__kpi-card">
+            <span class="cred-pipeline__kpi-label">In committee window</span>
+            <strong class="cred-pipeline__kpi-value">{{ Pipeline.Kpis.InCommitteeWindow }}</strong>
         </div>
+        <div class="cred-pipeline__kpi-card">
+            <span class="cred-pipeline__kpi-label">Clocks paused</span>
+            <strong class="cred-pipeline__kpi-value">{{ Pipeline.Kpis.ClocksPaused }}</strong>
+        </div>
+        <div class="cred-pipeline__kpi-card">
+            <span class="cred-pipeline__kpi-label">Median cycle</span>
+            <strong class="cred-pipeline__kpi-value">{{ FormatDaysLabel(Pipeline.Kpis.MedianCycleDays) }}</strong>
+            <span class="cred-pipeline__kpi-sub">Prior year: {{ FormatDaysLabel(Pipeline.Kpis.MedianCycleDaysPriorYear) }}</span>
+        </div>
+        <div class="cred-pipeline__kpi-card">
+            <span class="cred-pipeline__kpi-label">Expiring in 90 days</span>
+            <strong class="cred-pipeline__kpi-value">{{ Pipeline.Kpis.CredentialsExpiringIn90Days }}</strong>
+        </div>
+        <div class="cred-pipeline__kpi-card">
+            <span class="cred-pipeline__kpi-label">Renewal windows with no application</span>
+            <strong class="cred-pipeline__kpi-value">{{ Pipeline.Kpis.OpenCyclesWithoutApplication }}</strong>
+        </div>
+    </section>
+
+    @if (Pipeline.Notices.length > 0) {
+        <section class="cred-pipeline__notices" aria-label="Notices">
+            @for (notice of Pipeline.Notices; track $index) {
+                <mj-alert Variant="warning" Title="A notification could not be delivered" [Message]="notice.Text"></mj-alert>
+            }
+        </section>
+    }
+
+    <bizapps-cred-release-queue
+        [AccreditingOrganizationID]="SelectedOrganizationID"
+        (OpenApplication)="OpenDetailByID($event)">
+    </bizapps-cred-release-queue>
+
+    <bizapps-cred-credentials-panel
+        [Provider]="ProviderToUse"
+        [AccreditingOrganizationID]="SelectedOrganizationID"
+        (FollowUpStarted)="Load()">
+    </bizapps-cred-credentials-panel>
+
+    <div class="cred-pipeline__toolbar">
+        <form class="cred-pipeline__search-form" (ngSubmit)="ApplySearch()">
+            <label for="cred-pipeline-search" class="cred-pipeline__sr-only">Search applicant or program</label>
+            <input
+                id="cred-pipeline-search"
+                name="SearchQuery"
+                type="search"
+                class="mj-input cred-pipeline__search-input"
+                placeholder="Search applicant or program..."
+                maxlength="100"
+                [(ngModel)]="SearchQuery" />
+            <button mjButton Variant="outline" type="submit">Search</button>
+            @if (SearchQuery) {
+                <button mjButton Variant="outline" type="button" (click)="ClearSearch()">Clear</button>
+            }
+        </form>
+
+        <mj-filter-popover Label="Filters" [ActiveCount]="ActiveFilterCount" [ShowClearAll]="true" (ClearAllRequested)="ClearFilters()">
+            <div class="cred-pipeline__filter-popover-body">
+                <div class="cred-pipeline__filter-section">
+                    <label id="cred-pipeline-program-label" class="cred-pipeline__filter-label">Program</label>
+                    <mj-dropdown
+                        name="ProgramFilter"
+                        AriaLabelledBy="cred-pipeline-program-label"
+                        [Data]="ProgramChoices"
+                        TextField="Label"
+                        ValueField="ID"
+                        [ValuePrimitive]="true"
+                        [ngModel]="ProgramFilter"
+                        (ngModelChange)="OnProgramFilterChange($event)">
+                    </mj-dropdown>
+                </div>
+
+                <fieldset class="cred-pipeline__status-fieldset">
+                    <legend class="cred-pipeline__filter-label">Stage</legend>
+                    <div class="cred-pipeline__status-grid">
+                        @for (status of AllStatuses; track status) {
+                            <label class="cred-pipeline__status-check">
+                                <input
+                                    type="checkbox"
+                                    [checked]="IsStatusSelected(status)"
+                                    (change)="ToggleStatusFilter(status)" />
+                                <span>{{ status }}</span>
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+            </div>
+        </mj-filter-popover>
     </div>
 
-    @if (IsLoading) {
+    @if (SearchError) {
+        <mj-alert Variant="error" [Message]="SearchError" [Dismissible]="true" (Dismissed)="SearchError = ''"></mj-alert>
+    }
+
+    <div class="cred-pipeline__ledger-switch" role="tablist" aria-label="Pipeline ledger">
+        <button
+            mjButton
+            type="button"
+            role="tab"
+            [Variant]="Ledger === 'Applications' ? 'primary' : 'outline'"
+            [attr.aria-selected]="Ledger === 'Applications'"
+            (click)="ShowLedger('Applications')">
+            Applications
+        </button>
+        <button
+            mjButton
+            type="button"
+            role="tab"
+            [Variant]="Ledger === 'Renewals' ? 'primary' : 'outline'"
+            [attr.aria-selected]="Ledger === 'Renewals'"
+            (click)="ShowLedger('Renewals')">
+            Renewals ({{ Pipeline.Renewals.length }})
+        </button>
+        <button
+            mjButton
+            type="button"
+            role="tab"
+            [Variant]="Ledger === 'ConditionsDue' ? 'primary' : 'outline'"
+            [attr.aria-selected]="Ledger === 'ConditionsDue'"
+            (click)="ShowLedger('ConditionsDue')">
+            Conditions due ({{ ConditionsCounts.Open + ConditionsCounts.Submitted }})
+        </button>
+    </div>
+
+    @if (Ledger === 'ConditionsDue') {
+        <div class="cred-pipeline__conditions-bar">
+            <div class="cred-pipeline__conditions-filters" role="group" aria-label="Conditions filter">
+                <button
+                    mjButton
+                    type="button"
+                    [Variant]="ConditionsFilter === 'Due' ? 'primary' : 'outline'"
+                    (click)="SetConditionsFilter('Due')">
+                    Due ({{ ConditionsCounts.Open + ConditionsCounts.Submitted }})
+                </button>
+                <button
+                    mjButton
+                    type="button"
+                    [Variant]="ConditionsFilter === 'Overdue' ? 'primary' : 'outline'"
+                    (click)="SetConditionsFilter('Overdue')">
+                    Overdue ({{ ConditionsCounts.Overdue }})
+                </button>
+                <button
+                    mjButton
+                    type="button"
+                    [Variant]="ConditionsFilter === 'All' ? 'primary' : 'outline'"
+                    (click)="SetConditionsFilter('All')">
+                    All
+                </button>
+            </div>
+        </div>
+
+        @if (ConditionsLoading && Conditions.length === 0) {
+            <mj-loading Text="Loading conditions..."></mj-loading>
+        } @else if (ConditionsError) {
+            <mj-alert Variant="error" Title="Conditions could not load" [Message]="ConditionsError"></mj-alert>
+        } @else if (Conditions.length === 0) {
+            <mj-empty-state
+                Icon="fa-solid fa-clipboard-check"
+                Title="No conditions due"
+                Message="No decision conditions match the selected filter.">
+            </mj-empty-state>
+        } @else {
+            <div class="cred-pipeline__table-wrap">
+                <table class="cred-pipeline__table" aria-label="Conditions due">
+                    <thead>
+                        <tr>
+                            <th scope="col">Applicant</th>
+                            <th scope="col">Program &amp; credential</th>
+                            <th scope="col">Condition</th>
+                            <th scope="col">Due (UTC)</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (cond of Conditions; track cond.ConditionID) {
+                            <tr>
+                                <td>
+                                    <button type="button" class="cred-pipeline__subject-link" (click)="OpenDetailByID(cond.ApplicationID)">
+                                        {{ cond.SubjectName }}
+                                    </button>
+                                </td>
+                                <td>
+                                    <div>{{ cond.ProgramName }}</div>
+                                    @if (cond.CredentialNumber) {
+                                        <div class="cred-pipeline__muted">{{ cond.CredentialNumber }}</div>
+                                    }
+                                </td>
+                                <td>
+                                    <div>{{ cond.Body }}</div>
+                                    @if (cond.StandardCodes.length > 0) {
+                                        <div class="cred-pipeline__muted">Standards: {{ cond.StandardCodes.join(', ') }}</div>
+                                    }
+                                    @if (cond.ResolutionNote) {
+                                        <div class="cred-pipeline__muted">Note: {{ cond.ResolutionNote }}</div>
+                                    }
+                                </td>
+                                <td>{{ FormatDateOnly(cond.DueOn) }}</td>
+                                <td>
+                                    <span class="cred-pipeline__badge cred-pipeline__badge--flush">{{ cond.Status }}</span>
+                                    @if (cond.IsOverdue) {
+                                        <span class="cred-pipeline__badge cred-pipeline__badge--overdue">Overdue</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="cred-pipeline__row-actions">
+                                        <button mjButton Variant="outline" type="button" (click)="OpenDetailByID(cond.ApplicationID, true)">
+                                            Open decision
+                                        </button>
+                                        @if (cond.Status === 'Open' || cond.Status === 'Submitted') {
+                                            <button mjButton Variant="outline" type="button" (click)="OpenWaiveConditionDialog(cond)">
+                                                Waive
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    } @else if (Ledger === 'Renewals' && !IsLoading && !ErrorMessage) {
+        @if (Pipeline.Renewals.length === 0) {
+            <mj-empty-state
+                Icon="fa-solid fa-rotate"
+                Title="No renewals to watch"
+                Message="No credential expires in the next 90 days, and no renewal window is open.">
+            </mj-empty-state>
+        } @else {
+            <div class="cred-pipeline__table-wrap">
+                <table class="cred-pipeline__table" aria-label="Renewals">
+                    <thead>
+                        <tr>
+                            <th scope="col">Applicant</th>
+                            <th scope="col">Credential</th>
+                            <th scope="col">Expires (UTC)</th>
+                            <th scope="col">Renewal window (UTC)</th>
+                            <th scope="col">Renewal</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (renewal of Pipeline.Renewals; track renewal.CredentialID) {
+                            <tr>
+                                <td>{{ renewal.SubjectName }}</td>
+                                <td>
+                                    <div>{{ renewal.ProgramName }}</div>
+                                    <div class="cred-pipeline__muted">{{ renewal.CredentialNumber }} · {{ renewal.CredentialStatus }}</div>
+                                </td>
+                                <td>{{ FormatDateOnly(renewal.ExpiresOn) }}</td>
+                                <td>
+                                    @if (renewal.WindowOpensOn) {
+                                        {{ FormatDateOnly(renewal.WindowOpensOn) }} – {{ FormatDateOnly(renewal.WindowClosesOn) }}
+                                        <div class="cred-pipeline__muted">{{ renewal.CycleStatus }}</div>
+                                    } @else {
+                                        —
+                                    }
+                                </td>
+                                <td>
+                                    <span class="cred-pipeline__badge cred-pipeline__badge--flush">{{ renewal.State }}</span>
+                                    @if (renewal.RenewalApplicationStatus) {
+                                        <div class="cred-pipeline__muted">Application: {{ renewal.RenewalApplicationStatus }}</div>
+                                    }
+                                    @if (renewal.Note) {
+                                        <div class="cred-pipeline__muted">{{ renewal.Note }}</div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (renewal.RenewalApplicationID; as renewalAppID) {
+                                        <button mjButton Variant="outline" type="button" (click)="OpenDetailByID(renewalAppID)">Open renewal</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    } @else if (IsLoading) {
         <mj-loading Text="Loading applications..."></mj-loading>
     } @else if (ErrorMessage) {
         <mj-alert Variant="error" Title="Pipeline could not load" [Message]="ErrorMessage"></mj-alert>
-    } @else if (Snapshot.Applications.length === 0) {
-        <mj-empty-state
-            Icon="fa-solid fa-inbox"
-            Title="No applications yet"
-            Message="Invite an applicant to start an application on an active program version.">
-        </mj-empty-state>
-    } @else if (FilteredApplications.length === 0) {
-        <mj-empty-state
-            Icon="fa-solid fa-filter-circle-xmark"
-            Title="No matching applications"
-            Message="No applications match the selected status and program filters.">
-        </mj-empty-state>
+    } @else if (Pipeline.Rows.length === 0) {
+        @if (HasActiveFiltersOrSearch) {
+            <mj-empty-state
+                Icon="fa-solid fa-filter-circle-xmark"
+                Title="No matching applications"
+                Message="No live applications match the current search or filters.">
+            </mj-empty-state>
+        } @else {
+            <mj-empty-state
+                Icon="fa-solid fa-inbox"
+                Title="No applications yet"
+                Message="Invite an applicant to start an application on an active program version.">
+            </mj-empty-state>
+        }
     } @else {
         <div class="cred-pipeline__table-wrap">
             <table class="cred-pipeline__table">
@@ -68,59 +349,114 @@
                     <tr>
                         <th scope="col">Applicant</th>
                         <th scope="col">Program &amp; version</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Submitted</th>
-                        <th scope="col">Contacts</th>
+                        <th scope="col">Stage</th>
+                        <th scope="col">Clock</th>
+                        <th scope="col">Reviewers</th>
+                        <th scope="col">Findings</th>
                         <th scope="col">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @for (row of Page.Items; track row.ID) {
-                        <tr [class.cred-pipeline__row--selected]="SelectedApplication?.ID === row.ID">
-                            <td class="cred-pipeline__subject">{{ row.SubjectName }}</td>
+                    @for (row of Pipeline.Rows; track row.ApplicationID) {
+                        <tr [class.cred-pipeline__row--selected]="Detail?.Application?.ApplicationID === row.ApplicationID">
+                            <td>
+                                <button type="button" class="cred-pipeline__subject-link" (click)="OpenDetail(row)">
+                                    {{ row.SubjectName }}
+                                </button>
+                                @if (row.IsRenewal) {
+                                    <span class="cred-pipeline__badge">Renewal</span>
+                                } @else if (row.Kind && row.Kind !== 'Initial') {
+                                    <span class="cred-pipeline__badge">{{ row.Kind }}</span>
+                                }
+                            </td>
                             <td>
                                 <span class="cred-pipeline__program">{{ row.ProgramName }}</span>
                                 <span class="cred-pipeline__version">{{ row.VersionLabel }}</span>
                             </td>
                             <td>
-                                <span class="cred-pipeline__status">{{ FormatStatus(row.Status) }}</span>
-                            </td>
-                            <td class="cred-pipeline__date">{{ FormatSubmittedDate(row.SubmittedAt) }}</td>
-                            <td>
-                                @if (row.Contacts.length === 0) {
-                                    <span class="cred-pipeline__muted">No contacts</span>
-                                } @else {
-                                    <ul class="cred-pipeline__contacts">
-                                        @for (contact of row.Contacts; track contact.ID) {
-                                            <li class="cred-pipeline__contact-row">
-                                                <span class="cred-pipeline__contact-email">{{ contact.Email }}</span>
-                                                <span class="cred-pipeline__contact-role">({{ contact.ContactRole }})</span>
-                                                <button
-                                                    mjButton
-                                                    Variant="outline"
-                                                    Size="sm"
-                                                    type="button"
-                                                    [disabled]="ReissuingContactID !== null"
-                                                    (click)="Reissue(contact)">
-                                                    @if (ReissuingContactID === contact.ID) {
-                                                        <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
-                                                    }
-                                                    Send a new link
-                                                </button>
-                                            </li>
-                                        }
-                                    </ul>
+                                <span class="cred-pipeline__status">{{ row.Status }}</span>
+                                @if (row.StageEnteredAt) {
+                                    <span class="cred-pipeline__meta">Since {{ FormatDate(row.StageEnteredAt) }}</span>
                                 }
                             </td>
                             <td>
-                                <button
-                                    mjButton
-                                    Variant="outline"
-                                    Size="sm"
-                                    type="button"
-                                    (click)="OpenDetail(row)">
-                                    View answers
-                                </button>
+                                <span class="cred-pipeline__clock">{{ FormatClock(row.RunningDays, row.PausedDays) }}</span>
+                            </td>
+                            <td>{{ row.ReviewersAssigned }} / {{ row.ReviewersTarget }}</td>
+                            <td>{{ row.OpenFindings }}</td>
+                            <td>
+                                <div class="cred-pipeline__row-actions">
+                                    @if (row.PrimaryAction) {
+                                        <button
+                                            mjButton
+                                            Variant="primary"
+                                            type="button"
+                                            [disabled]="BusyRowApplicationID !== null"
+                                            (click)="RunPrimaryAction(row)">
+                                            @if (BusyRowApplicationID === row.ApplicationID) {
+                                                <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+                                            }
+                                            {{ row.PrimaryAction }}
+                                        </button>
+                                    }
+                                    <div class="cred-pipeline__overflow">
+                                        <button
+                                            mjButton
+                                            Variant="outline"
+                                            type="button"
+                                            [attr.aria-expanded]="OpenOverflowApplicationID === row.ApplicationID"
+                                            aria-haspopup="menu"
+                                            (click)="ToggleRowMenu(row.ApplicationID)">
+                                            More
+                                            <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                                        </button>
+                                        @if (OpenOverflowApplicationID === row.ApplicationID) {
+                                            <div class="cred-pipeline__menu" role="menu">
+                                                @if (CanAssign(row.Status) && row.PrimaryAction !== 'Assign reviewers') {
+                                                    <button type="button" role="menuitem" class="cred-pipeline__menu-item" (click)="OpenAssignPanel(row)">
+                                                        Assign reviewers
+                                                    </button>
+                                                }
+                                                @if (row.Status === 'In Review' && (!IsFollowUpKind(row.Kind) || row.FollowUpRequiresCommittee) && row.PrimaryAction !== 'Send to committee') {
+                                                    <button type="button" role="menuitem" class="cred-pipeline__menu-item" (click)="AdvanceToCommittee(row)">
+                                                        Send to committee
+                                                    </button>
+                                                }
+                                                @if (row.Status === 'In Review' && IsFollowUpKind(row.Kind) && !row.FollowUpRequiresCommittee && row.PrimaryAction !== 'Resolve follow-up') {
+                                                    <button type="button" role="menuitem" class="cred-pipeline__menu-item" (click)="OpenResolveFollowUp(row)">
+                                                        Resolve follow-up
+                                                    </button>
+                                                }
+                                                @if (CanPause(row.Status)) {
+                                                    <button type="button" role="menuitem" class="cred-pipeline__menu-item" (click)="OpenPausePanel(row)">
+                                                        Request information
+                                                    </button>
+                                                }
+                                                @if (CanResume(row.Status)) {
+                                                    <button type="button" role="menuitem" class="cred-pipeline__menu-item" (click)="ResumeRow(row)">
+                                                        Resume review
+                                                    </button>
+                                                }
+                                                <button type="button" role="menuitem" class="cred-pipeline__menu-item" (click)="OpenLinksPanel(row)">
+                                                    Send a new link
+                                                </button>
+                                                <button type="button" role="menuitem" class="cred-pipeline__menu-item" (click)="OpenDetail(row)">
+                                                    Open detail
+                                                </button>
+                                                @if (ShowDecisionPanel(row.Status) && row.PrimaryAction !== 'Draft decision') {
+                                                    <button type="button" role="menuitem" class="cred-pipeline__menu-item" (click)="OpenDetail(row, true)">
+                                                        Draft / edit decision
+                                                    </button>
+                                                }
+                                                @if (CanWithdraw(row.Status)) {
+                                                    <button type="button" role="menuitem" class="cred-pipeline__menu-item cred-pipeline__menu-item--danger" (click)="OpenWithdrawPanel(row)">
+                                                        Withdraw
+                                                    </button>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
                             </td>
                         </tr>
                     }
@@ -130,14 +466,14 @@
 
         @if (Page.TotalCount > PageSize) {
             <div class="cred-pipeline__pager" role="navigation" aria-label="Pipeline pagination">
-                <span class="cred-pipeline__pager-summary">
+                <span class="cred-pipeline__pager-summary" id="cred-pipeline-pager-summary">
                     Showing {{ Page.StartIndex }}–{{ Page.EndIndex }} of {{ Page.TotalCount }}
                 </span>
                 <div class="cred-pipeline__pager-actions">
-                    <button mjButton Variant="outline" Size="sm" type="button" [disabled]="Page.PageIndex === 0" (click)="PreviousPage()">
+                    <button mjButton Variant="outline" type="button" [disabled]="Page.Page <= 1" aria-describedby="cred-pipeline-pager-summary" (click)="PreviousPage()">
                         Previous
                     </button>
-                    <button mjButton Variant="outline" Size="sm" type="button" [disabled]="Page.PageIndex + 1 >= Page.TotalPages" (click)="NextPage()">
+                    <button mjButton Variant="outline" type="button" [disabled]="Page.Page >= Page.TotalPages" aria-describedby="cred-pipeline-pager-summary" (click)="NextPage()">
                         Next
                     </button>
                 </div>
@@ -145,54 +481,361 @@
         }
     }
 
-    @if (SelectedApplication; as selected) {
-        <section #detailSection class="cred-pipeline__detail" aria-label="Application details">
-            <header class="cred-pipeline__detail-header">
-                <div>
-                    <h2 class="cred-pipeline__detail-title">
-                        {{ selected.SubjectName }} — {{ selected.ProgramName }} ({{ selected.VersionLabel }})
-                    </h2>
-                    @if (DetailWorkspace; as detail) {
-                        <p class="cred-pipeline__subtitle">
-                            Status: {{ FormatStatus(detail.Application.Status) }} · {{ detail.Application.ConfirmedCount }} of {{ detail.Application.StandardCount }} confirmed
-                            @if (detail.Application.SubmittedAt) {
-                                · Submitted on {{ FormatSubmittedDate(detail.Application.SubmittedAt) }}
+    @if (DetailPanelOpen) {
+        <mj-slide-panel
+            credFocusPanel
+            [Visible]="true"
+            [Title]="Detail ? (Detail.Application.SubjectName + ' — ' + Detail.Application.ProgramName + ' (' + Detail.Application.VersionLabel + ')') : 'Application detail'"
+            [WidthPx]="780"
+            (Closed)="CloseDetail()">
+            <div class="cred-pipeline__slide-body">
+                @if (DetailLoading) {
+                    <mj-loading Text="Loading application details..."></mj-loading>
+                } @else if (DetailError) {
+                    <mj-alert Variant="error" Title="Could not load details" [Message]="DetailError"></mj-alert>
+                } @else if (Detail; as detail) {
+                    <header class="cred-pipeline__detail-head">
+                        <div>
+                            <div class="cred-pipeline__detail-badges">
+                                <span class="cred-pipeline__status">{{ detail.Application.Status }}</span>
+                                @if (detail.Application.IsRenewal) {
+                                    <span class="cred-pipeline__badge">Renewal</span>
+                                } @else if (detail.Application.Kind && detail.Application.Kind !== 'Initial') {
+                                    <span class="cred-pipeline__badge">{{ detail.Application.Kind }}</span>
+                                }
+                            </div>
+                            <p class="cred-pipeline__subtitle">
+                                {{ FormatClock(detail.Application.RunningDays, detail.Application.PausedDays) }}
+                                · {{ detail.Application.ConfirmedCount }} of {{ detail.Application.StandardCount }} confirmed
+                                @if (detail.Application.SubmittedAt) {
+                                    · Submitted {{ FormatDate(detail.Application.SubmittedAt) }}
+                                }
+                                @if (detail.Application.CommitteeWindowClosesAt) {
+                                    · Committee window closes {{ FormatDate(detail.Application.CommitteeWindowClosesAt) }}
+                                }
+                            </p>
+                            @if (TeamSpacesLoaded && TeamSpaces.length === 0) {
+                                <p class="cred-pipeline__muted">{{ EmptyTeamSpacesMessage }}</p>
                             }
-                        </p>
-                    }
-                </div>
-                <div class="cred-pipeline__detail-actions">
-                    @if (DetailWorkspace && CanWithdraw(DetailWorkspace.Application.Status)) {
-                        <button mjButton Variant="outline" Size="sm" type="button" (click)="OpenWithdrawDialog()">
-                            Withdraw
-                        </button>
-                    }
-                    <button mjButton Variant="outline" Size="sm" type="button" (click)="CloseDetail()">
-                        Close
-                    </button>
-                </div>
-            </header>
+                        </div>
+                        <div class="cred-pipeline__detail-actions">
+                            @for (space of TeamSpaces; track space.SpaceID) {
+                                <button mjButton Variant="outline" type="button" (click)="OpenTeamSpace(space)">
+                                    <i class="fa-solid fa-people-group" aria-hidden="true"></i>
+                                    {{ TeamSpaceButtonLabel(space) }}
+                                </button>
+                            }
+                            @if (CanAssign(detail.Application.Status)) {
+                                <button mjButton Variant="primary" type="button" (click)="OpenAssignPanel(detail.Application)">
+                                    Assign reviewers
+                                </button>
+                            }
+                            @if (CanPause(detail.Application.Status)) {
+                                <button mjButton Variant="outline" type="button" (click)="OpenPausePanel(detail.Application)">
+                                    Request information
+                                </button>
+                            }
+                            @if (CanResume(detail.Application.Status)) {
+                                <button mjButton Variant="primary" type="button" [disabled]="BusyRowApplicationID !== null" (click)="ResumeRow(detail.Application)">
+                                    Resume review
+                                </button>
+                            }
+                            @if (detail.Application.Status === 'In Review' && IsFollowUpKind(detail.Application.Kind) && !detail.Application.FollowUpRequiresCommittee) {
+                                <button mjButton Variant="primary" type="button" (click)="OpenResolveFollowUp(detail.Application)">
+                                    Resolve follow-up
+                                </button>
+                            }
+                            <button mjButton Variant="outline" type="button" (click)="OpenLinksPanel(detail.Application)">
+                                Send a new link
+                            </button>
+                            @if (CanWithdraw(detail.Application.Status)) {
+                                <button mjButton Variant="outline" type="button" (click)="OpenWithdrawPanel(detail.Application)">
+                                    Withdraw
+                                </button>
+                            }
+                        </div>
+                    </header>
 
-            @if (DetailLoading) {
-                <mj-loading Text="Loading answers..."></mj-loading>
-            } @else if (DetailError) {
-                <mj-alert Variant="error" Title="Could not load answers" [Message]="DetailError"></mj-alert>
-            } @else if (DetailWorkspace; as detail) {
-                @if (detail.Application.WithdrawalReason) {
-                    <mj-alert Variant="warning" [Message]="'Withdrawal reason: ' + detail.Application.WithdrawalReason"></mj-alert>
-                }
-                @if (selected.SubmissionDispatchNote) {
-                    <mj-alert Variant="warning" Title="Post-submission processing note" [Message]="selected.SubmissionDispatchNote"></mj-alert>
-                }
-                @if (DetailGate; as gate) {
-                    @if (gate.Application.Status === 'Submitted') {
+                    @if (detail.Application.FollowUpBanner; as followUpMsg) {
+                        <mj-alert Variant="info" [Message]="followUpMsg"></mj-alert>
+                    }
+                    @if (detail.Application.WithdrawalReason) {
+                        <mj-alert Variant="warning" [Message]="'Withdrawal reason: ' + detail.Application.WithdrawalReason"></mj-alert>
+                    }
+                    @if (detail.Application.SubmissionDispatchNote) {
+                        <mj-alert Variant="warning" Title="Post-submission processing note" [Message]="detail.Application.SubmissionDispatchNote"></mj-alert>
+                    }
+
+                    <bizapps-cred-checks-panel
+                        [Provider]="ProviderToUse"
+                        [ApplicationID]="detail.Application.ApplicationID"
+                        [Checks]="detail.Checks"
+                        [HookRuns]="detail.HookRuns"
+                        [StaffTasks]="detail.StaffTasks"
+                        [HasMissingGateRun]="detail.HasMissingGateRun ?? false"
+                        (Changed)="OnChecksChanged(true)"
+                        (RefreshRequested)="OnChecksChanged(false)">
+                    </bizapps-cred-checks-panel>
+
+                    @if (ShowDecisionPanel(detail.Application.Status)) {
+                        <bizapps-cred-decision-panel
+                            [Provider]="ProviderToUse"
+                            [ApplicationID]="detail.Application.ApplicationID"
+                            [RefreshKey]="DecisionRefreshKey"
+                            (DecisionChanged)="OnDecisionChanged()">
+                        </bizapps-cred-decision-panel>
+                    }
+
+                    <section class="cred-pipeline__detail-section" aria-label="Stage history">
+                        <h3 class="cred-pipeline__detail-section-title">Stage history</h3>
+                        @if (detail.StageHistory.length === 0) {
+                            <p class="cred-pipeline__muted">No stage transitions recorded yet.</p>
+                        } @else {
+                            <ul class="cred-pipeline__history-list">
+                                @for (item of detail.StageHistory; track item.StageChangeID) {
+                                    <li class="cred-pipeline__history-item">
+                                        <div>
+                                            <strong>{{ item.FromStatus }} → {{ item.ToStatus }}</strong>
+                                            <span class="cred-pipeline__muted"> · {{ item.ChangedByName }} · {{ FormatDate(item.ChangedAt) }}</span>
+                                        </div>
+                                        @if (item.Note) {
+                                            <p class="cred-pipeline__history-note">{{ item.Note }}</p>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </section>
+
+                    <bizapps-cred-record-history
+                        [Provider]="ProviderToUse"
+                        Entity="Application"
+                        [RecordID]="detail.Application.ApplicationID"
+                        Title="Application change history">
+                    </bizapps-cred-record-history>
+
+                    <section class="cred-pipeline__detail-section" aria-label="Information requests and clock pauses">
+                        <h3 class="cred-pipeline__detail-section-title">Information requests &amp; clock pauses</h3>
+                        @if (detail.Pauses.length === 0) {
+                            <p class="cred-pipeline__muted">No clock pauses recorded.</p>
+                        } @else {
+                            <ul class="cred-pipeline__history-list">
+                                @for (pause of detail.Pauses; track pause.ClockPauseID) {
+                                    <li class="cred-pipeline__history-item">
+                                        <div>
+                                            <strong>{{ FormatPause(pause) }}</strong>
+                                            @if (!pause.ResumedAt) {
+                                                <span class="cred-pipeline__badge">Open</span>
+                                            }
+                                        </div>
+                                        <span class="cred-pipeline__muted">
+                                            Paused by {{ pause.PausedByName }} on {{ FormatDate(pause.PausedAt) }}
+                                            @if (pause.ResumedAt) {
+                                                · Resumed by {{ pause.ResumedByName ?? 'Staff' }} on {{ FormatDate(pause.ResumedAt) }}
+                                            }
+                                        </span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </section>
+
+                    <section class="cred-pipeline__detail-section" aria-label="Assigned reviewers">
+                        <h3 class="cred-pipeline__detail-section-title">Reviewers ({{ detail.Reviewers.length }} / {{ detail.Application.ReviewersTarget }})</h3>
+                        @if (detail.Reviewers.length === 0) {
+                            <p class="cred-pipeline__muted">No reviewers assigned yet.</p>
+                        } @else {
+                            <ul class="cred-pipeline__history-list">
+                                @for (rev of detail.Reviewers; track rev.ReviewAssignmentID) {
+                                    <li class="cred-pipeline__history-item cred-pipeline__reviewer-row">
+                                        <div>
+                                            <strong>Reviewer {{ rev.ReviewerNumber }} — {{ rev.ReviewerName }}</strong>
+                                            <span class="cred-pipeline__muted">
+                                                · {{ rev.Status }}
+                                                @if (rev.DueAt) {
+                                                    · Due {{ FormatDate(rev.DueAt) }}
+                                                }
+                                                @if (rev.ConflictAttestedAt) {
+                                                    · Conflict attested {{ FormatDate(rev.ConflictAttestedAt) }}
+                                                }
+                                            </span>
+                                        </div>
+                                        @if (rev.Status === 'Assigned' || rev.Status === 'In Progress') {
+                                            <button
+                                                mjButton
+                                                Variant="outline"
+                                                type="button"
+                                                [disabled]="WithdrawingAssignmentID !== null"
+                                                (click)="WithdrawReviewerAssignment(rev, detail.Application.ApplicationID)">
+                                                {{ WithdrawingAssignmentID === rev.ReviewAssignmentID ? 'Withdrawing...' : 'Withdraw' }}
+                                            </button>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </section>
+
+                    <bizapps-cred-teams-panel
+                        [Provider]="ProviderToUse"
+                        [ApplicationID]="detail.Application.ApplicationID"
+                        [ApplicationStatus]="detail.Application.Status"
+                        [SiteVisitEnabled]="detail.Application.SiteVisitEnabled ?? false"
+                        [OralBoardEnabled]="detail.Application.OralBoardEnabled ?? false"
+                        [Teams]="detail.Teams ?? []"
+                        [Reviewers]="detail.Reviewers"
+                        (Changed)="OnTeamsChanged()">
+                    </bizapps-cred-teams-panel>
+
+                    @if (detail.Application.SiteVisitEnabled || (detail.SiteVisits?.length ?? 0) > 0) {
+                        <bizapps-cred-site-visit-panel
+                            [Provider]="ProviderToUse"
+                            [ApplicationID]="detail.Application.ApplicationID"
+                            [ApplicationStatus]="detail.Application.Status"
+                            [SiteVisitEnabled]="detail.Application.SiteVisitEnabled ?? false"
+                            [Teams]="detail.Teams ?? []"
+                            [SiteVisits]="detail.SiteVisits ?? []"
+                            (Changed)="OnTeamsChanged()">
+                        </bizapps-cred-site-visit-panel>
+                    }
+
+                    @if (ShowTeamReportsSection(detail)) {
+                        <section class="cred-pipeline__detail-section" aria-label="Team reports">
+                            <h3 class="cred-pipeline__detail-section-title">Team reports ({{ TeamReports.length }})</h3>
+                            @if (TeamReportError) {
+                                <mj-alert Variant="error" [Message]="TeamReportError"></mj-alert>
+                            }
+                            @if (TeamReportsLoading && TeamReports.length === 0) {
+                                <p class="cred-pipeline__muted">Loading team reports…</p>
+                            } @else if (TeamReports.length === 0) {
+                                <p class="cred-pipeline__muted">No team reports drafted yet.</p>
+                            } @else {
+                                <ul class="cred-pipeline__history-list">
+                                    @for (rep of TeamReports; track rep.TeamReportID) {
+                                        <li class="cred-pipeline__history-item">
+                                            <div class="cred-pipeline__reviewer-row">
+                                                <div>
+                                                    <strong>{{ rep.ReviewTeamName }}</strong>
+                                                    <span class="cred-pipeline__badge">{{ rep.Status }}</span>
+                                                    @if (rep.SubmittedByName) {
+                                                        <span class="cred-pipeline__muted"> · Submitted by {{ rep.SubmittedByName }}</span>
+                                                    }
+                                                    @if (rep.SubmittedAt) {
+                                                        <span class="cred-pipeline__muted"> · {{ FormatDate(rep.SubmittedAt) }}</span>
+                                                    }
+                                                </div>
+                                                @if (rep.Status === 'Submitted') {
+                                                    <button
+                                                        type="button"
+                                                        mjButton
+                                                        Variant="primary"
+                                                        [disabled]="ReleasingReportID !== null"
+                                                        (click)="ReleaseTeamReport(rep)">
+                                                        {{ ReleasingReportID === rep.TeamReportID ? 'Releasing…' : 'Release to applicant' }}
+                                                    </button>
+                                                }
+                                            </div>
+                                            @if (rep.Body) {
+                                                <p class="cred-pipeline__history-note">{{ rep.Body }}</p>
+                                            }
+                                            @if (rep.Findings.length > 0) {
+                                                <p class="cred-pipeline__muted">
+                                                    Findings included: {{ rep.Findings.length }}
+                                                    @for (f of rep.Findings; track f.ObservationID) {
+                                                        <span> · {{ f.StandardCode }} ({{ f.Severity }})</span>
+                                                    }
+                                                </p>
+                                            }
+                                            @if (rep.ReleasedAt) {
+                                                <p class="cred-pipeline__muted">
+                                                    Released {{ FormatDate(rep.ReleasedAt) }}
+                                                    @if (rep.ReleasedByName) {
+                                                        by {{ rep.ReleasedByName }}
+                                                    }
+                                                    @if (rep.ResponseDueOn) {
+                                                        · Response due {{ FormatDateOnly(rep.ResponseDueOn) }}
+                                                    }
+                                                </p>
+                                            }
+                                            @if (rep.Response) {
+                                                <div class="cred-pipeline__frozen-summary">
+                                                    <p class="cred-pipeline__muted">
+                                                        <strong>Applicant response</strong>
+                                                        · {{ rep.Response.SubmittedByName }}
+                                                        · {{ FormatDate(rep.Response.SubmittedAt) }}
+                                                    </p>
+                                                    <p class="cred-pipeline__history-note">{{ rep.Response.Body }}</p>
+                                                    @if (rep.Response.DocumentNames.length > 0) {
+                                                        <p class="cred-pipeline__muted">
+                                                            Cited documents: {{ rep.Response.DocumentNames.join(', ') }}
+                                                        </p>
+                                                    }
+                                                </div>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </section>
+                    }
+
+                    @if (detail.Objections.length > 0) {
+                        <section class="cred-pipeline__detail-section" aria-label="Committee objections">
+                            <h3 class="cred-pipeline__detail-section-title">Committee objections ({{ detail.Objections.length }})</h3>
+                            @if (ObjectionResolveError) {
+                                <mj-alert Variant="error" [Message]="ObjectionResolveError"></mj-alert>
+                            }
+                            <ul class="cred-pipeline__history-list">
+                                @for (obj of detail.Objections; track obj.ObjectionID) {
+                                    <li class="cred-pipeline__history-item">
+                                        <div>
+                                            <strong>{{ obj.RaisedByName }}</strong>
+                                            <span class="cred-pipeline__badge">{{ obj.Status }}</span>
+                                            <span class="cred-pipeline__muted"> · {{ FormatDate(obj.CreatedAt) }}</span>
+                                        </div>
+                                        <p class="cred-pipeline__history-note">{{ obj.Note }}</p>
+                                        @if (obj.Status === 'Resolved') {
+                                            <p class="cred-pipeline__muted">
+                                                Resolution: {{ obj.Outcome }}
+                                                @if (obj.ResolvedByName) {
+                                                    · {{ obj.ResolvedByName }}
+                                                }
+                                                @if (obj.ResolvedAt) {
+                                                    · {{ FormatDate(obj.ResolvedAt) }}
+                                                }
+                                            </p>
+                                        } @else {
+                                            <div class="cred-pipeline__form-stack">
+                                                <textarea
+                                                    class="cred-pipeline__textarea"
+                                                    rows="2"
+                                                    placeholder="Record staff resolution outcome..."
+                                                    [ngModel]="ObjectionOutcomeFor(obj.ObjectionID)"
+                                                    (ngModelChange)="SetObjectionOutcome(obj.ObjectionID, $event)"></textarea>
+                                                <div class="cred-pipeline__form-actions">
+                                                    <button
+                                                        mjButton
+                                                        Variant="primary"
+                                                        type="button"
+                                                        [disabled]="ResolvingObjectionID !== null"
+                                                        (click)="ResolveCommitteeObjection(obj, detail.Application.ApplicationID)">
+                                                        {{ ResolvingObjectionID === obj.ObjectionID ? 'Resolving...' : 'Resolve objection' }}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        </section>
+                    }
+
+                    @if (detail.Application.FrozenDocuments.length > 0 || detail.Application.RecordedAttestation) {
                         <section class="cred-pipeline__frozen-summary" aria-label="Submission record">
                             <h3 class="cred-pipeline__detail-section-title">Documents frozen at submission</h3>
-                            @if (gate.Documents.length === 0) {
-                                <p class="cred-pipeline__muted">No documents or attestations were frozen.</p>
-                            } @else {
+                            @if (detail.Application.FrozenDocuments.length > 0) {
                                 <ul class="cred-pipeline__frozen-list">
-                                    @for (doc of gate.Documents; track (doc.EvidenceDocumentID ?? doc.DocumentAttestationID ?? doc.Title)) {
+                                    @for (doc of detail.Application.FrozenDocuments; track (doc.EvidenceDocumentID ?? doc.DocumentAttestationID ?? doc.Title)) {
                                         <li class="cred-pipeline__frozen-item">
                                             <span class="cred-pipeline__frozen-kind">{{ doc.Kind }}</span>
                                             <strong>{{ doc.Title }}</strong>
@@ -204,7 +847,7 @@
                                     }
                                 </ul>
                             }
-                            @if (gate.RecordedAttestation; as att) {
+                            @if (detail.Application.RecordedAttestation; as att) {
                                 <div class="cred-pipeline__attestation-record">
                                     <h4 class="cred-pipeline__detail-subsection-title">Governing body attestation</h4>
                                     <p class="cred-pipeline__muted">
@@ -215,219 +858,579 @@
                                             · Approved {{ att.ApprovalDate }}
                                         }
                                     </p>
-                                    <p class="cred-pipeline__attestation-statement">{{ gate.AttestationStatement }}</p>
+                                    <p class="cred-pipeline__attestation-statement">{{ detail.Application.AttestationStatement }}</p>
                                 </div>
                             }
                         </section>
                     }
-                }
 
-                <section class="cred-pipeline__detail-docs" aria-label="Application documents">
-                    <h3 class="cred-pipeline__detail-section-title">Documents</h3>
-                    @if (DetailDocumentsError) {
-                        <mj-alert Variant="error" [Message]="DetailDocumentsError"></mj-alert>
-                    } @else {
-                        @if (DetailLedger; as ledger) {
-                            <bizapps-cred-requirement-ledger
-                                [Provider]="ProviderToUse"
-                                [Ledger]="ledger"
-                                [SubjectID]="detail.Application.SubjectID"
-                                [IsApplicant]="false"
-                                [DownloadingDocumentID]="DownloadingDocumentID"
-                                (ViewDocument)="OpenDocumentViewer($event)"
-                                (ViewVersions)="OpenVersions($event)"
-                                (DownloadDocument)="DownloadDocument($event)">
-                            </bizapps-cred-requirement-ledger>
-                        }
+                    <section class="cred-pipeline__detail-docs" aria-label="Application documents">
+                        <h3 class="cred-pipeline__detail-section-title">Documents</h3>
+                        @if (DetailDocumentsError) {
+                            <mj-alert Variant="error" [Message]="DetailDocumentsError"></mj-alert>
+                        } @else {
+                            @if (DetailLedger; as ledger) {
+                                <bizapps-cred-requirement-ledger
+                                    [Provider]="ProviderToUse"
+                                    [Ledger]="ledger"
+                                    [SubjectID]="detail.Application.SubjectID"
+                                    [IsApplicant]="false"
+                                    [DownloadingDocumentID]="DownloadingDocumentID"
+                                    (ViewDocument)="OpenDocumentViewer($event)"
+                                    (ViewVersions)="OpenVersions($event)"
+                                    (DownloadDocument)="DownloadDocument($event)">
+                                </bizapps-cred-requirement-ledger>
+                            }
 
-                        @if (DetailLibrary && DetailLibrary.General.length > 0) {
-                            <div class="cred-pipeline__general-docs">
-                                <h4 class="cred-pipeline__detail-subsection-title">General uploads</h4>
-                                <ul class="cred-pipeline__general-list">
-                                    @for (doc of DetailLibrary.General; track doc.EvidenceDocumentID) {
-                                        <li class="cred-pipeline__general-item">
-                                            <div>
-                                                <strong>{{ doc.FileName }}</strong>
-                                                <div class="cred-pipeline__muted">
-                                                    Uploaded {{ FormatDocumentDate(doc.UploadedAt) }} · {{ doc.Status }} · {{ WhatWasRead(doc) }}
+                            @if (DetailLibrary && DetailLibrary.General.length > 0) {
+                                <div class="cred-pipeline__general-docs">
+                                    <h4 class="cred-pipeline__detail-subsection-title">General uploads</h4>
+                                    <ul class="cred-pipeline__general-list">
+                                        @for (doc of DetailLibrary.General; track doc.EvidenceDocumentID) {
+                                            <li class="cred-pipeline__general-item">
+                                                <div>
+                                                    <strong>{{ doc.FileName }}</strong>
+                                                    <div class="cred-pipeline__muted">
+                                                        Uploaded {{ FormatDocumentDate(doc.UploadedAt) }} · {{ doc.Status }} · {{ WhatWasRead(doc) }}
+                                                    </div>
                                                 </div>
-                                            </div>
-                                            <div class="cred-pipeline__detail-actions">
-                                                <button mjButton Variant="outline" Size="sm" type="button" (click)="OpenDocumentViewer(doc)">
-                                                    View
-                                                </button>
-                                                <button mjButton Variant="outline" Size="sm" type="button" (click)="OpenVersions(doc)">
-                                                    Versions ({{ doc.Versions.length }})
-                                                </button>
+                                                <div class="cred-pipeline__detail-actions">
+                                                    <button mjButton Variant="outline" type="button" (click)="OpenDocumentViewer(doc)">
+                                                        View
+                                                    </button>
+                                                    <button mjButton Variant="outline" type="button" (click)="OpenVersions(doc)">
+                                                        Versions ({{ doc.Versions.length }})
+                                                    </button>
+                                                    <button
+                                                        mjButton
+                                                        Variant="outline"
+                                                        type="button"
+                                                        [disabled]="DownloadingDocumentID !== null"
+                                                        (click)="DownloadDocument(doc)">
+                                                        {{ DownloadingDocumentID === doc.EvidenceDocumentID ? 'Downloading...' : 'Download original' }}
+                                                    </button>
+                                                </div>
+                                            </li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+                        }
+                    </section>
+
+                    <section class="cred-pipeline__detail-section" aria-label="Application conversation">
+                        <bizapps-cred-conversation
+                            Title="Application conversation"
+                            [ApplicationID]="detail.Application.ApplicationID"
+                            [StandardID]="null"
+                            [StartOpen]="true">
+                        </bizapps-cred-conversation>
+                    </section>
+
+                    @for (section of detail.Sections; track section.SectionID) {
+                        <div class="cred-pipeline__detail-section">
+                            <h3 class="cred-pipeline__detail-section-title">{{ section.Number }}. {{ section.Name }}</h3>
+                            <ul class="cred-pipeline__detail-standards">
+                                @for (std of section.Standards; track std.StandardID) {
+                                    <li class="cred-pipeline__detail-card">
+                                        <div class="cred-pipeline__detail-std-head">
+                                            <strong>{{ std.Code }}</strong>
+                                            @if (std.ResponseType === 'Assessment' && std.Assessment; as assess) {
+                                                <span class="cred-pipeline__status">{{ AssessmentStatusText(assess.Status) }}</span>
+                                            } @else {
+                                                <span class="cred-pipeline__status">{{ FormatResponseState(std.Response.Status) }}</span>
+                                            }
+                                        </div>
+                                        <p class="cred-pipeline__detail-statement">{{ std.Statement }}</p>
+                                        @if (std.ResponseType === 'Assessment') {
+                                            @if (std.Assessment; as assess) {
+                                                <p class="cred-pipeline__muted">
+                                                    Timing: {{ assess.Timing }} · Status: {{ AssessmentStatusText(assess.Status) }}
+                                                    @if (AssessmentScoreText(assess.Score); as scoreText) {
+                                                        · Score: {{ scoreText }}
+                                                    }
+                                                </p>
+                                                @if (assess.Source) {
+                                                    <p class="cred-pipeline__muted">
+                                                        Source: {{ assess.Source }}
+                                                        @if (assess.RecordedAt) {
+                                                            · Recorded {{ FormatDate(assess.RecordedAt) }}
+                                                        }
+                                                    </p>
+                                                }
+                                            }
+                                        } @else {
+                                            @if (std.Response.ResponseText) {
+                                                <p class="cred-pipeline__detail-answer">{{ std.Response.ResponseText }}</p>
+                                            } @else {
+                                                <p class="cred-pipeline__muted">No written answer.</p>
+                                            }
+                                            <p class="cred-pipeline__muted">
+                                                Self-assessment: {{ std.Response.SelfAssessment ?? 'Not selected' }}
+                                                @if (std.Response.ConfirmedByName && std.Response.ConfirmedAt) {
+                                                    · Confirmed by {{ std.Response.ConfirmedByName }} on {{ FormatDate(std.Response.ConfirmedAt) }}
+                                                }
+                                            </p>
+                                            @if (std.Response.ReopenReason) {
+                                                <p class="cred-pipeline__muted">Reopen reason: {{ std.Response.ReopenReason }}</p>
+                                            }
+                                            @if (std.Response.Citations.length > 0) {
+                                                <div class="cred-pipeline__detail-citations">
+                                                    @for (citation of std.Response.Citations; track citation.CitationID) {
+                                                        <button
+                                                            type="button"
+                                                            class="cred-pipeline__citation-btn"
+                                                            (click)="OpenCitationViewer(citation)">
+                                                            {{ citation.SourceLabel }}
+                                                            @if (citation.PageReference) {
+                                                                ({{ citation.PageReference }})
+                                                            }
+                                                        </button>
+                                                    }
+                                                </div>
+                                            }
+                                        }
+                                        <bizapps-cred-conversation
+                                            [Title]="'Conversation on ' + std.Code"
+                                            [ApplicationID]="detail.Application.ApplicationID"
+                                            [StandardID]="std.StandardID"
+                                            [Count]="std.MessageCount">
+                                        </bizapps-cred-conversation>
+                                        @if (CanRecordAssessment(detail, std)) {
+                                            <div class="cred-pipeline__detail-std-actions">
                                                 <button
                                                     mjButton
                                                     Variant="outline"
-                                                    Size="sm"
                                                     type="button"
-                                                    [disabled]="DownloadingDocumentID !== null"
-                                                    (click)="DownloadDocument(doc)">
-                                                    {{ DownloadingDocumentID === doc.EvidenceDocumentID ? 'Downloading...' : 'Download original' }}
+                                                    (click)="OpenAssessmentPanel(std)">
+                                                    Record result
+                                                </button>
+                                                @if (OralBoardForStandard(detail, std); as oral) {
+                                                    <span class="cred-pipeline__muted">{{ oral.SubmittedEvaluationCount }} oral board score(s)</span>
+                                                    <button
+                                                        mjButton
+                                                        Variant="primary"
+                                                        type="button"
+                                                        [disabled]="ClosingOralBoardStandardID != null"
+                                                        (click)="CloseOralBoard(detail, std)">
+                                                        {{ ClosingOralBoardStandardID === std.StandardID ? 'Closing oral board...' : 'Close oral board' }}
+                                                    </button>
+                                                }
+                                            </div>
+                                            @if (OralBoardError && OralBoardForStandard(detail, std)) {
+                                                <mj-alert Variant="error" [Message]="OralBoardError"></mj-alert>
+                                            }
+                                        } @else if (std.ResponseType !== 'Assessment' && CanReopen(detail.Application.Status, std.Response.Status)) {
+                                            <div class="cred-pipeline__detail-std-actions">
+                                                <button
+                                                    mjButton
+                                                    Variant="outline"
+                                                    type="button"
+                                                    (click)="OpenReopenPanel(std)">
+                                                    Reopen answer
                                                 </button>
                                             </div>
-                                        </li>
-                                    }
-                                </ul>
-                            </div>
-                        }
-                    }
-                </section>
-
-                @for (section of detail.Sections; track section.SectionID) {
-                    <div class="cred-pipeline__detail-section">
-                        <h3 class="cred-pipeline__detail-section-title">{{ section.Number }}. {{ section.Name }}</h3>
-                        <ul class="cred-pipeline__detail-standards">
-                            @for (std of section.Standards; track std.StandardID) {
-                                <li class="cred-pipeline__detail-card">
-                                    <div class="cred-pipeline__detail-std-head">
-                                        <strong>{{ std.Code }}</strong>
-                                        <span class="cred-pipeline__status">{{ FormatResponseState(std.Response.Status) }}</span>
-                                    </div>
-                                    <p class="cred-pipeline__detail-statement">{{ std.Statement }}</p>
-                                    @if (std.Response.ResponseText) {
-                                        <p class="cred-pipeline__detail-answer">{{ std.Response.ResponseText }}</p>
-                                    } @else {
-                                        <p class="cred-pipeline__muted">No written answer.</p>
-                                    }
-                                    <p class="cred-pipeline__muted">
-                                        Self-assessment: {{ std.Response.SelfAssessment ?? 'Not selected' }}
-                                        @if (std.Response.ConfirmedByName && std.Response.ConfirmedAt) {
-                                            · Confirmed by {{ std.Response.ConfirmedByName }} on {{ FormatSubmittedDate(std.Response.ConfirmedAt) }}
                                         }
-                                    </p>
-                                    @if (std.Response.ReopenReason) {
-                                        <p class="cred-pipeline__muted">Reopen reason: {{ std.Response.ReopenReason }}</p>
-                                    }
-                                    @if (std.Response.Citations.length > 0) {
-                                        <div class="cred-pipeline__detail-citations">
-                                            @for (citation of std.Response.Citations; track citation.CitationID) {
-                                                <button
-                                                    type="button"
-                                                    class="cred-pipeline__citation-btn"
-                                                    (click)="OpenCitationViewer(citation)">
-                                                    {{ citation.SourceLabel }}
-                                                    @if (citation.PageReference) {
-                                                        ({{ citation.PageReference }})
-                                                    }
-                                                </button>
-                                            }
-                                        </div>
-                                    }
-                                    @if (CanReopen(detail.Application.Status, std.Response.Status)) {
-                                        <div class="cred-pipeline__detail-std-actions">
-                                            <button
-                                                mjButton
-                                                Variant="outline"
-                                                Size="sm"
-                                                type="button"
-                                                (click)="OpenReopenDialog(std)">
-                                                Reopen answer
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                }
+            </div>
+        </mj-slide-panel>
+    }
+
+    @if (RowPanelKind) {
+        <mj-slide-panel
+            credFocusPanel
+            [Visible]="true"
+            [Title]="RowPanelTitle"
+            [WidthPx]="480"
+            (Closed)="CloseRowPanel()">
+            <div class="cred-pipeline__slide-body">
+                @if (RowPanelTarget; as target) {
+                    <p class="cred-pipeline__subtitle">
+                        {{ target.SubjectName }} — {{ target.ProgramName }} ({{ target.VersionLabel }})
+                    </p>
+                }
+
+                @switch (RowPanelKind) {
+                    @case ('pause') {
+                        <div class="cred-pipeline__form-stack">
+                            <p class="cred-pipeline__muted">
+                                Moves the application to Info Requested, pauses the review clock, posts a message to the applicant, and notifies subject contacts.
+                            </p>
+                            <label for="cred-pipeline-pause-reason" class="cred-pipeline__filter-label">Information needed</label>
+                            <textarea
+                                id="cred-pipeline-pause-reason"
+                                class="mj-input cred-pipeline__textarea"
+                                rows="4"
+                                [disabled]="IsPausing"
+                                [(ngModel)]="PauseReason"></textarea>
+                            @if (PauseError) {
+                                <mj-alert Variant="error" [Message]="PauseError"></mj-alert>
+                            }
+                            <div class="cred-pipeline__form-actions">
+                                <button mjButton Variant="primary" type="button" [disabled]="IsPausing" (click)="SubmitPause()">
+                                    {{ IsPausing ? 'Sending...' : 'Request information' }}
+                                </button>
+                                <button mjButton Variant="outline" type="button" [disabled]="IsPausing" (click)="CloseRowPanel()">
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    }
+
+                    @case ('withdraw') {
+                        <div class="cred-pipeline__form-stack">
+                            @if (WithdrawStep === 'reason') {
+                                <p class="cred-pipeline__muted">
+                                    Step 1 of 2: Enter the reason for withdrawing this application.
+                                </p>
+                                <label for="cred-pipeline-withdraw-reason" class="cred-pipeline__filter-label">Reason</label>
+                                <textarea
+                                    id="cred-pipeline-withdraw-reason"
+                                    class="mj-input cred-pipeline__textarea"
+                                    rows="4"
+                                    [(ngModel)]="WithdrawReason"></textarea>
+                                @if (WithdrawError) {
+                                    <mj-alert Variant="error" [Message]="WithdrawError"></mj-alert>
+                                }
+                                <div class="cred-pipeline__form-actions">
+                                    <button mjButton Variant="primary" type="button" (click)="AdvanceWithdrawStep()">
+                                        Continue
+                                    </button>
+                                    <button mjButton Variant="outline" type="button" (click)="CloseRowPanel()">
+                                        Cancel
+                                    </button>
+                                </div>
+                            } @else {
+                                <mj-alert
+                                    Variant="warning"
+                                    Title="Confirm withdrawal"
+                                    [Message]="'Withdrawing permanently closes this application and records: ' + WithdrawReason.trim()">
+                                </mj-alert>
+                                @if (WithdrawError) {
+                                    <mj-alert Variant="error" [Message]="WithdrawError"></mj-alert>
+                                }
+                                <div class="cred-pipeline__form-actions">
+                                    <button mjButton Variant="primary" type="button" [disabled]="IsWithdrawing" (click)="ConfirmWithdraw()">
+                                        {{ IsWithdrawing ? 'Withdrawing...' : 'Confirm withdraw' }}
+                                    </button>
+                                    <button mjButton Variant="outline" type="button" [disabled]="IsWithdrawing" (click)="BackWithdrawStep()">
+                                        Back
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    @case ('links') {
+                        <div class="cred-pipeline__form-stack">
+                            @if (LinkLoading) {
+                                <mj-loading Text="Loading contacts..."></mj-loading>
+                            } @else {
+                                @if (LinkError) {
+                                    <mj-alert Variant="error" [Message]="LinkError"></mj-alert>
+                                }
+                                @if (ReissueOutcome) {
+                                    <mj-alert
+                                        [Variant]="ReissueOutcome.InvitationUrl || !ReissueOutcome.Note ? 'success' : 'warning'"
+                                        [Message]="ReissueOutcome.PrimaryMessage">
+                                    </mj-alert>
+                                    @if (ReissueOutcome.InvitationUrl) {
+                                        <div class="cred-pipeline__copy-row">
+                                            <input
+                                                id="cred-pipeline-reissue-url"
+                                                type="text"
+                                                class="mj-input cred-pipeline__url-input"
+                                                aria-label="New invitation link"
+                                                [value]="ReissueOutcome.InvitationUrl"
+                                                readonly />
+                                            <button mjButton Variant="primary" type="button" (click)="CopyReissueLink()">
+                                                {{ ReissueCopied ? 'Copied' : 'Copy link' }}
                                             </button>
                                         </div>
                                     }
-                                </li>
+                                }
+                                @if (LinkContacts.length === 0) {
+                                    <p class="cred-pipeline__muted">No contacts are attached to this applicant.</p>
+                                } @else {
+                                    <ul class="cred-pipeline__contacts">
+                                        @for (contact of LinkContacts; track contact.SubjectContactID) {
+                                            <li class="cred-pipeline__contact-row">
+                                                <div>
+                                                    <span class="cred-pipeline__contact-email">{{ contact.Email }}</span>
+                                                    <span class="cred-pipeline__contact-role">({{ contact.ContactRole }})</span>
+                                                </div>
+                                                <button
+                                                    mjButton
+                                                    Variant="outline"
+                                                    type="button"
+                                                    [disabled]="ReissuingContactID !== null"
+                                                    (click)="Reissue(contact)">
+                                                    @if (ReissuingContactID === contact.SubjectContactID) {
+                                                        <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+                                                    }
+                                                    Send a new link
+                                                </button>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
                             }
-                        </ul>
-                    </div>
+                            <div class="cred-pipeline__form-actions">
+                                <button mjButton Variant="outline" type="button" (click)="CloseRowPanel()">Done</button>
+                            </div>
+                        </div>
+                    }
+
+                    @case ('reopen') {
+                        <div class="cred-pipeline__form-stack">
+                            @if (ReopenTarget) {
+                                <p class="cred-pipeline__subtitle">
+                                    Reopening <strong>{{ ReopenTarget.Code }}</strong> returns it to Drafted so the applicant can edit and confirm again.
+                                </p>
+                            }
+                            <label for="cred-pipeline-reopen-reason" class="cred-pipeline__filter-label">Reason</label>
+                            <textarea
+                                id="cred-pipeline-reopen-reason"
+                                class="mj-input cred-pipeline__textarea"
+                                rows="4"
+                                [disabled]="IsReopening"
+                                [(ngModel)]="ReopenReason"></textarea>
+                            @if (ReopenError) {
+                                <mj-alert Variant="error" [Message]="ReopenError"></mj-alert>
+                            }
+                            <div class="cred-pipeline__form-actions">
+                                <button mjButton Variant="primary" type="button" [disabled]="IsReopening" (click)="ConfirmReopen()">
+                                    {{ IsReopening ? 'Reopening...' : 'Reopen answer' }}
+                                </button>
+                                <button mjButton Variant="outline" type="button" [disabled]="IsReopening" (click)="CloseRowPanel()">
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    }
+
+                    @case ('assessment') {
+                        <div class="cred-pipeline__form-stack">
+                            @if (AssessmentTarget) {
+                                <p class="cred-pipeline__subtitle">
+                                    Recording a current result for Assessment standard <strong>{{ AssessmentTarget.Code }}</strong>.
+                                </p>
+                            }
+                            <label for="cred-pipeline-assess-outcome" class="cred-pipeline__filter-label">Outcome</label>
+                            <select
+                                id="cred-pipeline-assess-outcome"
+                                class="mj-input"
+                                [disabled]="IsRecordingAssessment"
+                                [ngModel]="AssessmentPassed ? 'Passed' : 'Failed'"
+                                (ngModelChange)="AssessmentPassed = ($event === 'Passed')">
+                                <option value="Passed">Passed</option>
+                                <option value="Failed">Failed</option>
+                            </select>
+                            <label for="cred-pipeline-assess-score" class="cred-pipeline__filter-label">Score (0 to 1, optional)</label>
+                            <input
+                                id="cred-pipeline-assess-score"
+                                type="number"
+                                min="0"
+                                max="1"
+                                step="0.01"
+                                class="mj-input"
+                                [disabled]="IsRecordingAssessment"
+                                [(ngModel)]="AssessmentScoreInput" />
+                            <label for="cred-pipeline-assess-source" class="cred-pipeline__filter-label">Source</label>
+                            <input
+                                id="cred-pipeline-assess-source"
+                                type="text"
+                                class="mj-input"
+                                [disabled]="IsRecordingAssessment"
+                                [(ngModel)]="AssessmentSource" />
+                            <label for="cred-pipeline-assess-ref" class="cred-pipeline__filter-label">External reference (optional)</label>
+                            <input
+                                id="cred-pipeline-assess-ref"
+                                type="text"
+                                class="mj-input"
+                                [disabled]="IsRecordingAssessment"
+                                [(ngModel)]="AssessmentExternalReference" />
+                            <label for="cred-pipeline-assess-reason" class="cred-pipeline__filter-label">Reason</label>
+                            <textarea
+                                id="cred-pipeline-assess-reason"
+                                class="mj-input cred-pipeline__textarea"
+                                rows="3"
+                                [disabled]="IsRecordingAssessment"
+                                [(ngModel)]="AssessmentReason"></textarea>
+                            @if (AssessmentError) {
+                                <mj-alert Variant="error" [Message]="AssessmentError"></mj-alert>
+                            }
+                            <div class="cred-pipeline__form-actions">
+                                <button mjButton Variant="primary" type="button" [disabled]="IsRecordingAssessment" (click)="ConfirmAssessmentResult()">
+                                    {{ IsRecordingAssessment ? 'Recording...' : 'Record result' }}
+                                </button>
+                                <button mjButton Variant="outline" type="button" [disabled]="IsRecordingAssessment" (click)="CloseRowPanel()">
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    }
+
+                    @case ('assign') {
+                        <div class="cred-pipeline__form-stack">
+                            @if (AssignLoading) {
+                                <mj-loading Text="Loading reviewers..."></mj-loading>
+                            } @else {
+                                <p class="cred-pipeline__muted">
+                                    Assigned: {{ AssignCurrentReviewers.length }} of {{ AssignTargetCount }} target reviewers.
+                                </p>
+
+                                @if (AssignCurrentReviewers.length > 0) {
+                                    <ul class="cred-pipeline__history-list">
+                                        @for (rev of AssignCurrentReviewers; track rev.ReviewAssignmentID) {
+                                            <li class="cred-pipeline__history-item cred-pipeline__reviewer-row">
+                                                <div>
+                                                    <strong>Reviewer {{ rev.ReviewerNumber }} — {{ rev.ReviewerName }}</strong>
+                                                    <span class="cred-pipeline__muted">
+                                                        · {{ rev.Status }}
+                                                        @if (rev.DueAt) {
+                                                            · Due {{ FormatDate(rev.DueAt) }}
+                                                        }
+                                                    </span>
+                                                </div>
+                                                @if (rev.Status === 'Assigned' || rev.Status === 'In Progress') {
+                                                    <button
+                                                        mjButton
+                                                        Variant="outline"
+                                                        type="button"
+                                                        [disabled]="WithdrawingAssignmentID !== null"
+                                                        (click)="WithdrawReviewerAssignment(rev, RowPanelTarget!.ApplicationID)">
+                                                        {{ WithdrawingAssignmentID === rev.ReviewAssignmentID ? 'Withdrawing...' : 'Withdraw' }}
+                                                    </button>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+
+                                @if (ReviewerChoices.length === 0) {
+                                    <mj-alert
+                                        Variant="warning"
+                                        Message="No active reviewers are registered for this organization yet. Invite reviewers on the People screen.">
+                                    </mj-alert>
+                                } @else {
+                                    <div class="cred-pipeline__filter-section">
+                                        <label id="cred-pipeline-assign-reviewer-label" class="cred-pipeline__filter-label">Reviewer</label>
+                                        <mj-dropdown
+                                            name="AssignReviewerUserID"
+                                            AriaLabelledBy="cred-pipeline-assign-reviewer-label"
+                                            [Data]="ReviewerChoices"
+                                            TextField="DisplayLabel"
+                                            ValueField="UserID"
+                                            [ValuePrimitive]="true"
+                                            Placeholder="Choose a reviewer"
+                                            [(ngModel)]="SelectedReviewerUserID">
+                                        </mj-dropdown>
+                                    </div>
+
+                                    <fieldset class="cred-pipeline__status-fieldset">
+                                        <legend class="cred-pipeline__filter-label">Sections to review</legend>
+                                        <div class="cred-pipeline__assign-sections">
+                                            @for (sec of AssignSections; track sec.SectionID) {
+                                                <label class="cred-pipeline__status-check">
+                                                    <input
+                                                        type="checkbox"
+                                                        [checked]="IsSectionChecked(sec.SectionID)"
+                                                        (change)="ToggleAssignSection(sec.SectionID)" />
+                                                    <span>{{ sec.Number }}. {{ sec.Name }}</span>
+                                                </label>
+                                            }
+                                        </div>
+                                    </fieldset>
+
+                                    @if (AssignTeams.length > 0) {
+                                        <div class="cred-pipeline__filter-section">
+                                            <label for="cred-pipeline-assign-team" class="cred-pipeline__filter-label">Review team (optional)</label>
+                                            <select
+                                                id="cred-pipeline-assign-team"
+                                                name="SelectedAssignTeamID"
+                                                class="mj-input"
+                                                [disabled]="IsAssigning"
+                                                [(ngModel)]="SelectedAssignTeamID">
+                                                <option value="">No team (general panel)</option>
+                                                @for (team of AssignTeams; track team.ReviewTeamID) {
+                                                    <option [value]="team.ReviewTeamID">{{ team.Name }} ({{ team.Kind }})</option>
+                                                }
+                                            </select>
+                                        </div>
+
+                                        @if (SelectedAssignTeamID) {
+                                            <div class="cred-pipeline__filter-section">
+                                                <label for="cred-pipeline-assign-role" class="cred-pipeline__filter-label">Team role</label>
+                                                <select
+                                                    id="cred-pipeline-assign-role"
+                                                    name="SelectedAssignRole"
+                                                    class="mj-input"
+                                                    [disabled]="IsAssigning"
+                                                    [(ngModel)]="SelectedAssignRole">
+                                                    @for (role of AssignRoleChoices; track role) {
+                                                        <option [value]="role">{{ role }}</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                        }
+                                    }
+
+                                    <div class="cred-pipeline__filter-section">
+                                        <label for="cred-pipeline-assign-due" class="cred-pipeline__filter-label">Due date (optional)</label>
+                                        <input
+                                            id="cred-pipeline-assign-due"
+                                            name="AssignDueDate"
+                                            type="date"
+                                            class="mj-input"
+                                            [disabled]="IsAssigning"
+                                            [(ngModel)]="AssignDueDate" />
+                                    </div>
+                                }
+
+                                @if (AssignSuccess) {
+                                    <mj-alert Variant="success" Role="status" [Message]="AssignSuccess"></mj-alert>
+                                }
+                                @if (AssignError) {
+                                    <mj-alert Variant="error" [Message]="AssignError"></mj-alert>
+                                }
+
+                                <div class="cred-pipeline__form-actions">
+                                    @if (ReviewerChoices.length > 0) {
+                                        <button
+                                            mjButton
+                                            Variant="primary"
+                                            type="button"
+                                            [disabled]="IsAssigning"
+                                            (click)="SubmitAssign()">
+                                            {{ IsAssigning ? 'Assigning...' : 'Assign reviewer' }}
+                                        </button>
+                                    }
+                                    <button mjButton Variant="outline" type="button" [disabled]="IsAssigning" (click)="CloseRowPanel()">
+                                        Done
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    }
                 }
-            }
-        </section>
+            </div>
+        </mj-slide-panel>
     }
 
     <bizapps-cred-invite-wizard
         [Provider]="ProviderToUse"
         [Visible]="InviteDialogOpen"
-        [Targets]="Snapshot.ActiveTargets"
-        [Subjects]="Snapshot.Subjects"
+        [Targets]="InviteTargets"
+        [Subjects]="InviteSubjects"
         (Closed)="CloseInviteWizard()"
         (Invited)="OnInvited($event)">
     </bizapps-cred-invite-wizard>
-
-    <mj-dialog [Visible]="ReissueDialogOpen" Title="New invitation link" Size="md" (Close)="CloseReissueDialog()">
-        <div class="cred-pipeline__reissue-body">
-            @if (ReissueOutcome) {
-                <mj-alert
-                    [Variant]="ReissueOutcome.InvitationUrl || !ReissueOutcome.Note ? 'success' : 'warning'"
-                    [Message]="ReissueOutcome.PrimaryMessage">
-                </mj-alert>
-                @if (ReissueOutcome.InvitationUrl) {
-                    <div class="cred-pipeline__copy-row">
-                        <input
-                            id="cred-pipeline-reissue-url"
-                            type="text"
-                            class="mj-input cred-pipeline__url-input"
-                            aria-label="New invitation link"
-                            [value]="ReissueOutcome.InvitationUrl"
-                            readonly />
-                        <button mjButton Variant="primary" Size="sm" type="button" (click)="CopyReissueLink()">
-                            {{ ReissueCopied ? 'Copied' : 'Copy link' }}
-                        </button>
-                    </div>
-                }
-            }
-        </div>
-        <mj-dialog-actions>
-            <button mjButton Variant="primary" type="button" (click)="CloseReissueDialog()">Done</button>
-        </mj-dialog-actions>
-    </mj-dialog>
-
-    <mj-dialog [Visible]="ReopenDialogOpen" Title="Reopen answer" Size="md" (Close)="CloseReopenDialog()">
-        <div class="cred-pipeline__reissue-body">
-            @if (ReopenTarget) {
-                <p class="cred-pipeline__subtitle">
-                    Reopening <strong>{{ ReopenTarget.Code }}</strong> returns it to Drafted so the applicant can edit and confirm again.
-                </p>
-            }
-            <label for="cred-pipeline-reopen-reason" class="cred-pipeline__filter-label">Reason</label>
-            <textarea
-                id="cred-pipeline-reopen-reason"
-                class="mj-input cred-pipeline__textarea"
-                rows="3"
-                [disabled]="IsReopening"
-                [(ngModel)]="ReopenReason"></textarea>
-            @if (ReopenError) {
-                <mj-alert Variant="error" [Message]="ReopenError"></mj-alert>
-            }
-        </div>
-        <mj-dialog-actions>
-            <button mjButton Variant="primary" type="button" [disabled]="IsReopening" (click)="ConfirmReopen()">
-                {{ IsReopening ? 'Reopening...' : 'Reopen answer' }}
-            </button>
-            <button mjButton Variant="outline" type="button" [disabled]="IsReopening" (click)="CloseReopenDialog()">
-                Cancel
-            </button>
-        </mj-dialog-actions>
-    </mj-dialog>
-
-    <mj-dialog [Visible]="WithdrawDialogOpen" Title="Withdraw application" Size="md" (Close)="CloseWithdrawDialog()">
-        <div class="cred-pipeline__reissue-body">
-            <p class="cred-pipeline__subtitle">
-                Withdrawing closes this application and records your reason.
-            </p>
-            <label for="cred-pipeline-withdraw-reason" class="cred-pipeline__filter-label">Reason</label>
-            <textarea
-                id="cred-pipeline-withdraw-reason"
-                class="mj-input cred-pipeline__textarea"
-                rows="3"
-                [disabled]="IsWithdrawing"
-                [(ngModel)]="WithdrawReason"></textarea>
-            @if (WithdrawError) {
-                <mj-alert Variant="error" [Message]="WithdrawError"></mj-alert>
-            }
-        </div>
-        <mj-dialog-actions>
-            <button mjButton Variant="primary" type="button" [disabled]="IsWithdrawing" (click)="ConfirmWithdraw()">
-                {{ IsWithdrawing ? 'Withdrawing...' : 'Withdraw' }}
-            </button>
-            <button mjButton Variant="outline" type="button" [disabled]="IsWithdrawing" (click)="CloseWithdrawDialog()">
-                Cancel
-            </button>
-        </mj-dialog-actions>
-    </mj-dialog>
 
     <bizapps-cred-document-viewer
         [Provider]="ProviderToUse"
@@ -446,4 +1449,44 @@
         [Visible]="VersionsOpen"
         (Closed)="CloseVersions()">
     </bizapps-cred-version-history>
+
+    @if (WaivingCondition; as waiving) {
+        <mj-dialog [Visible]="true" Title="Waive condition" (Close)="CloseWaiveConditionDialog()">
+            <p class="cred-pipeline__muted">
+                <strong>{{ waiving.SubjectName }}</strong> — Due {{ FormatDateOnly(waiving.DueOn) }} (UTC)
+            </p>
+            <p>{{ waiving.Body }}</p>
+            <div class="cred-pipeline__form-stack">
+                <label for="cred-pipeline-waive-reason" class="cred-pipeline__filter-label">Reason for waiving</label>
+                <textarea
+                    id="cred-pipeline-waive-reason"
+                    rows="3"
+                    class="cred-pipeline__textarea"
+                    [disabled]="IsWaivingCondition"
+                    placeholder="Why is this condition being waived?"
+                    [(ngModel)]="WaiveConditionReason"></textarea>
+                @if (WaiveConditionError) {
+                    <mj-alert Variant="error" [Message]="WaiveConditionError"></mj-alert>
+                }
+            </div>
+            <mj-dialog-actions>
+                <button mjButton Variant="primary" type="button" [disabled]="IsWaivingCondition" (click)="SubmitWaiveCondition()">
+                    {{ IsWaivingCondition ? 'Waiving...' : 'Waive condition' }}
+                </button>
+                <button mjButton Variant="outline" type="button" [disabled]="IsWaivingCondition" (click)="CloseWaiveConditionDialog()">
+                    Cancel
+                </button>
+            </mj-dialog-actions>
+        </mj-dialog>
+    }
+
+    <bizapps-cred-follow-up-dialog
+        [Visible]="ResolvingFollowUpTarget !== null"
+        Mode="resolve"
+        [Provider]="ProviderToUse"
+        [AccreditingOrganizationID]="SelectedOrganizationID"
+        [ResolveTarget]="ResolvingFollowUpTarget"
+        (Closed)="CloseResolveFollowUp()"
+        (Saved)="OnFollowUpResolved($event)">
+    </bizapps-cred-follow-up-dialog>
 </div>

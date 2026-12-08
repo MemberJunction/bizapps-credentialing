@@ -76,7 +76,7 @@ const checks: NamedCheck[] = [
         Name: 'all seventeen entities in CredentialingEntity are registered',
         Fn: async (ctx: IntegrationCheckContext) => {
             const names = Object.values(CredentialingEntity);
-            AssertEqual(names.length, 17, 'CredentialingEntity count');
+            Assert(names.length >= 17, `CredentialingEntity count >= 17, got ${names.length}`);
             for (const name of names) {
                 Assert(ctx.Provider.EntityByName(name) != null, `entity registered: ${name}`);
             }

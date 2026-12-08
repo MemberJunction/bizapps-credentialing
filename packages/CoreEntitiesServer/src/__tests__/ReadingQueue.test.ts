@@ -10,6 +10,7 @@ import type {
     ReadingStateChange,
     RecognizedTextChange,
     RequeueQuery,
+    DocumentCandidate,
     StandardToRead,
 } from '../reading/ReadingData.js';
 import { RequeueFilter } from '../reading/DatabaseReadingData.js';
@@ -20,10 +21,12 @@ import {
     READING_FAILED_RETRY_NOTE,
     RECOGNIZED_TEXT_NOTE,
     ReadingWorker,
+    type ReadingDeliveryResult,
     type ReadingQueueSeams,
 } from '../reading/ReadingWorker.js';
 import { ReadingQueue } from '../reading/ReadingQueue.js';
 import type { EvidenceReader, ReadingRequest, ReadingResult, RecognitionResult, SweepStep, TextRecognizer } from '../services/CredentialingServices.js';
+import { UUIDsEqual } from '@memberjunction/global';
 
 const SUBJECT = 'A0000000-0000-4000-8000-000000000001';
 const APP_ONE = 'A0000000-0000-4000-8000-0000000000A1';
@@ -88,29 +91,51 @@ class MemoryData implements ReadingData {
     /** When each document last reached a final reading state (the database's `__mj_UpdatedAt`). */
     public readonly ReadAt = new Map<string, Date>();
     public Clock: { Now: Date } = { Now: new Date() };
+    /** When each document was created (the database's `__mj_CreatedAt`). */
+    public readonly CreatedAt = new Map<string, Date>();
+    /** The switch to the work queue; documents created before it are the drain-only sweep's. */
+    public Switched: Date | null = null;
     private readonly locks = new Locks();
     private nextExtraction = 1;
 
-    public async FindCandidates(staleBefore: Date): Promise<string[]> {
+    public async FindCandidates(staleBefore: Date, _subjectIDs: readonly string[] | null, createdBefore: Date | null): Promise<DocumentCandidate[]> {
         this.FindCandidateCalls++;
         return [...this.Documents.values()]
+            .filter((d) => this.before(d, createdBefore))
             .filter((d) => d.ReadingStatus === 'Pending' || (d.ReadingStatus === 'Running' && (d.ReadingClaimedAt == null || d.ReadingClaimedAt < staleBefore)))
-            .map((d) => d.ID);
+            .map((d) => this.candidate(d));
     }
 
-    public async FindRequeueable(query: RequeueQuery): Promise<string[]> {
+    /** Lower-cased IDs a live message still names; null: every document has one (its message is on the queue). */
+    public Live: Set<string> | null = null;
+
+    public async LiveMessages(documentIDs: readonly string[]): Promise<Set<string>> {
+        const live = this.Live;
+        return new Set(documentIDs.map((id) => id.toLowerCase()).filter((id) => live == null || live.has(id)));
+    }
+
+    private candidate(d: ReadingDocument): DocumentCandidate {
+        return { ID: d.ID, CreatedAt: this.CreatedAt.get(d.ID) ?? new Date(0) };
+    }
+
+    public async SwitchedAt(): Promise<Date | null> {
+        return this.Switched;
+    }
+
+    public async FindRequeueable(query: RequeueQuery): Promise<DocumentCandidate[]> {
         if (this.FailRequeue) {
             throw new Error('requeue read failed');
         }
         const due = (d: ReadingDocument): boolean =>
             (this.ReadAt.get(d.ID)?.getTime() ?? 0) + d.ReadingAttempts * query.RetrySpacingMinutes * 60_000 <= query.Now.getTime();
         return [...this.Documents.values()]
+            .filter((d) => this.before(d, query.CreatedBefore))
             .filter((d) =>
                 query.AtBoot
                     ? d.ReadingStatus === 'Failed' || d.ReadingStatus === 'Could Not Run'
                     : d.ReadingStatus === 'Failed' && d.ReadingAttempts < query.MaxAttempts && due(d),
             )
-            .map((d) => d.ID);
+            .map((d) => this.candidate(d));
     }
 
     public async FindRecentlyReadSubjects(since: Date): Promise<string[]> {
@@ -149,7 +174,7 @@ class MemoryData implements ReadingData {
                 },
                 InsertExtraction: async (row) => {
                     pending.push(() => {
-                        const duplicate = this.Extractions.some((e) => !e.IsSuperseded && e.EvidenceDocumentID === row.EvidenceDocumentID && e.StandardID === row.StandardID);
+                        const duplicate = this.Extractions.some((e) => !e.IsSuperseded && UUIDsEqual(e.EvidenceDocumentID, row.EvidenceDocumentID) && UUIDsEqual(e.StandardID, row.StandardID));
                         if (duplicate) throw new Error('UQ_Extraction_OneCurrent');
                         this.Extractions.push({ ...row, ID: this.nextExtraction++, IsSuperseded: false });
                     });
@@ -183,6 +208,7 @@ class MemoryData implements ReadingData {
             ...overrides,
         };
         this.Documents.set(document.ID, document);
+        this.CreatedAt.set(document.ID, this.Clock.Now);
         return document;
     }
 
@@ -193,7 +219,11 @@ class MemoryData implements ReadingData {
     }
 
     public Current(documentID: string = DOC): StoredExtraction[] {
-        return this.Extractions.filter((e) => e.EvidenceDocumentID === documentID && !e.IsSuperseded);
+        return this.Extractions.filter((e) => UUIDsEqual(e.EvidenceDocumentID, documentID) && !e.IsSuperseded);
+    }
+
+    private before(document: ReadingDocument, createdBefore: Date | null): boolean {
+        return createdBefore == null || (this.CreatedAt.get(document.ID)?.getTime() ?? 0) < createdBefore.getTime();
     }
 
     private copy(documentID: string): ReadingDocument | null {
@@ -299,7 +329,7 @@ class Process {
     }
 }
 
-describe('ReadingQueue', () => {
+describe('ReadingQueue drain-only sweep (documents from before the switch)', () => {
     let data: MemoryData;
     let clock: { Now: Date };
     let reader: TableReader;
@@ -316,6 +346,8 @@ describe('ReadingQueue', () => {
         data.Standards = [standard('R.1'), standard('R.2')];
         clock = { Now: new Date('2026-11-17T10:00:00Z') };
         data.Clock = clock;
+        // Every document these tests add is from before the switch: the sweep's to drain.
+        data.Switched = new Date('2026-11-18T10:00:00Z');
         reader = new TableReader({ 'R.1': found(EXCERPT_ONE), 'R.2': found(EXCERPT_TWO) });
         recognizer = new FixedRecognizer({ Kind: 'Recognized', Text: TEXT, PageCount: 1, Truncated: false, PromptRunID: 'P-1' });
         one = new Process(data, clock, reader, recognizer, '1');
@@ -442,15 +474,15 @@ describe('ReadingQueue', () => {
     describe('RequeueFilter', () => {
         const now = new Date('2026-11-17T10:00:00.000Z');
         it('between boots selects Failed with attempts left whose wait has passed', () => {
-            expect(RequeueFilter({ MaxAttempts: 3, AtBoot: false, Now: now, RetrySpacingMinutes: 10 })).toBe(
+            expect(RequeueFilter({ MaxAttempts: 3, AtBoot: false, Now: now, RetrySpacingMinutes: 10, CreatedBefore: null })).toBe(
                 "(ReadingStatus = 'Failed' AND ReadingAttempts < 3 AND DATEADD(minute, ReadingAttempts * 10, __mj_UpdatedAt) <= '2026-11-17T10:00:00.000Z')",
             );
         });
         it('with no spacing leaves the date out', () => {
-            expect(RequeueFilter({ MaxAttempts: 3, AtBoot: false, Now: now, RetrySpacingMinutes: 0 })).toBe("(ReadingStatus = 'Failed' AND ReadingAttempts < 3)");
+            expect(RequeueFilter({ MaxAttempts: 3, AtBoot: false, Now: now, RetrySpacingMinutes: 0, CreatedBefore: null })).toBe("(ReadingStatus = 'Failed' AND ReadingAttempts < 3)");
         });
         it('at boot selects every Failed and Could Not Run document', () => {
-            expect(RequeueFilter({ MaxAttempts: 3, AtBoot: true, Now: now, RetrySpacingMinutes: 10 })).toBe("(ReadingStatus IN ('Failed', 'Could Not Run'))");
+            expect(RequeueFilter({ MaxAttempts: 3, AtBoot: true, Now: now, RetrySpacingMinutes: 10, CreatedBefore: null })).toBe("(ReadingStatus IN ('Failed', 'Could Not Run'))");
         });
     });
 
@@ -476,19 +508,19 @@ describe('ReadingQueue', () => {
             const current = data.Current();
             expect(current.map((e) => e.StandardID).sort()).toEqual(['S-R.1', 'S-R.2', 'S-R.3']);
             for (const id of ['S-R.1', 'S-R.2', 'S-R.3']) {
-                expect(current.filter((e) => e.StandardID === id)).toHaveLength(1);
+                expect(current.filter((e) => UUIDsEqual(e.StandardID, id))).toHaveLength(1);
             }
         });
 
         it('a transient failure keeps the earlier extraction of the standard it could not read', async () => {
             data.AddDocument();
             await one.Worker.DrainOnce();
-            const before = data.Current().find((e) => e.StandardID === 'S-R.2');
+            const before = data.Current().find((e) => UUIDsEqual(e.StandardID, 'S-R.2'));
             data.Documents.set(DOC, { ...data.Doc(), ReadingStatus: 'Pending' });
             reader.Once['R.2'] = { Kind: 'Failed', Reason: UNREACHABLE };
             await one.Worker.DrainOnce();
             expect(data.Doc().ReadingStatus).toBe('Failed');
-            expect(data.Current().find((e) => e.StandardID === 'S-R.2')?.ID).toBe(before?.ID);
+            expect(data.Current().find((e) => UUIDsEqual(e.StandardID, 'S-R.2'))?.ID).toBe(before?.ID);
             expect(data.Current()).toHaveLength(2);
         });
 
@@ -749,9 +781,9 @@ describe('ReadingQueue', () => {
             held.Open();
             await drain;
             const current = data.Current();
-            expect(current.find((e) => e.StandardID === 'S-R.1')?.ID).toBe(999);
-            expect(current.filter((e) => e.StandardID === 'S-R.1')).toHaveLength(1);
-            expect(current.filter((e) => e.StandardID === 'S-R.2')).toHaveLength(1);
+            expect(current.find((e) => UUIDsEqual(e.StandardID, 'S-R.1'))?.ID).toBe(999);
+            expect(current.filter((e) => UUIDsEqual(e.StandardID, 'S-R.1'))).toHaveLength(1);
+            expect(current.filter((e) => UUIDsEqual(e.StandardID, 'S-R.2'))).toHaveLength(1);
             expect(data.Doc().TextStatus).toBe('Recognized');
             expect(data.Doc().ExtractedText).toBe(TEXT);
             expect(data.Doc().ReadingNote).toBe('1 passage found for 1 standard.');
@@ -806,5 +838,200 @@ describe('ReadingQueue', () => {
             expect(data.Doc().ReadingStatus).toBe('Complete');
             expect(data.Doc().ReadingAttempts).toBe(2);
         });
+    });
+});
+
+describe('ReadingQueue on the work queue (documents from after the switch)', () => {
+    let data: MemoryData;
+    let clock: { Now: Date };
+    let reader: TableReader;
+    let recognizer: FixedRecognizer;
+    let one: Process;
+    const MAX = 3;
+
+    function minutes(n: number): void {
+        clock.Now = new Date(clock.Now.getTime() + n * 60_000);
+    }
+
+    /** The queue's deliveries of DOC's message, attempt after attempt while the handler asks for a retry. */
+    async function deliverAll(process: Process): Promise<ReadingDeliveryResult[]> {
+        const results: ReadingDeliveryResult[] = [];
+        for (let attempt = 1; attempt <= MAX; attempt++) {
+            const result = await process.Worker.Deliver(DOC, { Attempt: attempt, MaxAttempts: MAX });
+            results.push(result);
+            if (result.Kind !== 'Retry') break;
+        }
+        return results;
+    }
+
+    beforeEach(() => {
+        data = new MemoryData();
+        data.Applications.set(APP_ONE, 'Draft');
+        data.Standards = [standard('R.1'), standard('R.2')];
+        clock = { Now: new Date('2026-11-17T10:00:00Z') };
+        data.Clock = clock;
+        data.Switched = new Date('2026-11-17T09:00:00Z');
+        reader = new TableReader({ 'R.1': found(EXCERPT_ONE), 'R.2': found(EXCERPT_TWO) });
+        recognizer = new FixedRecognizer({ Kind: 'Recognized', Text: TEXT, PageCount: 1, Truncated: false, PromptRunID: 'P-1' });
+        one = new Process(data, clock, reader, recognizer, '1');
+    });
+
+    it('a delivery reads the document into one located extraction per bound standard and runs the reading-committed hook', async () => {
+        data.AddDocument();
+        expect(await one.Worker.Deliver(DOC, { Attempt: 1, MaxAttempts: MAX })).toEqual({ Kind: 'Done', Status: 'Complete' });
+        expect(data.Doc()).toMatchObject({ ReadingStatus: 'Complete', ReadingNote: '2 passages found for 2 standards.', ReadingClaimID: null, ReadingAttempts: 1 });
+        expect(data.Current().map((e) => e.StandardID).sort()).toEqual(['S-R.1', 'S-R.2']);
+        expect(one.Committed).toEqual([SUBJECT]);
+    });
+
+    it('a redelivered message for a finished reading does nothing', async () => {
+        data.AddDocument();
+        await one.Worker.Deliver(DOC, { Attempt: 1, MaxAttempts: MAX });
+        expect(await one.Worker.Deliver(DOC, { Attempt: 2, MaxAttempts: MAX })).toEqual({ Kind: 'NoOp', Reason: 'Finished' });
+        expect(reader.Calls).toHaveLength(2);
+        expect(data.Doc().ReadingAttempts).toBe(1);
+        expect(await one.Worker.Deliver('D0000000-0000-4000-8000-00000000FFFF', { Attempt: 1, MaxAttempts: MAX })).toEqual({ Kind: 'NoOp', Reason: 'Missing' });
+    });
+
+    it('the drain-only sweep leaves a post-switch document to the queue', async () => {
+        data.AddDocument();
+        expect((await one.Worker.DrainOnce()).Claimed).toBe(0);
+        await one.Worker.Sweep(true);
+        expect(data.Doc().ReadingStatus).toBe('Pending');
+        expect(reader.Calls).toEqual([]);
+    });
+
+    it('the queue owns the retry: a transient failure keeps what was found, leaves the document Failed and claimable, and the next delivery reads it to Complete', async () => {
+        data.Standards = [standard('R.1'), standard('R.2'), standard('R.3')];
+        reader.Answers['R.3'] = found(EXCERPT_THREE);
+        reader.Once['R.3'] = { Kind: 'Failed', Reason: UNREACHABLE };
+        const spaced = new Process(data, clock, reader, recognizer, 'spaced', 10);
+        data.AddDocument();
+        expect(await deliverAll(spaced)).toEqual([
+            { Kind: 'Retry', Reason: READING_FAILED_RETRY_NOTE, DelaySeconds: 600 },
+            { Kind: 'Done', Status: 'Complete' },
+        ]);
+        expect(data.Doc()).toMatchObject({ ReadingStatus: 'Complete', ReadingNote: '3 passages found for 3 standards.', ReadingAttempts: 2 });
+        for (const id of ['S-R.1', 'S-R.2', 'S-R.3']) {
+            expect(data.Current().filter((e) => UUIDsEqual(e.StandardID, id))).toHaveLength(1);
+        }
+    });
+
+    it('between deliveries the document reads Failed with the retry sentence, and the sweep does not requeue it', async () => {
+        reader.Answers['R.2'] = { Kind: 'Failed', Reason: UNREACHABLE };
+        data.AddDocument();
+        expect((await one.Worker.Deliver(DOC, { Attempt: 1, MaxAttempts: MAX })).Kind).toBe('Retry');
+        expect(data.Doc()).toMatchObject({ ReadingStatus: 'Failed', ReadingNote: READING_FAILED_RETRY_NOTE, ReadingAttempts: 1, ReadingClaimID: null });
+        minutes(60);
+        await one.Worker.Sweep(false);
+        expect(data.Doc().ReadingAttempts).toBe(1);
+        // Whatever its number, the next delivery is the document's retry.
+        expect((await one.Worker.Deliver(DOC, { Attempt: 1, MaxAttempts: MAX })).Kind).toBe('Retry');
+        expect(data.Doc().ReadingAttempts).toBe(2);
+    });
+
+    it('retries are spaced RetrySpacingMinutes x attempts, and the last attempt ends Failed with the final sentence', async () => {
+        reader.Answers['R.2'] = { Kind: 'Failed', Reason: UNREACHABLE };
+        const spaced = new Process(data, clock, reader, recognizer, 'spaced', 10);
+        data.AddDocument();
+        expect(await deliverAll(spaced)).toEqual([
+            { Kind: 'Retry', Reason: READING_FAILED_RETRY_NOTE, DelaySeconds: 600 },
+            { Kind: 'Retry', Reason: READING_FAILED_RETRY_NOTE, DelaySeconds: 1200 },
+            { Kind: 'Done', Status: 'Failed' },
+        ]);
+        expect(data.Doc()).toMatchObject({ ReadingStatus: 'Failed', ReadingNote: READING_FAILED_FINAL_NOTE, ReadingAttempts: 3 });
+        expect(data.Current().map((e) => e.StandardID)).toEqual(['S-R.1']);
+    });
+
+    it('an exception is a failed attempt the queue retries', async () => {
+        reader.Throw = true;
+        data.AddDocument();
+        const results = await deliverAll(one);
+        expect(results.map((r) => r.Kind)).toEqual(['Retry', 'Retry', 'Done']);
+        expect(data.Doc()).toMatchObject({ ReadingStatus: 'Failed', ReadingNote: READING_FAILED_FINAL_NOTE, ReadingAttempts: 3 });
+    });
+
+    it('a delivery count raised by deliveries that did no work does not end the reading early: Final comes from its own attempts', async () => {
+        reader.Answers['R.2'] = { Kind: 'Failed', Reason: UNREACHABLE };
+        data.AddDocument();
+        expect((await one.Worker.Deliver(DOC, { Attempt: MAX, MaxAttempts: MAX })).Kind).toBe('Retry');
+        expect(data.Doc()).toMatchObject({ ReadingStatus: 'Failed', ReadingNote: READING_FAILED_RETRY_NOTE, ReadingAttempts: 1 });
+    });
+
+    it('the safety net: the sweep reads a post-switch document past the grace that no live message names, and leaves one a message still works', async () => {
+        data.AddDocument();
+        data.Switched = new Date(clock.Now.getTime() - 60_000);
+        minutes(11);
+        await one.Worker.DrainOnce();
+        expect(data.Doc().ReadingStatus).toBe('Pending');
+        data.Live = new Set();
+        await one.Worker.DrainOnce();
+        expect(data.Doc()).toMatchObject({ ReadingStatus: 'Complete', ReadingAttempts: 1 });
+    });
+
+    it('recognizer failing transiently → retried by the queue, recognized on the retry', async () => {
+        recognizer.Once = { Kind: 'Failed', Reason: UNREACHABLE };
+        data.AddDocument({ ExtractedText: null, TextStatus: 'Awaiting Recognition' });
+        const results = await deliverAll(one);
+        expect(results.map((r) => r.Kind)).toEqual(['Retry', 'Done']);
+        expect(recognizer.Calls).toBe(2);
+        expect(data.Doc()).toMatchObject({ TextStatus: 'Recognized', ReadingStatus: 'Complete' });
+    });
+
+    it('every read CouldNotRun ends Could Not Run and the message completes', async () => {
+        reader.Answers = { 'R.1': { Kind: 'CouldNotRun', Reason: NO_MODEL }, 'R.2': { Kind: 'CouldNotRun', Reason: NO_MODEL } };
+        data.AddDocument();
+        expect(await one.Worker.Deliver(DOC, { Attempt: 1, MaxAttempts: MAX })).toEqual({ Kind: 'Done', Status: 'Could Not Run' });
+        expect(data.Doc().ReadingNote).toBe(NO_MODEL);
+    });
+
+    it('two servers never read the same document: a first delivery that finds a live claim waits it out, and calls no model', async () => {
+        data.AddDocument();
+        const two = new Process(data, clock, reader, recognizer, '2');
+        const held = gate();
+        const reached = gate();
+        one.Seams.BeforeCommit = async () => {
+            reached.Open();
+            await held.Promise;
+        };
+        const first = one.Worker.Deliver(DOC, { Attempt: 1, MaxAttempts: MAX });
+        await reached.Promise;
+        expect(await two.Worker.Deliver(DOC, { Attempt: 1, MaxAttempts: MAX })).toEqual({ Kind: 'Retry', Reason: 'Another worker holds a live claim on this document.', DelaySeconds: 15 * 60 });
+        held.Open();
+        expect(await first).toEqual({ Kind: 'Done', Status: 'Complete' });
+        expect(reader.Calls).toEqual(['R.1', 'R.2']);
+    });
+
+    it('a redelivery takes over the claim of a server that died (its lease expired); the dead server\'s late commit is discarded', async () => {
+        data.AddDocument();
+        const two = new Process(data, clock, reader, recognizer, '2');
+        const held = gate();
+        const reached = gate();
+        one.Seams.BeforeCommit = async () => {
+            reached.Open();
+            await held.Promise;
+        };
+        const first = one.Worker.Deliver(DOC, { Attempt: 1, MaxAttempts: MAX });
+        await reached.Promise;
+        // The queue's lease ran out, but the document's claim is still live: the redelivery waits it out.
+        minutes(5);
+        expect((await two.Worker.Deliver(DOC, { Attempt: 2, MaxAttempts: MAX })).Kind).toBe('Retry');
+        expect(data.Doc().ReadingAttempts).toBe(1);
+        // Once the claim is stale, the next delivery takes it over.
+        minutes(11);
+        expect(await two.Worker.Deliver(DOC, { Attempt: 3, MaxAttempts: MAX })).toEqual({ Kind: 'Done', Status: 'Complete' });
+        held.Open();
+        expect(await first).toEqual({ Kind: 'NoOp', Reason: 'Lost' });
+        expect(data.Current()).toHaveLength(2);
+        expect(data.Doc()).toMatchObject({ ReadingStatus: 'Complete', ReadingAttempts: 2 });
+    });
+
+    it('a reading-committed hook that throws after a delivery is run again by the next sweep', async () => {
+        one.CommittedFailures = 1;
+        data.AddDocument();
+        expect(await one.Worker.Deliver(DOC, { Attempt: 1, MaxAttempts: MAX })).toEqual({ Kind: 'Done', Status: 'Complete' });
+        expect(one.Committed).toEqual([]);
+        await one.Worker.Sweep(false);
+        expect(one.Committed).toEqual([SUBJECT]);
     });
 });

@@ -1,15 +1,23 @@
 import type { IMetadataProvider } from '@memberjunction/core';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { EntitiesOnlyProvider } from '@memberjunction/unit-testing';
 import {
     CredentialingServices,
     ServiceNotRegisteredReason,
     type IsolatedProviderFactory,
+    type Notifier,
     type RegisteredServices,
 } from '../services/CredentialingServices.js';
 
-/** A provider stand-in: InBackground only hands it to the work and back to the factory. */
+/** A provider stand-in: InBackground only hands it to the work and back to the factory. The label names it in failures. */
+class LabeledProvider extends EntitiesOnlyProvider {
+    constructor(public readonly Label: string) {
+        super([]);
+    }
+}
+
 function fakeProvider(label: string): IMetadataProvider {
-    return { label } as Partial<IMetadataProvider> as IMetadataProvider;
+    return new LabeledProvider(label);
 }
 
 /** A factory that makes a new provider per call and records what it created and released. */
@@ -64,7 +72,7 @@ describe('CredentialingServices', () => {
 
         it('keeps the other registrations when one service is registered', () => {
             const factory = new RecordingFactory();
-            const notifier = { ApplicationSubmitted: async () => undefined };
+            const notifier: Notifier = { Send: async () => undefined };
             CredentialingServices.Register({ Providers: factory });
             CredentialingServices.Register({ Notifier: notifier });
             expect(CredentialingServices.Providers).toBe(factory);

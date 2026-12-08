@@ -1,0 +1,869 @@
+<div class="cred-rw">
+    @if (IsLoading) {
+        <mj-loading Text="Loading review workspace..."></mj-loading>
+    } @else if (HasNoStanding) {
+        <div class="cred-rw__empty">
+            <mj-empty-state
+                Icon="fa-solid fa-lock"
+                [Message]="NoStandingMessage"
+                Role="status">
+            </mj-empty-state>
+            <button
+                mjButton
+                Variant="outline"
+                type="button"
+                (click)="GoBackToAssignments()">
+                Back to Assignments
+            </button>
+        </div>
+    } @else if (ErrorMessage) {
+        <div class="cred-rw__error-wrap">
+            <mj-alert Variant="error" Title="Workspace could not load" [Message]="ErrorMessage"></mj-alert>
+            <button
+                mjButton
+                Variant="outline"
+                type="button"
+                (click)="GoBackToAssignments()">
+                Back to Assignments
+            </button>
+        </div>
+    } @else if (Workspace; as ws) {
+        <header class="cred-rw__header">
+            <div class="cred-rw__header-main">
+                <div class="cred-rw__header-badges">
+                    <h1 class="cred-rw__title">{{ ws.Header.ProgramName }}</h1>
+                    <span class="cred-rw__badge">{{ ws.Header.VersionLabel }}</span>
+                    <span class="cred-rw__badge">{{ ws.Header.Status }}</span>
+                    <span class="cred-rw__badge">{{ ws.Header.Audience }}</span>
+                    @if (ws.Header.IsRenewal) {
+                        <span class="cred-rw__badge">Renewal</span>
+                    }
+                </div>
+                <p class="cred-rw__subtitle">
+                    Applicant: <strong>{{ ws.Header.SubjectLabel }}</strong>
+                </p>
+                @if (TeamSpacesLoaded && TeamSpaces.length === 0 && (ws.Header.Audience === 'Staff' || ws.Header.Audience === 'Reviewer')) {
+                    <p class="cred-rw__muted">{{ EmptyTeamSpacesMessage }}</p>
+                }
+            </div>
+            <div class="cred-rw__header-actions">
+                @for (space of TeamSpaces; track space.SpaceID) {
+                    <button
+                        mjButton
+                        Variant="outline"
+                        type="button"
+                        (click)="OpenTeamSpace(space)">
+                        <i class="fa-solid fa-people-group" aria-hidden="true"></i>
+                        {{ TeamSpaceButtonLabel(space) }}
+                    </button>
+                }
+                @if (ws.Header.AIReview.CanRequest) {
+                    <button
+                        mjButton
+                        Variant="outline"
+                        type="button"
+                        [disabled]="IsRequestingRun"
+                        (click)="RequestAIReview()">
+                        <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                        Re-run AI review
+                    </button>
+                }
+                @if (ws.Header.Audience === 'Reviewer') {
+                    <button
+                        mjButton
+                        Variant="outline"
+                        type="button"
+                        [attr.aria-pressed]="ShowTeamReport"
+                        (click)="ToggleTeamReport()">
+                        <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
+                        Team report
+                    </button>
+                }
+                <button
+                    mjButton
+                    Variant="outline"
+                    type="button"
+                    [attr.aria-pressed]="ShowApplicationConversation"
+                    (click)="ToggleApplicationConversation()">
+                    <i class="fa-solid fa-comments" aria-hidden="true"></i>
+                    Application conversation
+                </button>
+                <button
+                    mjButton
+                    Variant="outline"
+                    type="button"
+                    (click)="GoBackToAssignments()">
+                    Back to Assignments
+                </button>
+            </div>
+        </header>
+
+        @if (ShowApplicationConversation) {
+            <bizapps-cred-conversation
+                Title="Application conversation"
+                [ApplicationID]="ApplicationID"
+                [StandardID]="null"
+                [StartOpen]="true">
+            </bizapps-cred-conversation>
+        }
+
+        @if (ShowTeamReport && ws.Header.Audience === 'Reviewer') {
+            <bizapps-cred-team-report
+                [Provider]="ProviderToUse"
+                [ApplicationID]="ApplicationID">
+            </bizapps-cred-team-report>
+        }
+
+        @if (ws.Header.AIReview.Message) {
+            <mj-alert
+                [Variant]="ws.Header.AIReview.State === 'Could Not Run' ? 'warning' : 'info'"
+                Role="status"
+                [Message]="ws.Header.AIReview.Message">
+            </mj-alert>
+        }
+
+        @if (RunRequestNotice) {
+            <mj-alert
+                Variant="info"
+                Role="status"
+                [Message]="RunRequestNotice"
+                [Dismissible]="true"
+                (Dismissed)="RunRequestNotice = ''">
+            </mj-alert>
+        }
+
+        @if (ws.Header.Audience === 'Reviewer' && !ws.Header.CanPost && ws.Header.CannotPostReason) {
+            <mj-alert Variant="info" Role="status" [Message]="ws.Header.CannotPostReason"></mj-alert>
+        }
+
+        @if (ActionError) {
+            <mj-alert
+                Variant="error"
+                Role="alert"
+                [Message]="ActionError"
+                [Dismissible]="true"
+                (Dismissed)="ActionError = ''">
+            </mj-alert>
+        }
+
+        @if (NeedsAttestation) {
+            <mj-dialog
+                [Visible]="true"
+                Title="Conflict-of-interest attestation"
+                (Close)="GoBackToAssignments()">
+                <div class="cred-rw__dialog-body">
+                    <p class="cred-rw__dialog-context">
+                        <strong>{{ ws.Header.SubjectLabel }}</strong> — {{ ws.Header.ProgramName }} ({{ ws.Header.VersionLabel }})
+                    </p>
+                    <p class="cred-rw__dialog-prompt">{{ ConflictPrompt }}</p>
+                    @if (AttestError) {
+                        <mj-alert Variant="error" [Message]="AttestError"></mj-alert>
+                    }
+                </div>
+                <mj-dialog-actions>
+                    <button
+                        mjButton
+                        Variant="primary"
+                        type="button"
+                        [disabled]="IsAttesting"
+                        (click)="ConfirmNoConflict()">
+                        {{ IsAttesting ? 'Confirming...' : 'Confirm no conflict' }}
+                    </button>
+                    <button
+                        mjButton
+                        Variant="outline"
+                        type="button"
+                        [disabled]="IsAttesting"
+                        (click)="GoBackToAssignments()">
+                        Back to Assignments
+                    </button>
+                </mj-dialog-actions>
+            </mj-dialog>
+        }
+
+        <div class="cred-rw__body">
+            <aside class="cred-rw__rail" aria-label="Application sections">
+                <h2 class="cred-rw__rail-heading">Sections</h2>
+                <ul class="cred-rw__rail-list">
+                    @for (sec of ws.Sections; track sec.SectionID) {
+                        <li>
+                            <button
+                                type="button"
+                                class="cred-rw__rail-btn"
+                                [class.cred-rw__rail-btn--active]="sec.SectionID === CurrentSectionID"
+                                [attr.aria-current]="sec.SectionID === CurrentSectionID ? 'page' : null"
+                                [disabled]="!sec.InScope"
+                                (click)="SelectSection(sec.SectionID)">
+                                <span class="cred-rw__rail-label">{{ sec.Number }}. {{ sec.Name }}</span>
+                                @if (!sec.InScope) {
+                                    <span class="cred-rw__rail-scope">Not assigned</span>
+                                }
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </aside>
+
+            <main class="cred-rw__stage">
+                @if (CurrentStandard; as std) {
+                    <article class="cred-rw__card">
+                        <div class="cred-rw__std-header">
+                            <div class="cred-rw__std-meta">
+                                <span class="cred-rw__std-code">{{ std.Code }}</span>
+                                <span class="cred-rw__badge">{{ std.EvaluationMode }}</span>
+                                <span class="cred-rw__std-counter" id="cred-rw-std-counter">
+                                    Standard {{ CurrentStandardIndex + 1 }} of {{ ws.Standards.length }}
+                                </span>
+                            </div>
+                            <div class="cred-rw__pager">
+                                <button
+                                    mjButton
+                                    Variant="outline"
+                                    type="button"
+                                    [disabled]="!HasPreviousStandard"
+                                    aria-describedby="cred-rw-std-counter"
+                                    (click)="PreviousStandard()">
+                                    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                                    Previous
+                                </button>
+                                <button
+                                    mjButton
+                                    Variant="outline"
+                                    type="button"
+                                    [disabled]="!HasNextStandard"
+                                    aria-describedby="cred-rw-std-counter"
+                                    (click)="NextStandard()">
+                                    Next
+                                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <h2 class="cred-rw__std-statement">{{ std.Statement }}</h2>
+
+                        @if (std.Guidance) {
+                            <div class="cred-rw__guidance">
+                                <button
+                                    type="button"
+                                    class="cred-rw__link-btn"
+                                    [attr.aria-expanded]="ShowGuidance"
+                                    (click)="ShowGuidance = !ShowGuidance">
+                                    {{ ShowGuidance ? 'Hide guidance' : 'Show guidance' }}
+                                </button>
+                                @if (ShowGuidance) {
+                                    <p class="cred-rw__guidance-body">{{ std.Guidance }}</p>
+                                }
+                            </div>
+                        }
+
+                        @if (std.ResponseType === 'Assessment' && std.Assessment; as assess) {
+                            <section class="cred-rw__panel" aria-labelledby="cred-rw-assessment-heading">
+                                <div class="cred-rw__panel-head">
+                                    <h3 id="cred-rw-assessment-heading" class="cred-rw__panel-title">Assessment result</h3>
+                                    <div class="cred-rw__panel-meta">
+                                        <span class="cred-rw__badge">{{ AssessmentStatusText(assess.Status) }}</span>
+                                        <span class="cred-rw__badge">{{ assess.Timing }}</span>
+                                        @if (assess.Source) {
+                                            <span class="cred-rw__badge">Source: {{ assess.Source }}</span>
+                                        }
+                                        @if (TimestampLabel(assess.RecordedAt); as recordedText) {
+                                            <span class="cred-rw__muted">Recorded {{ recordedText }}</span>
+                                        }
+                                    </div>
+                                </div>
+                                @if (assess.Status === 'Pending') {
+                                    <p class="cred-rw__muted">No assessment result recorded yet.</p>
+                                } @else {
+                                    <div class="cred-rw__assessment-details">
+                                        @if (AssessmentScoreText(assess.Score); as scoreText) {
+                                            <span class="cred-rw__answer-text">Score: <strong>{{ scoreText }}</strong></span>
+                                        }
+                                        @if (AssessmentScoreText(assess.PassingScore); as passText) {
+                                            <span class="cred-rw__muted">Passing threshold: {{ passText }}</span>
+                                        }
+                                        @if (assess.ExternalReference) {
+                                            <span class="cred-rw__muted">Reference: {{ assess.ExternalReference }}</span>
+                                        }
+                                    </div>
+                                }
+                                @if (std.OralBoard; as oral) {
+                                    <div class="cred-rw__oral" data-testid="cred-rw-oral-board">
+                                        <div class="cred-rw__oral-head">
+                                            <strong>Oral board rubric: {{ oral.RubricName }}</strong>
+                                            <div class="cred-rw__panel-meta">
+                                                <span class="cred-rw__badge">{{ oral.SubmittedEvaluationCount }} evaluation(s) submitted</span>
+                                                @if (oral.MySubmittedAt) {
+                                                    @if (AssessmentScoreText(oral.MyNormalizedScore); as myScoreText) {
+                                                        <span class="cred-rw__badge">Your submitted score: {{ myScoreText }}</span>
+                                                    } @else {
+                                                        <span class="cred-rw__badge">Your score is submitted</span>
+                                                    }
+                                                }
+                                            </div>
+                                        </div>
+
+                                        @if (OralBoardError) {
+                                            <mj-alert Variant="error" [Message]="OralBoardError"></mj-alert>
+                                        }
+                                        @if (OralBoardNotice) {
+                                            <mj-alert Variant="success" [Message]="OralBoardNotice"></mj-alert>
+                                        }
+
+                                        @if (oral.CanScore) {
+                                            <form class="cred-rw__oral-form" (ngSubmit)="SubmitOralBoardScore(std)">
+                                                @for (crit of oral.Criteria; track crit.CriterionID) {
+                                                    @if (OralBoardDraft(std, crit); as draft) {
+                                                        <fieldset class="cred-rw__oral-criterion">
+                                                            <legend class="cred-rw__oral-criterion-title">
+                                                                {{ crit.Name }} (weight {{ crit.Weight }})
+                                                            </legend>
+                                                            @if (crit.Description) {
+                                                                <p class="cred-rw__muted">{{ crit.Description }}</p>
+                                                            }
+                                                            @if (crit.ScaleLevels.length > 0) {
+                                                                <div class="cred-rw__oral-levels" role="radiogroup" [attr.aria-label]="crit.Name">
+                                                                    @for (lvl of crit.ScaleLevels; track lvl.ScaleLevelID) {
+                                                                        <label class="cred-rw__oral-level">
+                                                                            <input
+                                                                                type="radio"
+                                                                                [name]="'oral-crit-' + std.StandardID + '-' + crit.CriterionID"
+                                                                                [value]="lvl.ScaleLevelID"
+                                                                                [checked]="draft.ScaleLevelID === lvl.ScaleLevelID"
+                                                                                (change)="SelectOralBoardLevel(std, crit, lvl.ScaleLevelID)" />
+                                                                            <span>{{ lvl.Label }} ({{ lvl.Value }})</span>
+                                                                        </label>
+                                                                    }
+                                                                </div>
+                                                            } @else {
+                                                                <div class="cred-rw__field">
+                                                                    <label [for]="'oral-num-' + crit.CriterionID">Score</label>
+                                                                    <input
+                                                                        [id]="'oral-num-' + crit.CriterionID"
+                                                                        type="number"
+                                                                        class="mj-input"
+                                                                        [name]="'oral-num-' + crit.CriterionID"
+                                                                        [attr.min]="crit.MinValue"
+                                                                        [attr.max]="crit.MaxValue"
+                                                                        step="0.01"
+                                                                        [(ngModel)]="draft.RawValue" />
+                                                                </div>
+                                                            }
+                                                            <div class="cred-rw__field">
+                                                                <label [for]="'oral-rat-' + crit.CriterionID">Rationale (optional)</label>
+                                                                <textarea
+                                                                    [id]="'oral-rat-' + crit.CriterionID"
+                                                                    rows="2"
+                                                                    class="mj-input"
+                                                                    [name]="'oral-rat-' + crit.CriterionID"
+                                                                    [(ngModel)]="draft.Rationale"></textarea>
+                                                            </div>
+                                                        </fieldset>
+                                                    }
+                                                }
+                                                <div class="cred-rw__oral-actions">
+                                                    <button
+                                                        mjButton
+                                                        Variant="primary"
+                                                        type="submit"
+                                                        [disabled]="IsSubmittingOralBoard">
+                                                        {{ IsSubmittingOralBoard ? 'Submitting score...' : (oral.MySubmittedAt ? 'Update my score' : 'Submit oral board score') }}
+                                                    </button>
+                                                    @if (oral.CanClose) {
+                                                        <button
+                                                            mjButton
+                                                            Variant="outline"
+                                                            type="button"
+                                                            [disabled]="IsClosingOralBoard"
+                                                            (click)="CloseOralBoard(std)">
+                                                            {{ IsClosingOralBoard ? 'Closing oral board...' : 'Close oral board' }}
+                                                        </button>
+                                                    }
+                                                </div>
+                                            </form>
+                                        } @else {
+                                            @if (oral.CannotScoreReason) {
+                                                <p class="cred-rw__muted">{{ oral.CannotScoreReason }}</p>
+                                            }
+                                            @if (oral.CanClose) {
+                                                <div class="cred-rw__oral-actions">
+                                                    <button
+                                                        mjButton
+                                                        Variant="primary"
+                                                        type="button"
+                                                        [disabled]="IsClosingOralBoard"
+                                                        (click)="CloseOralBoard(std)">
+                                                        {{ IsClosingOralBoard ? 'Closing oral board...' : 'Close oral board' }}
+                                                    </button>
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+                                }
+                            </section>
+                        } @else {
+                            <section class="cred-rw__panel" aria-labelledby="cred-rw-answer-heading">
+                                <div class="cred-rw__panel-head">
+                                    <h3 id="cred-rw-answer-heading" class="cred-rw__panel-title">Applicant answer</h3>
+                                    <div class="cred-rw__panel-meta">
+                                        @if (std.Response.Status === 'Flagged') {
+                                            <span class="cred-rw__badge cred-rw__badge--flagged">Flagged</span>
+                                        }
+                                        @if (std.Response.SelfAssessment) {
+                                            <span class="cred-rw__badge">{{ std.Response.SelfAssessment }}</span>
+                                        }
+                                        @if (std.Response.IsCarriedForward) {
+                                            <span class="cred-rw__badge">Carried forward</span>
+                                        }
+                                        @if (TimestampLabel(std.Response.ConfirmedAt); as confirmedText) {
+                                            <span class="cred-rw__muted">Confirmed {{ confirmedText }}</span>
+                                        }
+                                    </div>
+                                </div>
+
+                                @if (std.Response.Text) {
+                                    <p class="cred-rw__answer-text">{{ std.Response.Text }}</p>
+                                } @else {
+                                    <p class="cred-rw__muted">No written answer provided.</p>
+                                }
+
+                                @if (std.Response.Citations.length > 0) {
+                                    <div class="cred-rw__citations" aria-label="Cited evidence">
+                                        @for (cit of std.Response.Citations; track cit.CitationID) {
+                                            <button
+                                                type="button"
+                                                class="cred-rw__citation-chip"
+                                                (click)="OpenResponseCitation(cit)">
+                                                <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
+                                                <span>{{ cit.SourceLabel }}</span>
+                                                @if (cit.PageReference) {
+                                                    <span class="cred-rw__muted">({{ cit.PageReference }})</span>
+                                                }
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            </section>
+                        }
+
+                        @if (Partitioned.AiObservations.length > 0) {
+                            <section class="cred-rw__panel" aria-labelledby="cred-rw-ai-heading">
+                                <h3 id="cred-rw-ai-heading" class="cred-rw__panel-title">Assistant observations</h3>
+                                <div class="cred-rw__obs-list">
+                                    @for (obs of Partitioned.AiObservations; track obs.ObservationID) {
+                                        <div class="cred-rw__obs-card">
+                                            <div class="cred-rw__obs-head">
+                                                <div class="cred-rw__obs-meta">
+                                                    <strong>{{ obs.AuthorLabel }}</strong>
+                                                    <span class="cred-rw__badge">{{ obs.Type }}</span>
+                                                    <span class="cred-rw__badge">{{ obs.Severity }}</span>
+                                                    @if (ConfidenceLabel(obs.Confidence); as conf) {
+                                                        <span class="cred-rw__badge">{{ conf }}</span>
+                                                    }
+                                                    @if (obs.IsBoardAction) {
+                                                        <span class="cred-rw__badge">With applicant</span>
+                                                    }
+                                                </div>
+                                                <span class="cred-rw__muted">{{ TimestampLabel(obs.CreatedAt) }}</span>
+                                            </div>
+
+                                            <dl class="cred-rw__www">
+                                                <div class="cred-rw__www-row">
+                                                    <dt>What</dt>
+                                                    <dd>
+                                                        <span>{{ obs.Body }}</span>
+                                                        @if (obs.ExpectedValue || obs.FoundValue) {
+                                                            <div class="cred-rw__diff">
+                                                                @if (obs.ExpectedValue) {
+                                                                    <span>Expected: {{ obs.ExpectedValue }}</span>
+                                                                }
+                                                                @if (obs.FoundValue) {
+                                                                    <span>Found: {{ obs.FoundValue }}</span>
+                                                                }
+                                                            </div>
+                                                        }
+                                                        @if (obs.EvidenceDocumentID && obs.Excerpt) {
+                                                            <button
+                                                                type="button"
+                                                                class="cred-rw__citation-chip"
+                                                                (click)="OpenObservationCitation(obs)">
+                                                                <i class="fa-solid fa-quote-left" aria-hidden="true"></i>
+                                                                <span>View cited excerpt</span>
+                                                            </button>
+                                                        }
+                                                    </dd>
+                                                </div>
+                                                @if (obs.Reasoning) {
+                                                    <div class="cred-rw__www-row">
+                                                        <dt>Why</dt>
+                                                        <dd>{{ obs.Reasoning }}</dd>
+                                                    </div>
+                                                }
+                                                <div class="cred-rw__www-row">
+                                                    <dt>How</dt>
+                                                    <dd>
+                                                        @if (obs.IsAutomatedResult) {
+                                                            <p class="cred-rw__muted">The standard's automatic result, from the AI review of its answer and documents.</p>
+                                                        } @else {
+                                                            <p class="cred-rw__muted">From the AI review of the applicant's answer and documents.</p>
+                                                        }
+                                                        <bizapps-cred-provenance-panel [ObservationID]="obs.ObservationID"></bizapps-cred-provenance-panel>
+                                                    </dd>
+                                                </div>
+                                            </dl>
+
+                                            <div class="cred-rw__obs-actions">
+                                                @if (obs.CanReact) {
+                                                    <div class="cred-rw__reactions" role="group" aria-label="Reaction to observation">
+                                                        @for (rx of ['Agree', 'Disagree', 'Agree With Changes']; track rx) {
+                                                            <button
+                                                                mjButton
+                                                                [Variant]="MyReaction(std, obs.ObservationID) === rx ? 'primary' : 'outline'"
+                                                                type="button"
+                                                                [disabled]="ReactingObservationID === obs.ObservationID"
+                                                                (click)="OnReactionClick(obs, rx === 'Agree With Changes' ? 'Agree With Changes' : (rx === 'Disagree' ? 'Disagree' : 'Agree'))">
+                                                                {{ ReactionLabel(rx === 'Agree With Changes' ? 'Agree With Changes' : (rx === 'Disagree' ? 'Disagree' : 'Agree')) }}
+                                                            </button>
+                                                        }
+                                                    </div>
+                                                } @else if (obs.CannotReactReason) {
+                                                    <p class="cred-rw__muted">{{ obs.CannotReactReason }}</p>
+                                                }
+
+                                                @if (ws.Header.CanPost) {
+                                                    <div class="cred-rw__obs-right-actions">
+                                                        @if (CanReply(obs)) {
+                                                            <button
+                                                                mjButton
+                                                                Variant="outline"
+                                                                type="button"
+                                                                (click)="OpenReplyComposer(obs)">
+                                                                Reply
+                                                            </button>
+                                                        }
+                                                        @if (!obs.IsAutomatedResult) {
+                                                            <button
+                                                                mjButton
+                                                                Variant="outline"
+                                                                type="button"
+                                                                [disabled]="ResolvingObservationID === obs.ObservationID"
+                                                                (click)="ResolveObservation(obs)">
+                                                                {{ ResolvingObservationID === obs.ObservationID ? 'Resolving...' : 'Resolve' }}
+                                                            </button>
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
+
+                                            @if (TallyLine(std, obs.ObservationID); as tallyText) {
+                                                <p class="cred-rw__tally">Other reviewers: {{ tallyText }}</p>
+                                            }
+
+                                            @if (ReactedConfirmationIDs.has(obs.ObservationID)) {
+                                                <p class="cred-rw__calibration-ok" role="status">{{ CalibrationConfirmation }}</p>
+                                            }
+
+                                            @if (DisagreeingObservationID === obs.ObservationID) {
+                                                <div class="cred-rw__inline-form">
+                                                    <label class="cred-rw__field-label" [attr.for]="'disagree-' + obs.ObservationID">
+                                                        Say in one line why you disagree
+                                                    </label>
+                                                    <div class="cred-rw__inline-row">
+                                                        <input
+                                                            type="text"
+                                                            class="cred-rw__input"
+                                                            [id]="'disagree-' + obs.ObservationID"
+                                                            [name]="'disagree-' + obs.ObservationID"
+                                                            [(ngModel)]="DisagreeRationale"
+                                                            placeholder="Reason for disagreement..." />
+                                                        <button
+                                                            mjButton
+                                                            Variant="primary"
+                                                            type="button"
+                                                            [disabled]="ReactingObservationID === obs.ObservationID"
+                                                            (click)="SubmitDisagree(obs)">
+                                                            Save disagreement
+                                                        </button>
+                                                        <button
+                                                            mjButton
+                                                            Variant="outline"
+                                                            type="button"
+                                                            (click)="CancelDisagree()">
+                                                            Cancel
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            }
+
+                                            @if (obs.Replies.length > 0) {
+                                                <ul class="cred-rw__replies">
+                                                    @for (reply of obs.Replies; track reply.ObservationID) {
+                                                        <li class="cred-rw__reply-item">
+                                                            <div class="cred-rw__obs-head">
+                                                                <strong>{{ reply.AuthorLabel }}</strong>
+                                                                <span class="cred-rw__muted">{{ TimestampLabel(reply.CreatedAt) }}</span>
+                                                            </div>
+                                                            <p class="cred-rw__reply-body">{{ reply.Body }}</p>
+                                                        </li>
+                                                    }
+                                                </ul>
+                                            }
+
+                                            @if (ReplyingToObservationID === obs.ObservationID) {
+                                                <div class="cred-rw__inline-form">
+                                                    <label class="cred-rw__field-label" [attr.for]="'reply-' + obs.ObservationID">
+                                                        Reply to {{ obs.AuthorLabel }}
+                                                    </label>
+                                                    <textarea
+                                                        class="cred-rw__textarea"
+                                                        rows="2"
+                                                        [id]="'reply-' + obs.ObservationID"
+                                                        [name]="'reply-' + obs.ObservationID"
+                                                        [(ngModel)]="ReplyBody"
+                                                        placeholder="Write a one-level reply..."></textarea>
+                                                    <div class="cred-rw__inline-row">
+                                                        <button
+                                                            mjButton
+                                                            Variant="primary"
+                                                            type="button"
+                                                            [disabled]="IsPostingReply"
+                                                            (click)="SubmitReply(obs)">
+                                                            {{ IsPostingReply ? 'Posting...' : 'Post reply' }}
+                                                        </button>
+                                                        <button
+                                                            mjButton
+                                                            Variant="outline"
+                                                            type="button"
+                                                            (click)="CancelReply()">
+                                                            Cancel
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </section>
+                        }
+
+                        <section class="cred-rw__panel" aria-labelledby="cred-rw-comments-heading">
+                            <h3 id="cred-rw-comments-heading" class="cred-rw__panel-title">Review commentary</h3>
+
+                            @if (Partitioned.HumanObservations.length === 0) {
+                                <p class="cred-rw__muted">No open review comments on this standard yet.</p>
+                            } @else {
+                                <div class="cred-rw__obs-list">
+                                    @for (obs of Partitioned.HumanObservations; track obs.ObservationID) {
+                                        <div class="cred-rw__obs-card">
+                                            <div class="cred-rw__obs-head">
+                                                <div class="cred-rw__obs-meta">
+                                                    <strong>{{ obs.AuthorLabel }}</strong>
+                                                    <span class="cred-rw__badge">{{ obs.Lane }}</span>
+                                                </div>
+                                                <span class="cred-rw__muted">{{ TimestampLabel(obs.CreatedAt) }}</span>
+                                            </div>
+                                            <p class="cred-rw__comment-body">{{ obs.Body }}</p>
+
+                                            @if (ws.Header.CanPost) {
+                                                <div class="cred-rw__obs-actions">
+                                                    @if (CanReply(obs)) {
+                                                        <button
+                                                            mjButton
+                                                            Variant="outline"
+                                                            type="button"
+                                                            (click)="OpenReplyComposer(obs)">
+                                                            Reply
+                                                        </button>
+                                                    }
+                                                    <button
+                                                        mjButton
+                                                        Variant="outline"
+                                                        type="button"
+                                                        [disabled]="ResolvingObservationID === obs.ObservationID"
+                                                        (click)="ResolveObservation(obs)">
+                                                        {{ ResolvingObservationID === obs.ObservationID ? 'Resolving...' : 'Resolve' }}
+                                                    </button>
+                                                </div>
+                                            }
+
+                                            @if (obs.Replies.length > 0) {
+                                                <ul class="cred-rw__replies">
+                                                    @for (reply of obs.Replies; track reply.ObservationID) {
+                                                        <li class="cred-rw__reply-item">
+                                                            <div class="cred-rw__obs-head">
+                                                                <strong>{{ reply.AuthorLabel }}</strong>
+                                                                <span class="cred-rw__muted">{{ TimestampLabel(reply.CreatedAt) }}</span>
+                                                            </div>
+                                                            <p class="cred-rw__reply-body">{{ reply.Body }}</p>
+                                                        </li>
+                                                    }
+                                                </ul>
+                                            }
+
+                                            @if (ReplyingToObservationID === obs.ObservationID) {
+                                                <div class="cred-rw__inline-form">
+                                                    <label class="cred-rw__field-label" [attr.for]="'reply-h-' + obs.ObservationID">
+                                                        Reply to {{ obs.AuthorLabel }}
+                                                    </label>
+                                                    <textarea
+                                                        class="cred-rw__textarea"
+                                                        rows="2"
+                                                        [id]="'reply-h-' + obs.ObservationID"
+                                                        [name]="'reply-h-' + obs.ObservationID"
+                                                        [(ngModel)]="ReplyBody"
+                                                        placeholder="Write a one-level reply..."></textarea>
+                                                    <div class="cred-rw__inline-row">
+                                                        <button
+                                                            mjButton
+                                                            Variant="primary"
+                                                            type="button"
+                                                            [disabled]="IsPostingReply"
+                                                            (click)="SubmitReply(obs)">
+                                                            {{ IsPostingReply ? 'Posting...' : 'Post reply' }}
+                                                        </button>
+                                                        <button
+                                                            mjButton
+                                                            Variant="outline"
+                                                            type="button"
+                                                            (click)="CancelReply()">
+                                                            Cancel
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            }
+
+                            @if (ws.Header.CanPost) {
+                                <div class="cred-rw__composer">
+                                    <label class="cred-rw__field-label" for="cred-rw-new-comment">
+                                        Add internal review note
+                                    </label>
+                                    <textarea
+                                        id="cred-rw-new-comment"
+                                        name="newComment"
+                                        class="cred-rw__textarea"
+                                        rows="3"
+                                        [(ngModel)]="NewCommentBody"
+                                        placeholder="Share internal review commentary on this standard..."></textarea>
+                                    <div class="cred-rw__composer-actions">
+                                        <button
+                                            mjButton
+                                            Variant="primary"
+                                            type="button"
+                                            [disabled]="IsPostingComment"
+                                            (click)="SubmitComment()">
+                                            {{ IsPostingComment ? 'Posting...' : 'Post comment' }}
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        </section>
+
+                        @if (Partitioned.ResolvedObservations.length > 0) {
+                            <section class="cred-rw__panel" aria-labelledby="cred-rw-resolved-heading">
+                                <h3 id="cred-rw-resolved-heading" class="cred-rw__panel-title">
+                                    Resolved ({{ Partitioned.ResolvedObservations.length }})
+                                </h3>
+                                <ul class="cred-rw__resolved-list">
+                                    @for (obs of Partitioned.ResolvedObservations; track obs.ObservationID) {
+                                        <li class="cred-rw__resolved-row">
+                                            <button
+                                                type="button"
+                                                class="cred-rw__resolved-toggle"
+                                                [attr.aria-expanded]="ExpandedResolvedIDs.has(obs.ObservationID)"
+                                                (click)="ToggleResolved(obs.ObservationID)">
+                                                <span>Resolved · {{ ResolvedSummary(obs) }}</span>
+                                                <i
+                                                    class="fa-solid"
+                                                    [class.fa-chevron-down]="!ExpandedResolvedIDs.has(obs.ObservationID)"
+                                                    [class.fa-chevron-up]="ExpandedResolvedIDs.has(obs.ObservationID)"
+                                                    aria-hidden="true"></i>
+                                            </button>
+                                            @if (ExpandedResolvedIDs.has(obs.ObservationID)) {
+                                                <div class="cred-rw__resolved-detail">
+                                                    <p>{{ obs.Body }}</p>
+                                                    @if (obs.Replies.length > 0) {
+                                                        <ul class="cred-rw__replies">
+                                                            @for (reply of obs.Replies; track reply.ObservationID) {
+                                                                <li class="cred-rw__reply-item">
+                                                                    <strong>{{ reply.AuthorLabel }}</strong>: {{ reply.Body }}
+                                                                </li>
+                                                            }
+                                                        </ul>
+                                                    }
+                                                </div>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            </section>
+                        }
+
+                        <section class="cred-rw__panel" aria-label="Conversation on this standard">
+                            <bizapps-cred-conversation
+                                [Title]="'Conversation on ' + std.Code"
+                                [ApplicationID]="ApplicationID"
+                                [StandardID]="std.StandardID">
+                            </bizapps-cred-conversation>
+                        </section>
+
+                        <section class="cred-rw__panel" aria-labelledby="cred-rw-comparable-heading">
+                            <div class="cred-rw__panel-head">
+                                <h3 id="cred-rw-comparable-heading" class="cred-rw__panel-title">Comparable answers</h3>
+                                <button
+                                    mjButton
+                                    Variant="outline"
+                                    type="button"
+                                    [attr.aria-expanded]="ComparableExpanded"
+                                    (click)="ToggleComparableAnswers()">
+                                    {{ ComparableExpanded ? 'Hide comparable answers' : 'Show comparable answers' }}
+                                </button>
+                            </div>
+
+                            @if (ComparableExpanded) {
+                                @if (ComparableLoading) {
+                                    <mj-loading Text="Loading anonymized comparable answers..."></mj-loading>
+                                } @else if (ComparableError) {
+                                    <mj-alert Variant="error" [Message]="ComparableError"></mj-alert>
+                                } @else if (CurrentComparable(); as comp) {
+                                    <p class="cred-rw__muted">{{ comp.Note }}</p>
+                                    @if (comp.Answers.length > 0) {
+                                        <ul class="cred-rw__comparable-list">
+                                            @for (ans of comp.Answers; track $index) {
+                                                <li class="cred-rw__comparable-item">
+                                                    <div class="cred-rw__comparable-date">
+                                                        Confirmed {{ ComparableDateLabel(ans.ConfirmedOn) }}
+                                                    </div>
+                                                    <p class="cred-rw__comparable-text">{{ ans.Text }}</p>
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                }
+                            }
+                        </section>
+                    </article>
+                } @else {
+                    <mj-empty-state
+                        Icon="fa-solid fa-list-check"
+                        Message="No standards in this section."
+                        Role="status">
+                    </mj-empty-state>
+                }
+            </main>
+        </div>
+    }
+
+    <bizapps-cred-document-viewer
+        [Provider]="Provider"
+        [ApplicationID]="ApplicationID"
+        [DocumentID]="ViewerDocumentID"
+        [FileNameHint]="ViewerFileNameHint"
+        [Citation]="ViewerCitationData"
+        InitialTab="text"
+        [Visible]="ViewerOpen"
+        (Closed)="CloseViewer()">
+    </bizapps-cred-document-viewer>
+</div>

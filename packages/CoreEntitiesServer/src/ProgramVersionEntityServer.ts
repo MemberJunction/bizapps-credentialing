@@ -15,18 +15,25 @@ import {
     type IMetadataProvider,
     type UserInfo,
 } from '@memberjunction/core';
-import { RegisterClass, UUIDsEqual } from '@memberjunction/global';
+import { EscapeSQLString, IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import {
     CredentialingEntity,
     NOT_FOUND_REASON,
+    StagePlanRules,
     VersionLifecycleRules,
     VersionSettingsRules,
+    type OptionalStage,
     type VersionStatus,
 } from '@mj-biz-apps/credentialing-core';
-import { mjBizAppsCredentialingProgramVersionEntity } from '@mj-biz-apps/credentialing-entities';
+import {
+    mjBizAppsCredentialingProgramVersionEntity,
+    type mjBizAppsCredentialingProgramVersionStageEntity,
+} from '@mj-biz-apps/credentialing-entities';
 import { AuthoringLock } from './guards/AuthoringLock.js';
 import { LockedWrite } from './guards/LockedWrite.js';
 import { ParentVersionLoader } from './guards/ParentVersionLoader.js';
+import { SystemUser } from './guards/SystemUser.js';
+import { PanelVotes } from './panel/PanelVotes.js';
 
 const SOURCE = 'ProgramVersionEntityServer';
 
@@ -50,6 +57,10 @@ interface TreeStandard {
     ID: string;
     SectionID: string;
 }
+interface StagePlanRow {
+    StageCode: OptionalStage;
+    WindowDays: number | null;
+}
 
 @RegisterClass(BaseEntity, CredentialingEntity.ProgramVersion)
 export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVersionEntity {
@@ -70,7 +81,41 @@ export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVer
         }
         return LockedWrite.Run(this, this.IsSaved ? 'update' : 'create', async () => {
             await this.AcquireAuthoringLocks();
-            return super.Save(options);
+            const isUpdate = this.IsSaved;
+            const screeningChanged = !isUpdate
+                ? Boolean(this.RequiresScreening) && this.ClonedFromVersionID == null
+                : LockedWrite.AnyChanged(this, ['RequiresScreening']);
+            const execChanged = !isUpdate
+                ? Boolean(this.RequiresExecutiveApproval) && this.ClonedFromVersionID == null
+                : LockedWrite.AnyChanged(this, ['RequiresExecutiveApproval']);
+
+            if (isUpdate && (screeningChanged || execChanged) && this.storedStatus() === 'Draft') {
+                const stale = await LockedWrite.StaleReason(
+                    CredentialingEntity.ProgramVersion,
+                    this.ID,
+                    this.__mj_UpdatedAt,
+                    this.ActiveUser,
+                    this.provider,
+                );
+                if (stale == null) {
+                    await this.syncLegacyStageRows(
+                        screeningChanged ? Boolean(this.RequiresScreening) : null,
+                        execChanged ? Boolean(this.RequiresExecutiveApproval) : null,
+                    );
+                }
+            }
+
+            if (!(await super.Save(options))) {
+                return false;
+            }
+
+            if (!isUpdate && (screeningChanged || execChanged)) {
+                await this.syncLegacyStageRows(
+                    screeningChanged ? Boolean(this.RequiresScreening) : null,
+                    execChanged ? Boolean(this.RequiresExecutiveApproval) : null,
+                );
+            }
+            return true;
         });
     }
 
@@ -154,7 +199,7 @@ export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVer
         if (this.Status !== 'Draft') {
             return 'A new version starts as a Draft.';
         }
-        const ranges = this.rangeRefusal();
+        const ranges = this.rangeRefusal() ?? LockedWrite.ReasonOf(VersionSettingsRules.CheckReminderLeadDays(this.ExpiryReminderLeadDays));
         if (ranges != null) {
             return ranges;
         }
@@ -165,7 +210,11 @@ export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVer
         if (startDraftReason != null) {
             return startDraftReason;
         }
-        return this.labelRefusal(siblings);
+        const label = this.labelRefusal(siblings);
+        if (label != null) {
+            return label;
+        }
+        return this.IntakeFormID != null ? this.intakeFormRefusal(this.IntakeFormID, user) : null;
     }
 
     private async updateRefusal(programID: string, user: UserInfo): Promise<string | null> {
@@ -175,6 +224,12 @@ export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVer
         const settingsReason = LockedWrite.ReasonOf(settings) ?? this.changedRangeRefusal();
         if (settingsReason != null) {
             return settingsReason;
+        }
+        if (changed.includes('IntakeFormID') && this.IntakeFormID != null) {
+            const formReason = await this.intakeFormRefusal(this.IntakeFormID, user);
+            if (formReason != null) {
+                return formReason;
+            }
         }
         if (changed.includes('Status')) {
             const transition = VersionLifecycleRules.CanTransition(stored, this.Status);
@@ -193,9 +248,16 @@ export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVer
         return null;
     }
 
-    /** {@link rangeRefusal} for an update, which is checked only when it changes a number setting. */
+    /** {@link rangeRefusal} for an update, which is checked only when it changes a number or lead-days setting. */
     private changedRangeRefusal(): string | null {
-        return LockedWrite.AnyChanged(this, VersionSettingsRules.NumberSettingFields) ? this.rangeRefusal() : null;
+        const numberRefusal = LockedWrite.AnyChanged(this, VersionSettingsRules.NumberSettingFields) ? this.rangeRefusal() : null;
+        if (numberRefusal != null) {
+            return numberRefusal;
+        }
+        if (LockedWrite.AnyChanged(this, ['ExpiryReminderLeadDays'])) {
+            return LockedWrite.ReasonOf(VersionSettingsRules.CheckReminderLeadDays(this.ExpiryReminderLeadDays));
+        }
+        return null;
     }
 
     /** A number setting that is missing or outside its range, as a sentence that names it by its label. */
@@ -204,6 +266,8 @@ export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVer
             VersionSettingsRules.CheckRanges({
                 PeerReviewerCount: this.PeerReviewerCount,
                 PassiveApprovalWindowDays: this.PassiveApprovalWindowDays,
+                CredentialTermMonths: this.CredentialTermMonths,
+                RenewalLeadDays: this.RenewalLeadDays,
                 MinimumAgreeRate: this.MinimumAgreeRate,
                 MinimumObservations: this.MinimumObservations,
                 MinimumReviewers: this.MinimumReviewers,
@@ -212,28 +276,80 @@ export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVer
         );
     }
 
-    /** The activation rule, read from the tree in one RunViews call under the version lock. */
+    /** Keeps `ProgramVersionStage` rows for `Screening` and `Executive Sign-Off` aligned with legacy booleans. */
+    private async syncLegacyStageRows(screening: boolean | null, exec: boolean | null): Promise<void> {
+        const res = await RunView.FromMetadataProvider(this.provider).RunView<mjBizAppsCredentialingProgramVersionStageEntity>(
+            {
+                EntityName: CredentialingEntity.ProgramVersionStage,
+                ExtraFilter: `ProgramVersionID = '${EscapeSQLString(this.ID)}' AND StageCode IN ('Screening', 'Executive Sign-Off')`,
+                ResultType: 'entity_object',
+            },
+            this.ActiveUser,
+        );
+        if (!res.Success) {
+            throw new Error(`Reading stage rows failed: ${res.ErrorMessage ?? 'unknown'}`);
+        }
+        const existing = res.Results ?? [];
+        const targets: Array<[OptionalStage, boolean | null]> = [
+            ['Screening', screening],
+            ['Executive Sign-Off', exec],
+        ];
+        for (const [stageCode, desired] of targets) {
+            if (desired == null) {
+                continue;
+            }
+            const row = existing.find((r) => r.StageCode === stageCode);
+            if (desired && row == null) {
+                const created = await this.provider.GetEntityObject<mjBizAppsCredentialingProgramVersionStageEntity>(
+                    CredentialingEntity.ProgramVersionStage,
+                    this.ActiveUser,
+                );
+                created.NewRecord();
+                created.ProgramVersionID = this.ID;
+                created.StageCode = stageCode;
+                created.WindowDays = null;
+                if (!(await created.Save())) {
+                    throw new Error(created.LatestResult?.CompleteMessage ?? `Failed to save ${stageCode} stage row.`);
+                }
+            } else if (!desired && row != null) {
+                if (!(await row.Delete())) {
+                    throw new Error(row.LatestResult?.CompleteMessage ?? `Failed to delete ${stageCode} stage row.`);
+                }
+            }
+        }
+    }
+
+    /** The activation rule, read from the tree and stage plan in one RunViews call under the version lock. */
     private async activationRefusal(stored: VersionStatus, user: UserInfo): Promise<string | null> {
         const filter = `ProgramVersionID = '${this.ID}'`;
-        const [sectionsRes, standardsRes] = await RunView.FromMetadataProvider(this.provider).RunViews<TreeSection | TreeStandard>(
+        const [sectionsRes, standardsRes, stagesRes] = await RunView.FromMetadataProvider(this.provider).RunViews<TreeSection | TreeStandard | StagePlanRow>(
             [
                 { EntityName: CredentialingEntity.Section, ExtraFilter: filter, Fields: ['ID', 'Number', 'Sequence'], OrderBy: 'Sequence, Number', ResultType: 'simple' },
                 { EntityName: CredentialingEntity.Standard, ExtraFilter: filter, Fields: ['ID', 'SectionID'], ResultType: 'simple' },
+                { EntityName: CredentialingEntity.ProgramVersionStage, ExtraFilter: filter, Fields: ['StageCode', 'WindowDays'], ResultType: 'simple' },
             ],
             user,
         );
-        if (!sectionsRes?.Success || !standardsRes?.Success) {
-            throw new Error(`reading the tree failed: ${sectionsRes?.ErrorMessage ?? standardsRes?.ErrorMessage ?? 'unknown'}`);
+        if (!sectionsRes?.Success || !standardsRes?.Success || !stagesRes?.Success) {
+            throw new Error(`reading the tree failed: ${sectionsRes?.ErrorMessage ?? standardsRes?.ErrorMessage ?? stagesRes?.ErrorMessage ?? 'unknown'}`);
         }
         const sections = sectionsRes.Results as TreeSection[];
         const standards = standardsRes.Results as TreeStandard[];
+        const stages = stagesRes.Results as StagePlanRow[];
         const empty = sections.filter((s) => !standards.some((st) => UUIDsEqual(st.SectionID, s.ID))).map((s) => s.Number);
+        const stagePlan = StagePlanRules.FromRows(stages, {
+            DecisionMode: this.DecisionMode ?? 'Passive Window',
+            AIPreReviewOnSubmit: Boolean(this.AIPreReviewOnSubmit),
+            FollowUpRequiresCommittee: Boolean(this.FollowUpRequiresCommittee),
+        });
         const activation = VersionLifecycleRules.CanActivate({
             Status: stored,
             SectionCount: sections.length,
             StandardCount: standards.length,
             EmptySectionNumbers: empty,
             CommitteeID: this.CommitteeID,
+            StagePlan: stagePlan,
+            HasPanelVoteProvider: PanelVotes.IsProviderRegistered(),
         });
         return LockedWrite.ReasonOf(activation);
     }
@@ -265,6 +381,34 @@ export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVer
         return taken ? `A version labelled ${label} already exists for this program.` : null;
     }
 
+    private async intakeFormRefusal(formID: string, user: UserInfo): Promise<string | null> {
+        if (!IsValidUUID(formID)) {
+            return NOT_FOUND_REASON;
+        }
+        const rv = RunView.FromMetadataProvider(this.provider);
+        const res = await rv.RunView<{ ID: string; Status: string; IsTemplate: boolean }>(
+            {
+                EntityName: 'MJ_BizApps_Forms: Forms',
+                ExtraFilter: `ID = '${EscapeSQLString(formID)}'`,
+                Fields: ['ID', 'Status', 'IsTemplate'],
+                ResultType: 'simple',
+            },
+            user,
+        );
+        if (!res.Success) {
+            throw new Error(`checking the intake form failed: ${res.ErrorMessage}`);
+        }
+        const form = res.Results[0];
+        if (form == null) {
+            return NOT_FOUND_REASON;
+        }
+        const system = SystemUser.Get('Checking the intake form');
+        if (!UUIDsEqual(user.ID, system.ID) && (form.Status !== 'Published' || form.IsTemplate)) {
+            return 'Choose a published form.';
+        }
+        return null;
+    }
+
     /** Records when the version was activated or retired, on the write that makes the transition. */
     private stampTransition(): void {
         if (!this.IsSaved || !LockedWrite.AnyChanged(this, ['Status'])) {
@@ -294,6 +438,8 @@ export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVer
         const filter = `ProgramVersionID = '${this.ID}'`;
         const results = await RunView.FromMetadataProvider(this.provider).RunViews<BaseEntity>(
             [
+                { EntityName: CredentialingEntity.ProgramVersionHook, ExtraFilter: filter, ResultType: 'entity_object' },
+                { EntityName: CredentialingEntity.ProgramVersionStage, ExtraFilter: filter, ResultType: 'entity_object' },
                 { EntityName: CredentialingEntity.Standard, ExtraFilter: filter, ResultType: 'entity_object' },
                 { EntityName: CredentialingEntity.Section, ExtraFilter: filter, ResultType: 'entity_object' },
                 { EntityName: CredentialingEntity.DocumentRequirement, ExtraFilter: filter, ResultType: 'entity_object' },

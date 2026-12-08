@@ -24,8 +24,8 @@
  * by other apps.
  */
 import { BaseEntity, EntityPermissionType, LogError, RunView, ValidationResult, type EntityDeleteOptions, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
-import { RegisterClass } from '@memberjunction/global';
-import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
+import { EscapeSQLString, RegisterClass } from '@memberjunction/global';
+import { CredentialingEntity, OrganizationNameTakenReason } from '@mj-biz-apps/credentialing-core';
 import { mjBizAppsCredentialingAccreditingOrganizationEntity } from '@mj-biz-apps/credentialing-entities';
 import { AuthoringLock } from './guards/AuthoringLock.js';
 import { LockedWrite } from './guards/LockedWrite.js';
@@ -61,7 +61,34 @@ export class AccreditingOrganizationEntityServer extends mjBizAppsCredentialingA
         if (this.IsSaved && LockedWrite.AnyChanged(this, IMMUTABLE_FIELDS)) {
             LockedWrite.Fail(result, SOURCE, 'An accrediting organization cannot be linked to another organization record.');
         }
+        // The name is unique (UQ_AccreditingOrganization_Name); say so in a sentence rather than let the
+        // database's constraint text reach the caller (review plan Task 21, probe P27).
+        if (!this.IsSaved || LockedWrite.AnyChanged(this, ['Name'])) {
+            const taken = await this.nameTaken();
+            if (taken) {
+                LockedWrite.Fail(result, SOURCE, OrganizationNameTakenReason(this.Name));
+            }
+        }
         return result;
+    }
+
+    /** Whether another accrediting organization already has this name, read as the saving user (only the administrator and the system user write organizations, and both read every one). */
+    private async nameTaken(): Promise<boolean> {
+        const name = (this.Name ?? '').trim();
+        if (name.length === 0) {
+            return false;
+        }
+        const res = await RunView.FromMetadataProvider(this.provider).RunView<{ ID: string }>(
+            {
+                EntityName: CredentialingEntity.AccreditingOrganization,
+                ExtraFilter: `Name = '${EscapeSQLString(name)}'${this.IsSaved ? ` AND ID <> '${EscapeSQLString(this.ID)}'` : ''}`,
+                Fields: ['ID'],
+                MaxRows: 1,
+                ResultType: 'simple',
+            },
+            this.ActiveUser,
+        );
+        return res.Success && (res.Results ?? []).length > 0;
     }
 
     public override async Delete(options?: EntityDeleteOptions): Promise<boolean> {

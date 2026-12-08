@@ -26,14 +26,19 @@ import {
 import type {
     mjBizAppsCredentialingDocumentRequirementEntity,
     mjBizAppsCredentialingProgramVersionEntity,
+    mjBizAppsCredentialingProgramVersionHookEntity,
+    mjBizAppsCredentialingProgramVersionStageEntity,
     mjBizAppsCredentialingResponseSourceEntity,
     mjBizAppsCredentialingSectionEntity,
     mjBizAppsCredentialingStandardEntity,
 } from '@mj-biz-apps/credentialing-entities';
 import type { StandardEntityServer } from '../StandardEntityServer.js';
 import { OperationSupport } from './OperationSupport.js';
+import { ResponseSourceEntityServer } from '../ResponseSourceEntityServer.js';
 
 type VersionEntity = mjBizAppsCredentialingProgramVersionEntity;
+type VersionStageEntity = mjBizAppsCredentialingProgramVersionStageEntity;
+type VersionHookEntity = mjBizAppsCredentialingProgramVersionHookEntity;
 type SectionEntity = mjBizAppsCredentialingSectionEntity;
 type StandardEntity = mjBizAppsCredentialingStandardEntity;
 type DocumentRequirementEntity = mjBizAppsCredentialingDocumentRequirementEntity;
@@ -45,6 +50,8 @@ export const CLONE_SOURCE_STATUS_REASON = 'Only an Active or Retired version can
 /** The source version and its tree, as stored, read as the caller. */
 interface SourceTree {
     Version: VersionEntity;
+    Stages: VersionStageEntity[];
+    Hooks: VersionHookEntity[];
     Sections: SectionEntity[];
     Standards: StandardEntity[];
     DocumentRequirements: DocumentRequirementEntity[];
@@ -75,6 +82,8 @@ export class CloneVersionToDraftServerOperation extends CloneVersionToDraftOpera
             }
             // The version guard refuses a second Draft or a duplicate label here, before any child is written.
             const draft = await this.copyVersion(source.Version, input.NewLabel, provider, user);
+            await this.copyStages(source.Stages, draft.ID, provider, user);
+            await this.copyHooks(source.Hooks, draft.ID, provider, user);
             const clonedStandardByLineage = new Map<string, string>();
             const standardCount = await this.copySections(source, draft.ID, clonedStandardByLineage, provider, user);
             const clonedReqByName = new Map<string, string>();
@@ -104,6 +113,8 @@ export class CloneVersionToDraftServerOperation extends CloneVersionToDraftOpera
             { EntityName: CredentialingEntity.Standard, ExtraFilter: byVersion, OrderBy: 'Sequence, Code', ResultType: 'entity_object' },
             { EntityName: CredentialingEntity.DocumentRequirement, ExtraFilter: byVersion, OrderBy: 'Sequence, Name', ResultType: 'entity_object' },
             { EntityName: CredentialingEntity.ResponseSource, ExtraFilter: byVersion, OrderBy: 'StandardID, Rank, Sequence', ResultType: 'entity_object' },
+            { EntityName: CredentialingEntity.ProgramVersionStage, ExtraFilter: byVersion, OrderBy: 'StageCode', ResultType: 'entity_object' },
+            { EntityName: CredentialingEntity.ProgramVersionHook, ExtraFilter: byVersion, OrderBy: 'Sequence, Name', ResultType: 'entity_object' },
         ];
         const results = await RunView.FromMetadataProvider(provider).RunViews<BaseEntity>(params, user);
         const failed = results.find((r) => !r.Success);
@@ -120,6 +131,8 @@ export class CloneVersionToDraftServerOperation extends CloneVersionToDraftOpera
             Standards: results[2].Results as StandardEntity[],
             DocumentRequirements: results[3].Results as DocumentRequirementEntity[],
             ResponseSources: results[4].Results as ResponseSourceEntity[],
+            Stages: results[5].Results as VersionStageEntity[],
+            Hooks: results[6].Results as VersionHookEntity[],
         };
     }
 
@@ -135,6 +148,10 @@ export class CloneVersionToDraftServerOperation extends CloneVersionToDraftOpera
         draft.PassiveApprovalWindowDays = source.PassiveApprovalWindowDays;
         draft.RequiresScreening = source.RequiresScreening;
         draft.RequiresExecutiveApproval = source.RequiresExecutiveApproval;
+        draft.DecisionMode = source.DecisionMode;
+        draft.PanelVoteThreshold = source.PanelVoteThreshold;
+        draft.AIPreReviewOnSubmit = source.AIPreReviewOnSubmit;
+        draft.FollowUpRequiresCommittee = source.FollowUpRequiresCommittee;
         draft.RequiresGoverningBodyAttestation = source.RequiresGoverningBodyAttestation;
         draft.MinimumAgreeRate = source.MinimumAgreeRate;
         draft.MinimumObservations = source.MinimumObservations;
@@ -143,8 +160,51 @@ export class CloneVersionToDraftServerOperation extends CloneVersionToDraftOpera
         draft.AgentObservationsVisibleToReviewers = source.AgentObservationsVisibleToReviewers;
         draft.PromotionEnabled = source.PromotionEnabled;
         draft.AutoCarryForwardOnRenewal = source.AutoCarryForwardOnRenewal;
+        draft.CredentialTermMonths = source.CredentialTermMonths;
+        draft.RenewalLeadDays = source.RenewalLeadDays;
+        draft.ExpiryReminderLeadDays = source.ExpiryReminderLeadDays;
+        draft.CommunicationMode = source.CommunicationMode;
+        draft.IntakeFormID = source.IntakeFormID;
         await OperationSupport.Save(draft);
         return draft;
+    }
+
+    private async copyStages(
+        stages: readonly VersionStageEntity[],
+        draftID: string,
+        provider: IMetadataProvider,
+        user: UserInfo,
+    ): Promise<void> {
+        for (const src of stages) {
+            const copy = await OperationSupport.NewRecord<VersionStageEntity>(provider, CredentialingEntity.ProgramVersionStage, user);
+            copy.ProgramVersionID = draftID;
+            copy.StageCode = src.StageCode;
+            copy.WindowDays = src.WindowDays;
+            await OperationSupport.Save(copy);
+        }
+    }
+
+    private async copyHooks(
+        hooks: readonly VersionHookEntity[],
+        draftID: string,
+        provider: IMetadataProvider,
+        user: UserInfo,
+    ): Promise<void> {
+        for (const src of hooks) {
+            const copy = await OperationSupport.NewRecord<VersionHookEntity>(provider, CredentialingEntity.ProgramVersionHook, user);
+            copy.ProgramVersionID = draftID;
+            copy.Name = src.Name;
+            copy.StageCode = src.StageCode;
+            copy.HookPoint = src.HookPoint;
+            copy.TargetKind = src.TargetKind;
+            copy.ActionID = src.ActionID;
+            copy.AgentID = src.AgentID;
+            copy.IsBlocking = src.IsBlocking;
+            copy.TimeoutHours = src.TimeoutHours;
+            copy.OnFailure = src.OnFailure;
+            copy.Sequence = src.Sequence;
+            await OperationSupport.Save(copy);
+        }
     }
 
     /** Copies each section in `Sequence` order and, after each, its standards in `Sequence` order. Returns the standards copied. */
@@ -189,6 +249,9 @@ export class CloneVersionToDraftServerOperation extends CloneVersionToDraftOpera
         copy.Statement = source.Statement;
         copy.Guidance = source.Guidance;
         copy.ResponseType = source.ResponseType;
+        copy.AssessmentTiming = source.AssessmentTiming;
+        copy.PassingScore = source.PassingScore;
+        copy.RubricID = source.RubricID;
         copy.IntakeMode = source.IntakeMode;
         copy.EvaluationMode = source.EvaluationMode;
         copy.IsInterpretive = source.IsInterpretive;
@@ -247,10 +310,18 @@ export class CloneVersionToDraftServerOperation extends CloneVersionToDraftOpera
                 }
             }
             const copy = await OperationSupport.NewRecord<ResponseSourceEntity>(provider, CredentialingEntity.ResponseSource, user);
+            ResponseSourceEntityServer.MarkBindingWrite(copy);
             copy.StandardID = clonedStandardID;
             copy.ProgramVersionID = draftID;
             copy.SourceType = src.SourceType;
             copy.DocumentRequirementID = clonedRequirementID;
+            copy.QueryID = src.QueryID;
+            copy.ResultField = src.ResultField;
+            copy.PartyParameter = src.PartyParameter;
+            copy.Status = src.Status;
+            copy.LastDryRunAt = src.LastDryRunAt;
+            copy.LastDryRunOutcome = src.LastDryRunOutcome;
+            copy.LastDryRunNote = src.LastDryRunNote;
             copy.Mode = src.Mode;
             copy.Rank = src.Rank;
             copy.Sequence = src.Sequence;

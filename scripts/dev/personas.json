@@ -72,19 +72,64 @@
       "account": "world",
       "about": "external applicant; contact of Sample Reading Applicant (Sample Reading Program: R.1 Prefill and R.2 Locate bound to Safety policy, R.3 Manual, Other record unbound)"
     },
+    "applicant-facility": {
+      "email": "applicant.facility@example.test",
+      "signIn": "magic-link",
+      "role": "Credentialing Applicant",
+      "account": "world",
+      "about": "external applicant; contact of Sample Accreditation Facility (OrgA, Sample Facility Accreditation)"
+    },
     "reviewer-a": {
       "email": "reviewer.a@example.test",
       "signIn": "magic-link",
       "role": "Credentialing Reviewer",
-      "account": "magic-link",
-      "about": "external reviewer; the first redemption creates the account with the role and the application row"
+      "account": "world",
+      "about": "external reviewer; assigned to the first section (Governance) of Sample Applicant One's In Review application on Sample Review Program (Reviewer 1)"
     },
     "committee-a": {
       "email": "committee.a@example.test",
       "signIn": "magic-link",
       "role": "Credentialing Committee",
-      "account": "magic-link",
-      "about": "external committee member; the first redemption creates the account with the role and the application row"
+      "account": "world",
+      "about": "external committee member; an active member of the sample accrediting body A's committee (BizApps Committees membership)"
+    },
+    "reviewer-b": {
+      "email": "reviewer.b@example.test",
+      "signIn": "magic-link",
+      "role": "Credentialing Reviewer",
+      "account": "world",
+      "about": "external reviewer with no assignment"
+    },
+    "reviewer-conflicted": {
+      "email": "reviewer.conflicted@example.test",
+      "signIn": "magic-link",
+      "role": "Credentialing Reviewer",
+      "account": "world",
+      "about": "external reviewer who is also a contact of Sample Applicant One; the world gave it an assignment (Reviewer 2) directly, which never opens"
+    },
+    "committee-b": {
+      "email": "committee.b@example.test",
+      "signIn": "magic-link",
+      "role": "Credentialing Committee",
+      "account": "world",
+      "about": "external committee member; an active member of the sample accrediting body A's committee"
+    },
+    "committee-org-b": {
+      "email": "committee.orgb@example.test",
+      "signIn": "magic-link",
+      "role": "Credentialing Committee",
+      "account": "world",
+      "about": "external committee member of the sample accrediting body B's committee only"
+    },
+    "signatory-a": {
+      "email": "signatory.a@example.test",
+      "signIn": "magic-link",
+      "role": "Credentialing Committee",
+      "account": "world",
+      "about": "the active signatory (Executive Director) of the sample accrediting body A; holds Credentialing Committee to reach the Review area, sits on no committee"
     }
+  },
+  "scratch": {
+    "about": "The isolation probe's P23 lifecycle (scripts/dev/probe-gate.mjs) invites its own people through the product each run and signs them in by the invitation URL the operation returns: gate.applicant.<run>@example.test (contact of a new subject on Sample Gate Program), gate.reviewer1/gate.reviewer2.<run>@example.test (reviewers of Organization A, assigned to one section each) and gate.member.<run>@example.test (seated on Sample Gate Committee, taken off it at the end). They are never world personas; staff-a and signatory-a act on the scratch application in their organization roles only."
   }
 }

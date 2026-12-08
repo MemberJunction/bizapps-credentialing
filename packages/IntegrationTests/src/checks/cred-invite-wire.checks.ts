@@ -7,7 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { IMetadataProvider, RemoteOpResult } from '@memberjunction/core';
-import { GetGlobalObjectStore } from '@memberjunction/global';
+import { GetGlobalObjectStore, UUIDsEqual } from '@memberjunction/global';
 import { GraphQLDataProvider, GraphQLProviderConfigData } from '@memberjunction/graphql-dataprovider';
 import {
     Assert,
@@ -219,7 +219,7 @@ const checks: NamedCheck[] = [
             Assert(resA.Success && resA.Output != null, `OrgA parallel invite succeeded (${describe(resA)})`);
             Assert(resB.Success && resB.Output != null, `OrgB parallel invite succeeded (${describe(resB)})`);
             AssertEqual(resA.Output.ContactUserID.toLowerCase(), resB.Output.ContactUserID.toLowerCase(), 'both contacts point to the same UserID');
-            Assert(resA.Output.SubjectID.toLowerCase() !== resB.Output.SubjectID.toLowerCase(), 'two distinct Subjects created');
+            Assert(!UUIDsEqual(resA.Output.SubjectID, resB.Output.SubjectID), 'two distinct Subjects created');
             AssertEqual(await CountRows(ctx, USERS_ENTITY, `LOWER(Email) = '${Quote(sharedEmail)}'`), 1, 'exactly one MJ: Users row');
             AssertEqual(
                 await CountRows(ctx, CredentialingEntity.SubjectContact, `UserID = '${Quote(resA.Output.ContactUserID)}'`),

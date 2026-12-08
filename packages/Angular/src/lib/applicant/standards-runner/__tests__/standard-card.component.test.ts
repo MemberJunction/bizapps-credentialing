@@ -35,6 +35,8 @@ const APP_DRAFT: WorkspaceApplication = {
     SubmittedAt: null,
     ConfirmedCount: 0,
     StandardCount: 1,
+    IsRenewal: false,
+    RenewalBanner: null,
     RequiresGoverningBodyAttestation: false,
     WithdrawalReason: null,
     CanPrefill: false,
@@ -50,6 +52,8 @@ function makeStandard(status: WorkspaceStandard['Response']['Status'] = 'Empty')
         IntakeMode: 'Manual',
         IsEligibility: false,
         IsNewForVersion: false,
+        Flags: [],
+        MessageCount: 0,
         EvidenceHint: null,
         Response: {
             ResponseID: 'R1111111-1111-1111-1111-111111111111',

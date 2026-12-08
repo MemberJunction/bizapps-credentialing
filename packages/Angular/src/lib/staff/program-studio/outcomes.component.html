@@ -1,0 +1,145 @@
+<section class="cred-outcomes" aria-labelledby="cred-outcomes-heading">
+    <header class="cred-outcomes__head">
+        <div>
+            <h2 id="cred-outcomes-heading" class="cred-outcomes__title">Decision outcomes</h2>
+            <p class="cred-outcomes__note">
+                Configure the outcome choices shown in the decision editor. Labels, order, and active state can be changed anytime;
+                existing outcome codes, dispositions, and standings stay fixed for historical integrity.
+            </p>
+        </div>
+        <div class="cred-outcomes__head-actions">
+            <button mjButton Variant="outline" type="button" [disabled]="Saving" (click)="AddOutcome()">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                Add outcome
+            </button>
+            <button mjButton Variant="primary" type="button" [disabled]="Saving || Rows.length === 0" (click)="Save()">
+                <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                {{ Saving ? 'Saving...' : 'Save outcomes' }}
+            </button>
+        </div>
+    </header>
+
+    @if (Notice) {
+        <mj-alert Variant="success" Role="status" [Message]="Notice" [Dismissible]="true" (Dismissed)="Notice = ''"></mj-alert>
+    }
+    @if (ErrorMessage) {
+        <mj-alert Variant="error" [Message]="ErrorMessage" [Dismissible]="true" (Dismissed)="ErrorMessage = ''"></mj-alert>
+    }
+
+    <div class="cred-outcomes__table-wrap">
+        <table class="cred-outcomes__table">
+            <thead>
+                <tr>
+                    <th scope="col">Code</th>
+                    <th scope="col">Label</th>
+                    <th scope="col">Disposition</th>
+                    <th scope="col">Standing</th>
+                    <th scope="col">Conditions required</th>
+                    <th scope="col">Active</th>
+                    <th scope="col"><span class="cred-outcomes__sr-only">Order and actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (row of Rows; track row.OutcomeID ?? $index) {
+                    <tr>
+                        <td>
+                            @if (row.OutcomeID != null) {
+                                <span class="cred-outcomes__code">{{ row.Code }}</span>
+                            } @else {
+                                <input
+                                    type="text"
+                                    class="mj-input cred-outcomes__input"
+                                    [attr.aria-label]="'Code for row ' + ($index + 1)"
+                                    [(ngModel)]="row.Code"
+                                    placeholder="e.g. provisional" />
+                            }
+                        </td>
+                        <td>
+                            <input
+                                type="text"
+                                class="mj-input cred-outcomes__input"
+                                [attr.aria-label]="'Label for ' + (row.Code || 'row ' + ($index + 1))"
+                                [(ngModel)]="row.Label"
+                                placeholder="Outcome label" />
+                        </td>
+                        <td>
+                            @if (row.OutcomeID != null) {
+                                <span class="cred-outcomes__badge">{{ row.Disposition }}</span>
+                            } @else {
+                                <select
+                                    class="mj-input cred-outcomes__select"
+                                    [attr.aria-label]="'Disposition for row ' + ($index + 1)"
+                                    [(ngModel)]="row.Disposition"
+                                    (ngModelChange)="OnDispositionChanged(row)">
+                                    @for (disp of Dispositions; track disp) {
+                                        <option [ngValue]="disp">{{ disp }}</option>
+                                    }
+                                </select>
+                            }
+                        </td>
+                        <td>
+                            @if (row.Disposition !== 'Approved') {
+                                <span class="cred-outcomes__muted">—</span>
+                            } @else if (row.OutcomeID != null) {
+                                <span class="cred-outcomes__badge">{{ row.Standing ?? 'Full' }}</span>
+                            } @else {
+                                <select
+                                    class="mj-input cred-outcomes__select"
+                                    [attr.aria-label]="'Standing for row ' + ($index + 1)"
+                                    [(ngModel)]="row.Standing">
+                                    @for (standing of Standings; track standing) {
+                                        <option [ngValue]="standing">{{ standing }}</option>
+                                    }
+                                </select>
+                            }
+                        </td>
+                        <td class="cred-outcomes__center">
+                            <input
+                                type="checkbox"
+                                [disabled]="row.OutcomeID != null"
+                                [attr.aria-label]="'Requires conditions for ' + (row.Label || row.Code || 'row ' + ($index + 1))"
+                                [(ngModel)]="row.RequiresConditions" />
+                        </td>
+                        <td class="cred-outcomes__center">
+                            <input
+                                type="checkbox"
+                                [attr.aria-label]="'Active for ' + (row.Label || row.Code || 'row ' + ($index + 1))"
+                                [(ngModel)]="row.IsActive" />
+                        </td>
+                        <td class="cred-outcomes__actions">
+                            <button
+                                mjButton
+                                Variant="flat"
+                                type="button"
+                                [disabled]="Saving || $index === 0"
+                                [attr.aria-label]="'Move ' + (row.Label || row.Code) + ' up'"
+                                (click)="MoveRow($index, -1)">
+                                <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
+                            </button>
+                            <button
+                                mjButton
+                                Variant="flat"
+                                type="button"
+                                [disabled]="Saving || $index === Rows.length - 1"
+                                [attr.aria-label]="'Move ' + (row.Label || row.Code) + ' down'"
+                                (click)="MoveRow($index, 1)">
+                                <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
+                            </button>
+                            @if (row.OutcomeID == null) {
+                                <button
+                                    mjButton
+                                    Variant="flat"
+                                    type="button"
+                                    [disabled]="Saving"
+                                    [attr.aria-label]="'Remove row ' + ($index + 1)"
+                                    (click)="RemoveRow($index)">
+                                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

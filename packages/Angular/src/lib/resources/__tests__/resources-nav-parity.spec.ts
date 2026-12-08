@@ -13,6 +13,7 @@ import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-sha
 import { GetMySubjectsOperation, type MySubject } from '@mj-biz-apps/credentialing-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DocumentLibraryPage } from '../../applicant/documents/document-library.page';
+import { ReportResponseComponent } from '../../applicant/report-response/report-response.component';
 import type { RunnerFilter } from '../../applicant/standards-runner/runner-model';
 import { StandardsRunnerPage, type RunnerNavigationState } from '../../applicant/standards-runner/standards-runner.page';
 import { ReviewSubmitPage } from '../../applicant/submit/review-submit.page';
@@ -36,7 +37,7 @@ const ALL_RESOURCE_ENTRIES: ReadonlyArray<{ DriverClass: string; FileName: strin
     { DriverClass: 'CredentialingProgramStudioResource', FileName: 'staff-program-studio.resource.ts' },
     { DriverClass: 'CredentialingPipelineResource', FileName: 'staff-pipeline.resource.ts' },
     { DriverClass: 'CredentialingOrganizationSetupResource', FileName: 'staff-organization-setup.resource.ts' },
-    { DriverClass: 'CredentialingReviewHomeResource', FileName: 'review-home.resource.ts' },
+    { DriverClass: 'CredentialingReviewHomeResource', FileName: 'review-assignments.resource.ts' },
     { DriverClass: 'CredentialingApplicantHomeResource', FileName: 'applicant-home.resource.ts' },
     { DriverClass: 'CredentialingApplicantStandardsResource', FileName: 'applicant-standards.resource.ts' },
     { DriverClass: 'CredentialingApplicantDocumentsResource', FileName: 'applicant-documents.resource.ts' },
@@ -110,6 +111,20 @@ class StandardsRunnerStubComponent {
     @Output() public readonly SelectionChanged = new EventEmitter<RunnerNavigationState>();
     @Output() public readonly Withdrawn = new EventEmitter<void>();
     @Output() public readonly ReviewAndSubmit = new EventEmitter<string>();
+    @Output() public readonly OpenTeamReport = new EventEmitter<string>();
+}
+
+@Component({
+    standalone: true,
+    selector: 'bizapps-cred-report-response',
+    template: '<div class="report-response-stub"></div>',
+})
+class ReportResponseStubComponent {
+    @Input() public Provider: IMetadataProvider | null = null;
+    @Input() public ApplicationID: string | null = null;
+    @Input() public SubjectID: string | null = null;
+    @Output() public readonly Responded = new EventEmitter<void>();
+    @Output() public readonly BackToApplication = new EventEmitter<void>();
 }
 
 @Component({
@@ -304,8 +319,8 @@ describe('Explorer Resource OpenApp navParity', () => {
             ],
         });
         TestBed.overrideComponent(CredentialingApplicantStandardsResource, {
-            remove: { imports: [StandardsRunnerPage, ReviewSubmitPage] },
-            add: { imports: [StandardsRunnerStubComponent, ReviewSubmitStubComponent] },
+            remove: { imports: [StandardsRunnerPage, ReviewSubmitPage, ReportResponseComponent] },
+            add: { imports: [StandardsRunnerStubComponent, ReviewSubmitStubComponent, ReportResponseStubComponent] },
         });
 
         const fixture = TestBed.createComponent(CredentialingApplicantStandardsResource);

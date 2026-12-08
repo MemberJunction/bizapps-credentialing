@@ -1,0 +1,178 @@
+@if (Version) {
+    <fieldset class="cred-stage-plan" aria-describedby="cred-stage-plan-note">
+        <legend class="cred-stage-plan__heading">Stage plan</legend>
+        <p class="cred-stage-plan__note" id="cred-stage-plan-note">{{ Note }}</p>
+
+        <ol class="cred-stage-plan__list">
+            @for (stage of Catalogue; track stage.Code) {
+                <li class="cred-stage-plan__item" [class.cred-stage-plan__item--required]="!stage.Optional">
+                    <div class="cred-stage-plan__item-main">
+                        <div class="cred-stage-plan__item-text">
+                            @if (stage.Optional && CanEdit) {
+                                <label class="cred-stage-plan__stage-name" [for]="StageInputID(stage.Code)">{{ stage.Label }}</label>
+                            } @else {
+                                <span class="cred-stage-plan__stage-name">{{ stage.Label }}</span>
+                            }
+                            <span class="cred-stage-plan__stage-desc">{{ stage.Description }}</span>
+                        </div>
+                        <div class="cred-stage-plan__item-control">
+                            @if (!stage.Optional) {
+                                <span class="cred-stage-plan__locked">
+                                    <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                                    Required
+                                </span>
+                            } @else if (CanEdit) {
+                                <mj-switch
+                                    [InputId]="StageInputID(stage.Code)"
+                                    [ngModel]="Model.IsEnabled(stage.Code)"
+                                    (ngModelChange)="OnToggleStage(stage.Code)"
+                                    OnLabel="On"
+                                    OffLabel="Off"
+                                    [Disabled]="IsSaving">
+                                </mj-switch>
+                            } @else {
+                                <span class="cred-stage-plan__value" [attr.data-stage]="stage.Code">
+                                    {{ Model.IsEnabled(stage.Code) ? 'On' : 'Off' }}
+                                </span>
+                            }
+                        </div>
+                    </div>
+
+                    @if (stage.Code === 'Response to Report' && Model.IsEnabled('Response to Report')) {
+                        <div class="cred-stage-plan__subrow">
+                            @if (CanEdit) {
+                                <label class="cred-stage-plan__subrow-label" for="cred-stage-plan-response-window">
+                                    Response window (days)
+                                </label>
+                                <mj-numeric-input
+                                    InputId="cred-stage-plan-response-window"
+                                    [ngModel]="Model.ResponseWindowDays"
+                                    (ngModelChange)="OnResponseWindowChange($event)"
+                                    [Min]="1"
+                                    [Step]="1"
+                                    [Decimals]="0"
+                                    [Disabled]="IsSaving"
+                                    Placeholder="e.g. 14"
+                                    [attr.aria-invalid]="ErrorMessage ? 'true' : null">
+                                </mj-numeric-input>
+                            } @else {
+                                <span class="cred-stage-plan__subrow-label">Response window</span>
+                                <span class="cred-stage-plan__value">{{ Model.ResponseWindowDays }} days</span>
+                            }
+                        </div>
+                    }
+                    @if (HooksForStage(stage.Code).length > 0) {
+                        <ul class="cred-stage-plan__hooks" [attr.aria-label]="stage.Label + ' hooks'">
+                            @for (hook of HooksForStage(stage.Code); track hook.ID) {
+                                <li class="cred-stage-plan__hook-chip">
+                                    <span class="cred-stage-plan__hook-kind">{{ hook.HookPoint }}</span>
+                                    <span class="cred-stage-plan__hook-name">{{ hook.Name }}</span>
+                                    @if (hook.IsBlocking) {
+                                        <span class="cred-stage-plan__hook-block">Blocking</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                </li>
+            }
+        </ol>
+
+        <div class="cred-stage-plan__extras">
+            <div class="cred-stage-plan__extra-row">
+                <span class="cred-stage-plan__extra-label" id="cred-stage-plan-decision-mode-label">Decision mode</span>
+                @if (CanEdit) {
+                    <div class="cred-stage-plan__radios" role="radiogroup" aria-labelledby="cred-stage-plan-decision-mode-label">
+                        <label class="cred-stage-plan__radio">
+                            <input
+                                type="radio"
+                                name="cred-stage-plan-decision-mode"
+                                value="Passive Window"
+                                [checked]="Model.DecisionMode === 'Passive Window'"
+                                [disabled]="IsSaving"
+                                (change)="OnDecisionModeChange('Passive Window')" />
+                            <span>Passive window</span>
+                        </label>
+                        <div [class.cred-stage-plan__radio-disabled]="!PanelVoteEnabled">
+                            <label class="cred-stage-plan__radio" [class.cred-stage-plan__radio--disabled]="!PanelVoteEnabled">
+                                <input
+                                    type="radio"
+                                    name="cred-stage-plan-decision-mode"
+                                    value="Panel Vote"
+                                    [checked]="Model.DecisionMode === 'Panel Vote'"
+                                    [disabled]="IsSaving || !PanelVoteEnabled"
+                                    [attr.aria-describedby]="!PanelVoteEnabled && PanelVoteDisabledReason ? 'cred-stage-plan-panel-vote-note' : null"
+                                    (change)="OnDecisionModeChange('Panel Vote')" />
+                                <span>Panel vote</span>
+                            </label>
+                            @if (!PanelVoteEnabled && PanelVoteDisabledReason) {
+                                <span id="cred-stage-plan-panel-vote-note" class="cred-stage-plan__hint">
+                                    {{ PanelVoteDisabledReason }}
+                                </span>
+                            }
+                        </div>
+                    </div>
+                } @else {
+                    <span class="cred-stage-plan__value" data-field="DecisionMode">
+                        {{ DecisionModeLabel(Model.DecisionMode) }}
+                    </span>
+                }
+            </div>
+
+            <div class="cred-stage-plan__extra-row">
+                @if (CanEdit) {
+                    <label class="cred-stage-plan__extra-label" for="cred-stage-plan-ai-prereview">
+                        Run the AI pre-review when an application is submitted
+                    </label>
+                    <mj-switch
+                        InputId="cred-stage-plan-ai-prereview"
+                        [ngModel]="Model.AIPreReviewOnSubmit"
+                        (ngModelChange)="OnAIPreReviewChange($event)"
+                        OnLabel="Yes"
+                        OffLabel="No"
+                        [Disabled]="IsSaving">
+                    </mj-switch>
+                } @else {
+                    <span class="cred-stage-plan__extra-label">
+                        Run the AI pre-review when an application is submitted
+                    </span>
+                    <span class="cred-stage-plan__value" data-field="AIPreReviewOnSubmit">
+                        {{ Model.AIPreReviewOnSubmit ? 'Yes' : 'No' }}
+                    </span>
+                }
+            </div>
+        </div>
+
+        @if (CanEdit) {
+            <div class="cred-stage-plan__actions">
+                <button
+                    mjButton
+                    Variant="primary"
+                    type="button"
+                    [disabled]="!CanSave"
+                    [attr.aria-busy]="IsSaving ? 'true' : null"
+                    [attr.aria-describedby]="ErrorMessage ? 'cred-stage-plan-error' : null"
+                    (click)="Save()">
+                    {{ IsSaving ? 'Saving stage plan...' : 'Save stage plan' }}
+                </button>
+                <button
+                    mjButton
+                    Variant="outline"
+                    type="button"
+                    [disabled]="IsSaving || !Dirty"
+                    (click)="Discard()">
+                    Discard changes
+                </button>
+            </div>
+        }
+
+        <div aria-live="polite">
+            @if (ErrorMessage) {
+                <p id="cred-stage-plan-error" class="cred-stage-plan__error" role="alert">{{ ErrorMessage }}</p>
+            }
+            @if (SavedMessage) {
+                <p class="cred-stage-plan__saved" role="status">{{ SavedMessage }}</p>
+            }
+        </div>
+    </fieldset>
+}

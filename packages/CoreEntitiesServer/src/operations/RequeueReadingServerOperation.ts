@@ -13,13 +13,14 @@ import {
 import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite } from '../guards/OperationWrite.js';
 import { SubjectAccess } from '../guards/SubjectAccess.js';
+import { PublishReading } from '../reading/ReadingMessages.js';
 import { CredentialingServices } from '../services/CredentialingServices.js';
 import { OperationSupport } from './OperationSupport.js';
 
 /**
  * `Credentialing.RequeueReading` ("Read again"): a contact or staff member of the document's subject
  * sets a `Could Not Run` or `Failed` document back to `Pending`, its attempts reset and its claim
- * cleared, and nudges the reading queue after commit. The document is read as the caller (a document
+ * cleared, and publishes its `credentialing.reading` message in the same transaction. The document is read as the caller (a document
  * of another subject or organization answers `Record not found.`), then re-read under its lock — the
  * lock every claim takes — so a claim and this request never interleave. A document already `Pending`
  * or `Running` is answered as it is; any other state is refused.
@@ -46,6 +47,8 @@ export class RequeueReadingServerOperation extends RequeueReadingOperation {
                 Document.ReadingClaimID = null;
                 Document.ReadingClaimedAt = null;
                 await scope.Save(Document);
+                // The reading's work-queue message, in this transaction.
+                await PublishReading(scope.Provider, { EvidenceDocumentID: Document.ID, SubjectID: Document.SubjectID }, false);
                 requeued = true;
             } else if (Document.ReadingStatus !== 'Pending' && Document.ReadingStatus !== 'Running') {
                 OperationSupport.Refuse(READING_NOT_REQUEUEABLE_REASON);

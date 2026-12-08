@@ -5,7 +5,8 @@
  * from Angular templates so every rule is unit-tested without a DOM.
  */
 import { UUIDsEqual } from '@memberjunction/global';
-import type { ApplicationStatus, MyApplication, MySubject } from '@mj-biz-apps/credentialing-core';
+import type { ApplicantSiteVisitView, ApplicationStatus, DocumentLedger, MyApplication, MyCredential, MySubject } from '@mj-biz-apps/credentialing-core';
+import { ApplicantCredentialFor, BuildNeedsYou, type NeedsYouItem } from '../../collaboration/credentialing-space.model';
 import { SUBJECT_ID_PARAM, SUBJECT_NOT_AVAILABLE_MESSAGE, SubjectContext } from '../../shared/subject-context.service';
 
 export const NO_SUBJECT_MESSAGE = "Your account is not linked to an applicant record. Ask the program's staff to invite you.";
@@ -72,4 +73,53 @@ export function FormatApplicationAction(status: ApplicationStatus): 'Continue' |
 /** Progress line for one application row. */
 export function FormatApplicationProgress(app: Pick<MyApplication, 'ConfirmedCount' | 'StandardCount'>): string {
     return `${app.ConfirmedCount} of ${app.StandardCount} confirmed`;
+}
+
+const VISIT_DATE_TIME_FORMAT = new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+});
+
+/** Non-cancelled site visits on an applicant's application, ordered by start time. */
+export function VisibleSiteVisits(
+    visits: readonly ApplicantSiteVisitView[] | undefined,
+): ApplicantSiteVisitView[] {
+    if (visits == null || visits.length === 0) {
+        return [];
+    }
+    return [...visits]
+        .filter((v) => v.Status !== 'Cancelled')
+        .sort((a, b) => a.StartsAt.localeCompare(b.StartsAt));
+}
+
+/** Formats one applicant-facing site visit line (dates, format, status — never team names). */
+export function FormatSiteVisitSummary(
+    visit: Pick<ApplicantSiteVisitView, 'StartsAt' | 'EndsAt' | 'Format' | 'Status'>,
+): string {
+    const start = new Date(visit.StartsAt);
+    const end = new Date(visit.EndsAt);
+    const when =
+        Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())
+            ? `${visit.StartsAt} – ${visit.EndsAt}`
+            : `${VISIT_DATE_TIME_FORMAT.format(start)} – ${VISIT_DATE_TIME_FORMAT.format(end)}`;
+    return `Site visit (${visit.Status}): ${when} · ${visit.Format}`;
+}
+
+/**
+ * The "needs you" list of each of a subject's applications, keyed by lower-cased application ID: standards and the
+ * submission on a Draft, the information request, the team report response, required documents still missing (from
+ * the subject's document ledgers) and open conditions (from the credential each decided application produced).
+ */
+export function NeedsYouBySubject(
+    subject: Pick<MySubject, 'Applications'>,
+    ledgers: readonly DocumentLedger[],
+    credentials: readonly MyCredential[],
+): Map<string, NeedsYouItem[]> {
+    const out = new Map<string, NeedsYouItem[]>();
+    for (const app of subject.Applications) {
+        const ledger = ledgers.find((l) => UUIDsEqual(l.ApplicationID, app.ApplicationID)) ?? null;
+        const credential = ApplicantCredentialFor(credentials, app);
+        out.set(app.ApplicationID.toLowerCase(), BuildNeedsYou({ Application: app, Ledger: ledger, Conditions: credential?.Conditions ?? [] }));
+    }
+    return out;
 }

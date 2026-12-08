@@ -1,0 +1,77 @@
+@if (Signing; as signing) {
+    <section class="cred-sign" aria-labelledby="cred-sign-heading">
+        <header class="cred-sign__head">
+            <div>
+                <h3 id="cred-sign-heading" class="cred-sign__title">Executive sign-off</h3>
+                <p class="cred-sign__meta">
+                    Outcome: <strong>{{ signing.OutcomeWord }}</strong>
+                    @if (signing.EffectiveDate) { · effective {{ signing.EffectiveDate }} }
+                </p>
+            </div>
+        </header>
+
+        @if (signing.Conditions) {
+            <p class="cred-sign__conditions"><strong>Conditions:</strong> {{ signing.Conditions }}</p>
+        }
+
+        <article class="cred-sign__letter" aria-label="The decision letter as it will print">
+            <p class="cred-sign__org">{{ signing.OrganizationName }}</p>
+            <pre class="cred-sign__text">{{ signing.LetterText }}</pre>
+            <div class="cred-sign__signature">
+                <strong>{{ signing.SignerName }}</strong>
+                <span>{{ signing.SignerTitle }}</span>
+                <span class="cred-sign__stamp">Signed electronically on the day you sign.</span>
+            </div>
+        </article>
+
+        @if (ErrorMessage) {
+            <mj-alert Variant="error" [Message]="ErrorMessage" [Dismissible]="true" (Dismissed)="ErrorMessage = ''"></mj-alert>
+        }
+
+        <div class="cred-sign__actions">
+            <button mjButton Variant="primary" type="button" [disabled]="Busy !== null" (click)="OpenConfirm()">
+                <i class="fa-solid fa-signature" aria-hidden="true"></i>
+                {{ SignLabel }}
+            </button>
+            <button mjButton Variant="outline" type="button" [disabled]="Busy !== null" (click)="OpenReturn()">
+                <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                Return to staff
+            </button>
+        </div>
+    </section>
+
+    @if (ConfirmOpen) {
+        <mj-dialog [Visible]="true" Title="Sign and issue" (Close)="CloseDialogs()">
+            <p class="cred-sign__dialog-text">
+                Signing issues this decision with your name and title. The letter is stored once and cannot be changed afterwards.
+            </p>
+            @if (ErrorMessage) {
+                <mj-alert Variant="error" [Message]="ErrorMessage"></mj-alert>
+            }
+            <mj-dialog-actions>
+                <button mjButton Variant="primary" type="button" [disabled]="Busy !== null" (click)="Sign()">
+                    {{ Busy === 'sign' ? 'Signing...' : SignLabel }}
+                </button>
+                <button mjButton Variant="outline" type="button" [disabled]="Busy !== null" (click)="CloseDialogs()">Cancel</button>
+            </mj-dialog-actions>
+        </mj-dialog>
+    }
+
+    @if (ReturnOpen) {
+        <mj-dialog [Visible]="true" Title="Return to staff" (Close)="CloseDialogs()">
+            <label class="cred-sign__field">
+                <span>What should staff change?</span>
+                <textarea rows="4" [(ngModel)]="ReturnNote" placeholder="Describe what needs to change before you sign..."></textarea>
+            </label>
+            @if (ErrorMessage) {
+                <mj-alert Variant="error" [Message]="ErrorMessage"></mj-alert>
+            }
+            <mj-dialog-actions>
+                <button mjButton Variant="primary" type="button" [disabled]="Busy !== null" (click)="Return()">
+                    {{ Busy === 'return' ? 'Returning...' : 'Return to staff' }}
+                </button>
+                <button mjButton Variant="outline" type="button" [disabled]="Busy !== null" (click)="CloseDialogs()">Cancel</button>
+            </mj-dialog-actions>
+        </mj-dialog>
+    }
+}

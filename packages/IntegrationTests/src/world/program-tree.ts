@@ -29,6 +29,7 @@ export interface StandardSpec {
     EvidenceHint?: string | null;
     IsInterpretive?: boolean;
     IsNewForVersion?: boolean;
+    LineageKey?: string;
     Sequence: number;
 }
 
@@ -264,6 +265,9 @@ async function createStandard(
     standard.IsInterpretive = spec.IsInterpretive ?? false;
     if (spec.IsNewForVersion != null) {
         standard.IsNewForVersion = spec.IsNewForVersion;
+    }
+    if (spec.LineageKey != null) {
+        standard.LineageKey = spec.LineageKey;
     }
     standard.Sequence = spec.Sequence;
     await RequireSave(standard, `standard ${spec.Code}`);

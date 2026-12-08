@@ -1,0 +1,181 @@
+[
+  {
+    "primaryKey": {
+      "ID": "B45CDE4C-1383-495C-8E90-0FDC78FE8884"
+    },
+    "fields": {
+      "Code": "credential-application",
+      "Name": "Credentialing Application",
+      "Description": "The space of a credentialing application: program staff on the Team band, the applicant's contacts on the Shared band.",
+      "Vocabulary": "application",
+      "Discoverability": "Hidden",
+      "JoinMode": "InviteOnly",
+      "MessagingPanel": true,
+      "LibraryPanel": true,
+      "WorkPanel": true,
+      "DefaultAgentRetrieval": "ExcludedEntirely",
+      "DefaultAllowParentAssignees": false,
+      "DefaultBand": "Team",
+      "InviteApproval": "Approve",
+      "IsActive": true,
+      "IconClass": "fa-solid fa-file-shield",
+      "Color": "#2563eb",
+      "ServerDriverClass": "CredentialingSpaceServerDriver",
+      "UIDriverClass": "CredentialingSpaceUIDriver",
+      "SpaceExtensionEntity": "MJ_BizApps_Credentialing: Applications",
+      "Configuration": {
+        "Children": {
+          "AllowedTypeCodes": [
+            "review-panel"
+          ]
+        },
+        "Chats": {
+          "AgentReplyMode": "MentionOnly"
+        },
+        "Labels": {
+          "Tabs": {
+            "standards": "Standards",
+            "documents": "Documents",
+            "report-response": "Report response",
+            "decision": "Decision",
+            "review": "Review",
+            "checks": "Checks",
+            "conditions": "Conditions",
+            "history": "History",
+            "library": "Files"
+          }
+        }
+      }
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "48EF8508-877D-4776-BFBB-5A79FF069F32"
+    },
+    "fields": {
+      "Code": "review-panel",
+      "Name": "Review Panel",
+      "Description": "Sealed sub-space for staff and reviewers assigned to an application.",
+      "Vocabulary": "review panel",
+      "Discoverability": "Hidden",
+      "JoinMode": "InviteOnly",
+      "MessagingPanel": true,
+      "LibraryPanel": true,
+      "WorkPanel": true,
+      "DefaultAgentRetrieval": "ExcludedEntirely",
+      "DefaultAllowParentAssignees": false,
+      "DefaultBand": "Team",
+      "InviteApproval": "Approve",
+      "IsActive": true,
+      "IconClass": "fa-solid fa-users-viewfinder",
+      "Color": "#0891b2",
+      "ServerDriverClass": "CredentialingSpaceServerDriver",
+      "UIDriverClass": "CredentialingSpaceUIDriver",
+      "Configuration": {
+        "Children": {
+          "AllowedTypeCodes": [
+            "desk-review-team",
+            "site-visit-team",
+            "oral-board"
+          ]
+        },
+        "Chats": {
+          "AgentReplyMode": "MentionOnly"
+        }
+      }
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "E2F70434-3F04-41A4-AEEC-2199BD1D023F"
+    },
+    "fields": {
+      "Code": "desk-review-team",
+      "Name": "Desk Review Team",
+      "Description": "Sealed sub-space for staff and a desk review team.",
+      "Vocabulary": "desk review team",
+      "Discoverability": "Hidden",
+      "JoinMode": "InviteOnly",
+      "MessagingPanel": true,
+      "LibraryPanel": true,
+      "WorkPanel": true,
+      "DefaultAgentRetrieval": "ExcludedEntirely",
+      "DefaultAllowParentAssignees": false,
+      "DefaultBand": "Team",
+      "InviteApproval": "Approve",
+      "IsActive": true,
+      "IconClass": "fa-solid fa-clipboard-check",
+      "Color": "#0284c7",
+      "ServerDriverClass": "CredentialingSpaceServerDriver",
+      "UIDriverClass": "CredentialingSpaceUIDriver",
+      "SpaceExtensionEntity": "MJ_BizApps_Credentialing: Review Teams",
+      "Configuration": {
+        "Chats": {
+          "AgentReplyMode": "MentionOnly"
+        }
+      }
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "801431AF-709C-421C-9FE5-44290A1EEC60"
+    },
+    "fields": {
+      "Code": "site-visit-team",
+      "Name": "Site Visit Team",
+      "Description": "Sealed sub-space for staff and a site visit team.",
+      "Vocabulary": "site visit team",
+      "Discoverability": "Hidden",
+      "JoinMode": "InviteOnly",
+      "MessagingPanel": true,
+      "LibraryPanel": true,
+      "WorkPanel": true,
+      "DefaultAgentRetrieval": "ExcludedEntirely",
+      "DefaultAllowParentAssignees": false,
+      "DefaultBand": "Team",
+      "InviteApproval": "Approve",
+      "IsActive": true,
+      "IconClass": "fa-solid fa-building-user",
+      "Color": "#059669",
+      "ServerDriverClass": "CredentialingSpaceServerDriver",
+      "UIDriverClass": "CredentialingSpaceUIDriver",
+      "SpaceExtensionEntity": "MJ_BizApps_Credentialing: Review Teams",
+      "Configuration": {
+        "Chats": {
+          "AgentReplyMode": "MentionOnly"
+        }
+      }
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "27307E74-B374-429B-A8A0-0CF759BCD25B"
+    },
+    "fields": {
+      "Code": "oral-board",
+      "Name": "Oral Board",
+      "Description": "Sealed sub-space for staff and an oral board's examiners.",
+      "Vocabulary": "oral board",
+      "Discoverability": "Hidden",
+      "JoinMode": "InviteOnly",
+      "MessagingPanel": true,
+      "LibraryPanel": true,
+      "WorkPanel": true,
+      "DefaultAgentRetrieval": "ExcludedEntirely",
+      "DefaultAllowParentAssignees": false,
+      "DefaultBand": "Team",
+      "InviteApproval": "Approve",
+      "IsActive": true,
+      "IconClass": "fa-solid fa-comments",
+      "Color": "#7c3aed",
+      "ServerDriverClass": "CredentialingSpaceServerDriver",
+      "UIDriverClass": "CredentialingSpaceUIDriver",
+      "SpaceExtensionEntity": "MJ_BizApps_Credentialing: Review Teams",
+      "Configuration": {
+        "Chats": {
+          "AgentReplyMode": "MentionOnly"
+        }
+      }
+    }
+  }
+]

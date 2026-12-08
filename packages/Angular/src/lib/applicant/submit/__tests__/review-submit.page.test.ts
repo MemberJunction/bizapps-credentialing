@@ -21,6 +21,8 @@ const SUBJECT: MySubject = {
             SubmittedAt: null,
             ConfirmedCount: 0,
             StandardCount: 1,
+            IsRenewal: false,
+            RenewalBanner: null,
         },
     ],
 };

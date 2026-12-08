@@ -48,5 +48,15 @@
     "primaryKey": {
       "ID": "2B77ACC6-71DB-4ED4-8FF4-A37BC04C3ED3"
     }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing Automation",
+      "Description": "Automation principal for credentialing stage and lifecycle hooks. Runs only authorized hook actions and agents bound to active or retired versions, with no direct Credentialing entity grants.",
+      "SQLName": null
+    },
+    "primaryKey": {
+      "ID": "C078505C-9210-49BC-A008-15087083996C"
+    }
   }
 ]

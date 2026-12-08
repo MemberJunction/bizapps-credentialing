@@ -12,7 +12,7 @@
   {
     "fields": {
       "Name": "Credentialing: Staff Rows By Organization",
-      "Description": "Rows whose AccreditingOrganizationID is an organization the user is a member of. Attached to Programs and Organization Memberships for Credentialing Staff.",
+      "Description": "Rows whose AccreditingOrganizationID is an organization the user is a member of. Attached to Programs, Organization Memberships, Organization Signatories, Organization Reviewers, Organization Templates and Import Batches for Credentialing Staff.",
       "FilterText": "(AccreditingOrganizationID IN (SELECT m.AccreditingOrganizationID FROM [__mj_BizAppsCredentialing].[vwOrganizationMemberships] m WHERE m.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER)))"
     },
     "primaryKey": {
@@ -22,7 +22,7 @@
   {
     "fields": {
       "Name": "Credentialing: Staff Rows By Program",
-      "Description": "Program versions of programs owned by an organization the user is a member of. Attached to Program Versions for Credentialing Staff.",
+      "Description": "Rows whose ProgramID is a program owned by an organization the user is a member of. Attached to Program Versions, Program Outcomes and Agreement Statistics for Credentialing Staff.",
       "FilterText": "(ProgramID IN (SELECT p.ID FROM [__mj_BizAppsCredentialing].[vwPrograms] p WHERE p.AccreditingOrganizationID IN (SELECT m.AccreditingOrganizationID FROM [__mj_BizAppsCredentialing].[vwOrganizationMemberships] m WHERE m.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))))"
     },
     "primaryKey": {
@@ -32,7 +32,7 @@
   {
     "fields": {
       "Name": "Credentialing: Staff Rows By Version",
-      "Description": "Rows of a program version whose program is owned by an organization the user is a member of. Attached to Sections, Standards and Document Requirements for Credentialing Staff.",
+      "Description": "Rows of a program version whose program is owned by an organization the user is a member of. Attached to Sections, Standards, Document Requirements, Response Sources, Mode Changes, Evaluation Runs, Program Version Stages and Program Version Hooks for Credentialing Staff.",
       "FilterText": "(ProgramVersionID IN (SELECT v.ID FROM [__mj_BizAppsCredentialing].[vwProgramVersions] v INNER JOIN [__mj_BizAppsCredentialing].[vwPrograms] p ON p.ID = v.ProgramID WHERE p.AccreditingOrganizationID IN (SELECT m.AccreditingOrganizationID FROM [__mj_BizAppsCredentialing].[vwOrganizationMemberships] m WHERE m.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))))"
     },
     "primaryKey": {
@@ -122,11 +122,331 @@
   {
     "fields": {
       "Name": "Credentialing: Staff Rows By Subject",
-      "Description": "Rows whose subject belongs to an accrediting organization the user is a member of. Attached to Subject Contacts, Applications, Standard Responses, Response Citations, Evidence Documents, Document Attestations, Application Documents and Extractions for Credentialing Staff, on read, create and update.",
+      "Description": "Rows whose subject belongs to an accrediting organization the user is a member of. Attached for Credentialing Staff to the applicant-data entities (Subject Contacts, Applications, Standard Responses, Response Citations, Evidence Documents, Document Attestations, Application Documents, Extractions) and to the review data (Review Assignments, Review Assignment Sections, Review Runs, Review Run Standards, Review Observations, Observation Reactions, Review Messages, Message Releases, Application Clock Pauses, Application Stage Changes, Committee Objections, Decisions, Recommendations, Credentials, Credential Status Changes, Cycles, Hook Runs, Application Checks, Staff Tasks, Review Teams, Site Visits, Oral Board Sessions, Team Reports, Team Report Findings, Report Responses, Decision Conditions, Decision Condition Standards, Application Standard Scopes, Decision Scopes, Credential Scopes, Panel Votes, Assessment Results).",
       "FilterText": "(SubjectID IN (SELECT s.ID FROM [__mj_BizAppsCredentialing].[vwSubjects] s WHERE s.AccreditingOrganizationID IN (SELECT m.AccreditingOrganizationID FROM [__mj_BizAppsCredentialing].[vwOrganizationMemberships] m WHERE m.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))))"
     },
     "primaryKey": {
       "ID": "F4025BC4-1B1F-4BDA-AB3E-7C781B742D2E"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Staff Rows By Evaluation Run",
+      "Description": "Rows of a replay evaluation run of a program version whose program is owned by an organization the user is a member of. Attached to Evaluation Matches for Credentialing Staff (read only).",
+      "FilterText": "(EvaluationRunID IN (SELECT r.ID FROM [__mj_BizAppsCredentialing].[vwEvaluationRuns] r INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ID = r.ProgramVersionID INNER JOIN [__mj_BizAppsCredentialing].[vwPrograms] p ON p.ID = v.ProgramID WHERE p.AccreditingOrganizationID IN (SELECT m.AccreditingOrganizationID FROM [__mj_BizAppsCredentialing].[vwOrganizationMemberships] m WHERE m.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))))"
+    },
+    "primaryKey": {
+      "ID": "48DFBDF1-3B9D-4E38-AA80-6DCECC39BEB7"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Automation Actions",
+      "Description": "Limits Credentialing Automation's read of MJ: Actions to the Credentialing hook actions and any Action bound to an Active or Retired ProgramVersionHook.",
+      "FilterText": "(Name IN (N'Credentialing: Get Hook Context', N'Credentialing: Record Check Result', N'Credentialing: Record Assessment Result', N'Credentialing: Post Observation', N'Credentialing: Start Hooks', N'Credentialing: Finish Hook Run') OR ID IN (SELECT h.ActionID FROM [__mj_BizAppsCredentialing].[vwProgramVersionHooks] h INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ID = h.ProgramVersionID WHERE h.ActionID IS NOT NULL AND v.Status IN (N'Active', N'Retired')))"
+    },
+    "primaryKey": {
+      "ID": "6F4AF7D7-197B-40D1-8C0E-F6B822496DEC"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Automation Agents",
+      "Description": "Limits Credentialing Automation's read of MJ: AI Agents to agents bound to an Active or Retired ProgramVersionHook.",
+      "FilterText": "(ID IN (SELECT h.AgentID FROM [__mj_BizAppsCredentialing].[vwProgramVersionHooks] h INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ID = h.ProgramVersionID WHERE h.AgentID IS NOT NULL AND v.Status IN (N'Active', N'Retired')))"
+    },
+    "primaryKey": {
+      "ID": "3366506F-6686-444C-8C72-DE0B4B22F900"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Automation Workflow Task Type",
+      "Description": "Limits Credentialing Automation's read of MJ: Task Types to the AI Workflow type used for TaskGraph submission.",
+      "FilterText": "(Name = N'AI Workflow')"
+    },
+    "primaryKey": {
+      "ID": "D4ACED74-6F93-4A2C-9EAE-A7FD575452DA"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Automation Tasks",
+      "Description": "Limits Credentialing Automation's read, create, and update of MJ: Tasks to workflow graphs it submitted and their child tasks.",
+      "FilterText": "((ParentID IS NULL AND ISJSON(InputPayload) = 1 AND LOWER(JSON_VALUE(InputPayload, N'$.submittedByUserID')) = LOWER(N'{{UserID}}')) OR (ParentID IN (SELECT t.ID FROM [__mj].[vwTasks] t WHERE t.ParentID IS NULL AND ISJSON(t.InputPayload) = 1 AND LOWER(JSON_VALUE(t.InputPayload, N'$.submittedByUserID')) = LOWER(N'{{UserID}}'))))"
+    },
+    "primaryKey": {
+      "ID": "93CA7738-6FEC-4F93-84FA-7BF507C212FF"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Automation Task Dependencies",
+      "Description": "Limits Credentialing Automation's read, create, and update of MJ: Task Dependencies to edges inside workflow graphs it submitted.",
+      "FilterText": "(TaskID IN (SELECT c.ID FROM [__mj].[vwTasks] c WHERE c.ParentID IN (SELECT p.ID FROM [__mj].[vwTasks] p WHERE p.ParentID IS NULL AND ISJSON(p.InputPayload) = 1 AND LOWER(JSON_VALUE(p.InputPayload, N'$.submittedByUserID')) = LOWER(N'{{UserID}}'))))"
+    },
+    "primaryKey": {
+      "ID": "736939BC-7BF3-4E53-88C4-B0ED7230EA94"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Automation AI Catalog",
+      "Description": "Shared AI and template catalog metadata: read during agent hook execution (prompts, prompt models, models, vendors, agent types, configurations, templates), and by Credentialing Staff so Explorer's AI assistant can load its agent catalog. Present so no grant outside this app's schema is unfiltered.",
+      "FilterText": "(1 = 1)"
+    },
+    "primaryKey": {
+      "ID": "065EF801-7288-4B97-98F0-957189027683"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Automation Agent Children",
+      "Description": "Limits Credentialing Automation's read of agent child tables (prompts, actions, steps, configurations, modalities) to agents bound to an Active or Retired ProgramVersionHook.",
+      "FilterText": "(AgentID IN (SELECT h.AgentID FROM [__mj_BizAppsCredentialing].[vwProgramVersionHooks] h INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ID = h.ProgramVersionID WHERE h.AgentID IS NOT NULL AND v.Status IN (N'Active', N'Retired')))"
+    },
+    "primaryKey": {
+      "ID": "CF7655EB-43B1-41ED-8941-4E3B2DAD6020"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Automation Agent Step Paths",
+      "Description": "Limits Credentialing Automation's read of MJ: AI Agent Step Paths to paths between steps of agents bound to an Active or Retired ProgramVersionHook.",
+      "FilterText": "(OriginStepID IN (SELECT s.ID FROM [__mj].[vwAIAgentSteps] s INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersionHooks] h ON h.AgentID = s.AgentID INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ID = h.ProgramVersionID WHERE h.AgentID IS NOT NULL AND v.Status IN (N'Active', N'Retired')))"
+    },
+    "primaryKey": {
+      "ID": "505E6699-3B2F-4752-8235-FC5E8788EF13"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Intake Runner Programs",
+      "Description": "Limits Forms Automation Runner's read of Programs to programs with at least one ProgramVersion naming an IntakeFormID.",
+      "FilterText": "(ID IN (SELECT v.ProgramID FROM [__mj_BizAppsCredentialing].[vwProgramVersions] v WHERE v.IntakeFormID IS NOT NULL))"
+    },
+    "primaryKey": {
+      "ID": "20C5D01E-AE7C-426F-9CC7-484986885FE7"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Intake Runner Versions",
+      "Description": "Limits Forms Automation Runner's read of Program Versions to versions that name an IntakeFormID.",
+      "FilterText": "(IntakeFormID IS NOT NULL)"
+    },
+    "primaryKey": {
+      "ID": "930C1FD9-BDBD-4B6A-8B90-080ECDC3EBA4"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Intake Runner Subjects",
+      "Description": "Limits Forms Automation Runner's create of Subjects to accrediting organizations that have a ProgramVersion naming an IntakeFormID.",
+      "FilterText": "(AccreditingOrganizationID IN (SELECT p.AccreditingOrganizationID FROM [__mj_BizAppsCredentialing].[vwPrograms] p INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ProgramID = p.ID WHERE v.IntakeFormID IS NOT NULL))"
+    },
+    "primaryKey": {
+      "ID": "BC0EE297-7D57-4E46-8FC1-1A6BE0B4CBB5"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Intake Runner Subject Contacts",
+      "Description": "Limits Forms Automation Runner's create of Subject Contacts to subjects under an accrediting organization whose program version names an IntakeFormID.",
+      "FilterText": "(SubjectID IN (SELECT s.ID FROM [__mj_BizAppsCredentialing].[vwSubjects] s WHERE s.AccreditingOrganizationID IN (SELECT p.AccreditingOrganizationID FROM [__mj_BizAppsCredentialing].[vwPrograms] p INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ProgramID = p.ID WHERE v.IntakeFormID IS NOT NULL)))"
+    },
+    "primaryKey": {
+      "ID": "8CEC54AA-291E-4F43-A8D0-575EE6BC5BE0"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Intake Runner Applications",
+      "Description": "Limits Forms Automation Runner's create of Applications to program versions naming an IntakeFormID.",
+      "FilterText": "(ProgramVersionID IN (SELECT v.ID FROM [__mj_BizAppsCredentialing].[vwProgramVersions] v WHERE v.IntakeFormID IS NOT NULL))"
+    },
+    "primaryKey": {
+      "ID": "1151E81D-E591-4152-9956-A764EDE0A578"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Staff Organization Forms",
+      "Description": "Limits Credentialing Staff's read of MJ_BizApps_Forms: Forms to forms owned by a member of any accrediting organization the caller belongs to.",
+      "FilterText": "(OwnerUserID IN (SELECT om2.UserID FROM [__mj_BizAppsCredentialing].[vwOrganizationMemberships] om2 WHERE om2.AccreditingOrganizationID IN (SELECT om1.AccreditingOrganizationID FROM [__mj_BizAppsCredentialing].[vwOrganizationMemberships] om1 WHERE om1.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))))"
+    },
+    "primaryKey": {
+      "ID": "0785592A-B64A-4C2B-B4E4-23AFB605D633"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Staff Published Rubrics",
+      "Description": "Limits Credentialing Staff's read of MJ: Rubrics to Active rubrics that have a Published version, when the caller belongs to an accrediting organization.",
+      "FilterText": "(Status = N'Active' AND ID IN (SELECT rv.RubricID FROM [__mj].[vwRubricVersions] rv WHERE rv.Status = N'Published') AND EXISTS (SELECT 1 FROM [__mj_BizAppsCredentialing].[vwOrganizationMemberships] om WHERE om.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER)))"
+    },
+    "primaryKey": {
+      "ID": "A6D41349-9CB4-4F8D-B41B-A86479CD573E"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Staff Published Rubric Versions",
+      "Description": "Limits Credentialing Staff's read of MJ: Rubric Versions to Published versions when the caller belongs to an accrediting organization.",
+      "FilterText": "(Status = N'Published' AND EXISTS (SELECT 1 FROM [__mj_BizAppsCredentialing].[vwOrganizationMemberships] om WHERE om.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER)))"
+    },
+    "primaryKey": {
+      "ID": "A7169565-67AD-46FB-B9CF-BD5592D1724E"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Reviewer Assigned Rubrics",
+      "Description": "Limits Credentialing Reviewer's read of MJ: Rubrics to rubrics attached to standards on applications the caller is actively assigned to review.",
+      "FilterText": "(ID IN (SELECT s.RubricID FROM [__mj_BizAppsCredentialing].[vwStandards] s INNER JOIN [__mj_BizAppsCredentialing].[vwApplications] a ON a.ProgramVersionID = s.ProgramVersionID INNER JOIN [__mj_BizAppsCredentialing].[vwReviewAssignments] ra ON ra.ApplicationID = a.ID WHERE s.RubricID IS NOT NULL AND ra.ReviewerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND ra.Status <> N'Withdrawn'))"
+    },
+    "primaryKey": {
+      "ID": "196E6BEF-8D5B-40C7-8A38-9504AAF5E58A"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Reviewer Assigned Rubric Versions",
+      "Description": "Limits Credentialing Reviewer's read of MJ: Rubric Versions to versions of rubrics attached to applications the caller is actively assigned to review.",
+      "FilterText": "(RubricID IN (SELECT s.RubricID FROM [__mj_BizAppsCredentialing].[vwStandards] s INNER JOIN [__mj_BizAppsCredentialing].[vwApplications] a ON a.ProgramVersionID = s.ProgramVersionID INNER JOIN [__mj_BizAppsCredentialing].[vwReviewAssignments] ra ON ra.ApplicationID = a.ID WHERE s.RubricID IS NOT NULL AND ra.ReviewerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND ra.Status <> N'Withdrawn'))"
+    },
+    "primaryKey": {
+      "ID": "6ABE65FC-8EAC-4D3E-9858-250D52389304"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Reviewer Assigned Rubric Version Children",
+      "Description": "Limits Credentialing Reviewer's read of MJ: Rubric Criteria and MJ: Rubric Bands to rubric versions attached to applications the caller is actively assigned to review.",
+      "FilterText": "(RubricVersionID IN (SELECT rv.ID FROM [__mj].[vwRubricVersions] rv INNER JOIN [__mj_BizAppsCredentialing].[vwStandards] s ON s.RubricID = rv.RubricID INNER JOIN [__mj_BizAppsCredentialing].[vwApplications] a ON a.ProgramVersionID = s.ProgramVersionID INNER JOIN [__mj_BizAppsCredentialing].[vwReviewAssignments] ra ON ra.ApplicationID = a.ID WHERE s.RubricID IS NOT NULL AND ra.ReviewerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND ra.Status <> N'Withdrawn'))"
+    },
+    "primaryKey": {
+      "ID": "B0FCA39F-C423-446B-B9E7-93C6BCEC10D9"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Reviewer Assigned Rubric Criterion Levels",
+      "Description": "Limits Credentialing Reviewer's read of MJ: Rubric Criterion Levels to criteria of rubrics attached to applications the caller is actively assigned to review.",
+      "FilterText": "(CriterionID IN (SELECT rc.ID FROM [__mj].[vwRubricCriteria] rc INNER JOIN [__mj].[vwRubricVersions] rv ON rv.ID = rc.RubricVersionID INNER JOIN [__mj_BizAppsCredentialing].[vwStandards] s ON s.RubricID = rv.RubricID INNER JOIN [__mj_BizAppsCredentialing].[vwApplications] a ON a.ProgramVersionID = s.ProgramVersionID INNER JOIN [__mj_BizAppsCredentialing].[vwReviewAssignments] ra ON ra.ApplicationID = a.ID WHERE s.RubricID IS NOT NULL AND ra.ReviewerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND ra.Status <> N'Withdrawn'))"
+    },
+    "primaryKey": {
+      "ID": "AAF759BD-EAB8-426D-9272-C6D83C2B0E7B"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Reviewer Assigned Rubric Scales",
+      "Description": "Limits Credentialing Reviewer's read of MJ: Rubric Scales to scales used by rubrics on applications the caller is actively assigned to review.",
+      "FilterText": "(ID IN (SELECT rc.ScaleID FROM [__mj].[vwRubricCriteria] rc INNER JOIN [__mj].[vwRubricVersions] rv ON rv.ID = rc.RubricVersionID INNER JOIN [__mj_BizAppsCredentialing].[vwStandards] s ON s.RubricID = rv.RubricID INNER JOIN [__mj_BizAppsCredentialing].[vwApplications] a ON a.ProgramVersionID = s.ProgramVersionID INNER JOIN [__mj_BizAppsCredentialing].[vwReviewAssignments] ra ON ra.ApplicationID = a.ID WHERE s.RubricID IS NOT NULL AND rc.ScaleID IS NOT NULL AND ra.ReviewerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND ra.Status <> N'Withdrawn'))"
+    },
+    "primaryKey": {
+      "ID": "43AB2A9F-AD7F-4809-9712-2F72BC558C49"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Reviewer Assigned Rubric Scale Levels",
+      "Description": "Limits Credentialing Reviewer's read of MJ: Rubric Scale Levels to scales used by rubrics on applications the caller is actively assigned to review.",
+      "FilterText": "(ScaleID IN (SELECT rc.ScaleID FROM [__mj].[vwRubricCriteria] rc INNER JOIN [__mj].[vwRubricVersions] rv ON rv.ID = rc.RubricVersionID INNER JOIN [__mj_BizAppsCredentialing].[vwStandards] s ON s.RubricID = rv.RubricID INNER JOIN [__mj_BizAppsCredentialing].[vwApplications] a ON a.ProgramVersionID = s.ProgramVersionID INNER JOIN [__mj_BizAppsCredentialing].[vwReviewAssignments] ra ON ra.ApplicationID = a.ID WHERE s.RubricID IS NOT NULL AND rc.ScaleID IS NOT NULL AND ra.ReviewerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND ra.Status <> N'Withdrawn'))"
+    },
+    "primaryKey": {
+      "ID": "270B87CB-6495-419F-827A-F62ACEC0E487"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Reviewer Oral Board Evaluations",
+      "Description": "Limits Credentialing Reviewer's read, create, and update of MJ: Rubric Evaluations to their own evaluations on Applications where they are an active Oral Board Chair or Member.",
+      "FilterText": "(EvaluatorUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND SubjectEntityID IN (SELECT e.ID FROM [__mj].[vwEntities] e WHERE e.Name = N'MJ_BizApps_Credentialing: Applications') AND EXISTS (SELECT 1 FROM [__mj_BizAppsCredentialing].[vwReviewAssignments] ra INNER JOIN [__mj_BizAppsCredentialing].[vwReviewTeams] rt ON rt.ID = ra.ReviewTeamID WHERE ra.ApplicationID = TRY_CAST(SubjectRecordID AS UNIQUEIDENTIFIER) AND ra.ReviewerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND ra.Status <> N'Withdrawn' AND rt.Kind = N'Oral Board' AND rt.Status = N'Active' AND ra.Role IN (N'Chair', N'Member')))"
+    },
+    "primaryKey": {
+      "ID": "1123CA72-86F3-4DD6-8152-9535E9E80B97"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Reviewer Oral Board Evaluation Scores",
+      "Description": "Limits Credentialing Reviewer's read, create, and update of MJ: Rubric Evaluation Scores to scores inside their own Oral Board evaluations.",
+      "FilterText": "(EvaluationID IN (SELECT ev.ID FROM [__mj].[vwRubricEvaluations] ev WHERE ev.EvaluatorUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND ev.SubjectEntityID IN (SELECT e.ID FROM [__mj].[vwEntities] e WHERE e.Name = N'MJ_BizApps_Credentialing: Applications') AND EXISTS (SELECT 1 FROM [__mj_BizAppsCredentialing].[vwReviewAssignments] ra INNER JOIN [__mj_BizAppsCredentialing].[vwReviewTeams] rt ON rt.ID = ra.ReviewTeamID WHERE ra.ApplicationID = TRY_CAST(ev.SubjectRecordID AS UNIQUEIDENTIFIER) AND ra.ReviewerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND ra.Status <> N'Withdrawn' AND rt.Kind = N'Oral Board' AND rt.Status = N'Active' AND ra.Role IN (N'Chair', N'Member'))))"
+    },
+    "primaryKey": {
+      "ID": "A7D9528A-7664-4093-ADC3-131730D37D8A"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Staff Conversations In Reach Or Own",
+      "Description": "Credentialing Staff read the conversations Collaboration puts in their reach, and their own conversations outside any space (an assistant chat in Explorer, where the Chief of Staff answers with the Credentialing skill). Another user's private chat stays out.",
+      "FilterText": "((ID IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc INNER JOIN [__mj_BizAppsCollaboration].fnCollaborationAccess(TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER)) AS a ON a.SpaceID = sc.SpaceID WHERE (sc.Kind IN (N'General', N'Topic') OR (sc.Kind = N'Private' AND a.CanSeeTeam = 1) OR (sc.Kind = N'Assistant' AND sc.OwnerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))))) OR (ID IN (SELECT c.ID FROM [__mj].[vwConversations] c WHERE c.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND c.ID NOT IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc WHERE sc.ConversationID IS NOT NULL))))"
+    },
+    "primaryKey": {
+      "ID": "AF6B8A3D-C3F1-4D6F-AA3B-FE587C544386"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Staff Own Conversations Outside Spaces",
+      "Description": "Credentialing Staff create and update only their own conversations outside any space. A space chat is created and written by Collaboration's server path.",
+      "FilterText": "(UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND ID NOT IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc WHERE sc.ConversationID IS NOT NULL))"
+    },
+    "primaryKey": {
+      "ID": "19E90F04-ACEC-4008-B72D-4365844308EA"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Staff Conversation Details In Reach Or Own",
+      "Description": "Credentialing Staff read the messages of the conversations Collaboration puts in their reach, and of their own conversations outside any space.",
+      "FilterText": "((ConversationID IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc INNER JOIN [__mj_BizAppsCollaboration].fnCollaborationAccess(TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER)) AS a ON a.SpaceID = sc.SpaceID WHERE (sc.Kind IN (N'General', N'Topic') OR (sc.Kind = N'Private' AND a.CanSeeTeam = 1) OR (sc.Kind = N'Assistant' AND sc.OwnerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))))) OR (ConversationID IN (SELECT c.ID FROM [__mj].[vwConversations] c WHERE c.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND c.ID NOT IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc WHERE sc.ConversationID IS NOT NULL))))"
+    },
+    "primaryKey": {
+      "ID": "59E2CA81-5D1E-4534-A6B2-F4775F4462CA"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Staff Conversation Details Create In Reach Or Own",
+      "Description": "Credentialing Staff post their own message where Collaboration lets them contribute, and write the messages of their own conversations outside any space (their question and the agent's reply in an Explorer assistant chat).",
+      "FilterText": "((UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND Role = N'User' AND ConversationID IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc INNER JOIN [__mj_BizAppsCollaboration].fnCollaborationAccess(TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER)) AS a ON a.SpaceID = sc.SpaceID WHERE sc.Status = N'Active' AND a.CanContribute = 1 AND (sc.Kind IN (N'General', N'Topic') OR (sc.Kind = N'Private' AND a.CanSeeTeam = 1) OR (sc.Kind = N'Assistant' AND sc.OwnerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))))) OR (ConversationID IN (SELECT c.ID FROM [__mj].[vwConversations] c WHERE c.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND c.ID NOT IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc WHERE sc.ConversationID IS NOT NULL))))"
+    },
+    "primaryKey": {
+      "ID": "B5D0AD68-A7C4-48DD-939E-DEE1F8DE61EC"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Staff Conversation Details Of Own Conversations",
+      "Description": "Credentialing Staff update only the messages of their own conversations outside any space (an agent reply's status as the run finishes).",
+      "FilterText": "(ConversationID IN (SELECT c.ID FROM [__mj].[vwConversations] c WHERE c.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND c.ID NOT IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc WHERE sc.ConversationID IS NOT NULL)))"
+    },
+    "primaryKey": {
+      "ID": "E09F6F52-01B8-42DA-BA92-D626F1A8D5A7"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Staff Agents",
+      "Description": "Credentialing Staff read the agents of Collaboration's reach (the space agent and agents granted to their spaces), plus MJ's conversation manager (Sage) and the Chief of Staff, so Explorer's assistant can route a staff member's question to the Chief of Staff's credentialing skill.",
+      "FilterText": "((ID = '9E6D761A-197A-40AF-995B-3D3DD9BD7B9E' OR ID IN (SELECT TRY_CAST(g.TargetRecordID AS UNIQUEIDENTIFIER) FROM [__mj_BizAppsCollaboration].[SpaceGrant] AS g WHERE g.Kind = N'Agent' AND ((g.SpaceID IS NULL AND g.SpaceTypeID IS NULL) OR g.SpaceID IN (SELECT SpaceID FROM [__mj_BizAppsCollaboration].[fnCollaborationSpaceAndAncestors](TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))) OR g.SpaceTypeID IN (SELECT s.SpaceTypeID FROM [__mj_BizAppsCollaboration].[Space] AS s WHERE s.ID IN (SELECT SpaceID FROM [__mj_BizAppsCollaboration].[fnCollaborationAccess](TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))))))) OR ID IN ('3AB78346-897F-4238-AA6A-F10A131CC691', 'C05A8E01-4C11-4E8A-9B01-1A2B3C4D5E00'))"
+    },
+    "primaryKey": {
+      "ID": "E1E8B5D8-7268-48DB-AE0C-AB63C09DCEF9"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Engine Gate Only",
+      "Description": "Reads no row. MJ's client AI engine loads only when the user may read every entity it caches, so Credentialing Staff hold a read grant with this filter on the AI tables they must not see (agent notes and examples, cached results, credential bindings, vector stores): the engine loads, and those tables stay empty for them.",
+      "FilterText": "(1 = 0)"
+    },
+    "primaryKey": {
+      "ID": "B083BCCB-68A5-47C3-8C32-D3EC946FD186"
     }
   }
 ]

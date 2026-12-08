@@ -24,10 +24,12 @@
     "zod": "^3.25.76"
   },
   "peerDependencies": {
+    "@mj-biz-apps/collaboration-entities": ">=0.1.0 <7.0.0",
     "@memberjunction/core": "^6.3.0-edge.1",
     "@memberjunction/global": "^6.3.0-edge.1"
   },
   "devDependencies": {
+    "@mj-biz-apps/collaboration-entities": "0.1.0",
     "@memberjunction/core": "6.3.0-edge.1",
     "@memberjunction/global": "6.3.0-edge.1",
     "typescript": "^5.9.3"

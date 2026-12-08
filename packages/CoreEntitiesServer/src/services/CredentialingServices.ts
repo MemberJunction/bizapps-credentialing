@@ -1,5 +1,21 @@
 import { LogError, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { BaseSingleton } from '@memberjunction/global';
+import type {
+    AgentVerdict,
+    ReplayVerdict,
+    CREDENTIALING_APPLICANT_ROLE,
+    CREDENTIALING_COMMITTEE_ROLE,
+    CREDENTIALING_REVIEWER_ROLE,
+    IntakeMode,
+    NotificationTarget,
+    ResponseType,
+} from '@mj-biz-apps/credentialing-core';
+import type {
+    mjBizAppsCredentialingApplicationEntity,
+    mjBizAppsCredentialingDecisionEntity,
+} from '@mj-biz-apps/credentialing-entities';
+import type { OperationWriteScope } from '../guards/OperationWrite.js';
+import type { ContextPacket } from '../review/ContextPacket.js';
 
 /**
  * The registry of what `packages/Server` provides to the operations and the background queue of this
@@ -23,9 +39,16 @@ export interface IsolatedProviderFactory {
     Release(provider: IMetadataProvider): Promise<void>;
 }
 
-/** Issues an applicant's sign-in link; the role and the application are fixed inside the implementation (Task 4). */
+/** The three external credentialing roles a magic-link invitation may grant. */
+export type ExternalCredentialingRole =
+    | typeof CREDENTIALING_APPLICANT_ROLE
+    | typeof CREDENTIALING_REVIEWER_ROLE
+    | typeof CREDENTIALING_COMMITTEE_ROLE;
+
+/** Issues sign-in links; the role and the application are fixed inside the implementation (Task 4). */
 export interface InvitationIssuer {
     IssueApplicantLink(email: string): Promise<{ EmailSent: boolean; InvitationUrl: string | null; ExpiresAt: Date }>;
+    IssueRoleLink?(email: string, role: ExternalCredentialingRole): Promise<{ EmailSent: boolean; InvitationUrl: string | null; ExpiresAt: Date }>;
 }
 
 /** The text of an uploaded file, as the extractor found it (Task 7). */
@@ -49,6 +72,20 @@ export interface EvidenceStore {
     /** Deletes the object and its `MJ: Files` row; best effort. */
     Remove(fileID: string): Promise<void>;
     RemoveOrphans(olderThanMinutes: number, referencedFileIDs: (candidateIDs: string[]) => Promise<Set<string>>): Promise<number>;
+    /**
+     * Stores a signed decision's letter under its own object prefix (`LETTER_OBJECT_PREFIX`), which the
+     * evidence orphan pass never lists (review plan Task 14).
+     */
+    PutLetter(bytes: Buffer, fileName: string): Promise<{ FileID: string }>;
+    /** Reads a letter this store wrote; throws for any file that is not a letter of the account. */
+    GetLetter(fileID: string): Promise<Buffer>;
+    /** Deletes a letter object and its `MJ: Files` row; best effort, never throws. */
+    RemoveLetter(fileID: string): Promise<void>;
+    /**
+     * Removes each letter file created before `createdBefore` that `referencedFileIDs` does not name
+     * (a stop between storing a letter and recording it, or a failed removal); returns how many.
+     */
+    RemoveLetterOrphans(createdBefore: Date, referencedFileIDs: (candidateIDs: string[]) => Promise<Set<string>>): Promise<number>;
 }
 
 /**
@@ -91,9 +128,202 @@ export interface EvidenceReader {
     Read(request: ReadingRequest, contextUser: UserInfo): Promise<ReadingResult>;
 }
 
-/** Tells staff about an application event (Task 11). */
-export interface StaffNotifier {
-    ApplicationSubmitted(e: { ApplicationID: string; SubjectName: string; ProgramName: string; VersionLabel: string; StaffUserIDs: string[] }): Promise<void>;
+/**
+ * Delivers one notification to one user through the platform (review plan Task 11). Only the
+ * notification outbox calls it (`Notifications.Deliver`); a failure throws, and the outbox records it
+ * and tries again. `typeName` is the full `MJ: User Notification Types` name; `target` is the screen
+ * and records the notification opens.
+ */
+export interface Notifier {
+    Send(userID: string, typeName: string, title: string, body: string, target: NotificationTarget): Promise<void>;
+    /**
+     * Drops whatever the notifier (or the platform under it) still holds in this process of the
+     * notifications it sent. The outbox calls it after every page it delivers and when a pass ends,
+     * so a long delivery never grows the server's memory per notification. Optional; never throws.
+     */
+    Release?(): void;
+}
+
+/**
+ * What the Standards Reviewer answered for one standard (plan Task 8). A verdict answer carries no
+ * severity, type or lane: those come only from `ObservationRules.Route`. `Excerpt` is located by the
+ * queue in the cited document's stored text (`ExcerptLocator`), never trusted as an offset.
+ * `CouldNotRun` and `Failed` mean what they mean in {@link RecognitionResult}.
+ */
+export type ReviewerAnswer =
+    | {
+          Kind: 'Verdict';
+          Verdict: AgentVerdict;
+          Body: string;
+          Reasoning: string;
+          Confidence: number;
+          BoardAction: boolean;
+          Excerpt: string | null;
+          DocumentID: string | null;
+          PromptRunID: string | null;
+      }
+    | { Kind: 'CouldNotRun'; Reason: string }
+    | { Kind: 'Failed'; Reason: string };
+
+/** What the application summary prompt gave. */
+export type SummaryAnswer = { Kind: 'Summary'; Text: string; PromptRunID: string | null } | { Kind: 'CouldNotRun' | 'Failed'; Reason: string };
+
+/**
+ * What a replay evaluation pins of the reviewer (review plan Task 17, FR-15.6): the reviewer prompt's
+ * composed template as stored, and its model list in priority order (`<model>@<priority>`). Hashed
+ * with the version ID into `EvaluationRun.ConfigurationHash`.
+ */
+export interface ReviewerConfiguration {
+    Template: string;
+    Models: string[];
+}
+
+/** Reviews one standard's context packet, and summarizes a run's findings (plan Task 8). */
+export interface StandardsReviewer {
+    Review(packet: ContextPacket, contextUser: UserInfo): Promise<ReviewerAnswer>;
+    Summarize(findings: readonly string[], program: ContextPacket['Program'], contextUser: UserInfo): Promise<SummaryAnswer>;
+    /**
+     * The reviewer's configuration as an evaluation pins it; null when the reviewer is not set up on this
+     * server. A reviewer without it cannot be evaluated (`StartEvaluation` refuses).
+     */
+    Configuration?(contextUser: UserInfo): Promise<ReviewerConfiguration | null>;
+}
+
+/** What the replay judge answered for one pair (review plan Task 17). `CouldNotRun` and `Failed` mean what they mean in {@link RecognitionResult}. */
+export type ReplayJudgeAnswer = { Verdict: ReplayVerdict; PromptRunID: string | null } | { Kind: 'CouldNotRun' | 'Failed'; Reason: string };
+
+/**
+ * Compares one finding the assistant wrote on a historical application with one comment a past
+ * reviewer wrote on the same standard (review plan Task 17, FR-15.6). Answers only a verdict from the
+ * set, never wording; runs on a different model than the reviewer it judges.
+ */
+export interface ReplayJudge {
+    Compare(agent: string, human: string, standard: { Statement: string }, contextUser: UserInfo): Promise<ReplayJudgeAnswer>;
+}
+
+/** One standard proposed from an uploaded handbook before version comparison. */
+export interface HandbookProposalStandard {
+    Code: string;
+    Statement: string;
+    Guidance: string | null;
+    ResponseType: ResponseType;
+    IntakeMode: IntakeMode;
+    EvidenceHint: string | null;
+}
+
+/** One section proposed from an uploaded handbook. */
+export interface HandbookProposalSection {
+    Number: string;
+    Name: string;
+    Standards: HandbookProposalStandard[];
+}
+
+/** Request to parse a handbook's extracted text into proposed sections and standards (review plan Task 19). */
+export interface HandbookReaderRequest {
+    Program: { Name: string; OrganizationName: string; SubjectNoun: string; ProgramType: string };
+    FileName: string;
+    Text: string;
+}
+
+/** Result of reading a handbook with `Credentialing: Handbook Reader`. */
+export type HandbookReaderResult =
+    | { Kind: 'Proposed'; Sections: HandbookProposalSection[]; NotUsed: string[]; PromptRunID: string | null }
+    | { Kind: 'CouldNotRun' | 'Failed'; Reason: string };
+
+/** Reads extracted handbook text and proposes sections and standards without writing anything (review plan Task 19, FR-2.8). */
+export interface HandbookReader {
+    Read(request: HandbookReaderRequest, contextUser: UserInfo): Promise<HandbookReaderResult>;
+}
+
+/** Result returned by {@link EquivalenceJudge.SameFact} (plan Task 10). */
+export type EquivalenceResult =
+    | { Same: boolean; Confidence: number; PromptRunID: string | null }
+    | { Kind: 'CouldNotRun' | 'Failed'; Reason: string };
+
+/** Compares a confirmed answer against instance data when deterministic comparison needs judgement (plan Task 10). */
+export interface EquivalenceJudge {
+    SameFact(a: string, b: string, standard: { Statement: string }, contextUser: UserInfo): Promise<EquivalenceResult>;
+}
+
+/** One message of the conversation a reply is composed from, labelled as its lane's readers see it (never a name). */
+export interface ReplyPacketMessage {
+    AuthorLabel: string;
+    Body: string;
+    CreatedAt: string;
+}
+
+/**
+ * What the assistant is given to answer a mention (review plan Task 11): only rows of the addressed
+ * lane. In the applicant lane, only the rows the applicant can read and the applicant's own answer.
+ */
+export interface ReplyPacket {
+    Lane: 'Internal' | 'With Applicant';
+    Program: ContextPacket['Program'];
+    /** The standard whose conversation it is; null for the application's own conversation. */
+    Standard: { Code: string; Statement: string; Guidance: string | null } | null;
+    /** The answer to that standard (the applicant's own, in the applicant lane); null when there is none. */
+    Answer: string | null;
+    Messages: ReplyPacketMessage[];
+    /** The message that addressed the assistant. */
+    Question: string;
+}
+
+/** What the reply prompt gave. `CouldNotRun` and `Failed` mean what they mean in {@link RecognitionResult}. */
+export type ReplyAnswer = { Kind: 'Reply'; Text: string; PromptRunID: string | null } | { Kind: 'CouldNotRun' | 'Failed'; Reason: string };
+
+/** Composes the assistant's reply in a conversation (review plan Task 11). */
+export interface ConversationReplier {
+    Reply(packet: ReplyPacket, contextUser: UserInfo): Promise<ReplyAnswer>;
+}
+
+/** Actor performing the SendToExecutive transition (System sweep or staff member). */
+export type SendToExecutiveActor = 'System' | { UserID: string };
+
+/** Inputs passed to the registered `SendToExecutive` move (implemented by Task 13). */
+export interface SendToExecutiveContext {
+    Scope: OperationWriteScope;
+    Provider: IMetadataProvider;
+    SystemUser: UserInfo;
+    /** Calling user when invoked by staff (for record ownership/audit); falls back to SystemUser. */
+    ActingUser?: UserInfo;
+    Application: mjBizAppsCredentialingApplicationEntity;
+    Decision: mjBizAppsCredentialingDecisionEntity;
+    Actor: SendToExecutiveActor;
+    Now: Date;
+}
+
+/** Moves an application and its drafted decision to executive sign-off inside the caller's transaction. */
+export type SendToExecutiveMove = (context: SendToExecutiveContext) => Promise<void>;
+
+/** Renders plain-text organization templates with HTML auto-escaping off (plan Task 13). */
+export interface TextTemplateService {
+    Render(template: string, data: Record<string, unknown>): Promise<string>;
+    PlaceholdersOf(template: string): readonly string[];
+}
+
+/** What a decision letter PDF prints (review plan Task 14): the letter text and the server-stamped signature. */
+export interface LetterRenderInput {
+    Text: string;
+    OrganizationName: string;
+    SignerName: string;
+    SignerTitle: string;
+    /** The signature date as printed (`Nov 18, 2026`, UTC). */
+    SignedOn: string;
+}
+
+/** What a certificate PDF prints (review plan Task 14): its text from live state, and the status stamp for anything but Active. */
+export interface CertificateRenderInput {
+    Text: string;
+    /** The certificate's title (`CredentialRules.CertificateTitle`), printed as a heading wherever the text holds it. */
+    Title: string;
+    Status: string;
+    Watermark: string | null;
+}
+
+/** Renders letters and certificates (`PdfRenderer` in `@mj-biz-apps/credentialing-server`). */
+export interface DocumentRenderer {
+    RenderLetter(input: LetterRenderInput): Promise<Buffer>;
+    RenderCertificate(input: CertificateRenderInput): Promise<Buffer>;
 }
 
 /** Every service the registry holds, by name. */
@@ -104,7 +334,17 @@ export interface RegisteredServices {
     Text: TextExtractor;
     Recognizer: TextRecognizer;
     Reader: EvidenceReader;
-    Notifier: StaffNotifier;
+    Notifier: Notifier;
+    /** The Standards Reviewer and the application summary (Task 8 of the review plan). */
+    Reviewer: StandardsReviewer;
+    /** Equivalence judge for free-text verification (Task 10 of the review plan). */
+    EquivalenceJudge: EquivalenceJudge;
+    /** The assistant's conversation replies (Task 11 of the review plan). */
+    Replier: ConversationReplier;
+    /** The replay judge of evaluations (Task 17 of the review plan). */
+    ReplayJudge: ReplayJudge;
+    /** Proposes sections and standards from extracted handbook text (Task 19 of the review plan). */
+    HandbookReader: HandbookReader;
     /**
      * Called after an evidence upload has committed, with the new document's ID: the reading queue
      * registers itself here (Task 9) so a new document is read without waiting for the next sweep.
@@ -118,6 +358,15 @@ export interface RegisteredServices {
      * and the hook is run again for that subject by the queue's next sweep.
      */
     OnReadingCommitted: (subjectID: string) => Promise<void>;
+    /**
+     * Moves a committee application with a drafted decision to executive sign-off (Task 13 fills
+     * `DecisionMoves.SendToExecutive`; until then `CommitteeWindow.AdvanceDue` counts it as waiting).
+     */
+    SendToExecutive: SendToExecutiveMove;
+    /** Plain-text template rendering and placeholder analysis over `@memberjunction/templates` (Task 13). */
+    Templates: TextTemplateService;
+    /** Letter and certificate PDFs (Task 14 of the review plan). */
+    Documents: DocumentRenderer;
 }
 
 /**
@@ -129,7 +378,8 @@ export interface RegisteredServices {
 export interface SweepStep {
     Name: string;
     Phase: 'BeforeQueue' | 'AfterQueue';
-    Run: () => Promise<void>;
+    /** `atBoot` is true for the sweep that runs once after the server starts. */
+    Run: (atBoot: boolean) => Promise<void>;
 }
 
 /** The sentence a getter throws for a service nobody registered. */
@@ -144,6 +394,8 @@ export function ServiceNotRegisteredReason(name: keyof RegisteredServices): stri
 class ServiceStore extends BaseSingleton<ServiceStore> {
     public Services: Partial<RegisteredServices> = {};
     public SweepSteps: SweepStep[] = [];
+    /** Called after every registration, by name (a second listener under one name replaces the first). */
+    public Listeners = new Map<string, () => void>();
 
     protected constructor() {
         super();
@@ -160,6 +412,21 @@ export class CredentialingServices {
     public static Register(services: Partial<RegisteredServices>): void {
         const store = ServiceStore.Instance;
         store.Services = { ...store.Services, ...services };
+        for (const [name, listener] of store.Listeners) {
+            try {
+                listener();
+            } catch (err: unknown) {
+                LogError(`CredentialingServices: the "${name}" registration listener failed: ${err instanceof Error ? err.message : String(err)}`);
+            }
+        }
+    }
+
+    /**
+     * Calls `listener` after every later {@link Register}, under `name` (registering a name again replaces its
+     * listener): background work that may start only once its services exist (`QueueHandlerGate`) waits on it.
+     */
+    public static OnRegistered(name: string, listener: () => void): void {
+        ServiceStore.Instance.Listeners.set(name, listener);
     }
 
     /** Whether a service is registered (for code that runs only where it is, such as background work). */
@@ -191,8 +458,41 @@ export class CredentialingServices {
         return CredentialingServices.get('Reader');
     }
 
-    public static get Notifier(): StaffNotifier {
+    public static get Notifier(): Notifier {
         return CredentialingServices.get('Notifier');
+    }
+
+    public static get Reviewer(): StandardsReviewer {
+        return CredentialingServices.get('Reviewer');
+    }
+
+    public static get EquivalenceJudge(): EquivalenceJudge {
+        return CredentialingServices.get('EquivalenceJudge');
+    }
+
+    public static get Replier(): ConversationReplier {
+        return CredentialingServices.get('Replier');
+    }
+
+    public static get ReplayJudge(): ReplayJudge {
+        return CredentialingServices.get('ReplayJudge');
+    }
+
+    public static get HandbookReader(): HandbookReader {
+        return CredentialingServices.get('HandbookReader');
+    }
+
+    public static get Templates(): TextTemplateService {
+        return CredentialingServices.get('Templates');
+    }
+
+    public static get Documents(): DocumentRenderer {
+        return CredentialingServices.get('Documents');
+    }
+
+    /** The registered `SendToExecutive` move, or null until Task 13 registers it. */
+    public static SendToExecutiveHook(): SendToExecutiveMove | null {
+        return ServiceStore.Instance.Services.SendToExecutive ?? null;
     }
 
     /** Adds a sweep step; a step of the same name replaces the earlier one, so registering twice is harmless. */

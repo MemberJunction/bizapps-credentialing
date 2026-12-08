@@ -40,6 +40,7 @@ import {
     type WorkspaceStandard,
     type WorkspaceStandardResponse,
 } from '@mj-biz-apps/credentialing-core';
+import { ConversationComponent } from '../../shared/conversation/conversation.component';
 import { ApplicantMessages } from '../shared/applicant-messages';
 import {
     ApplicationCounts,
@@ -73,6 +74,7 @@ export interface RunnerNavigationState {
         MJEmptyStateComponent,
         SectionRailComponent,
         StandardCardComponent,
+        ConversationComponent,
     ],
     templateUrl: './standards-runner.page.html',
     styleUrls: ['./standards-runner.page.scss'],
@@ -95,7 +97,7 @@ export class StandardsRunnerPage extends BaseAngularComponent {
         return this._subject;
     }
     public set Subject(value: MySubject | null) {
-        const changed = value?.SubjectID !== this._subject?.SubjectID;
+        const changed = !UUIDsEqual(value?.SubjectID, this._subject?.SubjectID);
         this._subject = value;
         if (changed) {
             this.Workspace = null;
@@ -110,7 +112,7 @@ export class StandardsRunnerPage extends BaseAngularComponent {
     }
     public set ApplicationID(value: string | null) {
         const normalized = value?.trim() || null;
-        if (normalized !== this._applicationID) {
+        if (!UUIDsEqual(normalized, this._applicationID)) {
             this._applicationID = normalized;
             if (this._subject != null) {
                 void this.ensureWorkspaceLoaded();
@@ -133,7 +135,7 @@ export class StandardsRunnerPage extends BaseAngularComponent {
     }
     public set StandardID(value: string | null) {
         const normalized = value?.trim() || null;
-        if (normalized !== this._standardID) {
+        if (!UUIDsEqual(normalized, this._standardID)) {
             this._standardID = normalized;
             if (normalized && this.Workspace) {
                 this.scrollToRequestedStandard(normalized);
@@ -170,6 +172,7 @@ export class StandardsRunnerPage extends BaseAngularComponent {
     @Output() public readonly SelectionChanged = new EventEmitter<RunnerNavigationState>();
     @Output() public readonly Withdrawn = new EventEmitter<void>();
     @Output() public readonly ReviewAndSubmit = new EventEmitter<string>();
+    @Output() public readonly OpenTeamReport = new EventEmitter<string>();
 
     public readonly FilterOptions = RUNNER_FILTER_OPTIONS;
     public readonly CannotPrefillBanner = CANNOT_PREFILL_BANNER;
@@ -227,9 +230,28 @@ export class StandardsRunnerPage extends BaseAngularComponent {
         return ApplicationLifecycleRules.CanWithdraw(this.Workspace.Application.Status, 'Applicant', 'reason').Allowed;
     }
 
+    /** Only a draft can be submitted (`Draft → Submitted` is the sole submit edge). */
+    public get CanReviewAndSubmit(): boolean {
+        return this.Workspace?.Application.Status === 'Draft';
+    }
+
     public get CanRefreshPrefills(): boolean {
         if (!this.Workspace) return false;
         return ShowRefreshPrefills(this.Workspace.Application);
+    }
+
+    public get ShowTeamReportButton(): boolean {
+        if (!this.Workspace) return false;
+        const appID = this.Workspace.Application.ApplicationID;
+        const listed = this.Applications.find((a) => UUIDsEqual(a.ApplicationID, appID));
+        return listed?.HasReleasedTeamReport === true || this.Workspace.Application.Status === 'Response to Report';
+    }
+
+    public OnOpenTeamReport(): void {
+        const appID = this.Workspace?.Application.ApplicationID ?? this._applicationID;
+        if (appID) {
+            this.OpenTeamReport.emit(appID);
+        }
     }
 
     public async RefreshPrefills(): Promise<void> {

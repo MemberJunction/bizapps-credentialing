@@ -17,9 +17,12 @@ import { MJButtonDirective, MJDropdownComponent, MJSwitchComponent } from '@memb
 import { CredentialingEntity, NOT_FOUND_REASON, StandardAuthoringRules, type VersionStatus } from '@mj-biz-apps/credentialing-core';
 import type { mjBizAppsCredentialingStandardEntity } from '@mj-biz-apps/credentialing-entities';
 import { ResponseSourcesComponent } from './response-sources.component';
-import type { RequirementRow } from './studio-data';
+import { StandardUsageComponent } from './standard-usage.component';
+import { RecordHistoryComponent } from '../../shared/record-history/record-history.component';
+import type { RequirementRow, RubricRow } from './studio-data';
 import { StudioTree, type StandardErrorField } from './studio-tree';
 import { StudioMessages } from '../studio-messages';
+import { UUIDsEqual } from '@memberjunction/global';
 
 type StandardEntity = mjBizAppsCredentialingStandardEntity;
 
@@ -36,7 +39,7 @@ export interface NewStandardTarget {
 @Component({
     standalone: true,
     selector: 'bizapps-cred-standard-editor',
-    imports: [FormsModule, SharedGenericModule, MJButtonDirective, MJDropdownComponent, MJSwitchComponent, ResponseSourcesComponent],
+    imports: [FormsModule, SharedGenericModule, MJButtonDirective, MJDropdownComponent, MJSwitchComponent, ResponseSourcesComponent, StandardUsageComponent, RecordHistoryComponent],
     templateUrl: './standard-editor.component.html',
     styleUrls: ['./standard-editor.component.scss'],
 })
@@ -55,10 +58,13 @@ export class StandardEditorComponent extends BaseAngularComponent {
     /** Document requirements belonging to the selected version. */
     @Input() Requirements: readonly RequirementRow[] = [];
 
+    /** Active published rubrics available for oral board assessments. */
+    @Input() Rubrics: readonly RubricRow[] = [];
+
     /** The standard to show; setting it loads the record. */
     @Input()
     set StandardID(value: string | null) {
-        if (value && value !== this._standardID) {
+        if (value && !UUIDsEqual(value, this._standardID)) {
             this._standardID = value;
             this._newTarget = null;
             void this.load(() => this.loadExisting(value));
@@ -111,6 +117,51 @@ export class StandardEditorComponent extends BaseAngularComponent {
         return this.valueList<StandardEntity['IntakeMode']>('IntakeMode');
     }
 
+    public get AssessmentTimings(): NonNullable<StandardEntity['AssessmentTiming']>[] {
+        const list = this.valueList<NonNullable<StandardEntity['AssessmentTiming']>>('AssessmentTiming');
+        return list.length > 0 ? list : ['Before Submission', 'During Review'];
+    }
+
+    public get RubricChoices(): { ID: string; Name: string }[] {
+        return [{ ID: '', Name: 'None (external or manual)' }, ...this.Rubrics];
+    }
+
+    public get IsAssessment(): boolean {
+        return this.Standard?.ResponseType === 'Assessment';
+    }
+
+    public OnResponseTypeChanged(value: string): void {
+        if (this.Standard == null) {
+            return;
+        }
+        if (value !== 'Assessment') {
+            this.Standard.AssessmentTiming = null;
+            this.Standard.PassingScore = null;
+            this.Standard.RubricID = null;
+        } else if (this.Standard.AssessmentTiming == null) {
+            this.Standard.AssessmentTiming = 'Before Submission';
+        }
+    }
+
+    public OnRubricChanged(value: string): void {
+        if (this.Standard == null) {
+            return;
+        }
+        this.Standard.RubricID = value && value.trim().length > 0 ? value : null;
+    }
+
+    public OnPassingScoreInput(raw: string | number | null): void {
+        if (this.Standard == null) {
+            return;
+        }
+        if (raw == null || raw === '') {
+            this.Standard.PassingScore = null;
+            return;
+        }
+        const parsed = typeof raw === 'number' ? raw : Number(raw);
+        this.Standard.PassingScore = Number.isFinite(parsed) ? parsed : Number.NaN;
+    }
+
     public ErrorFor(field: StandardErrorField): string {
         return this.ErrorField === field ? this.ErrorMessage : '';
     }
@@ -124,6 +175,16 @@ export class StandardEditorComponent extends BaseAngularComponent {
         const text = StandardAuthoringRules.CheckStandardText({ Code: standard.Code, Statement: standard.Statement });
         if (!text.Allowed) {
             this.showError(text.Reason);
+            this.cdr.markForCheck();
+            return;
+        }
+        const assessment = StandardAuthoringRules.CheckAssessment({
+            ResponseType: standard.ResponseType,
+            AssessmentTiming: standard.AssessmentTiming,
+            PassingScore: standard.PassingScore,
+        });
+        if (!assessment.Allowed) {
+            this.showError(assessment.Reason);
             this.cdr.markForCheck();
             return;
         }
@@ -203,13 +264,19 @@ export class StandardEditorComponent extends BaseAngularComponent {
         // The server sets this from the section; it is sent equal to the section's version all the same.
         standard.ProgramVersionID = target.VersionID;
         standard.Sequence = target.Sequence;
-        standard.ResponseType = this.valueList<StandardEntity['ResponseType']>('ResponseType', standard)[0];
+        const responseTypes = this.valueList<StandardEntity['ResponseType']>('ResponseType', standard);
+        standard.ResponseType = responseTypes.includes('Narrative')
+            ? 'Narrative'
+            : (responseTypes[0] ?? 'Narrative');
+        if (standard.ResponseType === 'Assessment') {
+            standard.AssessmentTiming = 'Before Submission';
+        }
         standard.IsNewForVersion = true;
         return standard;
     }
 
     /** A value-list field's values, from the entity's metadata, so the screen follows the CHECK constraint. */
-    private valueList<T extends string>(fieldName: 'ResponseType' | 'IntakeMode', entity: StandardEntity | null = this.Standard): T[] {
+    private valueList<T extends string>(fieldName: 'ResponseType' | 'IntakeMode' | 'AssessmentTiming', entity: StandardEntity | null = this.Standard): T[] {
         const field = entity?.EntityInfo.Fields.find((f) => f.Name === fieldName);
         return (field?.EntityFieldValues ?? []).map((v) => v.Value as T).sort();
     }

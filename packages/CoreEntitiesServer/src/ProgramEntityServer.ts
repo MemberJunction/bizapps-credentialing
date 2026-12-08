@@ -16,12 +16,13 @@
  * limits the read to the caller's own organizations, so the check cannot find, and so cannot reveal,
  * a program of another organization.
  */
-import { BaseEntity, LogError, RunView, ValidationResult, type EntitySaveOptions, type IMetadataProvider } from '@memberjunction/core';
-import { IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
-import { CredentialingEntity, NOT_FOUND_REASON, ProgramRules } from '@mj-biz-apps/credentialing-core';
-import { mjBizAppsCredentialingProgramEntity } from '@mj-biz-apps/credentialing-entities';
+import { BaseEntity, LogError, RunView, ValidationResult, type EntityDeleteOptions, type EntitySaveOptions, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
+import { EscapeSQLString, IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
+import { CredentialingEntity, NOT_FOUND_REASON, ProgramRules, type ProgramType } from '@mj-biz-apps/credentialing-core';
+import { mjBizAppsCredentialingProgramEntity, type mjBizAppsCredentialingProgramOutcomeEntity } from '@mj-biz-apps/credentialing-entities';
 import { AuthoringLock } from './guards/AuthoringLock.js';
 import { LockedWrite } from './guards/LockedWrite.js';
+import { OperationWrite } from './guards/OperationWrite.js';
 import { ParentVersionLoader } from './guards/ParentVersionLoader.js';
 
 const SOURCE = 'ProgramEntityServer';
@@ -44,12 +45,110 @@ export class ProgramEntityServer extends mjBizAppsCredentialingProgramEntity {
 
     public override async Save(options?: EntitySaveOptions): Promise<boolean> {
         this.trimText();
+        const isCreate = !this.IsSaved;
         if (!this.needsUniqueCheck()) {
             return super.Save(options);
         }
-        return LockedWrite.Run(this, this.IsSaved ? 'update' : 'create', async () => {
+        return LockedWrite.Run(this, isCreate ? 'create' : 'update', async () => {
             await this.AcquireOrganizationLock();
-            return super.Save(options);
+            if (!(await super.Save(options))) {
+                return false;
+            }
+            if (isCreate) {
+                await ProgramEntityServer.writeDefaultOutcomes(this.ID, this.ProgramType, this.provider, this.ActiveUser);
+            }
+            return true;
+        });
+    }
+
+    public override async Delete(options?: EntityDeleteOptions): Promise<boolean> {
+        return LockedWrite.Run(this, 'delete', async () => {
+            await this.AcquireOrganizationLock();
+            const program = await ParentVersionLoader.LoadProgram(this.ID, this.ActiveUser, this.provider);
+            if (program == null) {
+                return super.Delete(options);
+            }
+            await AuthoringLock.ForProgram(this.ID, this.provider, this.ActiveUser);
+            const outcomesRes = await RunView.FromMetadataProvider(this.provider).RunView<mjBizAppsCredentialingProgramOutcomeEntity>(
+                {
+                    EntityName: CredentialingEntity.ProgramOutcome,
+                    ExtraFilter: `ProgramID = '${EscapeSQLString(this.ID)}'`,
+                    IgnoreMaxRows: true,
+                    SkipTotalRowCount: true,
+                    ResultType: 'entity_object',
+                },
+                this.ActiveUser,
+            );
+            if (!outcomesRes.Success) {
+                throw new Error(`Reading outcomes for program ${this.ID} failed: ${outcomesRes.ErrorMessage ?? 'unknown error'}`);
+            }
+            if ((outcomesRes.Results ?? []).length > 0) {
+                await OperationWrite.Run(this.provider, async (scope) => {
+                    for (const row of outcomesRes.Results ?? []) {
+                        await scope.Delete(row);
+                    }
+                });
+            }
+            return super.Delete(options);
+        });
+    }
+
+    /**
+     * Writes `ProgramRules.DefaultOutcomes` rows for `programID` when it currently has none,
+     * running inside `OperationWrite.Run` as `user`. Returns true when rows were created.
+     */
+    public static async EnsureDefaultOutcomes(
+        programID: string,
+        programType: ProgramType,
+        provider: IMetadataProvider,
+        user: UserInfo,
+    ): Promise<boolean> {
+        const existing = await RunView.FromMetadataProvider(provider).RunView<{ ID: string }>(
+            {
+                EntityName: CredentialingEntity.ProgramOutcome,
+                ExtraFilter: `ProgramID = '${EscapeSQLString(programID)}'`,
+                Fields: ['ID'],
+                MaxRows: 1,
+                SkipTotalRowCount: true,
+                ResultType: 'simple',
+            },
+            user,
+        );
+        if (!existing.Success) {
+            throw new Error(`Checking outcomes for program ${programID} failed: ${existing.ErrorMessage ?? 'unknown error'}`);
+        }
+        if ((existing.Results ?? []).length > 0) {
+            return false;
+        }
+        await ProgramEntityServer.writeDefaultOutcomes(programID, programType, provider, user);
+        return true;
+    }
+
+    private static async writeDefaultOutcomes(
+        programID: string,
+        programType: ProgramType,
+        provider: IMetadataProvider,
+        user: UserInfo,
+    ): Promise<void> {
+        const defaults = ProgramRules.DefaultOutcomes(programType);
+        await OperationWrite.Run(provider, async (scope) => {
+            for (let index = 0; index < defaults.length; index++) {
+                const spec = defaults[index];
+                const outcome = await provider.GetEntityObject<mjBizAppsCredentialingProgramOutcomeEntity>(
+                    CredentialingEntity.ProgramOutcome,
+                    user,
+                );
+                outcome.NewRecord();
+                outcome.ProgramID = programID;
+                outcome.Code = spec.Code;
+                outcome.Label = spec.Label;
+                outcome.Disposition = spec.Disposition;
+                outcome.Standing = spec.Standing;
+                outcome.RequiresConditions = spec.RequiresConditions;
+                outcome.Sequence = index + 1;
+                outcome.IsActive = true;
+                await scope.Save(outcome);
+            }
         });
     }
 
@@ -140,17 +239,26 @@ export class ProgramEntityServer extends mjBizAppsCredentialingProgramEntity {
         return this.needsUniqueCheck() ? this.duplicateRefusal(await this.loadSiblings()) : null;
     }
 
-    /** The other programs of this program's organization, read as the caller in one RunView. */
+    /**
+     * The other programs of this program's organization that share its name or prefix, read as the
+     * caller in one RunView. Filtered to the two values and not row-limited: an organization with more
+     * programs than the entity's default view limit (`UserViewMaxRows`, 1000) would otherwise leave the
+     * duplicate out of the list, and the database's constraint text would reach the caller instead of
+     * the sentence (measured: `cred-operations.12` with 1847 programs in OrgA).
+     */
     private async loadSiblings(): Promise<SiblingProgram[]> {
         if (!IsValidUUID(this.AccreditingOrganizationID)) {
             throw new Error('the program has no valid accrediting organization');
         }
+        const name = EscapeSQLString((this.Name ?? '').trim());
+        const prefix = EscapeSQLString((this.CredentialPrefix ?? '').trim());
         const res = await RunView.FromMetadataProvider(this.provider).RunView<SiblingProgram>(
             {
                 EntityName: CredentialingEntity.Program,
-                ExtraFilter: `AccreditingOrganizationID = '${this.AccreditingOrganizationID}'`,
+                ExtraFilter: `AccreditingOrganizationID = '${this.AccreditingOrganizationID}' AND (LTRIM(RTRIM(Name)) = '${name}' OR LTRIM(RTRIM(CredentialPrefix)) = '${prefix}')`,
                 Fields: ['ID', 'Name', 'CredentialPrefix'],
                 ResultType: 'simple',
+                IgnoreMaxRows: true,
             },
             this.ActiveUser,
         );

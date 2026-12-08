@@ -22,15 +22,27 @@ import './lib/generated/generated-forms.module';
 
 export * from './lib/generated/generated-forms.module';
 
+import { LoadMJCharts } from '@memberjunction/ng-charts';
 import { LoadCredentialingApplication } from './lib/application/credentialing.application';
 import { LoadCredentialingProgramStudioResource } from './lib/resources/staff-program-studio.resource';
 import { LoadCredentialingPipelineResource } from './lib/resources/staff-pipeline.resource';
+import { LoadCredentialingDataBindingsResource } from './lib/resources/staff-bindings.resource';
+import { LoadCredentialingDecisionsResource } from './lib/resources/staff-decisions.resource';
+import { LoadCredentialingPeopleResource } from './lib/resources/staff-people.resource';
+import { LoadCredentialingTrustResource } from './lib/resources/staff-trust.resource';
+import { LoadCredentialingDashboardResource } from './lib/resources/staff-dashboard.resource';
 import { LoadCredentialingOrganizationSetupResource } from './lib/resources/staff-organization-setup.resource';
-import { LoadCredentialingReviewHomeResource } from './lib/resources/review-home.resource';
+import { LoadCredentialingReviewAssignmentsResource } from './lib/resources/review-assignments.resource';
+import { LoadCredentialingReviewDocketResource } from './lib/resources/review-docket.resource';
+import { LoadCredentialingReviewWorkspaceResource } from './lib/resources/review-workspace.resource';
 import { LoadCredentialingApplicantHomeResource } from './lib/resources/applicant-home.resource';
 import { LoadCredentialingApplicantStandardsResource } from './lib/resources/applicant-standards.resource';
 import { LoadCredentialingApplicantDocumentsResource } from './lib/resources/applicant-documents.resource';
+import { LoadCredentialingApplicantCredentialsResource } from './lib/resources/applicant-credentials.resource';
+import { LoadCredentialingTeamSpacesResource } from './lib/resources/team-spaces.resource';
 import { LoadApplicationRecordRedirectForm } from './lib/staff/pipeline/application-record-redirect.form';
+import { LoadCredentialingSpaceUIDriver } from './lib/collaboration/credentialing-space-ui-driver';
+import { LoadCredentialingMeetingsTab } from './lib/collaboration/tabs/credentialing-meetings-tab.component';
 import { LoadCredentialingPipelineSummaryWidget } from './lib/widgets/credentialing-pipeline-summary-widget.component';
 import { LoadCredentialingPendingReviewsWidget } from './lib/widgets/credentialing-pending-reviews-widget.component';
 
@@ -39,7 +51,7 @@ export { CredentialingApplication, LoadCredentialingApplication } from './lib/ap
 export { StandingService, type StandingDataSource, type StandingUser } from './lib/shared/standing.service';
 export { OrganizationSetupComponent, type OrganizationSetupErrorField } from './lib/staff/organization-setup/organization-setup.component';
 export { StudioViewModel, type StudioVersionView, type SettingsTierEditable } from './lib/staff/program-studio/studio-view-model';
-export { StudioData, COMMITTEE_ENTITY, type StudioDataSource, type ProgramBundle, type ProgramLoad, type ProgramListRow, type ProgramRow, type SectionRow, type StandardRow, type RequirementRow, type CommitteeRow } from './lib/staff/program-studio/studio-data';
+export { StudioData, COMMITTEE_ENTITY, type StudioDataSource, type ProgramBundle, type ProgramLoad, type ProgramListRow, type ProgramRow, type OutcomeRow, type SectionRow, type StandardRow, type RequirementRow, type StageRow, type HookRow, type CommitteeRow } from './lib/staff/program-studio/studio-data';
 export { StudioMessages, SAVE_FAILED_MESSAGE, LOAD_FAILED_MESSAGE, type StudioMessageKind } from './lib/staff/studio-messages';
 export { StudioTree, type TreeSection, type SequenceChange, type StandardErrorField, type SectionErrorField, type RequirementErrorField } from './lib/staff/program-studio/studio-tree';
 export { VersionStatusChange, type StatusWritable } from './lib/staff/program-studio/version-status-change';
@@ -47,6 +59,9 @@ export { ProgramStudioPage, PROGRAM_NOT_FOUND_MESSAGE, type StudioSelection, typ
 export { ProgramListComponent } from './lib/staff/program-studio/program-list.component';
 export { ProgramWizardComponent, type WizardOrganization, type WizardErrorField } from './lib/staff/program-studio/program-wizard.component';
 export { VersionTreeComponent, type TreeErrorTarget } from './lib/staff/program-studio/version-tree.component';
+export { HandbookImportComponent, type EditableProposalSection, type EditableProposalStandard } from './lib/staff/program-studio/handbook-import.component';
+export { StandardUsageComponent } from './lib/staff/program-studio/standard-usage.component';
+export { RecordHistoryComponent } from './lib/shared/record-history/record-history.component';
 export { StandardEditorComponent, EVALUATION_MODE_NOTE, type NewStandardTarget } from './lib/staff/program-studio/standard-editor.component';
 export { ResponseSourcesComponent } from './lib/staff/program-studio/response-sources.component';
 export {
@@ -63,23 +78,94 @@ export {
     type SourcesViewState,
 } from './lib/staff/program-studio/response-sources-model';
 export { VersionSettingsComponent, FROZEN_SETTINGS_SENTENCE, ROLLOUT_FLAGS_SENTENCE, FIXED_ON_ACTIVATION_SENTENCE, RETIRED_SETTINGS_SENTENCE, type SettingDescriptor, type SettingsGroup, type SettingsTier } from './lib/staff/program-studio/version-settings.component';
+export { StagePlanComponent, StagePlanModel, STAGE_CATALOGUE_ITEMS, PANEL_VOTE_DISABLED_REASON, type StageCatalogueItem } from './lib/staff/program-studio/stage-plan.component';
+export { HooksComponent, type HookEditorFormState, type HookStageChoice, type HookTargetChoice } from './lib/staff/program-studio/hooks.component';
+export { ChecksPanelComponent } from './lib/staff/pipeline/checks-panel.component';
+export { ChecksPanelModel, type ChecksPanelEntry, type ChecksPanelRow, type ChecksPanelRowState } from './lib/staff/pipeline/checks-panel.model';
+export { FollowUpDialogComponent, type FollowUpResolutionDraft, type FollowUpSectionOption, type ResolveFollowUpTarget } from './lib/staff/pipeline/follow-up-dialog.component';
+export { TeamsPanelComponent } from './lib/staff/pipeline/teams-panel.component';
+export { TeamsPanelModel, type TeamKindOption } from './lib/staff/pipeline/teams-panel.model';
+export { SiteVisitPanelComponent } from './lib/staff/pipeline/site-visit-panel.component';
+export { SiteVisitPanelModel, type SiteVisitFormInput } from './lib/staff/pipeline/site-visit-panel.model';
+export { TeamReportComponent } from './lib/review/team-report/team-report.component';
+export { TeamReportModel } from './lib/review/team-report/team-report.model';
+export { ReportResponseComponent } from './lib/applicant/report-response/report-response.component';
+export { ReportResponseModel, type PickableResponseDocument } from './lib/applicant/report-response/report-response.model';
 export { DocumentRequirementsComponent } from './lib/staff/program-studio/document-requirements.component';
-export { PipelinePage } from './lib/staff/pipeline/pipeline.page';
+export { ProgramOutcomesComponent, type OutcomeDraftRow } from './lib/staff/program-studio/outcomes.component';
+export { PipelinePage, type PipelineLedger, type RowActionPanelKind } from './lib/staff/pipeline/pipeline.page';
 export {
     ApplicationRecordRedirectFormComponent,
     LoadApplicationRecordRedirectForm,
 } from './lib/staff/pipeline/application-record-redirect.form';
 export { InviteWizardComponent } from './lib/staff/pipeline/invite-wizard.component';
-export { PipelineData, FilterPipelineApplications, PageSlice, PIPELINE_PAGE_SIZE, type PipelineDataSource, type PipelineReferenceCache, type PagedSlice, type PipelineApplicationRow, type PipelineContactRow, type PipelineActiveTarget, type PipelineSubjectOption, type PipelineFilter, type PipelineSnapshot } from './lib/staff/pipeline/pipeline-data';
+export {
+    PipelineData,
+    ComputePageBounds,
+    PageSlice,
+    FormatDays,
+    FormatClockSummary,
+    FormatPauseEntry,
+    CanAssignRow,
+    CanPauseRow,
+    CanResumeRow,
+    CanWithdrawRow,
+    PrimaryActionTargetStatus,
+    ApplyDetailResponseUpdate,
+    PIPELINE_PAGE_SIZE,
+    PIPELINE_APPLICATION_CONFIG_KEY,
+    RequestedPipelineApplicationID,
+    type PageBounds,
+    type PagedSlice,
+    type PipelineActiveTarget,
+    type PipelineSubjectOption,
+    type PipelineInviteOptions,
+} from './lib/staff/pipeline/pipeline-data';
 export { InviteWizardModel, FormatInvitationOutcome, EligibleSubjectsForTarget, type InviteWizardStep, type InviteSubjectMode, type FormattedInvitationOutcome } from './lib/staff/pipeline/invite-wizard-model';
+export { PeoplePage } from './lib/staff/people/people.page';
+export {
+    FormatPeopleOutcome,
+    PEOPLE_PAGE_SIZE,
+    PeopleFormModel,
+    SplitPersonName,
+    type FormattedPeopleOutcome,
+    type PeopleInviteKind,
+} from './lib/staff/people/people-model';
 export { CredentialingAreaResource, AREA_NOT_AVAILABLE_MESSAGE, type AreaResourceState } from './lib/resources/credentialing-area-resource';
 export { CredentialingProgramStudioResource, LoadCredentialingProgramStudioResource, PROGRAM_STUDIO_PARAMS } from './lib/resources/staff-program-studio.resource';
 export { CredentialingPipelineResource, LoadCredentialingPipelineResource } from './lib/resources/staff-pipeline.resource';
+export { CredentialingPeopleResource, LoadCredentialingPeopleResource } from './lib/resources/staff-people.resource';
 export { CredentialingOrganizationSetupResource, LoadCredentialingOrganizationSetupResource } from './lib/resources/staff-organization-setup.resource';
-export { CredentialingReviewHomeResource, LoadCredentialingReviewHomeResource } from './lib/resources/review-home.resource';
+export { CredentialingReviewAssignmentsResource, LoadCredentialingReviewAssignmentsResource } from './lib/resources/review-assignments.resource';
+export { AssignmentsPage } from './lib/review/assignments/assignments.page';
+export {
+    NO_ASSIGNMENTS_MESSAGE,
+    CONFLICT_PROMPT,
+    FormatCalibrationSentence,
+    FormatSectionProgress,
+    FormatInternalDiscussion,
+    FormatAssignmentActionLabel,
+} from './lib/review/assignments/assignments-model';
 export { CredentialingApplicantHomeResource, LoadCredentialingApplicantHomeResource } from './lib/resources/applicant-home.resource';
 export { CredentialingApplicantStandardsResource, LoadCredentialingApplicantStandardsResource } from './lib/resources/applicant-standards.resource';
 export { CredentialingApplicantDocumentsResource, LoadCredentialingApplicantDocumentsResource } from './lib/resources/applicant-documents.resource';
+export { CredentialingApplicantCredentialsResource, LoadCredentialingApplicantCredentialsResource } from './lib/resources/applicant-credentials.resource';
+export { CredentialingTeamSpacesResource, LoadCredentialingTeamSpacesResource } from './lib/resources/team-spaces.resource';
+export { MyCredentialsPage } from './lib/applicant/credentials/my-credentials.page';
+export {
+    CertificateFileName,
+    ConditionStatusTone,
+    CredentialStandingTone,
+    CredentialStatusTone,
+    CycleSentence,
+    FormatCredentialDate,
+    LetterFileName,
+    StampNote,
+    StandingNote,
+    type CredentialTone,
+} from './lib/applicant/credentials/credentials-model';
+export { SignPanelComponent } from './lib/review/docket/sign-panel.component';
+export { CredentialsPanelComponent } from './lib/staff/pipeline/credentials-panel.component';
 export { ApplicantSubjectResource } from './lib/resources/applicant-subject-resource';
 export { SubjectContext, SUBJECT_ID_PARAM, SUBJECT_NOT_AVAILABLE_MESSAGE, type SubjectIdentity } from './lib/shared/subject-context.service';
 export { ApplicantMessages, APPLICANT_LOAD_FAILED_MESSAGE, APPLICANT_SAVE_FAILED_MESSAGE, type ApplicantMessageKind } from './lib/applicant/shared/applicant-messages';
@@ -88,6 +174,8 @@ export {
     ResolveApplicantView,
     FormatApplicationAction,
     FormatApplicationProgress,
+    FormatSiteVisitSummary,
+    VisibleSiteVisits,
     NO_SUBJECT_MESSAGE,
     NO_APPLICATIONS_MESSAGE,
     PICKER_HEADING,
@@ -129,9 +217,15 @@ export {
 export { DocumentLibraryPage } from './lib/applicant/documents/document-library.page';
 export { RequirementLedgerComponent } from './lib/applicant/documents/requirement-ledger.component';
 export { UploadDropzoneComponent } from './lib/applicant/documents/upload-dropzone.component';
-export { DocumentViewerComponent, type ViewerCitation, type ViewerTab } from './lib/applicant/documents/document-viewer.component';
+export { DocumentViewerComponent, type ViewerCitation, type ViewerTab } from './lib/shared/document-viewer.component';
 export { VersionHistoryComponent } from './lib/applicant/documents/version-history.component';
-export { EvidenceClient, type EvidenceProviderConfig, type FetchLike, type UploadResult } from './lib/applicant/documents/evidence-client';
+export {
+    EvidenceClient,
+    type EvidenceProviderConfig,
+    type FetchLike,
+    type ReviewDocumentText,
+    type UploadResult,
+} from './lib/shared/evidence-client';
 export {
     UPLOAD_DOES_NOT_SUBMIT_SENTENCE,
     FormatLibraryDate,
@@ -151,7 +245,43 @@ export {
     SplitForHighlight,
     type PreviewKind,
     type HighlightSplit,
-} from './lib/applicant/documents/document-viewer-model';
+} from './lib/shared/document-viewer-model';
+export {
+    CredentialingReviewWorkspaceResource,
+    LoadCredentialingReviewWorkspaceResource,
+} from './lib/resources/review-workspace.resource';
+export {
+    CredentialingReviewDocketResource,
+    LoadCredentialingReviewDocketResource,
+} from './lib/resources/review-docket.resource';
+export { DocketPage } from './lib/review/docket/docket.page';
+export {
+    CanRaiseObjectionForRow,
+    FormatQuoteBody,
+    FormatWindowClosesAt,
+    ObjectionStatusTone,
+    type DocketTone,
+} from './lib/review/docket/docket-model';
+export { ReviewWorkspacePage, type ReviewWorkspaceSelection } from './lib/review/workspace/review-workspace.page';
+export {
+    COMPARABLE_ANSWERS_NOTE,
+    CONFLICT_ATTESTATION_PROMPT,
+    NO_COMPARABLE_ANSWERS_NOTE,
+    NO_REVIEW_STANDING_MESSAGE,
+    REACTION_CALIBRATION_CONFIRMATION,
+    BuildObservationViewerCitation,
+    BuildResponseViewerCitation,
+    CanReplyToObservation,
+    FormatComparableDate,
+    FormatConfidenceLabel,
+    FormatReactionLabel,
+    FormatReactionTally,
+    FormatResolvedSummary,
+    FormatTimestamp,
+    PartitionObservations,
+    ResolveStandardIndex,
+    type PartitionedObservations,
+} from './lib/review/workspace/workspace-model';
 export { ReviewSubmitPage } from './lib/applicant/submit/review-submit.page';
 export { GateListComponent } from './lib/applicant/submit/gate-list.component';
 export { AttestationFormComponent } from './lib/applicant/submit/attestation-form.component';
@@ -163,6 +293,180 @@ export {
     type SubmitGapLink,
     type EvaluatedSubmitState,
 } from './lib/applicant/submit/submit-model';
+export {
+    CredentialingDataBindingsResource,
+    LoadCredentialingDataBindingsResource,
+} from './lib/resources/staff-bindings.resource';
+export {
+    BindingsPage,
+    type BindingProgramOption,
+    type BindingVersionOption,
+    type DryRunSubjectOption,
+} from './lib/staff/bindings/bindings.page';
+export {
+    RETIRED_VERSION_BINDINGS_NOTE,
+    PRIOR_RESPONSE_MODE_NOTE,
+    StatusBadgeTone,
+    OutcomeBadgeTone,
+    FormatDryRunTimestamp,
+    CanMoveBinding,
+    SwapBindingOrder,
+    FieldOptionsForQuery,
+    ParameterOptionsForQuery,
+    AvailableStatusTransitions,
+    BuildEditorSentencePreview,
+    type BindingSelectOption,
+    type StatusActionSpec,
+    type StatusTone,
+    type OutcomeTone,
+} from './lib/staff/bindings/bindings-model';
+export {
+    CredentialingDecisionsResource,
+    LoadCredentialingDecisionsResource,
+} from './lib/resources/staff-decisions.resource';
+export { DECISIONS_PAGE_SIZE, DecisionsPage, type DecisionStatusFilter } from './lib/staff/decisions/decisions.page';
+export { DecisionPanelComponent } from './lib/staff/pipeline/decision-panel.component';
+export {
+    AreRecommendationsDirty,
+    AvailableCandidates,
+    CreateDecisionFormState,
+    CreateDraftRecommendations,
+    IsDecisionFormDirty,
+    MoveRecommendationRow,
+    ToRecommendationItemsInput,
+    TrimmedTextOrNull,
+    type DecisionFormState,
+    type DraftRecommendationRow,
+} from './lib/staff/pipeline/decision-panel.model';
+export { TemplatesPanelComponent, type TemplateDraftItem } from './lib/staff/people/templates-panel.component';
+export {
+    CredentialingTrustResource,
+    LoadCredentialingTrustResource,
+} from './lib/resources/staff-trust.resource';
+export { TrustPage } from './lib/staff/trust/trust.page';
+export {
+    ApplyUpdatedRowToTrust,
+    BuildMonthlyChartData,
+    BuildSectionChartData,
+    FormatAgreeRate,
+    FormatChartPercent,
+    INTERPRETIVE_ROW_NOTE,
+    LowerTargetsFor,
+    NOT_MEASURED_LABEL,
+    NO_EVALUATION_MESSAGE,
+    TRUST_DECISION_SENTENCE,
+    type TrustChartSeries,
+    type TrustMonthlyChartData,
+    type TrustSectionChartData,
+} from './lib/staff/trust/trust-model';
+export {
+    CredentialingDashboardResource,
+    LoadCredentialingDashboardResource,
+} from './lib/resources/staff-dashboard.resource';
+export { DashboardPage, type DashboardChartKey } from './lib/staff/dashboard/dashboard.page';
+export {
+    BuildAgreementChartData,
+    BuildAiCostChartData,
+    BuildCredentialsChartData,
+    BuildDecisionsChartData,
+    BuildPipelineChartData,
+    ComputeDashboardSummary,
+    FormatAiCostLabel,
+    FormatChartCurrency,
+    FormatCount,
+    FormatCurrency,
+    LIVE_APPLICATIONS_NOTICE,
+    UNPRICED_LABEL,
+    type DashboardAgreementChartData,
+    type DashboardAiCostChartData,
+    type DashboardChartSeries,
+    type DashboardCredentialsChartData,
+    type DashboardDecisionsChartData,
+    type DashboardPipelineChartData,
+    type DashboardSummaryKpis,
+} from './lib/staff/dashboard/dashboard-model';
+
+export { CredentialingSpaceUIDriver, LoadCredentialingSpaceUIDriver } from './lib/collaboration/credentialing-space-ui-driver';
+export { ApplicationSpaceTabComponent } from './lib/collaboration/application-space-tab.component';
+export {
+    ApplicationIDForSpace,
+    BuildReviewerSpaceTabView,
+    BuildStaffSpaceTabView,
+    EMPTY_TEAM_SPACES_MESSAGE,
+    FormatSpaceTabDate,
+    FormatTeamSpaceActionLabel,
+    TEAM_SPACE_KIND_LABELS,
+    TeamSpaceKindLabel,
+    type ApplicationSpaceTabView,
+    type SpaceRootRow,
+    type SpaceTabDueDate,
+} from './lib/collaboration/application-space-tab.model';
+export { NavigateBackToCredentialing, NavigateToPipelineSection, NavigateToTeamSpace } from './lib/collaboration/team-space-navigation';
+export {
+    ApplicantCredentialFor,
+    BuildChipPlan,
+    BuildNeedsYou,
+    BuildRiskSignals,
+    CREDENTIALING_MEETINGS_TAB_REGISTRATION,
+    CredentialingTabKey,
+    CredentialingTabPlan,
+    DriverViewerBand,
+    FormatShortDate,
+    HeaderActionPlan,
+    HoldsStaffRole,
+    IsApplicationSpace,
+    IsSealedCredentialingSpace,
+    NextDue,
+    ResolveViewerBand,
+    SharedDueCandidates,
+    TeamDueCandidates,
+    type ChipInput,
+    type ChipPlan,
+    type CredentialingTabKeyValue,
+    type CredentialingTabPlanItem,
+    type DueCandidate,
+    type HeaderActionInput,
+    type HeaderActionKey,
+    type NeedsYouInput,
+    type NeedsYouItem,
+    type RiskSignals,
+    type SpaceViewerBand,
+} from './lib/collaboration/credentialing-space.model';
+export {
+    EmptyCredentialingSpaceBundle,
+    LoadCredentialingSpaceBundle,
+    type ApplicantSpaceData,
+    type CredentialingSpaceBundle,
+    type CredentialingSpaceDataSource,
+    type StaffSpaceData,
+} from './lib/collaboration/credentialing-space-bundle';
+export {
+    CredentialingSpaceDataService,
+    GetActiveCredentialingSpaceDataService,
+    ProviderCredentialingSpaceDataSource,
+    type RequestedApplicantView,
+} from './lib/collaboration/credentialing-space-data.service';
+export { CredentialingSpaceTabBase } from './lib/collaboration/tabs/credentialing-space-tab-base';
+export { StandardsSpaceTabComponent } from './lib/collaboration/tabs/standards-space-tab.component';
+export { DocumentsSpaceTabComponent } from './lib/collaboration/tabs/documents-space-tab.component';
+export { ReportResponseSpaceTabComponent } from './lib/collaboration/tabs/report-response-space-tab.component';
+export { DecisionSpaceTabComponent } from './lib/collaboration/tabs/decision-space-tab.component';
+export {
+    ChecksSpaceTabComponent,
+    ConditionsSpaceTabComponent,
+    HistorySpaceTabComponent,
+    ReviewSpaceTabComponent,
+    ReviewWorkspaceSpaceTabComponent,
+} from './lib/collaboration/tabs/team-space-tabs.component';
+export { ApplicationHeroCardComponent, ApplicationRiskCardComponent } from './lib/collaboration/cards/application-space-cards.component';
+export {
+    CredentialingMeetingsTabComponent,
+    LoadCredentialingMeetingsTab,
+    LoadReviewTeamMeetingCards,
+    MergeTeamMeetingCards,
+    TeamMeetingCard,
+    type TeamMeetingRow,
+} from './lib/collaboration/tabs/credentialing-meetings-tab.component';
 export {
     BaseCredentialingWidgetComponent,
     BuildQuotedInFilter,
@@ -209,16 +513,28 @@ export {
  * bundler can conclude the modules are unused.
  */
 export function LoadBizAppsCredentialingClient(): void {
+    LoadMJCharts();
     LoadCredentialingEngineBase();
     LoadCredentialingApplication();
     LoadCredentialingProgramStudioResource();
     LoadCredentialingPipelineResource();
+    LoadCredentialingDataBindingsResource();
+    LoadCredentialingDecisionsResource();
+    LoadCredentialingPeopleResource();
+    LoadCredentialingTrustResource();
+    LoadCredentialingDashboardResource();
     LoadCredentialingOrganizationSetupResource();
-    LoadCredentialingReviewHomeResource();
+    LoadCredentialingReviewAssignmentsResource();
+    LoadCredentialingReviewDocketResource();
+    LoadCredentialingReviewWorkspaceResource();
     LoadCredentialingApplicantHomeResource();
     LoadCredentialingApplicantStandardsResource();
     LoadCredentialingApplicantDocumentsResource();
+    LoadCredentialingApplicantCredentialsResource();
+    LoadCredentialingTeamSpacesResource();
     LoadApplicationRecordRedirectForm();
+    LoadCredentialingSpaceUIDriver();
+    LoadCredentialingMeetingsTab();
     LoadCredentialingPipelineSummaryWidget();
     LoadCredentialingPendingReviewsWidget();
 }

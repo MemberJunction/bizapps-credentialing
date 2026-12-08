@@ -40,6 +40,8 @@ const SUBJECT: MySubject = {
             SubmittedAt: null,
             ConfirmedCount: 0,
             StandardCount: 2,
+            IsRenewal: false,
+            RenewalBanner: null,
         },
     ],
 };
@@ -69,6 +71,8 @@ function makeWorkspace(): ApplicationWorkspace {
                         IntakeMode: 'Manual',
                         IsEligibility: true,
                         IsNewForVersion: false,
+                        Flags: [],
+                        MessageCount: 0,
                         EvidenceHint: null,
                         Response: {
                             ResponseID: 'R1',
@@ -98,6 +102,7 @@ function makeWorkspace(): ApplicationWorkspace {
                 Standards: [],
             },
         ],
+        ApplicationMessageCount: 0,
     };
 }
 
@@ -135,6 +140,31 @@ describe('StandardsRunnerPage', () => {
             SectionID: SEC_2,
             Filter: 'all',
         });
+    });
+
+    it('offers Review and submit only while the application is a draft', async () => {
+        const draft = makeWorkspace();
+        const inReview = makeWorkspace();
+        inReview.Application.Status = 'In Review';
+        inReview.Application.SubmittedAt = '2026-11-20T12:00:00.000Z';
+        const spy = vi
+            .spyOn(GetApplicationWorkspaceOperation.prototype, 'Execute')
+            .mockResolvedValueOnce({ Success: true, ResultCode: 'SUCCESS', Output: draft });
+
+        const page = createPage();
+        expect(page.CanReviewAndSubmit).toBe(false);
+        page.RefreshKey = 0;
+        page.Subject = SUBJECT;
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(page.CanReviewAndSubmit).toBe(true);
+
+        spy.mockResolvedValueOnce({ Success: true, ResultCode: 'SUCCESS', Output: inReview });
+        page.RefreshKey = 1;
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(page.Workspace?.Application.Status).toBe('In Review');
+        expect(page.CanReviewAndSubmit).toBe(false);
     });
 
     it('marks NotAvailable when URL names an application the subject does not hold', async () => {

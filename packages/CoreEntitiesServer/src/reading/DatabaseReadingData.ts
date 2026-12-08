@@ -1,5 +1,5 @@
 import { CompositeKey, RunView, type IMetadataProvider, type RunViewParams, type UserInfo } from '@memberjunction/core';
-import { IsValidUUID } from '@memberjunction/global';
+import { IsValidUUID, UUIDsEqual } from '@memberjunction/global';
 import { CredentialingEntity, type ApplicationStatus } from '@mj-biz-apps/credentialing-core';
 import type {
     mjBizAppsCredentialingApplicationEntity,
@@ -13,7 +13,11 @@ import { OperationWrite, type OperationWriteScope } from '../guards/OperationWri
 import { SystemUser } from '../guards/SystemUser.js';
 import { OperationSupport } from '../operations/OperationSupport.js';
 import { CredentialingServices } from '../services/CredentialingServices.js';
+import { READING_QUEUE_SWITCH, SwitchMarkers } from '../queue/SwitchMarker.js';
+import { CREDENTIALING_TOPICS } from '../queue/CredentialingWorkQueue.js';
+import { LiveWork } from '../queue/LiveWork.js';
 import type {
+    DocumentCandidate,
     DocumentLockScope,
     NewExtraction,
     ReadingCommitScope,
@@ -50,6 +54,11 @@ function uuidList(ids: readonly string[]): string {
 /** The subject filter of a search narrowed to some subjects (a check's own), or an empty string. */
 function subjectClause(subjectIDs: readonly string[] | null): string {
     return subjectIDs == null ? '' : subjectIDs.length === 0 ? ' AND 1 = 0' : ` AND SubjectID IN (${uuidList(subjectIDs)})`;
+}
+
+/** Drain-only: the documents created before `DrainCutoff` (a server-made ISO time), or every document. */
+function createdBeforeClause(createdBefore: Date | null): string {
+    return createdBefore == null ? '' : ` AND __mj_CreatedAt < '${createdBefore.toISOString()}'`;
 }
 
 /** Runs one simple view as `user` on `provider`; throws with the view's error when it fails. */
@@ -135,16 +144,25 @@ class LockedDocument {
  * raw DML.
  */
 export class DatabaseReadingData implements ReadingData {
-    public FindCandidates(staleBefore: Date, subjectIDs: readonly string[] | null): Promise<string[]> {
+    public FindCandidates(staleBefore: Date, subjectIDs: readonly string[] | null, createdBefore: Date | null): Promise<DocumentCandidate[]> {
         const stale = staleBefore.toISOString();
         const filter =
             `(ReadingStatus = 'Pending' OR (ReadingStatus = 'Running' AND (ReadingClaimedAt IS NULL OR ReadingClaimedAt < '${stale}')))` +
-            subjectClause(subjectIDs);
+            subjectClause(subjectIDs) +
+            createdBeforeClause(createdBefore);
         return DatabaseReadingData.documentIDs(filter);
     }
 
-    public FindRequeueable(query: RequeueQuery, subjectIDs: readonly string[] | null): Promise<string[]> {
-        return DatabaseReadingData.documentIDs(RequeueFilter(query) + subjectClause(subjectIDs));
+    public FindRequeueable(query: RequeueQuery, subjectIDs: readonly string[] | null): Promise<DocumentCandidate[]> {
+        return DatabaseReadingData.documentIDs(RequeueFilter(query) + subjectClause(subjectIDs) + createdBeforeClause(query.CreatedBefore));
+    }
+
+    public LiveMessages(documentIDs: readonly string[]): Promise<Set<string>> {
+        return CredentialingServices.InBackground((provider) => LiveWork.Messages(CREDENTIALING_TOPICS.Reading, 'EvidenceDocumentID', documentIDs, provider, SystemUser.Get(PURPOSE)));
+    }
+
+    public SwitchedAt(): Promise<Date | null> {
+        return SwitchMarkers.Read(READING_QUEUE_SWITCH);
     }
 
     public FindRecentlyReadSubjects(since: Date, subjectIDs: readonly string[] | null): Promise<string[]> {
@@ -203,35 +221,44 @@ export class DatabaseReadingData implements ReadingData {
     }
 
     /**
-     * Removes evidence files older than `olderThanMinutes` that no evidence document references (a
-     * crash between storing a file and committing its row). The store decides the candidates; this
-     * answers which of them a document names.
+     * Removes evidence files older than `olderThanMinutes` that nothing references (a crash between
+     * storing a file and committing its row). The store decides the candidates; {@link ReferencedFileIDs}
+     * answers which of them are referenced.
      */
     public static RemoveOrphans(olderThanMinutes: number): Promise<number> {
-        return CredentialingServices.Store.RemoveOrphans(olderThanMinutes, (candidateIDs) =>
-            CredentialingServices.InBackground(async (provider) => {
-                if (candidateIDs.length === 0) {
-                    return new Set<string>();
-                }
-                const rows = await readRows<{ FileID: string }>(provider, SystemUser.Get(PURPOSE), {
-                    EntityName: CredentialingEntity.EvidenceDocument,
-                    ExtraFilter: `FileID IN (${uuidList(candidateIDs)})`,
-                    Fields: ['FileID'],
-                });
-                return new Set(rows.map((r) => r.FileID.toLowerCase()));
-            }),
-        );
+        return CredentialingServices.Store.RemoveOrphans(olderThanMinutes, (candidateIDs) => DatabaseReadingData.ReferencedFileIDs(candidateIDs));
     }
 
-    private static documentIDs(filter: string): Promise<string[]> {
+    /**
+     * The IDs among `candidateIDs` (lower-cased) that an evidence document names, or that a decision
+     * names as its letter (review plan Task 14). Letters are stored under their own prefix, which the
+     * store's evidence listing never returns; naming them here too means neither a prefix change nor a
+     * query change alone can delete a decision letter.
+     */
+    public static ReferencedFileIDs(candidateIDs: readonly string[]): Promise<Set<string>> {
         return CredentialingServices.InBackground(async (provider) => {
-            const rows = await readRows<{ ID: string }>(provider, SystemUser.Get(PURPOSE), {
+            if (candidateIDs.length === 0) {
+                return new Set<string>();
+            }
+            const system = SystemUser.Get(PURPOSE);
+            const list = uuidList([...candidateIDs]);
+            const [documents, letters] = await Promise.all([
+                readRows<{ FileID: string }>(provider, system, { EntityName: CredentialingEntity.EvidenceDocument, ExtraFilter: `FileID IN (${list})`, Fields: ['FileID'] }),
+                readRows<{ LetterFileID: string }>(provider, system, { EntityName: CredentialingEntity.Decision, ExtraFilter: `LetterFileID IN (${list})`, Fields: ['LetterFileID'] }),
+            ]);
+            return new Set([...documents.map((r) => r.FileID.toLowerCase()), ...letters.map((r) => r.LetterFileID.toLowerCase())]);
+        });
+    }
+
+    private static documentIDs(filter: string): Promise<DocumentCandidate[]> {
+        return CredentialingServices.InBackground(async (provider) => {
+            const rows = await readRows<{ ID: string; __mj_CreatedAt: Date | string }>(provider, SystemUser.Get(PURPOSE), {
                 EntityName: CredentialingEntity.EvidenceDocument,
                 ExtraFilter: filter,
-                Fields: ['ID'],
+                Fields: ['ID', '__mj_CreatedAt'],
                 OrderBy: 'UploadedAt',
             });
-            return rows.map((r) => r.ID);
+            return rows.map((r) => ({ ID: r.ID, CreatedAt: new Date(r.__mj_CreatedAt) }));
         });
     }
 
@@ -270,7 +297,7 @@ export class DatabaseReadingData implements ReadingData {
             if (standard.IntakeMode === 'Manual') {
                 continue;
             }
-            for (const application of applications.filter((a) => a.ProgramVersionID.toLowerCase() === standard.ProgramVersionID.toLowerCase())) {
+            for (const application of applications.filter((a) => UUIDsEqual(a.ProgramVersionID, standard.ProgramVersionID))) {
                 plan.push({
                     ApplicationID: application.ID,
                     Standard: {

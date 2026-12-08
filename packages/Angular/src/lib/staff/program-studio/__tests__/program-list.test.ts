@@ -19,7 +19,7 @@ function makeProgramRows(count: number): ProgramListRow[] {
         ProgramType: 'Certification',
         CredentialPrefix: `PRG${i}`,
         AccreditingOrganization: 'Org A',
-        Status: 'Draft',
+        Status: 'Active',
     }));
 }
 

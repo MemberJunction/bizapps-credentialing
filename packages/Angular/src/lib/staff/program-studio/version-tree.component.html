@@ -6,25 +6,30 @@
                 <span class="cred-tree__status" [attr.data-status]="version.Status">{{ version.Status }}</span>
             </div>
             <div class="cred-tree__actions">
+                @if (View.CanAuthor) {
+                    <button mjButton Variant="outline" type="button" [disabled]="IsBusy" (click)="OpenHandbookImport()">
+                        <i class="fa-solid fa-file-import" aria-hidden="true"></i> Import from handbook
+                    </button>
+                }
                 @if (View.ShowActivate) {
-                    <button mjButton Variant="primary" Size="sm" type="button" [disabled]="IsBusy" (click)="Activate()"
+                    <button mjButton Variant="primary" type="button" [disabled]="IsBusy" (click)="Activate()"
                         [attr.aria-describedby]="ErrorFor('version') ? 'cred-tree-version-error' : null">
                         <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Activate
                     </button>
                 }
                 @if (View.ShowRetire) {
-                    <button mjButton Variant="outline" Size="sm" type="button" [disabled]="IsBusy" (click)="Retire()"
+                    <button mjButton Variant="outline" type="button" [disabled]="IsBusy" (click)="Retire()"
                         [attr.aria-describedby]="ErrorFor('version') ? 'cred-tree-version-error' : null">
                         <i class="fa-solid fa-box-archive" aria-hidden="true"></i> Retire
                     </button>
                 }
                 @if (View.ShowEditInDraft) {
-                    <button mjButton Variant="primary" Size="sm" type="button" [disabled]="IsBusy" (click)="OpenDraftDialog()">
+                    <button mjButton Variant="primary" type="button" [disabled]="IsBusy" (click)="OpenDraftDialog()">
                         <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit in draft
                     </button>
                 }
                 @if (View.ShowDelete) {
-                    <button mjButton Variant="danger" Size="sm" type="button" [disabled]="IsBusy" (click)="DeleteDraft()"
+                    <button mjButton Variant="danger" type="button" [disabled]="IsBusy" (click)="DeleteDraft()"
                         [attr.aria-describedby]="ErrorFor('version') ? 'cred-tree-version-error' : null">
                         <i class="fa-solid fa-trash" aria-hidden="true"></i> Delete draft
                     </button>
@@ -32,10 +37,13 @@
             </div>
         </header>
         <div aria-live="polite">
+            @if (HandbookNotice) {
+                <p class="cred-tree__saved" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> {{ HandbookNotice }}</p>
+            }
             @if (ErrorFor('version')) {
                 <p id="cred-tree-version-error" class="cred-tree__error" role="alert">{{ ErrorFor('version') }}</p>
                 @if (NeedsCommittee) {
-                    <button mjButton Variant="outline" Size="sm" type="button" (click)="SettingsRequested.emit()">
+                    <button mjButton Variant="outline" type="button" (click)="SettingsRequested.emit()">
                         <i class="fa-solid fa-sliders" aria-hidden="true"></i> Choose the committee in Settings
                     </button>
                 }
@@ -79,8 +87,8 @@
                                 <textarea [id]="'cred-section-description-' + node.Section.ID" name="description" rows="2" class="mj-input" [(ngModel)]="EditingSection.Description"></textarea>
                             </div>
                             <div class="cred-tree__buttons">
-                                <button mjButton Variant="primary" Size="sm" type="submit" [disabled]="IsBusy">Save section</button>
-                                <button mjButton Variant="outline" Size="sm" type="button" [disabled]="IsBusy" (click)="CancelSection()">Cancel</button>
+                                <button mjButton Variant="primary" type="submit" [disabled]="IsBusy">Save section</button>
+                                <button mjButton Variant="outline" type="button" [disabled]="IsBusy" (click)="CancelSection()">Cancel</button>
                             </div>
                         </form>
                     } @else {
@@ -88,11 +96,11 @@
                             <span class="cred-tree__section-title"><span class="cred-tree__number">{{ node.Section.Number }}</span> {{ node.Section.Name }}</span>
                             @if (View.CanAuthor) {
                                 <span class="cred-tree__buttons" role="group" [attr.aria-label]="'Section ' + node.Section.Number + ' actions'">
-                                    <button mjButton Variant="icon" Size="sm" type="button" [disabled]="IsBusy || first" (click)="MoveSection(node.Section, -1)" [AriaLabel]="'Move section ' + node.Section.Number + ' up'"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
-                                    <button mjButton Variant="icon" Size="sm" type="button" [disabled]="IsBusy || last" (click)="MoveSection(node.Section, 1)" [AriaLabel]="'Move section ' + node.Section.Number + ' down'"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
-                                    <button mjButton Variant="icon" Size="sm" type="button" [disabled]="IsBusy" (click)="StartEditSection(node.Section)" [AriaLabel]="'Edit section ' + node.Section.Number"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
-                                    <button mjButton Variant="icon" Size="sm" type="button" [disabled]="IsBusy" (click)="DeleteSection(node.Section)" [AriaLabel]="'Delete section ' + node.Section.Number"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
-                                    <button mjButton Variant="flat" Size="sm" type="button" [disabled]="IsBusy" (click)="AddStandard(node)" [attr.aria-label]="'Add a standard to section ' + node.Section.Number"><i class="fa-solid fa-plus" aria-hidden="true"></i> Standard</button>
+                                    <button mjButton Variant="icon" type="button" [disabled]="IsBusy || first" (click)="MoveSection(node.Section, -1)" [AriaLabel]="'Move section ' + node.Section.Number + ' up'"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+                                    <button mjButton Variant="icon" type="button" [disabled]="IsBusy || last" (click)="MoveSection(node.Section, 1)" [AriaLabel]="'Move section ' + node.Section.Number + ' down'"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+                                    <button mjButton Variant="icon" type="button" [disabled]="IsBusy" (click)="StartEditSection(node.Section)" [AriaLabel]="'Edit section ' + node.Section.Number"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
+                                    <button mjButton Variant="icon" type="button" [disabled]="IsBusy" (click)="DeleteSection(node.Section)" [AriaLabel]="'Delete section ' + node.Section.Number"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                                    <button mjButton Variant="flat" type="button" [disabled]="IsBusy" (click)="AddStandard(node)" [attr.aria-label]="'Add a standard to section ' + node.Section.Number"><i class="fa-solid fa-plus" aria-hidden="true"></i> Standard</button>
                                 </span>
                             }
                         </div>
@@ -117,10 +125,10 @@
                                     </button>
                                     @if (View.CanAuthor) {
                                         <span class="cred-tree__buttons" role="group" [attr.aria-label]="'Standard ' + standard.Code + ' actions'">
-                                            <button mjButton Variant="icon" Size="sm" type="button" [disabled]="IsBusy || sFirst" (click)="MoveStandard(node, standard, -1)" [AriaLabel]="'Move standard ' + standard.Code + ' up'"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
-                                            <button mjButton Variant="icon" Size="sm" type="button" [disabled]="IsBusy || sLast" (click)="MoveStandard(node, standard, 1)" [AriaLabel]="'Move standard ' + standard.Code + ' down'"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
-                                            <button mjButton Variant="icon" Size="sm" type="button" [disabled]="IsBusy" (click)="SelectStandard(standard)" [AriaLabel]="'Edit standard ' + standard.Code"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
-                                            <button mjButton Variant="icon" Size="sm" type="button" [disabled]="IsBusy" (click)="DeleteStandard(standard)" [AriaLabel]="'Delete standard ' + standard.Code"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                                            <button mjButton Variant="icon" type="button" [disabled]="IsBusy || sFirst" (click)="MoveStandard(node, standard, -1)" [AriaLabel]="'Move standard ' + standard.Code + ' up'"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+                                            <button mjButton Variant="icon" type="button" [disabled]="IsBusy || sLast" (click)="MoveStandard(node, standard, 1)" [AriaLabel]="'Move standard ' + standard.Code + ' down'"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+                                            <button mjButton Variant="icon" type="button" [disabled]="IsBusy" (click)="SelectStandard(standard)" [AriaLabel]="'Edit standard ' + standard.Code"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
+                                            <button mjButton Variant="icon" type="button" [disabled]="IsBusy" (click)="DeleteStandard(standard)" [AriaLabel]="'Delete standard ' + standard.Code"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                                         </span>
                                     }
                                 </div>
@@ -177,12 +185,12 @@
                         <textarea id="cred-section-description-new" name="description" rows="2" class="mj-input" [(ngModel)]="EditingSection.Description"></textarea>
                     </div>
                     <div class="cred-tree__buttons">
-                        <button mjButton Variant="primary" Size="sm" type="submit" [disabled]="IsBusy">Add section</button>
-                        <button mjButton Variant="outline" Size="sm" type="button" [disabled]="IsBusy" (click)="CancelSection()">Cancel</button>
+                        <button mjButton Variant="primary" type="submit" [disabled]="IsBusy">Add section</button>
+                        <button mjButton Variant="outline" type="button" [disabled]="IsBusy" (click)="CancelSection()">Cancel</button>
                     </div>
                 </form>
             } @else {
-                <button mjButton Variant="outline" Size="sm" type="button" [disabled]="IsBusy || EditingSection !== null" (click)="StartAddSection()">
+                <button mjButton Variant="outline" type="button" [disabled]="IsBusy || EditingSection !== null" (click)="StartAddSection()">
                     <i class="fa-solid fa-plus" aria-hidden="true"></i> Add section
                 </button>
             }
@@ -195,7 +203,7 @@
     </section>
 
     @if (View.ShowEditInDraft) {
-    <mj-dialog [Visible]="DraftDialogOpen" Title="Edit in draft" Size="sm" (Close)="CloseDraftDialog()">
+    <mj-dialog [Visible]="DraftDialogOpen" Title="Edit in draft" (Close)="CloseDraftDialog()">
         <form class="cred-tree__form cred-tree__form--plain" (ngSubmit)="CreateDraft()" novalidate id="cred-draft-form">
             <p class="cred-tree__dialog-text">Copies version {{ version.Label }}, with its sections, standards and document requirements, into a new Draft. Version {{ version.Label }} stays {{ version.Status }}.</p>
             <div class="cred-tree__field">
@@ -214,5 +222,16 @@
             <button mjButton Variant="outline" type="button" (click)="CloseDraftDialog()">Cancel</button>
         </mj-dialog-actions>
     </mj-dialog>
+    }
+
+    @if (View.CanAuthor) {
+        <bizapps-cred-handbook-import
+            [Visible]="HandbookImportOpen"
+            [Provider]="Provider"
+            [VersionID]="version.ID"
+            [VersionLabel]="version.Label"
+            (Closed)="CloseHandbookImport()"
+            (Applied)="OnHandbookApplied($event)">
+        </bizapps-cred-handbook-import>
     }
 }

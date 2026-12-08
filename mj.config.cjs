@@ -111,7 +111,7 @@ module.exports = {
   // you consume one — its entities ship in ITS published packages, so regenerating
   // them locally would produce a duplicate set. See
   // docs/template-docs/codegen-and-metadata-migrations.md.
-  excludeSchemas: ['sys', 'staging', 'dbo', '__mj', '__mj_BizAppsCommon', '__mj_BizAppsTasks', '__mj_BizAppsCommittees'],
+  excludeSchemas: ['sys', 'staging', 'dbo', '__mj', '__mj_BizAppsCommon', '__mj_BizAppsTasks', '__mj_BizAppsCommittees', '__mj_BizAppsCollaboration', '__mj_BizAppsForms'],
 
   // Schema → npm package for peer entity classes this app's CodeGen does NOT
   // generate (embeds + related-record collections). Distinct from:
@@ -119,10 +119,16 @@ module.exports = {
   //   entityPackageName  — the npm package this run writes
   // Core (__mj) always comes from @memberjunction/core-entities; do not list it.
   // Never map a foreign schema to this app's own package.
+  // IsA (Table-Per-Type) relationships CodeGen applies: Application and ReviewTeam are subtypes of
+  // Collaboration's Space (Entity.ParentID, the child views joined to Space's, typed accessors).
+  additionalSchemaInfo: './codegen-schema-info.json',
+
   entityImportPackages: {
     '__mj_BizAppsCommon': '@mj-biz-apps/common-entities',
     '__mj_BizAppsTasks': '@mj-biz-apps/tasks-entities',
     '__mj_BizAppsCommittees': '@mj-biz-apps/committees-entities',
+    '__mj_BizAppsCollaboration': '@mj-biz-apps/collaboration-entities',
+    '__mj_BizAppsForms': '@mj-biz-apps/forms-entities',
   },
 
   // ==========================================================================

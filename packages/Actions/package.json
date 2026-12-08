@@ -13,7 +13,8 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc && tsc-alias -f",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck:tests": "tsc -p tsconfig.test.json"
   },
   "repository": {
     "type": "git",
@@ -21,6 +22,9 @@
   },
   "license": "BUSL-1.1",
   "dependencies": {
+    "@mj-biz-apps/credentialing-core": "6.3.0-edge.1",
+    "@mj-biz-apps/credentialing-core-entities-server": "6.3.0-edge.1",
+    "@mj-biz-apps/credentialing-entities": "6.3.0-edge.1",
     "zod": "^3.25.76"
   },
   "peerDependencies": {
@@ -28,7 +32,9 @@
     "@memberjunction/actions-base": "^6.3.0-edge.1",
     "@memberjunction/core": "^6.3.0-edge.1",
     "@memberjunction/core-entities": "^6.3.0-edge.1",
-    "@memberjunction/global": "^6.3.0-edge.1"
+    "@memberjunction/global": "^6.3.0-edge.1",
+    "@mj-biz-apps/forms-core-entities-server": ">=1.0.0 <7.0.0",
+    "@mj-biz-apps/forms-entities": ">=1.0.0 <7.0.0"
   },
   "devDependencies": {
     "@memberjunction/actions": "6.3.0-edge.1",
@@ -36,6 +42,9 @@
     "@memberjunction/core": "6.3.0-edge.1",
     "@memberjunction/core-entities": "6.3.0-edge.1",
     "@memberjunction/global": "6.3.0-edge.1",
+    "@memberjunction/unit-testing": "6.3.0-edge.1",
+    "@mj-biz-apps/forms-core-entities-server": "1.0.0",
+    "@mj-biz-apps/forms-entities": "1.0.0",
     "typescript": "^5.9.3"
   }
 }

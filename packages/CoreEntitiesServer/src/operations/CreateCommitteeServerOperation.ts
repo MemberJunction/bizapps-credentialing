@@ -3,50 +3,37 @@
  * organization of one of the caller's programs, so a version of an organization that has no committee
  * yet can be given its deciding committee from Program Studio.
  *
- * WRITES AS THE SYSTEM USER — the third use of the system user in this app's product code, and the
- * second that writes; `docs/isolation-read-paths.md` ("System-user work") lists all three. Staff
- * have, and should have, no Create permission on `Committees: Committees`: it is another app's entity,
- * and a staff member able to write it freely could create a committee for any organization. So the
- * operation fixes the owning organization itself and the caller only names a program:
+ * Credentialing decides only which organization: the caller names a program, and the program and its
+ * accrediting organization are read AS THE CALLER, through the caller's row filter, so a program of
+ * another organization answers `Record not found.` exactly as a random ID. The committee itself is
+ * created by BizApps Committees' own operation (`Committees.CreateCommittee`), called in-process as the
+ * caller for that organization's Common organization: Committees decides whether the caller may act for
+ * the organization (`CredentialingCommitteeAccess`, registered by this package, admits the
+ * organization's staff), applies its rules (name required and unique within the organization, the type
+ * must exist) and writes the row. Committees' refusals reach the caller as this operation's refusals
+ * (`CommitteesCall`).
  *
- * - the program and its accrediting organization are read AS THE CALLER, through the caller's row
- *   filter, so a program of another organization answers `Record not found.` exactly as a random ID;
- * - only then, as the system user ({@link SystemUser}), it reads whether the committee type exists
- *   (`ID` only) and whether that one organization already has a committee of the name (`ID` only, one
- *   row at most), and saves the one committee row. Nothing the system user read reaches the caller
- *   beyond the fixed sentences of `CommitteeRules`.
- *
- * One transaction, under the accrediting organization's authoring lock (taken first, before any other
- * lock — it is the only lock this body takes), so two simultaneous calls with one name run one after
- * the other and the second is refused with the duplicate-name sentence.
+ * One transaction, under the accrediting organization's authoring lock (taken before any other lock),
+ * so the organization cannot be deleted while its committee is created; Committees' own call joins the
+ * transaction and takes its organization lock inside it.
  */
-import { BaseRemotableOperation, RunView, type IMetadataProvider, type RunViewParams, type UserInfo } from '@memberjunction/core';
-import { EscapeSQLString, IsValidUUID, RegisterClass } from '@memberjunction/global';
-import type { mjBizAppsCommitteesCommitteeEntity } from '@mj-biz-apps/committees-entities';
+import { BaseRemotableOperation, RunView, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
+import { EscapeSQLString, RegisterClass } from '@memberjunction/global';
+import { CreateCommitteeOperation as CommitteesCreateCommitteeOperation } from '@mj-biz-apps/committees-core';
 import {
     CREDENTIALING_STAFF_ROLE,
-    CommitteeRules,
     CreateCommitteeOperation,
     CredentialingEntity,
     CredentialingOperation,
     NOT_FOUND_REASON,
     type CreateCommitteeInput,
     type CreateCommitteeOutput,
-    type RuleResult,
 } from '@mj-biz-apps/credentialing-core';
 import { AuthoringLock } from '../guards/AuthoringLock.js';
-import { LockedWrite } from '../guards/LockedWrite.js';
 import { ParentVersionLoader } from '../guards/ParentVersionLoader.js';
-import { SystemUser } from '../guards/SystemUser.js';
+import { CommitteesCall } from './CommitteesCall.js';
+import { CredentialingCommitteeCalls } from '../committee/CredentialingCommitteeCalls.js';
 import { OperationSupport } from './OperationSupport.js';
-
-const COMMITTEES_ENTITY = 'Committees: Committees';
-const COMMITTEE_TYPES_ENTITY = 'Committees: Types';
-
-/** An ID-only row. */
-interface IDRow {
-    ID: string;
-}
 
 /** The Common organization behind an accrediting organization. */
 interface OwnerRow {
@@ -62,12 +49,17 @@ export class CreateCommitteeServerOperation extends CreateCommitteeOperation {
     protected override async InternalExecute(input: CreateCommitteeInput, provider: IMetadataProvider, user: UserInfo): Promise<CreateCommitteeOutput> {
         return OperationSupport.InTransaction(provider, async () => {
             const commonOrganizationID = await this.ownerOfProgram(input.ProgramID, provider, user);
-            CreateCommitteeServerOperation.require(CommitteeRules.CheckName(input.Name));
-            const name = CommitteeRules.NormalizeName(input.Name);
-            const system = SystemUser.Get('Creating a committee');
-            await this.checkTypeAndName(input.CommitteeTypeID, name, commonOrganizationID, provider, system);
-            const committee = await this.createCommittee(name, input.CommitteeTypeID, commonOrganizationID, provider, system);
-            return { CommitteeID: committee.ID, Name: committee.Name };
+            // A committee that decides credentialing applications is private: in BizApps Committees a
+            // private committee is open only to Committees staff and its members.
+            // Inside the mark, CredentialingCommitteeAccess admits this staff member for the organization.
+            const result = await CredentialingCommitteeCalls.Run(user, () =>
+                new CommitteesCreateCommitteeOperation().Execute(
+                    { OrganizationID: commonOrganizationID, Name: input.Name, TypeID: input.CommitteeTypeID, IsPublic: false },
+                    { provider, user },
+                ),
+            );
+            const created = CommitteesCall.Output(result, 'Creating the committee');
+            return { CommitteeID: created.CommitteeID, Name: created.Name };
         });
     }
 
@@ -100,67 +92,5 @@ export class CreateCommitteeServerOperation extends CreateCommitteeOperation {
             OperationSupport.Refuse(NOT_FOUND_REASON);
         }
         return owner.OrganizationID;
-    }
-
-    /**
-     * Refuses a committee type that does not exist and a name the organization already uses. Both are
-     * read as the system user in one RunViews call: the type by ID, and at most one committee of that
-     * one organization whose trimmed name matches ignoring case.
-     */
-    private async checkTypeAndName(typeID: string, name: string, commonOrganizationID: string, provider: IMetadataProvider, system: UserInfo): Promise<void> {
-        const typeFilter = IsValidUUID(typeID) ? `ID = '${typeID}'` : '1 = 0';
-        const sameName = `OrganizationID = '${EscapeSQLString(commonOrganizationID)}' AND LOWER(LTRIM(RTRIM(Name))) = LOWER('${EscapeSQLString(name)}')`;
-        const params: RunViewParams[] = [
-            { EntityName: COMMITTEE_TYPES_ENTITY, ExtraFilter: typeFilter, Fields: ['ID'], ResultType: 'simple', MaxRows: 1 },
-            { EntityName: COMMITTEES_ENTITY, ExtraFilter: sameName, Fields: ['ID'], ResultType: 'simple', MaxRows: 1 },
-        ];
-        const results = await RunView.FromMetadataProvider(provider).RunViews<IDRow>(params, system);
-        const failed = results.find((r) => !r.Success);
-        if (failed != null) {
-            throw new Error(`Creating a committee could not read ${failed.ErrorMessage ?? 'its rows'}.`);
-        }
-        const [types, committees] = results;
-        CreateCommitteeServerOperation.require(CommitteeRules.CheckType(types.Results.length > 0));
-        if (committees.Results.length > 0) {
-            OperationSupport.Refuse(CommitteeRules.DuplicateNameReason(name));
-        }
-    }
-
-    /**
-     * Saves the committee as the system user, owned by `commonOrganizationID`.
-     *
-     * Column values, from BizApps Committees' baseline migration (`Committee` table):
-     * - `Status` 'Active' (the column default): the committee is created to decide applications now.
-     * - `IsPublic` FALSE, not the column default of 1. In BizApps Committees a public committee is open
-     *   to every user of that app, while a private one is locked for anyone who is neither Committees
-     *   staff nor a member of it. A committee that decides credentialing applications is created
-     *   private; a Committees administrator can open it later.
-     * - `Description`, `ParentCommitteeID`, `CharterDocumentURL`, `MissionStatement`, `FormationDate`
-     *   and `DissolutionDate` stay NULL: all are optional and nothing here knows them (no formation
-     *   date is invented).
-     */
-    private async createCommittee(
-        name: string,
-        typeID: string,
-        commonOrganizationID: string,
-        provider: IMetadataProvider,
-        system: UserInfo,
-    ): Promise<mjBizAppsCommitteesCommitteeEntity> {
-        const committee = await OperationSupport.NewRecord<mjBizAppsCommitteesCommitteeEntity>(provider, COMMITTEES_ENTITY, system);
-        committee.Name = name;
-        committee.TypeID = typeID;
-        committee.OrganizationID = commonOrganizationID;
-        committee.Status = 'Active';
-        committee.IsPublic = false;
-        await OperationSupport.Save(committee);
-        return committee;
-    }
-
-    /** Refuses the operation with the rule's reason when the rule did not allow it. */
-    private static require(rule: RuleResult): void {
-        const reason = LockedWrite.ReasonOf(rule);
-        if (reason != null) {
-            OperationSupport.Refuse(reason);
-        }
     }
 }

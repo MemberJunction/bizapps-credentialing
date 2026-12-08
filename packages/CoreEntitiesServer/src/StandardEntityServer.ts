@@ -42,6 +42,8 @@ interface CloneSource {
 export class StandardEntityServer extends mjBizAppsCredentialingStandardEntity {
     /** Set by {@link MarkAsVersionClone}; cleared after every save attempt. Never an entity field. */
     private versionCloneSourceID: string | null = null;
+    /** Set by {@link MarkAsModeChange}; cleared after every save attempt. Never an entity field. */
+    private modeChangeTo: EvaluationMode | null = null;
 
     /** Async validation carries the rules, so it must run on every save. */
     public override get DefaultSkipAsyncValidation(): boolean {
@@ -59,6 +61,19 @@ export class StandardEntityServer extends mjBizAppsCredentialingStandardEntity {
         this.versionCloneSourceID = sourceStandardID;
     }
 
+    /**
+     * Marks the next save of this SAVED standard as a change of its evaluation mode to `mode` and
+     * nothing else — the one write that changes a mode on a version that is no longer a Draft (FR-2,
+     * BR-2: modes change through the Trust screen, which records the change with its evidence). The
+     * save is refused when any other column changed, when the mode is not `mode`, or when an
+     * interpretive standard would leave `Human Only`. Server code only: nothing sent over GraphQL
+     * reaches this method. Its callers: the Trust screen's operation (review plan Task 16) and the test
+     * world, which sets the sample review program's modes so the AI review has standards to read.
+     */
+    public MarkAsModeChange(mode: EvaluationMode): void {
+        this.modeChangeTo = mode;
+    }
+
     public override async Save(options?: EntitySaveOptions): Promise<boolean> {
         try {
             return await LockedWrite.Run(this, this.IsSaved ? 'update' : 'create', async () => {
@@ -67,6 +82,7 @@ export class StandardEntityServer extends mjBizAppsCredentialingStandardEntity {
             });
         } finally {
             this.versionCloneSourceID = null;
+            this.modeChangeTo = null;
         }
     }
 
@@ -153,6 +169,9 @@ export class StandardEntityServer extends mjBizAppsCredentialingStandardEntity {
         if (version == null) {
             return NOT_FOUND_REASON;
         }
+        if (this.modeChangeTo != null) {
+            return this.modeChangeRefusal(this.modeChangeTo);
+        }
         const codeRefusal = this.textRefusal() ?? this.codeRefusal(siblings);
         if (codeRefusal != null) {
             return codeRefusal;
@@ -168,6 +187,9 @@ export class StandardEntityServer extends mjBizAppsCredentialingStandardEntity {
             ChangedFields: LockedWrite.ChangedFields(this),
             EvaluationMode: this.EvaluationMode,
             IsInterpretive: this.IsInterpretive,
+            ResponseType: this.ResponseType,
+            AssessmentTiming: this.AssessmentTiming,
+            PassingScore: this.PassingScore,
         });
         return LockedWrite.ReasonOf(rule);
     }
@@ -202,6 +224,18 @@ export class StandardEntityServer extends mjBizAppsCredentialingStandardEntity {
         const siblings = results[1].Results as SiblingCode[];
         const source = (results[2]?.Results[0] as CloneSource | undefined) ?? null;
         return [version, siblings, source];
+    }
+
+    /** A marked mode change: a saved standard whose only changed column is its mode, set to the marked one. */
+    private modeChangeRefusal(mode: EvaluationMode): string | null {
+        const changed = LockedWrite.ChangedFields(this);
+        if (!this.IsSaved || this.EvaluationMode !== mode || changed.some((name) => name !== 'EvaluationMode')) {
+            return NOT_FOUND_REASON;
+        }
+        if (this.IsInterpretive && mode !== 'Human Only') {
+            return 'An interpretive standard is always reviewed by people.';
+        }
+        return null;
     }
 
     private codeRefusal(siblings: SiblingCode[]): string | null {

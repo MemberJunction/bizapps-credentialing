@@ -16,13 +16,16 @@
  * loaded as an entity object only when it is opened for editing.
  */
 import { RunView, type IMetadataProvider, type RunViewParams, type RunViewResult } from '@memberjunction/core';
-import { EscapeSQLString, IsValidUUID } from '@memberjunction/global';
+import { EscapeSQLString, IsValidUUID, UUIDsEqual } from '@memberjunction/global';
 import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
 import type {
     mjBizAppsCredentialingAccreditingOrganizationEntity,
     mjBizAppsCredentialingDocumentRequirementEntity,
     mjBizAppsCredentialingProgramEntity,
+    mjBizAppsCredentialingProgramOutcomeEntity,
     mjBizAppsCredentialingProgramVersionEntity,
+    mjBizAppsCredentialingProgramVersionHookEntity,
+    mjBizAppsCredentialingProgramVersionStageEntity,
     mjBizAppsCredentialingSectionEntity,
     mjBizAppsCredentialingStandardEntity,
 } from '@mj-biz-apps/credentialing-entities';
@@ -32,6 +35,10 @@ import type { mjBizAppsCommitteesCommitteeEntity, mjBizAppsCommitteesTypeEntity 
 export const COMMITTEE_ENTITY = 'Committees: Committees';
 /** The committee types entity (a catalog), owned by BizApps Committees. */
 export const COMMITTEE_TYPE_ENTITY = 'Committees: Types';
+/** The forms entity, owned by BizApps Forms. */
+export const FORMS_ENTITY = 'MJ_BizApps_Forms: Forms';
+/** The core rubrics entity, used to link an Assessment standard to an oral board rubric. */
+export const RUBRIC_ENTITY = 'MJ: Rubrics';
 
 export type ProgramListRow = Pick<
     mjBizAppsCredentialingProgramEntity,
@@ -50,9 +57,39 @@ export type RequirementRow = Pick<
     mjBizAppsCredentialingDocumentRequirementEntity,
     'ID' | 'ProgramVersionID' | 'Name' | 'Description' | 'IsRequired' | 'SensitivityPolicy' | 'Sequence'
 >;
+export type StageRow = Pick<mjBizAppsCredentialingProgramVersionStageEntity, 'ID' | 'ProgramVersionID' | 'StageCode' | 'WindowDays'>;
+export type HookRow = Pick<
+    mjBizAppsCredentialingProgramVersionHookEntity,
+    | 'ID'
+    | 'ProgramVersionID'
+    | 'Name'
+    | 'StageCode'
+    | 'HookPoint'
+    | 'TargetKind'
+    | 'ActionID'
+    | 'AgentID'
+    | 'Action'
+    | 'Agent'
+    | 'IsBlocking'
+    | 'TimeoutHours'
+    | 'OnFailure'
+    | 'Sequence'
+>;
+export type OutcomeRow = Pick<
+    mjBizAppsCredentialingProgramOutcomeEntity,
+    'ID' | 'Code' | 'Label' | 'Disposition' | 'Standing' | 'RequiresConditions' | 'Sequence' | 'IsActive'
+>;
 export type OrganizationRow = Pick<mjBizAppsCredentialingAccreditingOrganizationEntity, 'ID' | 'OrganizationID'>;
 export type CommitteeRow = Pick<mjBizAppsCommitteesCommitteeEntity, 'ID' | 'Name' | 'Status'>;
 export type CommitteeTypeRow = Pick<mjBizAppsCommitteesTypeEntity, 'ID' | 'Name'>;
+export interface IntakeFormRow {
+    ID: string;
+    Name: string;
+}
+export interface RubricRow {
+    ID: string;
+    Name: string;
+}
 
 const PROGRAM_LIST_FIELDS: (keyof ProgramListRow)[] = ['ID', 'Name', 'ProgramType', 'CredentialPrefix', 'AccreditingOrganization', 'Status'];
 const PROGRAM_FIELDS: (keyof ProgramRow)[] = [
@@ -63,21 +100,56 @@ const STANDARD_FIELDS: (keyof StandardRow)[] = [
     'ID', 'SectionID', 'ProgramVersionID', 'Code', 'Statement', 'ResponseType', 'IntakeMode', 'EvaluationMode', 'IsInterpretive', 'IsEligibility', 'Sequence',
 ];
 const REQUIREMENT_FIELDS: (keyof RequirementRow)[] = ['ID', 'ProgramVersionID', 'Name', 'Description', 'IsRequired', 'SensitivityPolicy', 'Sequence'];
+const STAGE_FIELDS: (keyof StageRow)[] = ['ID', 'ProgramVersionID', 'StageCode', 'WindowDays'];
+const HOOK_FIELDS: (keyof HookRow)[] = [
+    'ID',
+    'ProgramVersionID',
+    'Name',
+    'StageCode',
+    'HookPoint',
+    'TargetKind',
+    'ActionID',
+    'AgentID',
+    'Action',
+    'Agent',
+    'IsBlocking',
+    'TimeoutHours',
+    'OnFailure',
+    'Sequence',
+];
+const OUTCOME_FIELDS: (keyof OutcomeRow)[] = [
+    'ID',
+    'Code',
+    'Label',
+    'Disposition',
+    'Standing',
+    'RequiresConditions',
+    'Sequence',
+    'IsActive',
+];
 const ORGANIZATION_FIELDS: (keyof OrganizationRow)[] = ['ID', 'OrganizationID'];
 const COMMITTEE_FIELDS: (keyof CommitteeRow)[] = ['ID', 'Name', 'Status'];
 const COMMITTEE_TYPE_FIELDS: (keyof CommitteeTypeRow)[] = ['ID', 'Name'];
+const INTAKE_FORM_FIELDS: (keyof IntakeFormRow)[] = ['ID', 'Name'];
 
 /** Everything Program Studio shows for one program. */
 export interface ProgramBundle {
     Program: ProgramRow;
     /** Newest first. */
     Versions: mjBizAppsCredentialingProgramVersionEntity[];
+    Outcomes: OutcomeRow[];
     Sections: SectionRow[];
     Standards: StandardRow[];
     Requirements: RequirementRow[];
+    Stages: StageRow[];
+    Hooks: HookRow[];
     Committees: CommitteeRow[];
     /** The kinds of committee a new committee can be, by name. */
     CommitteeTypes: CommitteeTypeRow[];
+    /** Published non-template forms readable by the signed-in staff user for intake linking. */
+    IntakeForms: IntakeFormRow[];
+    /** Active published rubrics readable by the signed-in staff user for oral board standards. */
+    Rubrics: RubricRow[];
     /** The BizApps Common organization behind the program's accrediting organization; null when the user cannot read it. */
     CommonOrganizationID: string | null;
 }
@@ -91,7 +163,7 @@ export interface StudioDataSource {
 }
 
 /** One row of any view the program load reads. */
-type BundleRow = ProgramRow | OrganizationRow | mjBizAppsCredentialingProgramVersionEntity | SectionRow | StandardRow | RequirementRow | CommitteeRow | CommitteeTypeRow;
+type BundleRow = ProgramRow | OutcomeRow | OrganizationRow | mjBizAppsCredentialingProgramVersionEntity | SectionRow | StandardRow | RequirementRow | StageRow | HookRow | CommitteeRow | CommitteeTypeRow | IntakeFormRow | RubricRow;
 
 export class StudioData {
     constructor(private readonly source: StudioDataSource) {}
@@ -121,27 +193,33 @@ export class StudioData {
         }
         const first = await this.source.RunViews<BundleRow>(StudioData.ProgramParams(programID));
         StudioData.throwIfFailed(first);
-        const [program, versions, organizations] = first;
+        const [program, versions, organizations, outcomes] = first;
         if (program.Results.length === 0) {
             return { Found: false };
         }
         const programRow = program.Results[0] as ProgramRow;
         const versionRows = versions.Results as mjBizAppsCredentialingProgramVersionEntity[];
-        const organization = (organizations.Results as OrganizationRow[]).find((o) => o.ID.toLowerCase() === programRow.AccreditingOrganizationID.toLowerCase());
+        const outcomeRows = outcomes.Results as OutcomeRow[];
+        const organization = (organizations.Results as OrganizationRow[]).find((o) => UUIDsEqual(o.ID, programRow.AccreditingOrganizationID));
         const commonOrganizationID = organization?.OrganizationID ?? null;
         const second = await this.source.RunViews<BundleRow>(StudioData.TreeParams(versionRows.map((v) => v.ID), commonOrganizationID));
         StudioData.throwIfFailed(second);
-        const [sections, standards, requirements, committees, committeeTypes] = second;
+        const [sections, standards, requirements, stages, hooks, committees, committeeTypes, intakeForms, rubrics] = second;
         return {
             Found: true,
             Bundle: {
                 Program: programRow,
                 Versions: versionRows,
+                Outcomes: outcomeRows,
                 Sections: sections.Results as SectionRow[],
                 Standards: standards.Results as StandardRow[],
                 Requirements: requirements.Results as RequirementRow[],
+                Stages: stages.Results as StageRow[],
+                Hooks: hooks.Results as HookRow[],
                 Committees: committees.Results as CommitteeRow[],
                 CommitteeTypes: committeeTypes.Results as CommitteeTypeRow[],
+                IntakeForms: intakeForms.Results as IntakeFormRow[],
+                Rubrics: (rubrics?.Results as RubricRow[] | undefined) ?? [],
                 CommonOrganizationID: commonOrganizationID,
             },
         };
@@ -174,6 +252,7 @@ export class StudioData {
             { EntityName: CredentialingEntity.Program, Fields: PROGRAM_FIELDS, ExtraFilter: `ID = '${id}'`, ResultType: 'simple' },
             { EntityName: CredentialingEntity.ProgramVersion, ExtraFilter: `ProgramID = '${id}'`, OrderBy: '__mj_CreatedAt DESC', ResultType: 'entity_object' },
             { EntityName: CredentialingEntity.AccreditingOrganization, Fields: ORGANIZATION_FIELDS, ResultType: 'simple' },
+            { EntityName: CredentialingEntity.ProgramOutcome, Fields: OUTCOME_FIELDS, ExtraFilter: `ProgramID = '${id}'`, OrderBy: 'Sequence, Code', ResultType: 'simple' },
         ];
     }
 
@@ -193,8 +272,12 @@ export class StudioData {
             { EntityName: CredentialingEntity.Section, Fields: SECTION_FIELDS, ExtraFilter: underVersions, OrderBy: 'Sequence, Number', ResultType: 'simple' },
             { EntityName: CredentialingEntity.Standard, Fields: STANDARD_FIELDS, ExtraFilter: underVersions, OrderBy: 'Sequence, Code', ResultType: 'simple' },
             { EntityName: CredentialingEntity.DocumentRequirement, Fields: REQUIREMENT_FIELDS, ExtraFilter: underVersions, OrderBy: 'Sequence, Name', ResultType: 'simple' },
+            { EntityName: CredentialingEntity.ProgramVersionStage, Fields: STAGE_FIELDS, ExtraFilter: underVersions, OrderBy: 'StageCode', ResultType: 'simple' },
+            { EntityName: CredentialingEntity.ProgramVersionHook, Fields: HOOK_FIELDS, ExtraFilter: underVersions, OrderBy: 'Sequence, Name', ResultType: 'simple' },
             StudioData.CommitteeParams(commonOrganizationID),
             { EntityName: COMMITTEE_TYPE_ENTITY, Fields: COMMITTEE_TYPE_FIELDS, OrderBy: 'Name', ResultType: 'simple' },
+            { EntityName: FORMS_ENTITY, Fields: INTAKE_FORM_FIELDS, ExtraFilter: "Status = 'Published' AND IsTemplate = 0", OrderBy: 'Name', ResultType: 'simple' },
+            { EntityName: RUBRIC_ENTITY, Fields: ['ID', 'Name'], OrderBy: 'Name', ResultType: 'simple' },
         ];
     }
 

@@ -82,6 +82,14 @@ jobs:
       - name: CI guard specs
         run: node --test .github/scripts/__tests__/*.spec.mjs
 
+      # The product-vocabulary rule (scripts/check-vocabulary.mjs): no customer-identifying word in the
+      # repository, and not the domain word for a shared group of members in anything a user or a model
+      # reads. Needs only Node and git; self-tested first, so a pass means the check can fail.
+      - name: Vocabulary check
+        run: |
+          node scripts/check-vocabulary.mjs --self-test
+          node scripts/check-vocabulary.mjs
+
       # PRs into next (and next itself) build against MJ next and the sibling apps' next, from
       # source, in one generated pnpm workspace; release PRs and lts/* lines install the committed
       # lockfile, i.e. the published versions. See .github/actions/ci-install/action.yml.
@@ -99,3 +107,10 @@ jobs:
       - name: Run tests
         if: ${{ !cancelled() }}
         run: pnpm run test
+
+      # The packages' `tsc` builds leave test files out, and Vitest strips types, so a test that no
+      # longer matches the code it tests still passes. Each package's tsconfig.test.json type-checks
+      # its tests under the package's own compiler options.
+      - name: Type-check tests
+        if: ${{ !cancelled() }}
+        run: pnpm run typecheck:tests

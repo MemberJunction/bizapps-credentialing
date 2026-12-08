@@ -1,0 +1,241 @@
+<section class="cred-site-visit-panel" aria-label="Site visits">
+    <div class="cred-site-visit-panel__header">
+        <h3 class="cred-site-visit-panel__title">Site visits ({{ SortedVisits.length }})</h3>
+    </div>
+
+    @if (ErrorMessage) {
+        <mj-alert
+            Variant="error"
+            [Message]="ErrorMessage"
+            [Dismissible]="true"
+            (Dismissed)="ErrorMessage = ''">
+        </mj-alert>
+    }
+
+    @if (SortedVisits.length === 0) {
+        <p class="cred-site-visit-panel__muted">No site visits scheduled yet.</p>
+    } @else {
+        <ul class="cred-site-visit-panel__list">
+            @for (visit of SortedVisits; track visit.SiteVisitID) {
+                <li
+                    class="cred-site-visit-panel__item"
+                    [class.cred-site-visit-panel__item--muted]="visit.Status === 'Cancelled'">
+                    <div class="cred-site-visit-panel__item-head">
+                        <div class="cred-site-visit-panel__item-titles">
+                            <strong class="cred-site-visit-panel__team">{{ visit.ReviewTeamName }}</strong>
+                            <span class="cred-site-visit-panel__badge">{{ visit.Format }}</span>
+                            <span
+                                class="cred-site-visit-panel__badge"
+                                [class.cred-site-visit-panel__badge--muted]="visit.Status === 'Cancelled'">
+                                {{ visit.Status }}
+                            </span>
+                        </div>
+                        @if (CanEditVisit(visit) && EditingVisitID !== visit.SiteVisitID) {
+                            <div class="cred-site-visit-panel__item-actions">
+                                <button
+                                    mjButton
+                                    Variant="outline"
+                                    type="button"
+                                    [disabled]="BusyKey !== null"
+                                    (click)="BeginEdit(visit)">
+                                    Reschedule
+                                </button>
+                                <button
+                                    mjButton
+                                    Variant="primary"
+                                    type="button"
+                                    [disabled]="BusyKey !== null"
+                                    (click)="CompleteVisit(visit)">
+                                    {{ BusyKey === 'complete:' + visit.SiteVisitID ? 'Completing…' : 'Mark completed' }}
+                                </button>
+                                <button
+                                    mjButton
+                                    Variant="outline"
+                                    type="button"
+                                    [disabled]="BusyKey !== null"
+                                    (click)="CancelVisit(visit)">
+                                    {{ BusyKey === 'cancel:' + visit.SiteVisitID ? 'Cancelling…' : 'Cancel visit' }}
+                                </button>
+                            </div>
+                        }
+                    </div>
+
+                    <p class="cred-site-visit-panel__window">{{ FormatWindow(visit) }}</p>
+                    @if (visit.Location) {
+                        <p class="cred-site-visit-panel__muted">Location: {{ visit.Location }}</p>
+                    }
+                    @if (visit.Agenda) {
+                        <p class="cred-site-visit-panel__agenda">{{ visit.Agenda }}</p>
+                    }
+
+                    @if (EditingVisitID === visit.SiteVisitID) {
+                        <form class="cred-site-visit-panel__form" (ngSubmit)="SaveEdit(visit.SiteVisitID)">
+                            <div class="cred-site-visit-panel__fields">
+                                <div class="cred-site-visit-panel__field">
+                                    <label [for]="'cred-sv-edit-start-' + visit.SiteVisitID" class="cred-site-visit-panel__label">Starts at</label>
+                                    <input
+                                        [id]="'cred-sv-edit-start-' + visit.SiteVisitID"
+                                        name="EditStartsAtLocal"
+                                        type="datetime-local"
+                                        class="mj-input"
+                                        [disabled]="BusyKey !== null"
+                                        [(ngModel)]="EditStartsAtLocal" />
+                                </div>
+                                <div class="cred-site-visit-panel__field">
+                                    <label [for]="'cred-sv-edit-end-' + visit.SiteVisitID" class="cred-site-visit-panel__label">Ends at</label>
+                                    <input
+                                        [id]="'cred-sv-edit-end-' + visit.SiteVisitID"
+                                        name="EditEndsAtLocal"
+                                        type="datetime-local"
+                                        class="mj-input"
+                                        [disabled]="BusyKey !== null"
+                                        [(ngModel)]="EditEndsAtLocal" />
+                                </div>
+                                <div class="cred-site-visit-panel__field">
+                                    <label [for]="'cred-sv-edit-format-' + visit.SiteVisitID" class="cred-site-visit-panel__label">Format</label>
+                                    <select
+                                        [id]="'cred-sv-edit-format-' + visit.SiteVisitID"
+                                        name="EditFormat"
+                                        class="mj-input"
+                                        [disabled]="BusyKey !== null"
+                                        [(ngModel)]="EditFormat">
+                                        @for (fmt of Formats; track fmt) {
+                                            <option [value]="fmt">{{ fmt }}</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="cred-site-visit-panel__field">
+                                    <label [for]="'cred-sv-edit-status-' + visit.SiteVisitID" class="cred-site-visit-panel__label">Status</label>
+                                    <select
+                                        [id]="'cred-sv-edit-status-' + visit.SiteVisitID"
+                                        name="EditStatus"
+                                        class="mj-input"
+                                        [disabled]="BusyKey !== null"
+                                        [(ngModel)]="EditStatus">
+                                        <option value="Planned">Planned</option>
+                                        <option value="Confirmed">Confirmed</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="cred-site-visit-panel__field">
+                                <label [for]="'cred-sv-edit-loc-' + visit.SiteVisitID" class="cred-site-visit-panel__label">Location</label>
+                                <input
+                                    [id]="'cred-sv-edit-loc-' + visit.SiteVisitID"
+                                    name="EditLocation"
+                                    type="text"
+                                    class="mj-input"
+                                    maxlength="500"
+                                    placeholder="Address or meeting instructions"
+                                    [disabled]="BusyKey !== null"
+                                    [(ngModel)]="EditLocation" />
+                            </div>
+                            <div class="cred-site-visit-panel__field">
+                                <label [for]="'cred-sv-edit-agenda-' + visit.SiteVisitID" class="cred-site-visit-panel__label">Agenda</label>
+                                <textarea
+                                    [id]="'cred-sv-edit-agenda-' + visit.SiteVisitID"
+                                    name="EditAgenda"
+                                    rows="2"
+                                    class="mj-input"
+                                    [disabled]="BusyKey !== null"
+                                    [(ngModel)]="EditAgenda"></textarea>
+                            </div>
+                            <div class="cred-site-visit-panel__form-actions">
+                                <button mjButton Variant="primary" type="submit" [disabled]="BusyKey !== null">
+                                    {{ BusyKey === 'update:' + visit.SiteVisitID ? 'Saving…' : 'Save changes' }}
+                                </button>
+                                <button mjButton Variant="outline" type="button" [disabled]="BusyKey !== null" (click)="CancelEdit()">
+                                    Keep current schedule
+                                </button>
+                            </div>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (CanManage) {
+        @if (EligibleTeams.length === 0) {
+            <p class="cred-site-visit-panel__muted">Create an active Site Visit review team first to schedule a site visit.</p>
+        } @else {
+            <form class="cred-site-visit-panel__create" (ngSubmit)="ScheduleVisit()">
+                <div class="cred-site-visit-panel__fields">
+                    <div class="cred-site-visit-panel__field">
+                        <label for="cred-sv-team" class="cred-site-visit-panel__label">Site visit team</label>
+                        <select
+                            id="cred-sv-team"
+                            name="NewTeamID"
+                            class="mj-input"
+                            [disabled]="BusyKey !== null"
+                            [(ngModel)]="NewTeamID">
+                            @for (team of EligibleTeams; track team.ReviewTeamID) {
+                                <option [value]="team.ReviewTeamID">{{ team.Name }}</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="cred-site-visit-panel__field">
+                        <label for="cred-sv-format" class="cred-site-visit-panel__label">Format</label>
+                        <select
+                            id="cred-sv-format"
+                            name="NewFormat"
+                            class="mj-input"
+                            [disabled]="BusyKey !== null"
+                            [(ngModel)]="NewFormat">
+                            @for (fmt of Formats; track fmt) {
+                                <option [value]="fmt">{{ fmt }}</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="cred-site-visit-panel__field">
+                        <label for="cred-sv-start" class="cred-site-visit-panel__label">Starts at</label>
+                        <input
+                            id="cred-sv-start"
+                            name="NewStartsAtLocal"
+                            type="datetime-local"
+                            class="mj-input"
+                            [disabled]="BusyKey !== null"
+                            [(ngModel)]="NewStartsAtLocal" />
+                    </div>
+                    <div class="cred-site-visit-panel__field">
+                        <label for="cred-sv-end" class="cred-site-visit-panel__label">Ends at</label>
+                        <input
+                            id="cred-sv-end"
+                            name="NewEndsAtLocal"
+                            type="datetime-local"
+                            class="mj-input"
+                            [disabled]="BusyKey !== null"
+                            [(ngModel)]="NewEndsAtLocal" />
+                    </div>
+                </div>
+                <div class="cred-site-visit-panel__field">
+                    <label for="cred-sv-location" class="cred-site-visit-panel__label">Location</label>
+                    <input
+                        id="cred-sv-location"
+                        name="NewLocation"
+                        type="text"
+                        class="mj-input"
+                        maxlength="500"
+                        placeholder="Address or meeting link details"
+                        [disabled]="BusyKey !== null"
+                        [(ngModel)]="NewLocation" />
+                </div>
+                <div class="cred-site-visit-panel__field">
+                    <label for="cred-sv-agenda" class="cred-site-visit-panel__label">Agenda</label>
+                    <textarea
+                        id="cred-sv-agenda"
+                        name="NewAgenda"
+                        rows="2"
+                        class="mj-input"
+                        placeholder="Optional visit agenda"
+                        [disabled]="BusyKey !== null"
+                        [(ngModel)]="NewAgenda"></textarea>
+                </div>
+                <div class="cred-site-visit-panel__form-actions">
+                    <button mjButton Variant="outline" type="submit" [disabled]="BusyKey !== null">
+                        {{ BusyKey === 'schedule' ? 'Scheduling…' : 'Schedule site visit' }}
+                    </button>
+                </div>
+            </form>
+        }
+    }
+</section>

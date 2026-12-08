@@ -1,0 +1,171 @@
+{
+  "formatVersion": "1",
+  "organization": "Sample Accrediting Body A",
+  "program": "Sample Replay Program",
+  "subjects": [
+    {
+      "key": "sub-riverstone",
+      "displayName": "Dana Riverstone",
+      "subjectType": "Person",
+      "primaryEmail": null
+    },
+    {
+      "key": "sub-crestview",
+      "displayName": "Lee Crestview",
+      "subjectType": "Person",
+      "primaryEmail": "lee.crestview@example.com"
+    }
+  ],
+  "applications": [
+    {
+      "key": "app-riverstone-2023",
+      "subjectKey": "sub-riverstone",
+      "versionLabel": "2026",
+      "submittedOn": "2023-03-10",
+      "decidedOn": "2023-06-01",
+      "outcome": "Approved",
+      "responses": [
+        {
+          "lineageKey": "44f6a14a-6f62-4e0d-9748-fbe4a3d46fea",
+          "text": "Riverstone maintains an incident log reviewed quarterly by the safety committee.",
+          "selfAssessment": "Met"
+        },
+        {
+          "lineageKey": "f08bf312-cbd7-4f01-bb1d-7a657c6c6dc7",
+          "text": "All clinical and administrative staff completed annual safety training in Q1.",
+          "selfAssessment": "Met"
+        },
+        {
+          "lineageKey": "aaaaaaaa-1111-4111-8111-111111111111",
+          "text": "Legacy standard retired prior to the 2026 version.",
+          "selfAssessment": "Met"
+        }
+      ],
+      "commentary": [
+        {
+          "lineageKey": "44f6a14a-6f62-4e0d-9748-fbe4a3d46fea",
+          "author": "Morgan Vance",
+          "writtenOn": "2023-04-12",
+          "text": "Quarterly review minutes confirm four sign-offs across the calendar year.",
+          "type": "Finding"
+        },
+        {
+          "lineageKey": "f08bf312-cbd7-4f01-bb1d-7a657c6c6dc7",
+          "author": "Morgan Vance",
+          "writtenOn": "2023-04-12",
+          "text": "Roster percentages aligned with payroll headcount.",
+          "type": "Comment"
+        }
+      ],
+      "documents": [
+        {
+          "file": "docs/riverstone-incident-log.txt"
+        }
+      ]
+    },
+    {
+      "key": "app-crestview-2024",
+      "subjectKey": "sub-crestview",
+      "versionLabel": "2026",
+      "submittedOn": "2024-04-15",
+      "decidedOn": "2024-07-12",
+      "outcome": "Deferred",
+      "responses": [
+        {
+          "lineageKey": "44f6a14a-6f62-4e0d-9748-fbe4a3d46fea",
+          "text": "Crestview tracks incidents monthly through its operations register.",
+          "selfAssessment": "Partially Met"
+        },
+        {
+          "lineageKey": "f08bf312-cbd7-4f01-bb1d-7a657c6c6dc7",
+          "text": "New hires complete orientation within 30 days; annual refresher was delayed for two teams.",
+          "selfAssessment": "Partially Met"
+        },
+        {
+          "lineageKey": "b648cdf5-083f-4362-92d5-e3764a7afa1f",
+          "text": "Complaints procedure is posted at reception and on the patient portal.",
+          "selfAssessment": "Met"
+        }
+      ],
+      "commentary": [
+        {
+          "lineageKey": "44f6a14a-6f62-4e0d-9748-fbe4a3d46fea",
+          "author": "Jordan Hale",
+          "writtenOn": "2024-05-20",
+          "text": "Operations register lacked Q3 sign-off signature.",
+          "type": "Discrepancy"
+        },
+        {
+          "lineageKey": "f08bf312-cbd7-4f01-bb1d-7a657c6c6dc7",
+          "author": "Jordan Hale",
+          "writtenOn": "2024-05-20",
+          "text": "Training completion stood at 86 percent on the cut-off date.",
+          "type": "Flag"
+        }
+      ],
+      "documents": [
+        {
+          "file": "docs/crestview-training-summary.txt"
+        }
+      ]
+    },
+    {
+      "key": "app-riverstone-2025",
+      "subjectKey": "sub-riverstone",
+      "versionLabel": "2026",
+      "submittedOn": "2025-02-20",
+      "decidedOn": "2025-05-05",
+      "outcome": "Approved",
+      "responses": [
+        {
+          "lineageKey": "44f6a14a-6f62-4e0d-9748-fbe4a3d46fea",
+          "text": "Riverstone conducts quarterly incident log reviews documented in signed committee minutes.",
+          "selfAssessment": "Met"
+        },
+        {
+          "lineageKey": "f08bf312-cbd7-4f01-bb1d-7a657c6c6dc7",
+          "text": "Every active employee completed annual safety training before the January deadline.",
+          "selfAssessment": "Met"
+        },
+        {
+          "lineageKey": "b648cdf5-083f-4362-92d5-e3764a7afa1f",
+          "text": "The complaints procedure is published online and displayed in every waiting area.",
+          "selfAssessment": "Met"
+        }
+      ],
+      "commentary": [
+        {
+          "lineageKey": "f08bf312-cbd7-4f01-bb1d-7a657c6c6dc7",
+          "author": "Taylor Brooks",
+          "writtenOn": "2025-03-18",
+          "text": "100 percent completion verified across all departments.",
+          "type": "Finding"
+        },
+        {
+          "lineageKey": "b648cdf5-083f-4362-92d5-e3764a7afa1f",
+          "author": "Taylor Brooks",
+          "writtenOn": "2025-03-18",
+          "text": "Consider adding a plain-language escalation summary next cycle.",
+          "type": "Recommendation"
+        }
+      ],
+      "documents": [
+        {
+          "file": "docs/riverstone-complaints-procedure.txt"
+        }
+      ]
+    }
+  ],
+  "credentials": [
+    {
+      "key": "cred-riverstone-2025",
+      "subjectKey": "sub-riverstone",
+      "credentialNumber": "SRX-2026-00002",
+      "versionLabel": "2026",
+      "issuedOn": "2025-05-05",
+      "expiresOn": "2028-05-05",
+      "status": "Active",
+      "applicationKey": "app-riverstone-2025"
+    }
+  ]
+}

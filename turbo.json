@@ -11,6 +11,11 @@
       "cache": true,
       "dependsOn": ["^build"]
     },
+    "typecheck:tests": {
+      "cache": true,
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
     "start": {
       "cache": false,
       "persistent": true

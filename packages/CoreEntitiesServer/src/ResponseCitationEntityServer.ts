@@ -24,7 +24,7 @@ export class ResponseCitationEntityServer extends mjBizAppsCredentialingResponse
     /** Restores the immutable columns, then gives a new row the subject of its parent. */
     private async prepare(): Promise<string | null> {
         this.restoreImmutables();
-        return ApplicantRow.SubjectFromParent(this, this.ActiveUser, CredentialingEntity.StandardResponse, this.StandardResponseID, (subjectID) => {
+        return ApplicantRow.SubjectFromParent(this, CredentialingEntity.StandardResponse, this.StandardResponseID, (subjectID) => {
             this.SubjectID = subjectID;
         });
     }

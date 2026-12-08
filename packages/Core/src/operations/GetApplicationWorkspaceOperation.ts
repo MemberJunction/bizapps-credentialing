@@ -1,5 +1,6 @@
 import { BaseRemotableOperation } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
+import type { AssessmentTiming } from '../rules/AssessmentRules.js';
 import type { ResponseStatus, SelfAssessment } from '../rules/ResponseRules.js';
 import type { MyApplication } from './GetMySubjectsOperation.js';
 import { CredentialingOperation } from './OperationKeys.js';
@@ -46,6 +47,33 @@ export interface WorkspaceStandardResponse {
     Citations: WorkspaceCitation[];
 }
 
+/**
+ * An observation the applicant may see on a standard: a current, non-evaluation row of the
+ * `With Applicant` lane — the AI's board-action flag, which asserts no defect (FR-8.9), and staff
+ * replies to it. Its author is a role, never a person.
+ */
+export interface WorkspaceFlag {
+    /**
+     * The row's place among the standard's flags (`flag-1`, `flag-2`, …, oldest first), for the screen's
+     * list. Never the observation's ID: no ID of a review row reaches an applicant (review plan Task 21, P23).
+     */
+    FlagKey: string;
+    /** Whether this row replies to a flag (a staff reply) rather than being a flag itself. */
+    IsReply: boolean;
+    AuthorLabel: 'Assistant' | 'Staff';
+    Body: string;
+    CreatedAt: string;
+}
+
+/** Applicant-safe assessment state shown on an Assessment standard; `Score` stays null until decided. */
+export interface WorkspaceAssessmentState {
+    Timing: AssessmentTiming;
+    Status: 'Pending' | 'Passed' | 'Failed';
+    Source: string | null;
+    RecordedAt: string | null;
+    Score: number | null;
+}
+
 /** Whitelisted standard fields plus its response for the applicant workspace (Decision 3). */
 export interface WorkspaceStandard {
     StandardID: string;
@@ -58,6 +86,12 @@ export interface WorkspaceStandard {
     IsNewForVersion: boolean;
     EvidenceHint: string | null;
     Response: WorkspaceStandardResponse;
+    /** Assessment state when `ResponseType === 'Assessment'`; `Score` is null until Decided/Closed. */
+    Assessment?: WorkspaceAssessmentState | null;
+    /** Applicant-visible flags on this standard (board-action flags). */
+    Flags: WorkspaceFlag[];
+    /** How many messages of this standard's conversation the applicant can read (the collapsed conversation's count, FR-4.15). */
+    MessageCount: number;
 }
 
 /** One section of the workspace, ordered eligibility-first then by sequence. */
@@ -81,6 +115,8 @@ export type WorkspaceApplication = MyApplication & {
 export interface ApplicationWorkspace {
     Application: WorkspaceApplication;
     Sections: WorkspaceSection[];
+    /** How many messages of the application's own conversation the applicant can read. */
+    ApplicationMessageCount: number;
 }
 
 /**

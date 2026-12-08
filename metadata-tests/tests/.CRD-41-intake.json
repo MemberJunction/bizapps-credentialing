@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-41 - Intake",
+    "Description": "Anonymous Forms intake (layering plan Task 29): Credentialing: Create Application From Intake idempotency on FormResponseID, Disqualified skip and refusal, existing subject reuse by party Person, DisplayName collision handling, concurrent duplicate deliveries under ForPartyPerson lock, and post-commit invitation delivery opening the Draft.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All six cred-intake checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-intake"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "41E9B4C2-7D3A-4E81-A5B2-9C1D4E6F7011"
+  }
+}

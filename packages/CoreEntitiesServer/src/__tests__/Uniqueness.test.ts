@@ -20,12 +20,15 @@ const db = {
 };
 const sqlSeen: string[] = [];
 const filtersSeen: string[] = [];
+/** The `IgnoreMaxRows` of each read, in order. */
+const ignoreMaxRowsSeen: Array<boolean | undefined> = [];
 
-interface ViewParams { EntityName: string; ExtraFilter: string; Fields?: string[] }
+interface ViewParams { EntityName: string; ExtraFilter: string; Fields?: string[]; IgnoreMaxRows?: boolean }
 interface ViewResult { Success: boolean; Results: object[]; ErrorMessage?: string }
 
 function viewResult(p: ViewParams): ViewResult {
     filtersSeen.push(`${p.EntityName}: ${p.ExtraFilter}`);
+    ignoreMaxRowsSeen.push(p.IgnoreMaxRows);
     switch (p.EntityName) {
         case ORGANIZATIONS:
             return { Success: true, Results: db.organization ? [db.organization] : [] };
@@ -42,8 +45,21 @@ function viewResult(p: ViewParams): ViewResult {
     }
 }
 
+/** The provider base classes the `@memberjunction/core` mock exports; the SQL Server provider mock extends them. */
+const fakeProviders = vi.hoisted(() => {
+    class DatabaseProviderBase { TransactionDepth = 0; }
+    class ProviderBase extends DatabaseProviderBase {}
+    return { DatabaseProviderBase, ProviderBase };
+});
+
 vi.mock('@memberjunction/global', () => ({
+    BaseSingleton: class BaseSingleton {
+        public static getInstance<T extends object>(this: new () => T): T {
+            return new this();
+        }
+    },
     RegisterClass: () => () => {},
+    EscapeSQLString: (v: string) => v.replace(/'/g, "''"),
     IsValidUUID: (v: string | null | undefined) =>
         v != null && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v),
     UUIDsEqual: (a: string | null | undefined, b: string | null | undefined) =>
@@ -58,18 +74,23 @@ vi.mock('@memberjunction/core', () => {
         constructor(public Success: boolean, public Message: string, public Type: string) {}
         get CompleteMessage(): string { return this.Message; }
     }
-    class ProviderBase {}
     // The shared operation contracts in @mj-biz-apps/credentialing-core extend this at import time.
     class BaseRemotableOperation {}
+    class RemoteOperationError extends Error {
+        constructor(public ResultCode: string, message: string) { super(message); }
+    }
     const runView = {
         async RunView(p: ViewParams) { return viewResult(p); },
         async RunViews(params: ViewParams[]) { return params.map((p) => viewResult(p)); },
     };
     return {
         BaseEntity: class {},
+        EntityInfo: class {},
         BaseEntityResult,
         BaseRemotableOperation,
-        ProviderBase,
+        RemoteOperationError,
+        DatabaseProviderBase: fakeProviders.DatabaseProviderBase,
+        ProviderBase: fakeProviders.ProviderBase,
         LogError: vi.fn(),
         RunInEntityTransaction: async <T>(_provider: object, work: () => Promise<T>): Promise<T> => work(),
         RunView: { FromMetadataProvider: () => runView },
@@ -78,12 +99,41 @@ vi.mock('@memberjunction/core', () => {
     };
 });
 
+const savedOutcomes: Array<{ ProgramID: string; Code: string; Label: string; Disposition: string; Standing: string | null; RequiresConditions: boolean; Sequence: number; IsActive: boolean }> = [];
+
 vi.mock('@memberjunction/sqlserver-dataprovider', async () => {
-    const core = await import('@memberjunction/core');
-    class SQLServerDataProvider extends core.ProviderBase {
+    class SQLServerDataProvider extends fakeProviders.ProviderBase {
         async ExecuteSQL(query: string): Promise<Array<{ Result: number }>> {
             sqlSeen.push(query);
             return [{ Result: 0 }];
+        }
+        async GetEntityObject(entityName: string) {
+            return {
+                ID: '',
+                ProgramID: '',
+                Code: '',
+                Label: '',
+                Disposition: 'Approved',
+                Standing: null as string | null,
+                RequiresConditions: false,
+                Sequence: 0,
+                IsActive: true,
+                EntityInfo: { Name: entityName },
+                NewRecord() { return true; },
+                async Save() {
+                    savedOutcomes.push({
+                        ProgramID: this.ProgramID,
+                        Code: this.Code,
+                        Label: this.Label,
+                        Disposition: this.Disposition,
+                        Standing: this.Standing,
+                        RequiresConditions: this.RequiresConditions,
+                        Sequence: this.Sequence,
+                        IsActive: this.IsActive,
+                    });
+                    return true;
+                },
+            };
         }
     }
     return { SQLServerDataProvider };
@@ -114,8 +164,10 @@ vi.mock('@mj-biz-apps/credentialing-entities', async () => {
     }
     return {
         mjBizAppsCredentialingProgramEntity: class extends FakeEntity {
+            override ID = 'P-NEW-1';
             AccreditingOrganizationID = ORG_ID;
             Name = '';
+            ProgramType: 'Certification' | 'Recognition' | 'Accreditation' | 'License' = 'Certification';
             CredentialPrefix = '';
             SubjectNoun: string | null = 'technician';
             EntityInfo = { Name: PROGRAMS };
@@ -140,15 +192,37 @@ const { ProgramEntityServer } = await import('../ProgramEntityServer.js');
 const { SectionEntityServer } = await import('../SectionEntityServer.js');
 const { DocumentRequirementEntityServer } = await import('../DocumentRequirementEntityServer.js');
 
+const { EntityInfo } = await import('@memberjunction/core');
+/** The entity servers' constructors take the entity's metadata; the fake entity classes above ignore it. */
+const ENTITY_INFO = new EntityInfo();
+
+/** What the fake entity classes in the `@mj-biz-apps/credentialing-entities` mock above add for these tests. */
+interface FakeEntityControls {
+    IsSaved: boolean;
+}
+
+function isFakeEntity(entity: object): entity is FakeEntityControls {
+    // A fake holds IsSaved as a plain writable field; a real BaseEntity has only its read-only getter.
+    return Object.getOwnPropertyDescriptor(entity, 'IsSaved')?.writable === true;
+}
+
+/** The fake's test controls on an entity server built over the mocked entity classes; throws for any other object. */
+function fake(entity: object): FakeEntityControls {
+    if (!isFakeEntity(entity)) {
+        throw new Error('Expected an entity built over the fake entity classes of this test.');
+    }
+    return entity;
+}
+
 function newProgram(name: string, prefix: string): InstanceType<typeof ProgramEntityServer> {
-    const program = new ProgramEntityServer();
+    const program = new ProgramEntityServer(ENTITY_INFO);
     program.Name = name;
     program.CredentialPrefix = prefix;
     return program;
 }
 
 function newSection(number: string): InstanceType<typeof SectionEntityServer> {
-    const section = new SectionEntityServer();
+    const section = new SectionEntityServer(ENTITY_INFO);
     section.Number = number;
     return section;
 }
@@ -161,6 +235,7 @@ beforeEach(() => {
     db.requirements = [{ ID: 'B0000000-0000-0000-0000-000000000002', Name: 'Charter' }];
     sqlSeen.length = 0;
     filtersSeen.length = 0;
+    savedOutcomes.length = 0;
 });
 
 describe('ProgramEntityServer uniqueness', () => {
@@ -183,10 +258,14 @@ describe('ProgramEntityServer uniqueness', () => {
         expect(program.CredentialPrefix).toBe('AP');
     });
 
-    it('takes the organization lock and reads only the program organization', async () => {
-        await newProgram('Another Program', 'AP').Save();
+    it('takes the organization lock and reads only the programs of its organization sharing its name or prefix, with no row limit', async () => {
+        await newProgram("Another O'Program", 'AP').Save();
         expect(sqlSeen.some((q) => q.includes('sp_getapplock'))).toBe(true);
-        expect(filtersSeen).toContain(`${PROGRAMS}: AccreditingOrganizationID = '${ORG_ID}'`);
+        expect(filtersSeen).toContain(
+            `${PROGRAMS}: AccreditingOrganizationID = '${ORG_ID}' AND (LTRIM(RTRIM(Name)) = 'Another O''Program' OR LTRIM(RTRIM(CredentialPrefix)) = 'AP')`,
+        );
+        // An organization with more programs than the default view limit must not hide the duplicate (cred-operations.12).
+        expect(ignoreMaxRowsSeen.at(-1)).toBe(true);
     });
 
     it('refuses an organization the caller cannot read as not found, without looking for duplicates or locking', async () => {
@@ -196,6 +275,26 @@ describe('ProgramEntityServer uniqueness', () => {
         expect(program.LatestResult?.CompleteMessage).toBe('Record not found.');
         expect(filtersSeen.some((f) => f.startsWith(PROGRAMS))).toBe(false);
         expect(sqlSeen).toEqual([]);
+    });
+
+    it('writes default ProgramOutcome rows when a new Program is saved, and does not rewrite on update', async () => {
+        const accred = newProgram('Hospital Standards', 'HSP');
+        accred.ProgramType = 'Accreditation';
+        expect(await accred.Save()).toBe(true);
+        expect(savedOutcomes.map((o) => o.Code)).toEqual([
+            'accredited',
+            'accredited-with-conditions',
+            'probation',
+            'deferred',
+            'denied',
+        ]);
+        expect(savedOutcomes.map((o) => o.Sequence)).toEqual([1, 2, 3, 4, 5]);
+
+        savedOutcomes.length = 0;
+        fake(accred).IsSaved = true;
+        accred.Name = 'Hospital Standards Updated';
+        expect(await accred.Save()).toBe(true);
+        expect(savedOutcomes).toHaveLength(0);
     });
 });
 
@@ -228,12 +327,12 @@ describe('required text', () => {
     it("refuses a program's blank name, prefix or subject noun with its sentence, before looking for duplicates", async () => {
         for (const blank of blanks) {
             const unnamed = newProgram('x', 'NEW');
-            unnamed.Name = blank as string;
+            unnamed.Name = blank;
             expect(await unnamed.Save()).toBe(false);
             expect(unnamed.LatestResult?.CompleteMessage).toBe("Enter the program's name.");
 
             const noPrefix = newProgram('Another Program', 'x');
-            noPrefix.CredentialPrefix = blank as string;
+            noPrefix.CredentialPrefix = blank;
             expect(await noPrefix.Save()).toBe(false);
             expect(noPrefix.LatestResult?.CompleteMessage).toBe('Enter the credential prefix.');
 
@@ -272,16 +371,16 @@ describe('required text', () => {
 
     it("refuses a document requirement's blank name with its sentence, and stores the name trimmed", async () => {
         for (const blank of blanks) {
-            const unnamed = new DocumentRequirementEntityServer();
-            unnamed.Name = blank as string;
+            const unnamed = new DocumentRequirementEntityServer(ENTITY_INFO);
+            unnamed.Name = blank;
             expect(await unnamed.Save()).toBe(false);
             expect(unnamed.LatestResult?.CompleteMessage).toBe("Enter the document's name.");
         }
-        const requirement = new DocumentRequirementEntityServer();
+        const requirement = new DocumentRequirementEntityServer(ENTITY_INFO);
         requirement.Name = '  Bylaws ';
         expect(await requirement.Save()).toBe(true);
         expect(requirement.Name).toBe('Bylaws');
-        const duplicate = new DocumentRequirementEntityServer();
+        const duplicate = new DocumentRequirementEntityServer(ENTITY_INFO);
         duplicate.Name = ' charter ';
         expect(await duplicate.Save()).toBe(false);
         expect(duplicate.LatestResult?.CompleteMessage).toBe('A document requirement named charter already exists in this version.');

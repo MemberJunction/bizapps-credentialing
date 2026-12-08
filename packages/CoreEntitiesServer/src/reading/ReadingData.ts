@@ -91,6 +91,12 @@ export interface ReadingCommitScope {
     InsertExtraction(row: NewExtraction): Promise<void>;
 }
 
+/** A document the sweep found, with when it was created (the safety net tells pre-switch documents from later ones by it). */
+export interface DocumentCandidate {
+    ID: string;
+    CreatedAt: Date;
+}
+
 /**
  * Everything the reading queue reads and writes. {@link DatabaseReadingData} is the server's: each
  * unit of work on a fresh isolated provider, every write an entity save under an application lock
@@ -99,16 +105,24 @@ export interface ReadingCommitScope {
  */
 export interface ReadingData {
     /**
-     * IDs of the documents a claim may take: `Pending`, or `Running` with a claim taken before
-     * `staleBefore` (or none). `subjectIDs` narrows the search to those subjects when given.
+     * IDs of the documents the drain may take: `Pending`, or `Running` with a claim taken before
+     * `staleBefore` (or none), created before `createdBefore` (`DrainCutoff`; null for every document).
+     * `subjectIDs` narrows the search to those subjects when given.
      */
-    FindCandidates(staleBefore: Date, subjectIDs: readonly string[] | null): Promise<string[]>;
+    FindCandidates(staleBefore: Date, subjectIDs: readonly string[] | null, createdBefore: Date | null): Promise<DocumentCandidate[]>;
+    /**
+     * When reading switched to MJ's work queue (the `SweepRun` marker), or null before that migration:
+     * documents created before it are the drain-only sweep's, later ones the work queue's.
+     */
+    SwitchedAt(): Promise<Date | null>;
     /**
      * IDs of the documents the sweep may set back to `Pending`. Between boots: `Failed` with fewer than
      * `MaxAttempts` attempts whose row was last written at least `ReadingAttempts * RetrySpacingMinutes`
      * minutes before `Now`. At boot: every `Failed` and every `Could Not Run` document.
      */
-    FindRequeueable(query: RequeueQuery, subjectIDs: readonly string[] | null): Promise<string[]>;
+    FindRequeueable(query: RequeueQuery, subjectIDs: readonly string[] | null): Promise<DocumentCandidate[]>;
+    /** The lower-cased IDs among `documentIDs` that a `credentialing.reading` message still Pending or InFlight names. */
+    LiveMessages(documentIDs: readonly string[]): Promise<Set<string>>;
     /**
      * The subjects that hold a `Draft` application and a document whose reading finished (`Complete`
      * or `Failed`, which still commits what it found) at or after `since`: the boot-time pass that
@@ -132,4 +146,6 @@ export interface RequeueQuery {
     AtBoot: boolean;
     Now: Date;
     RetrySpacingMinutes: number;
+    /** Only documents created before this (`DrainCutoff`: the switch, or the safety net's grace); null for every document. */
+    CreatedBefore: Date | null;
 }
