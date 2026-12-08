@@ -351,7 +351,7 @@ async function main() {
       }`;
       const data = await graphql(staff.Token, mutation, { agentId: CHIEF_OF_STAFF_AGENT_ID, messages: JSON.stringify([{ role: 'user', content: prompt }]), sessionId: `cred-live-${hex}` });
       const run = /** @type {{ success: boolean; errorMessage?: string | null; result: string } | null | undefined} */ (data.RunAIAgent);
-      assert(run != null && run.success, `RunAIAgent failed: ${run?.errorMessage ?? 'no result'}`);
+      assert(run != null && run.success, `RunAIAgent failed: ${run?.errorMessage ?? 'no result (MJ returns none for a paused run; see the agent run\'s Message for a runaway-checkpoint pause)'}`);
       /** @type {{ payload?: { message?: string }; message?: string; agentRun?: { Message?: string; FinalStep?: string } }} */
       const parsed = JSON.parse(run.result);
       const answer = String(parsed.payload?.message ?? parsed.message ?? parsed.agentRun?.Message ?? run.result);

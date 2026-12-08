@@ -778,6 +778,27 @@ async function answerAndSubmit(rt, applicant, applicationID, answers, submit) {
     }
   }
   await Op(rt, rt.O.SubmitApplication, { ApplicationID: applicationID, Attestation: null }, applicant, '3. submit');
+  await waitUntilSubmitted(rt, applicant, applicationID);
+}
+
+/** How long the seed waits for MJAPI's dispatcher to finish a submission. */
+const SUBMISSION_DISPATCH_TIMEOUT_MS = 120_000;
+/** How often the seed rereads the application's status while it waits. */
+const SUBMISSION_POLL_INTERVAL_MS = 2_000;
+
+/**
+ * Waits until the application has left Draft. SubmitApplication hands the submission to a durable task
+ * ("Credentialing dispatch submission") that MJAPI's dispatcher runs after the commit, so the application is still
+ * Draft when the operation returns; reading the status at once would make every later step of the carry skip.
+ */
+async function waitUntilSubmitted(rt, session, applicationID) {
+  const deadline = Date.now() + SUBMISSION_DISPATCH_TIMEOUT_MS;
+  for (;;) {
+    const status = await statusOf(rt, session, applicationID);
+    if (status !== 'Draft') return status;
+    if (Date.now() > deadline) throw new Error(`application ${applicationID} was still Draft ${SUBMISSION_DISPATCH_TIMEOUT_MS / 1000}s after it was submitted: is MJAPI's task dispatcher running?`);
+    await new Promise((resolve) => setTimeout(resolve, SUBMISSION_POLL_INTERVAL_MS));
+  }
 }
 
 /** Finds the application's team of `kind`, or creates it (CreateReviewTeam as staff). */
@@ -881,6 +902,8 @@ async function carryFacilityToDecision(rt, ctx, displayName, contact, outcomeCod
     await Op(rt, rt.O.CloseApplication, { ApplicationID: id, Note: `File closed after the decision was issued. ${SHOWCASE_MARK}` }, staff, `3. ${displayName} closed`);
     status = 'Closed';
   }
+  const target = close ? 'Closed' : 'Decided';
+  if (status !== target) throw new Error(`${displayName} ended at ${status}, not ${target}`);
   return { ...app, Status: status };
 }
 
