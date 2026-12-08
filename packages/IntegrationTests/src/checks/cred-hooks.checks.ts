@@ -3175,15 +3175,8 @@ const checks: NamedCheck[] = [
             await AIEngine.Instance.Config(false, system, ctx.Provider);
             const googleVendor = AIEngine.Instance.Vendors.find((v) => v.Name === 'Google');
             Assert(googleVendor != null, 'Google vendor exists in AI engine');
-            const models = await findFreshRows<{ ID: string; Name: string }>(
-                ctx,
-                'MJ: AI Models',
-                `IsActive = 1 AND AIModelType = 'LLM' AND Name IN ('Gemini 2.5 Flash', 'Gemini 3.1 Flash-Lite')`,
-                ['ID', 'Name'],
-                system,
-            );
-            const chosenModel = models.find((m) => m.Name === 'Gemini 2.5 Flash') ?? models[0];
-            Assert(chosenModel != null, 'active Google LLM model exists');
+            const chosenModel = await pickGoogleGeminiModel(ctx, googleVendor.ID, ['Gemini 3.1 Flash-Lite', 'Gemini 3.5 Flash-Lite', 'Gemini 3 Flash'], system);
+            Assert(chosenModel != null, 'an active LLM is served by the Google vendor through GeminiLLM');
             const contentTypes = await findFreshRows<{ ID: string }>(ctx, 'MJ: Template Content Types', `Name = 'Text'`, ['ID'], system);
             Assert(contentTypes.length > 0, 'Text template content type exists');
             const promptTypes = await findFreshRows<{ ID: string }>(ctx, 'MJ: AI Prompt Types', `Name = 'Chat'`, ['ID'], system);
@@ -3430,17 +3423,8 @@ const checks: NamedCheck[] = [
             // Select a stronger active Google Gemini LLM model configured with GeminiLLM in this dev instance
             const googleVendor = AIEngine.Instance.Vendors.find((v) => v.Name === 'Google');
             Assert(googleVendor != null, 'Google vendor exists in AI engine');
-            const llmModels = await findFreshRows<{ ID: string; Name: string }>(
-                ctx,
-                'MJ: AI Models',
-                `IsActive = 1 AND AIModelType = 'LLM' AND Name IN ('Gemini 2.5 Pro', 'Gemini 3.1 Pro', 'Gemini 2.5 Flash', 'Gemini 3.8 Flash')`,
-                ['ID', 'Name'],
-                system,
-            );
-            const preferredOrder = ['Gemini 2.5 Pro', 'Gemini 3.1 Pro', 'Gemini 2.5 Flash', 'Gemini 3.8 Flash'];
-            const chosenModel =
-                preferredOrder.map((n) => llmModels.find((m) => m.Name === n)).find((m) => m != null) ?? llmModels[0];
-            Assert(chosenModel != null, 'at least one active Google Gemini LLM model is configured in DB');
+            const chosenModel = await pickGoogleGeminiModel(ctx, googleVendor.ID, ['Gemini 3.1 Pro', 'Gemini 3.8 Flash', 'Gemini 3 Flash'], system);
+            Assert(chosenModel != null, 'an active LLM is served by the Google vendor through GeminiLLM');
 
             await ActionEngineServer.Instance.Config(false, system, ctx.Provider);
             const recordCheckAction = ActionEngineServer.Instance.GetActionByName(ACTION_RECORD_CHECK);
@@ -4076,6 +4060,31 @@ interface HookRunRow {
     Status: HookRunEntity['Status'];
     ParentTaskID: string | null;
     Note: string | null;
+}
+
+/**
+ * The prompt pins one model and one vendor (`SelectionStrategy = 'Specific'`), so the pair must be one the AI
+ * engine can actually run: an active LLM whose Google vendor row is active and uses the GeminiLLM driver.
+ * A model can be active while its Google inference row is not (Gemini 2.5 Flash here), which leaves the
+ * prompt with no candidate. Picks the first preferred name that qualifies, else any qualifying model.
+ */
+async function pickGoogleGeminiModel(
+    ctx: IntegrationCheckContext,
+    googleVendorID: string,
+    preferredNames: readonly string[],
+    asUser: UserInfo,
+): Promise<{ ID: string; Name: string } | undefined> {
+    const served = await findFreshRows<{ ModelID: string }>(
+        ctx,
+        'MJ: AI Model Vendors',
+        `VendorID = '${Quote(googleVendorID)}' AND Status = 'Active' AND DriverClass = 'GeminiLLM'`,
+        ['ModelID'],
+        asUser,
+    );
+    const models = (
+        await findFreshRows<{ ID: string; Name: string }>(ctx, 'MJ: AI Models', `IsActive = 1 AND AIModelType = 'LLM'`, ['ID', 'Name'], asUser)
+    ).filter((m) => served.some((v) => UUIDsEqual(v.ModelID, m.ID)));
+    return preferredNames.map((n) => models.find((m) => m.Name === n)).find((m) => m != null) ?? models[0];
 }
 
 async function findFreshRows<T extends object>(

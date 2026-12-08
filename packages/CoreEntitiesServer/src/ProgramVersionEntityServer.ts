@@ -9,6 +9,7 @@ import {
     BaseEntity,
     LogError,
     RunView,
+    ValidationErrorType,
     ValidationResult,
     type EntityDeleteOptions,
     type EntitySaveOptions,
@@ -132,8 +133,12 @@ export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVer
         });
     }
 
+    public override Validate(): ValidationResult {
+        return ProgramVersionEntityServer.WithoutGeneratedRangeErrors(super.Validate());
+    }
+
     public override async ValidateAsync(): Promise<ValidationResult> {
-        const result = await super.ValidateAsync();
+        const result = ProgramVersionEntityServer.WithoutGeneratedRangeErrors(await super.ValidateAsync());
         try {
             const refusal = await this.saveRefusal();
             if (refusal != null) {
@@ -145,6 +150,18 @@ export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVer
             LogError(`${SOURCE}: checking version ${this.ID ?? '(new)'} failed: ${msg}`);
             LockedWrite.Fail(result, SOURCE, `The version was not saved: its rules could not be checked (${msg}).`);
         }
+        return result;
+    }
+
+    /**
+     * Drops the CodeGen validators' errors on the number settings. Each setting's CHECK constraint generates a validator
+     * with its own sentence, and VersionSettingsRules refuses the same ranges with the sentence that names the setting
+     * by its label; keeping both reports one problem twice, in two wordings.
+     */
+    public static WithoutGeneratedRangeErrors(result: ValidationResult): ValidationResult {
+        const numberSettings: readonly string[] = VersionSettingsRules.NumberSettingFields;
+        result.Errors = result.Errors.filter((e) => !numberSettings.includes(e.Source));
+        result.Success = result.Errors.every((e) => e.Type !== ValidationErrorType.Failure);
         return result;
     }
 

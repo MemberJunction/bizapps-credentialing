@@ -15,8 +15,9 @@
 import { randomUUID } from 'node:crypto';
 import { ActionEngineServer } from '@memberjunction/actions';
 import type { ActionParam } from '@memberjunction/actions-base';
+import { syncRoomEditGrantsForSpace } from '@mj-biz-apps/collaboration-core-entities-server';
 import { CompositeKey, type BaseEntity, type RemoteOpResult, type UserInfo } from '@memberjunction/core';
-import type { MJConversationDetailEntity, MJConversationEntity } from '@memberjunction/core-entities';
+import { ResourcePermissionEngine, type MJConversationDetailEntity, type MJConversationEntity } from '@memberjunction/core-entities';
 import { UUIDsEqual } from '@memberjunction/global';
 import type { mjBizAppsCommonPersonEntity } from '@mj-biz-apps/common-entities';
 import type {
@@ -111,6 +112,12 @@ const INTERNAL_ROLES = [STAFF_ROLE, ADMIN_ROLE] as const;
 const CREDENTIALING_ROLES: readonly string[] = [...INTERNAL_ROLES, ...EXTERNAL_ROLES];
 /** Platform entities whose rows route around row filters (FRD NFR-2.2); no credentialing role may hold any grant on them. */
 const FORBIDDEN_ENTITIES = ['MJ: Record Changes', 'MJ: Queries'] as const;
+/**
+ * Platform type catalogs that Explorer's client engines (SearchEngineBase, the conversation and comment engines)
+ * load for every signed-in user, failing closed without Read. Their rows are platform configuration, not
+ * credentialing data, so an unfiltered, read-only grant on them is part of the model.
+ */
+const ENGINE_CATALOG_ENTITIES = ['MJ: Comment Types', 'MJ: Conversation Types', 'MJ: Conversation Detail Source Types', 'MJ: Search Scope Graphs'] as const;
 
 /** The seven B1 entities of this app's schema (Task 3 adds applicant-entity isolation checks). */
 const ALL_ENTITIES: readonly string[] = [
@@ -278,6 +285,16 @@ async function ensureReviewWorldSpaces(
     return { AppSpaceID: appSpaceID, PanelSpaceID: panelSpaceID };
 }
 
+/**
+ * Reloads MJ's resource-permission cache, which MJ's conversation read security consults for shares. The probes write
+ * inside a transaction that rolls back, and entity events (which keep the cache current) wait for a commit, so the
+ * probe reloads it inside the transaction after its grants, and again after the rollback so no rolled-back share stays.
+ */
+async function refreshConversationShares(ctx: IntegrationCheckContext, user: UserInfo): Promise<void> {
+    const engine = ResourcePermissionEngine.GetProviderInstance<ResourcePermissionEngine>(ctx.Provider, ResourcePermissionEngine);
+    await engine.Config(true, user, ctx.Provider);
+}
+
 /** Temporary item, note, chat, conversation, and detail inside `spaceID` for rolled-back read probes. */
 async function createSpaceProbeFixtures(
     ctx: IntegrationCheckContext,
@@ -303,6 +320,9 @@ async function createSpaceProbeFixtures(
     item.EntityID = peopleEntity.ID;
     item.RecordID = `ID|${person.ID}`;
     item.Band = 'Shared';
+    // Collaboration requires a Shared item to record its promotion (who promoted it, and when).
+    item.PromotedAt = new Date();
+    item.PromotedByUserID = system.ID;
     Assert(await item.Save(), `probe space item saved: ${item.LatestResult?.CompleteMessage ?? ''}`);
 
     const note = await ctx.Provider.GetEntityObject<mjBizAppsCollaborationSpaceNoteEntity>(COLLAB_SPACE_NOTES_ENTITY, system);
@@ -332,6 +352,11 @@ async function createSpaceProbeFixtures(
     chat.Status = 'Active';
     chat.ArchivedOnSpaceClose = false;
     Assert(await chat.Save(), `probe space chat saved: ${chat.LatestResult?.CompleteMessage ?? ''}`);
+    // Collaboration shares a space chat's conversation with the space's seats as MJ resource permissions; MJ's
+    // conversation read security admits a non-owner only through such a share. createSpaceConversation runs this sync.
+    const grants = await syncRoomEditGrantsForSpace(ctx.Provider, spaceID);
+    Assert(grants.ok, `probe space chat grants synced: ${grants.message ?? ''}`);
+    await refreshConversationShares(ctx, system);
 
     const detail = await ctx.Provider.GetEntityObject<MJConversationDetailEntity>('MJ: Conversation Details', system);
     detail.NewRecord();
@@ -717,7 +742,8 @@ const checks: NamedCheck[] = [
             const schemaOf = new Map(ctx.Provider.Entities.map((e) => [e.ID.toLowerCase(), e.SchemaName]));
             const violations: string[] = [];
             for (const row of rows) {
-                const open = unfilteredGrants(row);
+                const catalogRead = (ENGINE_CATALOG_ENTITIES as readonly string[]).includes(row.Entity);
+                const open = unfilteredGrants(row).filter((op) => !(catalogRead && op === 'Read'));
                 const external = (EXTERNAL_ROLES as readonly string[]).includes(row.RoleName);
                 const outsideApp = schemaOf.get(row.EntityID.toLowerCase()) !== APP_SCHEMA;
                 if (open.length > 0 && (external || outsideApp)) {
@@ -1017,7 +1043,7 @@ const checks: NamedCheck[] = [
                     const chats = await readAs<{ ID: string }>(ctx, COLLAB_SPACE_CHATS_ENTITY, `ID = '${Quote(fixtures.ChatID)}'`, ['ID'], world.StaffA);
                     Assert(chats.Refusal == null && chats.Rows.length === 1, 'StaffA reads OrgA space chat');
                     const convos = await readAs<{ ID: string }>(ctx, 'MJ: Conversations', `ID = '${Quote(fixtures.ConversationID)}'`, ['ID'], world.StaffA);
-                    Assert(convos.Refusal == null && convos.Rows.length === 1, 'StaffA reads OrgA space conversation');
+                    Assert(convos.Refusal == null && convos.Rows.length === 1, `StaffA reads OrgA space conversation (refusal: ${convos.Refusal ?? 'none'}, rows: ${convos.Rows.length})`);
                     const details = await readAs<{ ID: string }>(ctx, 'MJ: Conversation Details', `ID = '${Quote(fixtures.DetailID)}'`, ['ID'], world.StaffA);
                     Assert(details.Refusal == null && details.Rows.length === 1, 'StaffA reads OrgA space conversation detail');
                     const notes = await readAs<{ ID: string }>(ctx, COLLAB_SPACE_NOTES_ENTITY, `ID = '${Quote(fixtures.NoteID)}'`, ['ID'], world.StaffA);
@@ -1028,6 +1054,8 @@ const checks: NamedCheck[] = [
                 if (!(err instanceof RolledBack)) {
                     throw err;
                 }
+            } finally {
+                await refreshConversationShares(ctx, system);
             }
         },
     },
@@ -1104,6 +1132,8 @@ const checks: NamedCheck[] = [
                 if (!(err instanceof RolledBack)) {
                     throw err;
                 }
+            } finally {
+                await refreshConversationShares(ctx, system);
             }
         },
     },
@@ -1150,7 +1180,7 @@ const checks: NamedCheck[] = [
                     const panelChats = await readAs<{ ID: string }>(ctx, COLLAB_SPACE_CHATS_ENTITY, `ID = '${Quote(panelFixtures.ChatID)}'`, ['ID'], reviewerA);
                     Assert(panelChats.Refusal == null && panelChats.Rows.length === 1, 'ReviewerA reads review panel chat');
                     const panelConvos = await readAs<{ ID: string }>(ctx, 'MJ: Conversations', `ID = '${Quote(panelFixtures.ConversationID)}'`, ['ID'], reviewerA);
-                    Assert(panelConvos.Refusal == null && panelConvos.Rows.length === 1, 'ReviewerA reads review panel conversation');
+                    Assert(panelConvos.Refusal == null && panelConvos.Rows.length === 1, `ReviewerA reads review panel conversation (refusal: ${panelConvos.Refusal ?? 'none'}, rows: ${panelConvos.Rows.length})`);
 
                     // Negative: ReviewerA reads 0 items, notes, chats, conversations, details of parent application space
                     const appItems = await readAs<{ ID: string }>(ctx, COLLAB_SPACE_ITEMS_ENTITY, `ID = '${Quote(appFixtures.ItemID)}'`, ['ID'], reviewerA);
@@ -1170,6 +1200,8 @@ const checks: NamedCheck[] = [
                 if (!(err instanceof RolledBack)) {
                     throw err;
                 }
+            } finally {
+                await refreshConversationShares(ctx, system);
             }
         },
     },

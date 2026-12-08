@@ -54,6 +54,7 @@ import {
     type CreateOrganizationOutput,
     type CreateProgramInput,
 } from '@mj-biz-apps/credentialing-core';
+import type { mjBizAppsCollaborationSpaceMemberEntity } from '@mj-biz-apps/collaboration-entities';
 import type { mjBizAppsCommitteesCommitteeEntity } from '@mj-biz-apps/committees-entities';
 import type {
     mjBizAppsCredentialingAccreditingOrganizationEntity,
@@ -407,11 +408,25 @@ async function seedCommitteeTypeID(ctx: IntegrationCheckContext): Promise<string
     return types[0].ID;
 }
 
-/** Deletes, as the context user, every committee a check created under `names`, so OrgA's committee list is left as it was. */
+const SPACE_MEMBERS_ENTITY = 'MJ_BizApps_Collaboration: Space Members';
+
+/**
+ * Deletes, as the context user, every committee a check created under `names`, so OrgA's committee list is left as it
+ * was. Committees refuses to delete an open committee space, so each is dissolved (which closes its space) first, and
+ * a space's seats reference it, so they go before it.
+ */
 async function removeCommitteesNamed(ctx: IntegrationCheckContext, names: readonly string[]): Promise<void> {
     for (const name of names) {
         for (const row of await committeesNamed(ctx, name)) {
             const committee = await LoadEntity<CommitteeEntity>(ctx, COMMITTEES_ENTITY, row.ID);
+            if (committee.Status !== 'Dissolved') {
+                committee.Status = 'Dissolved';
+                await RequireSave(committee, `dissolving scratch committee ${row.Name}`);
+            }
+            for (const seat of await FindRows<{ ID: string }>(ctx, SPACE_MEMBERS_ENTITY, `SpaceID = '${Quote(row.ID)}'`, ['ID'])) {
+                const member = await LoadEntity<mjBizAppsCollaborationSpaceMemberEntity>(ctx, SPACE_MEMBERS_ENTITY, seat.ID);
+                await RequireDelete(member, `removing a seat of scratch committee ${row.Name}`);
+            }
             await RequireDelete(committee, `removing scratch committee ${row.Name}`);
         }
     }

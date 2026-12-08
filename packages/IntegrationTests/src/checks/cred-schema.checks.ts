@@ -71,7 +71,11 @@ async function rolledBack(
     }
 }
 
-async function expectScopeRefused(scope: ApplicantWorldScope, entity: BaseEntity, label: string, expectedFragment?: string): Promise<void> {
+/**
+ * Saves through the scope and requires a refusal. `expectedFragments` names what the refusal may contain: a CHECK
+ * constraint's name, and the sentence of the validator CodeGen generates from it, which refuses first.
+ */
+async function expectScopeRefused(scope: ApplicantWorldScope, entity: BaseEntity, label: string, expectedFragments?: string | readonly string[]): Promise<void> {
     let message: string | null = null;
     try {
         await scope.Save(entity);
@@ -79,8 +83,12 @@ async function expectScopeRefused(scope: ApplicantWorldScope, entity: BaseEntity
         message = err instanceof Error ? err.message : String(err);
     }
     Assert(message != null, `${label}: expected save to be refused, but it succeeded`);
-    if (expectedFragment != null) {
-        Assert(message.includes(expectedFragment), `${label}: expected refusal containing "${expectedFragment}", got "${message}"`);
+    if (expectedFragments != null) {
+        const fragments: readonly string[] = typeof expectedFragments === 'string' ? [expectedFragments] : expectedFragments;
+        Assert(
+            fragments.some((fragment) => message.includes(fragment)),
+            `${label}: expected refusal containing ${fragments.map((f) => `"${f}"`).join(' or ')}, got "${message}"`,
+        );
     }
 }
 
@@ -507,7 +515,7 @@ const checks: NamedCheck[] = [
                 badDeferred.Label = 'Bad Deferred';
                 badDeferred.Disposition = 'Deferred';
                 badDeferred.Standing = 'Full';
-                await expectScopeRefused(scope, badDeferred, 'Deferred with Standing', 'CK_ProgramOutcome_StandingApproved');
+                await expectScopeRefused(scope, badDeferred, 'Deferred with Standing', ['CK_ProgramOutcome_StandingApproved', 'Standing can only be set when Disposition is Approved.']);
 
                 const badDenied = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingProgramOutcomeEntity>(
                     CredentialingEntity.ProgramOutcome,
@@ -519,7 +527,7 @@ const checks: NamedCheck[] = [
                 badDenied.Label = 'Bad Denied';
                 badDenied.Disposition = 'Denied';
                 badDenied.Standing = 'Probation';
-                await expectScopeRefused(scope, badDenied, 'Denied with Standing', 'CK_ProgramOutcome_StandingApproved');
+                await expectScopeRefused(scope, badDenied, 'Denied with Standing', ['CK_ProgramOutcome_StandingApproved', 'Standing can only be set when Disposition is Approved.']);
 
                 const good = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingProgramOutcomeEntity>(
                     CredentialingEntity.ProgramOutcome,
@@ -823,7 +831,7 @@ const checks: NamedCheck[] = [
                 badVisit.StartsAt = new Date('2027-02-02T10:00:00Z');
                 badVisit.EndsAt = new Date('2027-02-01T10:00:00Z');
                 badVisit.Format = 'On Site';
-                await expectScopeRefused(scope, badVisit, 'SiteVisit EndsAt before StartsAt', 'CK_SiteVisit_EndsAfterStarts');
+                await expectScopeRefused(scope, badVisit, 'SiteVisit EndsAt before StartsAt', ['CK_SiteVisit_EndsAfterStarts', 'End date and time must be on or after the start date and time.']);
 
                 const visit = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingSiteVisitEntity>(CredentialingEntity.SiteVisit, system);
                 visit.NewRecord();
@@ -1370,7 +1378,7 @@ const checks: NamedCheck[] = [
                 badExternal.ExpiresOn = new Date('2029-01-01T00:00:00Z');
                 badExternal.IssuingSource = 'External Issuer' as mjBizAppsCredentialingCredentialEntity['IssuingSource'];
                 badExternal.ExternalIssuerName = null;
-                await expectScopeRefused(scope, badExternal, 'External Issuer without ExternalIssuerName', 'CK_Credential_ExternalIssuerName');
+                await expectScopeRefused(scope, badExternal, 'External Issuer without ExternalIssuerName', ['CK_Credential_ExternalIssuerName', 'External issuer name is required when the issuing source is External Issuer.']);
 
                 const suspendedCred = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingCredentialEntity>(CredentialingEntity.Credential, system);
                 suspendedCred.NewRecord();

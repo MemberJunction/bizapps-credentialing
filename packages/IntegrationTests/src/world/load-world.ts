@@ -1,4 +1,5 @@
 import type { BaseEntity, UserInfo } from '@memberjunction/core';
+import { UUIDsEqual } from '@memberjunction/global';
 import type { MJUserApplicationEntity, MJUserEntity, MJUserRoleEntity } from '@memberjunction/core-entities';
 import { Assert, type IntegrationCheckContext } from '@memberjunction/testing-integration/registry';
 import { LoadGeneratedEntities as LoadCommonEntities, type mjBizAppsCommonOrganizationEntity } from '@mj-biz-apps/common-entities';
@@ -237,6 +238,11 @@ async function ensureCommittee(ctx: IntegrationCheckContext, owner: WorldOrganiz
         committee.OrganizationID = owner.OrganizationID;
         await RequireSave(committee, `committee ${name}`);
     }
+    // A space's organization is fixed when it is created, so a committee saved without one cannot be repaired here.
+    Assert(
+        UUIDsEqual(committee.OrganizationID, owner.OrganizationID),
+        `committee ${name} belongs to organization ${String(committee.OrganizationID)}, expected ${owner.OrganizationID}: rebuild the world database`,
+    );
     return { ID: committee.ID, Name: committee.Name };
 }
 
