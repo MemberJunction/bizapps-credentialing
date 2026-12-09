@@ -16,9 +16,11 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistryFormComponent exten
         await super.ngOnInit();
         this.initSections([
             { sectionKey: 'identification', sectionName: 'Identification', isExpanded: true },
-            { sectionKey: 'programIssuer', sectionName: 'Program & Issuer', isExpanded: true },
-            { sectionKey: 'statusValidity', sectionName: 'Status & Validity', isExpanded: true },
-            { sectionKey: 'verification', sectionName: 'Verification', isExpanded: true }
+            { sectionKey: 'credentialInformation', sectionName: 'Credential Information', isExpanded: true },
+            { sectionKey: 'issuingDetails', sectionName: 'Issuing Details', isExpanded: true },
+            { sectionKey: 'statusAndStanding', sectionName: 'Status and Standing', isExpanded: true },
+            { sectionKey: 'datesAndTimeline', sectionName: 'Dates and Timeline', isExpanded: true },
+            { sectionKey: 'verificationAndSecurity', sectionName: 'Verification and Security', isExpanded: true }
         ]);
     }
 }

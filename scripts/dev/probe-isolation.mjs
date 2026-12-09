@@ -382,8 +382,8 @@ function reachedSpacesSubquery(userID) {
 async function readsNothing(session, entityName, filter) {
   const res = await readRows(session, entityName, filter, ['ID']);
   if (res.Success) {
-    // A subject contact's user holds Collaboration's Space Participant, whose `Collaboration: Own User` filter reads
-    // its own MJ: Users row (C9, spec "Write boundary"); any other user row is a leak.
+    // A subject contact's user reads its own MJ: Users row through the Applicant role's `Credentialing: Own User`
+    // filter (C9, spec "Write boundary"); any other user row is a leak.
     const me = entityName === 'MJ: Users' ? String(session.CurrentUser?.ID ?? '').toLowerCase() : '';
     const rows = me ? res.Rows.filter((r) => String(r.ID).toLowerCase() !== me) : res.Rows;
     const own = res.Rows.length - rows.length;

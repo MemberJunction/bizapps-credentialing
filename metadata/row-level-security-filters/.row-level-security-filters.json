@@ -382,8 +382,8 @@
   {
     "fields": {
       "Name": "Credentialing: Staff Conversations In Reach Or Own",
-      "Description": "Credentialing Staff read the conversations Collaboration puts in their reach, and their own conversations outside any space (an assistant chat in Explorer, where the Chief of Staff answers with the Credentialing skill). Another user's private chat stays out.",
-      "FilterText": "((ID IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc INNER JOIN [__mj_BizAppsCollaboration].fnCollaborationAccess(TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER)) AS a ON a.SpaceID = sc.SpaceID WHERE (sc.Kind IN (N'General', N'Topic') OR (sc.Kind = N'Private' AND a.CanSeeTeam = 1) OR (sc.Kind = N'Assistant' AND sc.OwnerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))))) OR (ID IN (SELECT c.ID FROM [__mj].[vwConversations] c WHERE c.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND c.ID NOT IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc WHERE sc.ConversationID IS NOT NULL))))"
+      "Description": "A space chat conversation the caller reaches through Collaboration Record Access (each space chat's grant is projected onto its conversation: General and Topic chats at the Shared tier, Private chats at the Team tier, an Assistant chat to its owner), or the caller's own conversation that belongs to no space.",
+      "FilterText": "((ID IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '13248F34-2837-EF11-86D4-6045BDEE16E6' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE()))) OR (UserID = '{{UserID}}' AND ID NOT IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc WHERE sc.ConversationID IS NOT NULL)))"
     },
     "primaryKey": {
       "ID": "AF6B8A3D-C3F1-4D6F-AA3B-FE587C544386"
@@ -402,8 +402,8 @@
   {
     "fields": {
       "Name": "Credentialing: Staff Conversation Details In Reach Or Own",
-      "Description": "Credentialing Staff read the messages of the conversations Collaboration puts in their reach, and of their own conversations outside any space.",
-      "FilterText": "((ConversationID IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc INNER JOIN [__mj_BizAppsCollaboration].fnCollaborationAccess(TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER)) AS a ON a.SpaceID = sc.SpaceID WHERE (sc.Kind IN (N'General', N'Topic') OR (sc.Kind = N'Private' AND a.CanSeeTeam = 1) OR (sc.Kind = N'Assistant' AND sc.OwnerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))))) OR (ConversationID IN (SELECT c.ID FROM [__mj].[vwConversations] c WHERE c.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND c.ID NOT IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc WHERE sc.ConversationID IS NOT NULL))))"
+      "Description": "A message of a space chat conversation the caller reaches through Collaboration Record Access, or of the caller's own conversation that belongs to no space.",
+      "FilterText": "((ConversationID IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '13248F34-2837-EF11-86D4-6045BDEE16E6' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE()))) OR (ConversationID IN (SELECT c.ID FROM [__mj].[vwConversations] c WHERE c.UserID = '{{UserID}}' AND c.ID NOT IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc WHERE sc.ConversationID IS NOT NULL))))"
     },
     "primaryKey": {
       "ID": "59E2CA81-5D1E-4534-A6B2-F4775F4462CA"
@@ -412,8 +412,8 @@
   {
     "fields": {
       "Name": "Credentialing: Staff Conversation Details Create In Reach Or Own",
-      "Description": "Credentialing Staff post their own message where Collaboration lets them contribute, and write the messages of their own conversations outside any space (their question and the agent's reply in an Explorer assistant chat).",
-      "FilterText": "((UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND Role = N'User' AND ConversationID IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc INNER JOIN [__mj_BizAppsCollaboration].fnCollaborationAccess(TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER)) AS a ON a.SpaceID = sc.SpaceID WHERE sc.Status = N'Active' AND a.CanContribute = 1 AND (sc.Kind IN (N'General', N'Topic') OR (sc.Kind = N'Private' AND a.CanSeeTeam = 1) OR (sc.Kind = N'Assistant' AND sc.OwnerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))))) OR (ConversationID IN (SELECT c.ID FROM [__mj].[vwConversations] c WHERE c.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND c.ID NOT IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc WHERE sc.ConversationID IS NOT NULL))))"
+      "Description": "The caller's own user message in a space chat conversation they reach with a writable grant (the chat is Active and its space is not read-only), holding an active seat that may contribute on the chat's space or a space above it; or a message in the caller's own conversation that belongs to no space.",
+      "FilterText": "((UserID = '{{UserID}}' AND Role = N'User' AND ConversationID IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '13248F34-2837-EF11-86D4-6045BDEE16E6' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [rag].[CanUpdate] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) AND ConversationID IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc WHERE sc.ConversationID IS NOT NULL AND EXISTS (SELECT 1 FROM [__mj_BizAppsCollaboration].[SpaceMember] AS sm INNER JOIN [__mj_BizAppsCollaboration].[SpaceRoleType] AS rt ON rt.ID = sm.SpaceRoleTypeID WHERE sm.UserID = '{{UserID}}' AND sm.Status = N'Active' AND rt.CanContribute = 1 AND (sm.SpaceID = sc.SpaceID OR sm.SpaceID IN (SELECT [rhc].[AncestorUUID] FROM [__mj].[RecordHierarchyClosure] AS [rhc] WHERE [rhc].[EntityID] = '3648DC35-1DC4-4ED6-A1A6-5D87271A54DB' AND [rhc].[InheritanceScope] = N'Membership' AND [rhc].[DescendantUUID] = sc.SpaceID))))) OR (ConversationID IN (SELECT c.ID FROM [__mj].[vwConversations] c WHERE c.UserID = '{{UserID}}' AND c.ID NOT IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc WHERE sc.ConversationID IS NOT NULL))))"
     },
     "primaryKey": {
       "ID": "B5D0AD68-A7C4-48DD-939E-DEE1F8DE61EC"
@@ -433,7 +433,7 @@
     "fields": {
       "Name": "Credentialing: Staff Agents",
       "Description": "Credentialing Staff read the agents of Collaboration's reach (the space agent and agents granted to their spaces), plus MJ's conversation manager (Sage) and the Chief of Staff, so Explorer's assistant can route a staff member's question to the Chief of Staff's credentialing skill.",
-      "FilterText": "((ID = '9E6D761A-197A-40AF-995B-3D3DD9BD7B9E' OR ID IN (SELECT TRY_CAST(g.TargetRecordID AS UNIQUEIDENTIFIER) FROM [__mj_BizAppsCollaboration].[SpaceGrant] AS g WHERE g.Kind = N'Agent' AND ((g.SpaceID IS NULL AND g.SpaceTypeID IS NULL) OR g.SpaceID IN (SELECT SpaceID FROM [__mj_BizAppsCollaboration].[fnCollaborationSpaceAndAncestors](TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))) OR g.SpaceTypeID IN (SELECT s.SpaceTypeID FROM [__mj_BizAppsCollaboration].[Space] AS s WHERE s.ID IN (SELECT SpaceID FROM [__mj_BizAppsCollaboration].[fnCollaborationAccess](TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER))))))) OR ID IN ('3AB78346-897F-4238-AA6A-F10A131CC691', 'C05A8E01-4C11-4E8A-9B01-1A2B3C4D5E00'))"
+      "FilterText": "((ID = '9E6D761A-197A-40AF-995B-3D3DD9BD7B9E' OR ID IN (SELECT TRY_CAST(g.TargetRecordID AS UNIQUEIDENTIFIER) FROM [__mj_BizAppsCollaboration].[SpaceGrant] AS g WHERE g.Kind = N'Agent' AND ((g.SpaceID IS NULL AND g.SpaceTypeID IS NULL) OR g.SpaceID IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '3648DC35-1DC4-4ED6-A1A6-5D87271A54DB' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) OR g.SpaceID IN (SELECT [rhc].[AncestorUUID] FROM [__mj].[RecordHierarchyClosure] AS [rhc] WHERE [rhc].[EntityID] = '3648DC35-1DC4-4ED6-A1A6-5D87271A54DB' AND [rhc].[InheritanceScope] = N'Membership' AND [rhc].[DescendantUUID] IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '3648DC35-1DC4-4ED6-A1A6-5D87271A54DB' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE()))) OR g.SpaceTypeID IN (SELECT s.SpaceTypeID FROM [__mj_BizAppsCollaboration].[Space] AS s WHERE s.ID IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '3648DC35-1DC4-4ED6-A1A6-5D87271A54DB' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())))))) OR ID IN ('3AB78346-897F-4238-AA6A-F10A131CC691', 'C05A8E01-4C11-4E8A-9B01-1A2B3C4D5E00'))"
     },
     "primaryKey": {
       "ID": "E1E8B5D8-7268-48DB-AE0C-AB63C09DCEF9"
@@ -447,6 +447,166 @@
     },
     "primaryKey": {
       "ID": "B083BCCB-68A5-47C3-8C32-D3EC946FD186"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: People In Reach",
+      "Description": "The caller's own person, and the people linked to a user with an active seat on a space the caller reaches through Collaboration Record Access, or on an inheriting ancestor of such a space that allows parent assignees. Collaboration retired its own People In Reach filter with its access functions; this is the same reach, read from RecordAccessGrant and the Membership closure.",
+      "FilterText": "(([LinkedUserID] = '{{UserID}}' AND '{{IsAnonymous}}' <> '1') OR [LinkedUserID] IN (SELECT [m].[UserID] FROM [__mj_BizAppsCollaboration].[SpaceMember] AS [m] WHERE [m].[Status] = N'Active' AND ([m].[SpaceID] IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '3648DC35-1DC4-4ED6-A1A6-5D87271A54DB' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) OR [m].[SpaceID] IN (SELECT [rhc].[AncestorUUID] FROM [__mj].[RecordHierarchyClosure] AS [rhc] INNER JOIN [__mj_BizAppsCollaboration].[Space] AS [s] ON [s].[ID] = [rhc].[DescendantUUID] WHERE [rhc].[EntityID] = '3648DC35-1DC4-4ED6-A1A6-5D87271A54DB' AND [rhc].[InheritanceScope] = N'Membership' AND [rhc].[Depth] > 0 AND [s].[AllowParentAssignees] = 1 AND [s].[InheritsMembership] = 1 AND [rhc].[DescendantUUID] IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '3648DC35-1DC4-4ED6-A1A6-5D87271A54DB' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE()))))))"
+    },
+    "primaryKey": {
+      "ID": "066BC324-8A45-471B-A5CC-8E27AFEA4968"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Task Catalog",
+      "Description": "The BizApps Tasks catalogs a space's Tasks tab reads: task types and their statuses, categories, roles, tags, decision outcomes, and templates with their items. They name kinds of work, not any organization's records. The filter is present so a credentialing role holds no unfiltered grant outside this app's schema.",
+      "FilterText": "(1 = 1)"
+    },
+    "primaryKey": {
+      "ID": "DA327D17-F324-42DD-A357-6CB9D6E088CC"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Own User",
+      "Description": "The caller's own user row.",
+      "FilterText": "([ID] = '{{UserID}}')"
+    },
+    "primaryKey": {
+      "ID": "193EF1D8-0381-42C2-B6DA-8144CE49EDBE"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Agent Scope Assignments",
+      "Description": "The assignments of Collaboration's space search scope to agents, which the space assistant reads to ground its answers.",
+      "FilterText": "(SearchScopeID = '6E5187CF-7E5B-447F-893D-D291994083C0')"
+    },
+    "primaryKey": {
+      "ID": "2B5C40FC-0605-4DF2-865F-EC57EF12558B"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Scope Permissions For The Caller",
+      "Description": "The search scope permissions granted to the caller or to a role the caller holds.",
+      "FilterText": "(UserID = '{{UserID}}' OR RoleID IN (SELECT ur.RoleID FROM [__mj].[UserRole] AS ur WHERE ur.UserID = '{{UserID}}'))"
+    },
+    "primaryKey": {
+      "ID": "E3471B6C-07B1-4A57-97F8-D3D3C7A40F20"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Conversations In Reach",
+      "Description": "A space chat conversation the caller reaches through Collaboration Record Access (each space chat's grant is projected onto its conversation: General and Topic chats at the Shared tier, Private chats at the Team tier, an Assistant chat to its owner).",
+      "FilterText": "(ID IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '13248F34-2837-EF11-86D4-6045BDEE16E6' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())))"
+    },
+    "primaryKey": {
+      "ID": "503B1A9B-0B93-46AA-A672-67BF89DC65CA"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Conversation Rows In Reach",
+      "Description": "A row of a space chat conversation the caller reaches through Collaboration Record Access: a message or a branch.",
+      "FilterText": "(ConversationID IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '13248F34-2837-EF11-86D4-6045BDEE16E6' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())))"
+    },
+    "primaryKey": {
+      "ID": "C7573E38-38CB-4353-9CC2-FFE56329F844"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Conversation Details Create In Reach",
+      "Description": "The caller's own user message in a space chat conversation they reach with a writable grant (the chat is Active and its space is not read-only), holding an active seat that may contribute on the chat's space or a space above it.",
+      "FilterText": "(UserID = '{{UserID}}' AND Role = N'User' AND ConversationID IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '13248F34-2837-EF11-86D4-6045BDEE16E6' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [rag].[CanUpdate] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) AND ConversationID IN (SELECT sc.ConversationID FROM [__mj_BizAppsCollaboration].[SpaceChat] AS sc WHERE sc.ConversationID IS NOT NULL AND EXISTS (SELECT 1 FROM [__mj_BizAppsCollaboration].[SpaceMember] AS sm INNER JOIN [__mj_BizAppsCollaboration].[SpaceRoleType] AS rt ON rt.ID = sm.SpaceRoleTypeID WHERE sm.UserID = '{{UserID}}' AND sm.Status = N'Active' AND rt.CanContribute = 1 AND (sm.SpaceID = sc.SpaceID OR sm.SpaceID IN (SELECT [rhc].[AncestorUUID] FROM [__mj].[RecordHierarchyClosure] AS [rhc] WHERE [rhc].[EntityID] = '3648DC35-1DC4-4ED6-A1A6-5D87271A54DB' AND [rhc].[InheritanceScope] = N'Membership' AND [rhc].[DescendantUUID] = sc.SpaceID)))))"
+    },
+    "primaryKey": {
+      "ID": "112BE0E1-CAA4-40E9-A43E-8FCFB666F6F6"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Agents In Reach",
+      "Description": "The agents of Collaboration's reach: the space agent, and the agents granted to every space, to a space the caller reaches or a space above it, or to the type of a space the caller reaches.",
+      "FilterText": "(ID = '9E6D761A-197A-40AF-995B-3D3DD9BD7B9E' OR ID IN (SELECT TRY_CAST(g.TargetRecordID AS UNIQUEIDENTIFIER) FROM [__mj_BizAppsCollaboration].[SpaceGrant] AS g WHERE g.Kind = N'Agent' AND ((g.SpaceID IS NULL AND g.SpaceTypeID IS NULL) OR g.SpaceID IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '3648DC35-1DC4-4ED6-A1A6-5D87271A54DB' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) OR g.SpaceID IN (SELECT [rhc].[AncestorUUID] FROM [__mj].[RecordHierarchyClosure] AS [rhc] WHERE [rhc].[EntityID] = '3648DC35-1DC4-4ED6-A1A6-5D87271A54DB' AND [rhc].[InheritanceScope] = N'Membership' AND [rhc].[DescendantUUID] IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '3648DC35-1DC4-4ED6-A1A6-5D87271A54DB' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE()))) OR g.SpaceTypeID IN (SELECT s.SpaceTypeID FROM [__mj_BizAppsCollaboration].[Space] AS s WHERE s.ID IN (SELECT [rag].[RecordUUID] FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = '3648DC35-1DC4-4ED6-A1A6-5D87271A54DB' AND [rag].[RecordUUID] IS NOT NULL AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE()))))))"
+    },
+    "primaryKey": {
+      "ID": "5A20231A-6236-440D-B4CB-D13AF558C44C"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Entity Record Documents In Reach",
+      "Description": "The search document of a record the caller holds a Record Access read grant on, which is how Collaboration shares a space's items, files and tasks with its members, or of a task inside a task the caller reaches.",
+      "FilterText": "(ID IN (SELECT [erd].[ID] FROM [__mj].[EntityRecordDocument] AS [erd] WHERE EXISTS (SELECT 1 FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = [erd].[EntityID] AND [rag].[RecordUUID] = (CASE WHEN [erd].[RecordID] LIKE N'ID|%' THEN TRY_CONVERT(UNIQUEIDENTIFIER, SUBSTRING([erd].[RecordID], 4, 36)) END) AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) OR ([erd].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND EXISTS (SELECT 1 FROM [__mj].[RecordHierarchyClosure] AS [rhc] INNER JOIN [__mj].[RecordAccessGrant] AS [rag] ON [rag].[EntityID] = [rhc].[EntityID] AND [rag].[RecordUUID] = [rhc].[AncestorUUID] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rhc].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rhc].[InheritanceScope] = N'Containment' AND [rhc].[Depth] > 0 AND [rhc].[DescendantUUID] = (CASE WHEN [erd].[RecordID] LIKE N'ID|%' THEN TRY_CONVERT(UNIQUEIDENTIFIER, SUBSTRING([erd].[RecordID], 4, 36)) END) AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND [rag].[InheritUpHierarchy] = 1 AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())))))"
+    },
+    "primaryKey": {
+      "ID": "BD9D3C87-6728-4F8C-B2B6-285B13D3CB41"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Content Items In Reach",
+      "Description": "A content item of a search document in the caller's reach (Credentialing: Entity Record Documents In Reach), or a descendant of one.",
+      "FilterText": "(EntityRecordDocumentID IN (SELECT [erd].[ID] FROM [__mj].[EntityRecordDocument] AS [erd] WHERE EXISTS (SELECT 1 FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = [erd].[EntityID] AND [rag].[RecordUUID] = (CASE WHEN [erd].[RecordID] LIKE N'ID|%' THEN TRY_CONVERT(UNIQUEIDENTIFIER, SUBSTRING([erd].[RecordID], 4, 36)) END) AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) OR ([erd].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND EXISTS (SELECT 1 FROM [__mj].[RecordHierarchyClosure] AS [rhc] INNER JOIN [__mj].[RecordAccessGrant] AS [rag] ON [rag].[EntityID] = [rhc].[EntityID] AND [rag].[RecordUUID] = [rhc].[AncestorUUID] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rhc].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rhc].[InheritanceScope] = N'Containment' AND [rhc].[Depth] > 0 AND [rhc].[DescendantUUID] = (CASE WHEN [erd].[RecordID] LIKE N'ID|%' THEN TRY_CONVERT(UNIQUEIDENTIFIER, SUBSTRING([erd].[RecordID], 4, 36)) END) AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND [rag].[InheritUpHierarchy] = 1 AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())))) OR RootParentID IN (SELECT [r].[ID] FROM [__mj].[ContentItem] AS [r] WHERE [r].[EntityRecordDocumentID] IN (SELECT [erd].[ID] FROM [__mj].[EntityRecordDocument] AS [erd] WHERE EXISTS (SELECT 1 FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = [erd].[EntityID] AND [rag].[RecordUUID] = (CASE WHEN [erd].[RecordID] LIKE N'ID|%' THEN TRY_CONVERT(UNIQUEIDENTIFIER, SUBSTRING([erd].[RecordID], 4, 36)) END) AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) OR ([erd].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND EXISTS (SELECT 1 FROM [__mj].[RecordHierarchyClosure] AS [rhc] INNER JOIN [__mj].[RecordAccessGrant] AS [rag] ON [rag].[EntityID] = [rhc].[EntityID] AND [rag].[RecordUUID] = [rhc].[AncestorUUID] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rhc].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rhc].[InheritanceScope] = N'Containment' AND [rhc].[Depth] > 0 AND [rhc].[DescendantUUID] = (CASE WHEN [erd].[RecordID] LIKE N'ID|%' THEN TRY_CONVERT(UNIQUEIDENTIFIER, SUBSTRING([erd].[RecordID], 4, 36)) END) AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND [rag].[InheritUpHierarchy] = 1 AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE()))))))"
+    },
+    "primaryKey": {
+      "ID": "0A49A4C2-D78B-4F28-B09B-CA9711D854C7"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Content Item Chunks In Reach",
+      "Description": "A chunk of a content item in the caller's reach (Credentialing: Content Items In Reach).",
+      "FilterText": "(ContentItemID IN (SELECT [ci].[ID] FROM [__mj].[vwContentItems] AS [ci] WHERE [ci].[EntityRecordDocumentID] IN (SELECT [erd].[ID] FROM [__mj].[EntityRecordDocument] AS [erd] WHERE EXISTS (SELECT 1 FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = [erd].[EntityID] AND [rag].[RecordUUID] = (CASE WHEN [erd].[RecordID] LIKE N'ID|%' THEN TRY_CONVERT(UNIQUEIDENTIFIER, SUBSTRING([erd].[RecordID], 4, 36)) END) AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) OR ([erd].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND EXISTS (SELECT 1 FROM [__mj].[RecordHierarchyClosure] AS [rhc] INNER JOIN [__mj].[RecordAccessGrant] AS [rag] ON [rag].[EntityID] = [rhc].[EntityID] AND [rag].[RecordUUID] = [rhc].[AncestorUUID] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rhc].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rhc].[InheritanceScope] = N'Containment' AND [rhc].[Depth] > 0 AND [rhc].[DescendantUUID] = (CASE WHEN [erd].[RecordID] LIKE N'ID|%' THEN TRY_CONVERT(UNIQUEIDENTIFIER, SUBSTRING([erd].[RecordID], 4, 36)) END) AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND [rag].[InheritUpHierarchy] = 1 AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())))) OR [ci].[RootParentID] IN (SELECT [r].[ID] FROM [__mj].[ContentItem] AS [r] WHERE [r].[EntityRecordDocumentID] IN (SELECT [erd].[ID] FROM [__mj].[EntityRecordDocument] AS [erd] WHERE EXISTS (SELECT 1 FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = [erd].[EntityID] AND [rag].[RecordUUID] = (CASE WHEN [erd].[RecordID] LIKE N'ID|%' THEN TRY_CONVERT(UNIQUEIDENTIFIER, SUBSTRING([erd].[RecordID], 4, 36)) END) AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND ([rag].[InheritUpHierarchy] = 1 OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) OR ([erd].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND EXISTS (SELECT 1 FROM [__mj].[RecordHierarchyClosure] AS [rhc] INNER JOIN [__mj].[RecordAccessGrant] AS [rag] ON [rag].[EntityID] = [rhc].[EntityID] AND [rag].[RecordUUID] = [rhc].[AncestorUUID] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rhc].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rhc].[InheritanceScope] = N'Containment' AND [rhc].[Depth] > 0 AND [rhc].[DescendantUUID] = (CASE WHEN [erd].[RecordID] LIKE N'ID|%' THEN TRY_CONVERT(UNIQUEIDENTIFIER, SUBSTRING([erd].[RecordID], 4, 36)) END) AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanRead] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND [rag].[InheritUpHierarchy] = 1 AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())))))))"
+    },
+    "primaryKey": {
+      "ID": "47D8670A-6975-496D-B66C-4861BA7FD10A"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Subtasks Under A Writable Task",
+      "Description": "A task created under a task the caller may change: one they hold a Record Access update grant on, or one inside such a task.",
+      "FilterText": "([ParentID] IS NOT NULL AND [ParentID] IN (SELECT [wt].[ID] FROM [__mj_BizAppsTasks].[Task] AS [wt] WHERE EXISTS (SELECT 1 FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rag].[RecordUUID] = [wt].[ID] AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanUpdate] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND (([wt].[Visibility] <> N'Private' AND [rag].[InheritUpHierarchy] = 1) OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) OR EXISTS (SELECT 1 FROM [__mj].[RecordHierarchyClosure] AS [rhc] INNER JOIN [__mj].[RecordAccessGrant] AS [rag] ON [rag].[EntityID] = [rhc].[EntityID] AND [rag].[RecordUUID] = [rhc].[AncestorUUID] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rhc].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rhc].[InheritanceScope] = N'Containment' AND [rhc].[Depth] > 0 AND [rhc].[DescendantUUID] = [wt].[ID] AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanUpdate] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND (([wt].[Visibility] <> N'Private' AND [rag].[InheritUpHierarchy] = 1) OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE()))))"
+    },
+    "primaryKey": {
+      "ID": "5334969C-0C4D-4724-A4ED-010CA750A073"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Rows Of Writable Tasks",
+      "Description": "A row of a task the caller may change: one they hold a Record Access update grant on, or one inside such a task.",
+      "FilterText": "([TaskID] IN (SELECT [wt].[ID] FROM [__mj_BizAppsTasks].[Task] AS [wt] WHERE EXISTS (SELECT 1 FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rag].[RecordUUID] = [wt].[ID] AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanUpdate] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND (([wt].[Visibility] <> N'Private' AND [rag].[InheritUpHierarchy] = 1) OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) OR EXISTS (SELECT 1 FROM [__mj].[RecordHierarchyClosure] AS [rhc] INNER JOIN [__mj].[RecordAccessGrant] AS [rag] ON [rag].[EntityID] = [rhc].[EntityID] AND [rag].[RecordUUID] = [rhc].[AncestorUUID] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rhc].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rhc].[InheritanceScope] = N'Containment' AND [rhc].[Depth] > 0 AND [rhc].[DescendantUUID] = [wt].[ID] AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanUpdate] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND (([wt].[Visibility] <> N'Private' AND [rag].[InheritUpHierarchy] = 1) OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE()))))"
+    },
+    "primaryKey": {
+      "ID": "F988690A-5971-4D2B-91D0-62ED06DEC19C"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Task Dependencies Between Writable Tasks",
+      "Description": "A dependency whose two tasks are both tasks the caller may change.",
+      "FilterText": "([TaskID] IN (SELECT [wt].[ID] FROM [__mj_BizAppsTasks].[Task] AS [wt] WHERE EXISTS (SELECT 1 FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rag].[RecordUUID] = [wt].[ID] AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanUpdate] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND (([wt].[Visibility] <> N'Private' AND [rag].[InheritUpHierarchy] = 1) OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) OR EXISTS (SELECT 1 FROM [__mj].[RecordHierarchyClosure] AS [rhc] INNER JOIN [__mj].[RecordAccessGrant] AS [rag] ON [rag].[EntityID] = [rhc].[EntityID] AND [rag].[RecordUUID] = [rhc].[AncestorUUID] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rhc].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rhc].[InheritanceScope] = N'Containment' AND [rhc].[Depth] > 0 AND [rhc].[DescendantUUID] = [wt].[ID] AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanUpdate] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND (([wt].[Visibility] <> N'Private' AND [rag].[InheritUpHierarchy] = 1) OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE()))) AND [DependsOnTaskID] IN (SELECT [wt].[ID] FROM [__mj_BizAppsTasks].[Task] AS [wt] WHERE EXISTS (SELECT 1 FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rag].[RecordUUID] = [wt].[ID] AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanUpdate] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND (([wt].[Visibility] <> N'Private' AND [rag].[InheritUpHierarchy] = 1) OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) OR EXISTS (SELECT 1 FROM [__mj].[RecordHierarchyClosure] AS [rhc] INNER JOIN [__mj].[RecordAccessGrant] AS [rag] ON [rag].[EntityID] = [rhc].[EntityID] AND [rag].[RecordUUID] = [rhc].[AncestorUUID] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rhc].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rhc].[InheritanceScope] = N'Containment' AND [rhc].[Depth] > 0 AND [rhc].[DescendantUUID] = [wt].[ID] AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanUpdate] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND (([wt].[Visibility] <> N'Private' AND [rag].[InheritUpHierarchy] = 1) OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE()))))"
+    },
+    "primaryKey": {
+      "ID": "857E4798-82E6-4BBB-A448-7810C283AF99"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Own Comments On Writable Tasks",
+      "Description": "The caller's own comment on a task the caller may change.",
+      "FilterText": "([TaskID] IN (SELECT [wt].[ID] FROM [__mj_BizAppsTasks].[Task] AS [wt] WHERE EXISTS (SELECT 1 FROM [__mj].[RecordAccessGrant] AS [rag] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rag].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rag].[RecordUUID] = [wt].[ID] AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanUpdate] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND (([wt].[Visibility] <> N'Private' AND [rag].[InheritUpHierarchy] = 1) OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE())) OR EXISTS (SELECT 1 FROM [__mj].[RecordHierarchyClosure] AS [rhc] INNER JOIN [__mj].[RecordAccessGrant] AS [rag] ON [rag].[EntityID] = [rhc].[EntityID] AND [rag].[RecordUUID] = [rhc].[AncestorUUID] INNER JOIN [__mj].[vwUserEffectivePrincipals] AS [uep] ON [uep].[PrincipalType] = [rag].[PrincipalType] AND [uep].[PrincipalID] = [rag].[PrincipalID] WHERE [rhc].[EntityID] = 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466' AND [rhc].[InheritanceScope] = N'Containment' AND [rhc].[Depth] > 0 AND [rhc].[DescendantUUID] = [wt].[ID] AND [uep].[UserID] = '{{UserID}}' AND [rag].[CanUpdate] = 1 AND [uep].[MaxVisibilityTier] <= [rag].[MaxVisibilityTier] AND (([wt].[Visibility] <> N'Private' AND [rag].[InheritUpHierarchy] = 1) OR [uep].[ViaHierarchy] = 0) AND ([rag].[ExpiresAt] IS NULL OR [rag].[ExpiresAt] > GETUTCDATE()))) AND [PersonID] IN (SELECT [p].[ID] FROM [__mj_BizAppsCommon].[Person] AS [p] WHERE [p].[LinkedUserID] = '{{UserID}}'))"
+    },
+    "primaryKey": {
+      "ID": "1E9E9EC6-60C9-484D-B982-84E432AA1C54"
     }
   }
 ]

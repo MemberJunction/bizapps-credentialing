@@ -20,7 +20,8 @@
       "V202612150900__v0.10.x__Application_And_ReviewTeam_Are_Spaces.sql",
       "V202612150901__v0.10.x__Application_And_ReviewTeam_Are_Spaces_CodeGen.sql",
       "V202612150902__v0.10.x__Application_And_ReviewTeam_Are_Spaces_CodeGen_Names.sql",
-      "V202612160900__v0.10.x__Oral_Board_Session.sql"
+      "V202612160900__v0.10.x__Oral_Board_Session.sql",
+      "V202612160901__v0.10.x__CodeGen_On_Record_Access.sql"
     ]
   },
   "lines": {

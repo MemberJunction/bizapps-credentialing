@@ -1888,7 +1888,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: People In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: People In Reach"
     },
     "primaryKey": {
       "ID": "1E617756-AD0C-4DDC-B865-424E411F6001"
@@ -1935,7 +1935,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Own User"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Own User"
     },
     "primaryKey": {
       "ID": "29AB95FA-8870-49B1-AB90-9E97DAD0EF8A"
@@ -1984,7 +1984,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Files In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=UI: Accessible Files"
     },
     "primaryKey": {
       "ID": "BA2FED77-CE8F-4BC5-A028-7C3300FF2287"
@@ -1999,9 +1999,9 @@
       "CanCreate": true,
       "CanUpdate": true,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Tasks In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Subtasks Under A Writable Parent",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Tasks The Caller May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Subtasks Under A Writable Task",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Writable Tasks"
     },
     "primaryKey": {
       "ID": "3CDA2CA1-CF3B-4C45-B087-993F80E5F833"
@@ -2016,9 +2016,9 @@
       "CanCreate": true,
       "CanUpdate": true,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks"
     },
     "primaryKey": {
       "ID": "49AFF2A5-983F-4252-9A1C-93B7CF9086BC"
@@ -2033,10 +2033,10 @@
       "CanCreate": true,
       "CanUpdate": true,
       "CanDelete": true,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change",
-      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks"
     },
     "primaryKey": {
       "ID": "7F8221DF-82A3-42BD-9A14-08783B500F85"
@@ -2051,9 +2051,9 @@
       "CanCreate": true,
       "CanUpdate": true,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Comments The Author May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Own Comments On Writable Tasks"
     },
     "primaryKey": {
       "ID": "9F47371A-7E33-4031-A9D2-EC09CDCE7D69"
@@ -2068,7 +2068,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks"
     },
     "primaryKey": {
       "ID": "61F404A6-89B2-4F02-A090-E26F7A882249"
@@ -2083,10 +2083,10 @@
       "CanCreate": true,
       "CanUpdate": true,
       "CanDelete": true,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Dependencies In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Dependencies A Contributor May Change",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Dependencies A Contributor May Change",
-      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Dependencies A Contributor May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Visible Task Dependencies",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Dependencies Between Writable Tasks",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Dependencies Between Writable Tasks",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Dependencies Between Writable Tasks"
     },
     "primaryKey": {
       "ID": "0C658517-9F73-40BC-ADEE-BC6A452F223E"
@@ -2101,8 +2101,8 @@
       "CanCreate": true,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks"
     },
     "primaryKey": {
       "ID": "A3C971B8-3AA1-42E2-8E6B-7E429D80D2C2"
@@ -2117,9 +2117,9 @@
       "CanCreate": true,
       "CanUpdate": false,
       "CanDelete": true,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change",
-      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks"
     },
     "primaryKey": {
       "ID": "3ECBF755-E67C-4438-B4B0-53BD15923312"
@@ -2134,7 +2134,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "140E3631-D2B3-43BE-89ED-6B996366EE68"
@@ -2149,7 +2149,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "4A0606E0-105F-44EE-968F-0FC55F9E9833"
@@ -2164,7 +2164,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "EBFBA2EE-6170-4CDF-8E85-0B2C4C8CBB1C"
@@ -2179,7 +2179,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "E55B11D3-47EF-4B2D-BA97-2FE44532E2DD"
@@ -2194,7 +2194,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "5C1467DD-01F3-421A-AD1A-DE7E7B15A04D"
@@ -2209,7 +2209,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "4DF477EA-6A7D-459D-A0FC-6E01AC2C81AC"
@@ -2224,7 +2224,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "17872E55-724F-4E4E-AEF6-5947D18DE507"
@@ -2239,7 +2239,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "41C2AB25-BE94-4A2E-AC78-48C7590F9316"
@@ -2254,7 +2254,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "AC4D2235-978E-421D-BD00-285337143B7B"
@@ -2269,7 +2269,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "FB9C93FC-A455-4E1A-B8EA-A46D6DF30C55"
@@ -3109,7 +3109,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Agent Scope Assignments"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Agent Scope Assignments"
     },
     "primaryKey": {
       "ID": "37D89B33-51C7-44F7-8A94-79A0B49CF935"
@@ -3124,7 +3124,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Scope Permissions For The Caller"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Scope Permissions For The Caller"
     },
     "primaryKey": {
       "ID": "A7EF6F07-9A7B-4BDD-9A39-F14CA0F063D7"
@@ -3205,7 +3205,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Entity Record Documents In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Entity Record Documents In Reach"
     },
     "primaryKey": {
       "ID": "CA1CA58C-BA31-480E-9258-1F332736BE62"
@@ -3220,7 +3220,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Content Items In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Content Items In Reach"
     },
     "primaryKey": {
       "ID": "C3DE7BD1-6436-4801-B905-500F3D6E43BB"
@@ -3235,7 +3235,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Content Item Chunks In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Content Item Chunks In Reach"
     },
     "primaryKey": {
       "ID": "8C4BD80B-D2B4-4982-9A16-0C8CFABC321A"
@@ -3250,7 +3250,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Conversation Branches In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Conversation Rows In Reach"
     },
     "primaryKey": {
       "ID": "F45FEACA-F4A9-4465-B972-BFB4CD426996"
@@ -3346,10 +3346,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: People In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: People In Reach"
     },
     "primaryKey": {
       "ID": "53D23B46-8CC9-402F-9812-F3CDB44004BD"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Common: People",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: People In Reach"
+    },
+    "primaryKey": {
+      "ID": "77B86662-B059-4EDF-94D4-91225B74D3CF"
     }
   },
   {
@@ -3393,10 +3408,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Own User"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Own User"
     },
     "primaryKey": {
       "ID": "03C9D721-483A-49A5-ADB1-083CF8B50E43"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Users",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Own User"
+    },
+    "primaryKey": {
+      "ID": "A9224D7B-B4C5-4E6A-BFBC-C21B990B568D"
     }
   },
   {
@@ -3408,10 +3438,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Conversations In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Conversations In Reach"
     },
     "primaryKey": {
       "ID": "944142CA-D36F-4D3E-9DE0-C345D3A7F12D"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Conversations",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Conversations In Reach"
+    },
+    "primaryKey": {
+      "ID": "F5343A7B-9B4F-47B1-A2E2-B56C074658DC"
     }
   },
   {
@@ -3423,11 +3468,27 @@
       "CanCreate": true,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Conversation Details In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Conversation Details Create In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Conversation Rows In Reach",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Conversation Details Create In Reach"
     },
     "primaryKey": {
       "ID": "BC0FEED5-AD53-47BA-989A-79D3F4A469F5"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Conversation Details",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Conversation Rows In Reach",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Conversation Details Create In Reach"
+    },
+    "primaryKey": {
+      "ID": "2D1AC698-234E-45B7-8F5B-70C468B7475E"
     }
   },
   {
@@ -3439,10 +3500,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Files In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=UI: Accessible Files"
     },
     "primaryKey": {
       "ID": "1F2986C2-56EA-4938-A0BD-01C565EAD5E8"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Files",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=UI: Accessible Files"
+    },
+    "primaryKey": {
+      "ID": "01E4F964-F751-4D5D-BB12-43E6FCC10C51"
     }
   },
   {
@@ -3454,12 +3530,29 @@
       "CanCreate": true,
       "CanUpdate": true,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Tasks In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Subtasks Under A Writable Parent",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Tasks The Caller May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Subtasks Under A Writable Task",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Writable Tasks"
     },
     "primaryKey": {
       "ID": "74E63A33-7A65-4AAC-9377-CF1C00D1A4FB"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Tasks",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Subtasks Under A Writable Task",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Writable Tasks"
+    },
+    "primaryKey": {
+      "ID": "EC243642-E99F-4209-8FE9-70FBB56E9296"
     }
   },
   {
@@ -3471,12 +3564,29 @@
       "CanCreate": true,
       "CanUpdate": true,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks"
     },
     "primaryKey": {
       "ID": "FE5EC3B5-D2E9-455C-AE09-906212C39E99"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Links",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks"
+    },
+    "primaryKey": {
+      "ID": "8B885C9E-61CF-44CC-B829-3286972BDDE7"
     }
   },
   {
@@ -3488,13 +3598,31 @@
       "CanCreate": true,
       "CanUpdate": true,
       "CanDelete": true,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change",
-      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks"
     },
     "primaryKey": {
       "ID": "C8D7BB47-EDB8-4593-A4CD-FCED6265C8C2"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Assignments",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks"
+    },
+    "primaryKey": {
+      "ID": "5C014E80-CCA1-4549-9863-AD24B7A4DC48"
     }
   },
   {
@@ -3506,12 +3634,29 @@
       "CanCreate": true,
       "CanUpdate": true,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Comments The Author May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Own Comments On Writable Tasks"
     },
     "primaryKey": {
       "ID": "F48DA901-0EF7-46E8-B630-45CE781F17C2"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Comments",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Own Comments On Writable Tasks"
+    },
+    "primaryKey": {
+      "ID": "0C411F09-84E6-4D2B-A29E-C37F16DFB742"
     }
   },
   {
@@ -3523,10 +3668,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks"
     },
     "primaryKey": {
       "ID": "4F5A921B-775C-40F3-9ADC-CCE8B5400ADA"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Activities",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks"
+    },
+    "primaryKey": {
+      "ID": "E82D37A0-5018-495A-BA4D-D925BDA7AAD5"
     }
   },
   {
@@ -3538,13 +3698,31 @@
       "CanCreate": true,
       "CanUpdate": true,
       "CanDelete": true,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Dependencies In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Dependencies A Contributor May Change",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Dependencies A Contributor May Change",
-      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Dependencies A Contributor May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Visible Task Dependencies",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Dependencies Between Writable Tasks",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Dependencies Between Writable Tasks",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Dependencies Between Writable Tasks"
     },
     "primaryKey": {
       "ID": "761E3F74-6F04-4AFD-952B-B21D0702CECE"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Dependencies",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Visible Task Dependencies",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Dependencies Between Writable Tasks",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Dependencies Between Writable Tasks",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Dependencies Between Writable Tasks"
+    },
+    "primaryKey": {
+      "ID": "D0AA5117-F739-4A19-9A5C-71A605CA68A2"
     }
   },
   {
@@ -3556,11 +3734,27 @@
       "CanCreate": true,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks"
     },
     "primaryKey": {
       "ID": "B896594A-0F89-41F6-928F-A6FD1BD02695"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Decisions",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks"
+    },
+    "primaryKey": {
+      "ID": "C51F1481-B8CD-4B50-A52B-BE1F6F6093A4"
     }
   },
   {
@@ -3572,12 +3766,29 @@
       "CanCreate": true,
       "CanUpdate": false,
       "CanDelete": true,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows In Reach",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change",
-      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Rows A Contributor May Change"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks"
     },
     "primaryKey": {
       "ID": "8B2E14CE-F9FE-4B58-B2E9-E4203F43C89D"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Tag Links",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": false,
+      "CanDelete": true,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Tasks",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Rows Of Writable Tasks"
+    },
+    "primaryKey": {
+      "ID": "F11CCF18-A68C-4407-BC24-0A0F11F0231B"
     }
   },
   {
@@ -3589,10 +3800,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "6AD578C0-2E03-45EF-A7C2-5FC18DFA91D6"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
+    },
+    "primaryKey": {
+      "ID": "81A709C2-C18F-4DD0-BEC8-64C66698C70D"
     }
   },
   {
@@ -3604,10 +3830,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "FB66DC8E-F27E-4628-942D-AC63685420BC"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Type Status",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
+    },
+    "primaryKey": {
+      "ID": "8468C2C8-2E33-4D02-8639-632FD68BE356"
     }
   },
   {
@@ -3619,10 +3860,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "CA949DE0-47FD-4C11-A6A9-CE44FFCC25C5"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Roles",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
+    },
+    "primaryKey": {
+      "ID": "095B5D2E-FFD0-4089-A2B9-2139BE6DB5CC"
     }
   },
   {
@@ -3634,10 +3890,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "128AAE19-D0ED-4152-A370-5E023E16EBF8"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Categories",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
+    },
+    "primaryKey": {
+      "ID": "A58A9735-6D05-4BF1-BE5F-A82BA55E505A"
     }
   },
   {
@@ -3649,10 +3920,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "03117337-2E45-42ED-9641-EA1157316ABD"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Tags",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
+    },
+    "primaryKey": {
+      "ID": "51001457-DA62-4250-A130-B0AFE5E05A0A"
     }
   },
   {
@@ -3664,10 +3950,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "1461EA7C-F1B1-4A0E-BA86-4D40A438FD22"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Decision Outcomes",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
+    },
+    "primaryKey": {
+      "ID": "F438DAF4-D1DA-4ADF-9583-2575E46CA61E"
     }
   },
   {
@@ -3679,10 +3980,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "108C7A9E-E464-48EA-B5AB-4C8713F81EA1"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Templates",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
+    },
+    "primaryKey": {
+      "ID": "FEB9C594-EFDF-4BB9-8037-A6A89343C826"
     }
   },
   {
@@ -3694,10 +4010,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "81616751-0932-47A9-8D4A-BE3E3FB6D208"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Template Items",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
+    },
+    "primaryKey": {
+      "ID": "FBDFE07B-CFE9-479E-BE98-3577A333046E"
     }
   },
   {
@@ -3709,10 +4040,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "6C09B58D-0766-4E92-80B5-1DEF2487286C"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Template Item Roles",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
+    },
+    "primaryKey": {
+      "ID": "09ED0149-29F3-4A9F-A875-84F46BAF0E43"
     }
   },
   {
@@ -3724,10 +4070,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Task Catalog"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
     },
     "primaryKey": {
       "ID": "2F1953D8-D613-4CFC-92FB-F9BBB1C48001"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Task Template Item Dependencies",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Task Catalog"
+    },
+    "primaryKey": {
+      "ID": "FD3F38B7-86FE-42C7-91A7-1791B651A6A3"
     }
   },
   {
@@ -3784,10 +4145,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Agents In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Agents In Reach"
     },
     "primaryKey": {
       "ID": "428F1226-46BA-470D-957A-1E15FA88B9EE"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: AI Agents",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Agents In Reach"
+    },
+    "primaryKey": {
+      "ID": "98F8052B-01BD-4721-9948-D4A0ABCC9DFE"
     }
   },
   {
@@ -3799,10 +4175,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Agent Scope Assignments"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Agent Scope Assignments"
     },
     "primaryKey": {
       "ID": "3569B975-EC63-4569-8315-1CC9B608C060"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: AI Agent Search Scopes",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Agent Scope Assignments"
+    },
+    "primaryKey": {
+      "ID": "9D80D109-69F9-4E5B-9A99-E32198C8DEB4"
     }
   },
   {
@@ -3814,10 +4205,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Scope Permissions For The Caller"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Scope Permissions For The Caller"
     },
     "primaryKey": {
       "ID": "D9D8AEE4-6928-4AD2-A486-0DA6ADF18DA7"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Search Scope Permissions",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Scope Permissions For The Caller"
+    },
+    "primaryKey": {
+      "ID": "71A1ED91-6061-4F0C-BAD8-F40460CD57F2"
     }
   },
   {
@@ -3895,10 +4301,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Entity Record Documents In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Entity Record Documents In Reach"
     },
     "primaryKey": {
       "ID": "1BE6193E-A21D-4B96-BD20-4680505233F2"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Entity Record Documents",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Entity Record Documents In Reach"
+    },
+    "primaryKey": {
+      "ID": "1CC7D85B-1F80-4CB8-A16E-6F518AC1D426"
     }
   },
   {
@@ -3910,10 +4331,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Content Items In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Content Items In Reach"
     },
     "primaryKey": {
       "ID": "C4EB5345-490B-4F21-823C-9BBC2E293C33"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Content Items",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Content Items In Reach"
+    },
+    "primaryKey": {
+      "ID": "17C132F0-3D54-4CEE-BE24-E662D84FC503"
     }
   },
   {
@@ -3925,10 +4361,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Content Item Chunks In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Content Item Chunks In Reach"
     },
     "primaryKey": {
       "ID": "2F25DD39-2255-463C-91EE-EFDF3DC9AA2E"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Content Item Chunks",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Content Item Chunks In Reach"
+    },
+    "primaryKey": {
+      "ID": "AAD71F47-F3DC-4636-B8C8-B8CD39A711D6"
     }
   },
   {
@@ -3940,10 +4391,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Conversation Branches In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Conversation Rows In Reach"
     },
     "primaryKey": {
       "ID": "EE6B509D-D589-458E-9C30-10B0CE5EBACB"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Conversation Branches",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Conversation Rows In Reach"
+    },
+    "primaryKey": {
+      "ID": "280950FA-6F37-4BFF-B8AA-0872D05E61B6"
     }
   },
   {
@@ -4106,7 +4572,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Meetings In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Visible Meetings"
     },
     "primaryKey": {
       "ID": "97BB2A45-7283-48CB-971B-5E036731A1D8"
@@ -4121,7 +4587,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Meeting Links In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Visible Meeting Links"
     },
     "primaryKey": {
       "ID": "65D41546-E982-4B93-BC8C-DBCCBE21DA64"
@@ -4136,7 +4602,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Meeting Rows In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Meetings"
     },
     "primaryKey": {
       "ID": "E61C0762-0022-44A6-81CE-8717791DA760"
@@ -4151,10 +4617,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Meetings In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Visible Meetings"
     },
     "primaryKey": {
       "ID": "C4ABBD7B-93D6-4185-96E8-D6F03F5CD6EC"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Meetings",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Visible Meetings"
+    },
+    "primaryKey": {
+      "ID": "D29459D1-8821-4CC4-8923-FF53754D5631"
     }
   },
   {
@@ -4166,10 +4647,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Meeting Links In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Visible Meeting Links"
     },
     "primaryKey": {
       "ID": "82312802-B68F-4E76-9686-14E8DD484B54"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Meeting Links",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Visible Meeting Links"
+    },
+    "primaryKey": {
+      "ID": "33100F59-AF2C-4C3D-87EB-06485887FE8D"
     }
   },
   {
@@ -4181,10 +4677,25 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Meeting Rows In Reach"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Meetings"
     },
     "primaryKey": {
       "ID": "E4B7E6FE-5B24-4E97-B764-2283FC0B9607"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Meeting Attendees",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Tasks: Rows Of Visible Meetings"
+    },
+    "primaryKey": {
+      "ID": "D16AA682-EB74-4177-B4BE-B4E95E143F91"
     }
   },
   {

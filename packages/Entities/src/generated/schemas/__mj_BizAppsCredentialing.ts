@@ -7,57 +7,53 @@ import { z } from "zod";
 export const mjBizAppsCredentialingvwActiveCredentialRegistrySchema = z.object({
     ID: z.string().describe(`
         * * Field Name: ID
-        * * Display Name: ID
         * * SQL Data Type: uniqueidentifier
-        * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Credentials (vwCredentials.ID)
-        * * Description: Unique identifier of the underlying credential record.`),
+        * * Description: Unique identifier of the credential.`),
     PersonID: z.string().nullable().describe(`
         * * Field Name: PersonID
-        * * Display Name: Person
+        * * Display Name: Person ID
         * * SQL Data Type: uniqueidentifier
-        * * Related Entity/Foreign Key: MJ_BizApps_Common: People (vwPeople.ID)
-        * * Description: Unique identifier of the person holding this accredited credential.`),
+        * * Description: Unique identifier of the person holding the credential.`),
     ProgramID: z.string().describe(`
         * * Field Name: ProgramID
-        * * Display Name: Program
+        * * Display Name: Program ID
         * * SQL Data Type: uniqueidentifier
-        * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Programs (vwPrograms.ID)
-        * * Description: Identifier of the credentialing program under which this credential was issued.`),
+        * * Description: The program under which this credential was issued.`),
     CredentialCode: z.string().describe(`
         * * Field Name: CredentialCode
         * * Display Name: Credential Code
         * * SQL Data Type: nvarchar(20)
-        * * Description: Code prefix or identifier of the credential program.`),
+        * * Description: Prefix code of the credentialing program.`),
     CredentialName: z.string().describe(`
         * * Field Name: CredentialName
         * * Display Name: Credential Name
         * * SQL Data Type: nvarchar(255)
-        * * Description: Full display name of the credential awarded.`),
+        * * Description: Name of the credentialing program.`),
     IssuerName: z.string().nullable().describe(`
         * * Field Name: IssuerName
         * * Display Name: Issuer Name
         * * SQL Data Type: nvarchar(255)
-        * * Description: Name of the issuing accrediting organization or external issuing body.`),
+        * * Description: Name of the external issuer or accrediting organization.`),
     Status: z.string().describe(`
         * * Field Name: Status
         * * Display Name: Status
         * * SQL Data Type: nvarchar(20)
-        * * Description: Public lifecycle status of the credential (e.g., Active, Expired, Pending).`),
+        * * Description: Current lifecycle status of the credential, with Suspended mapped to Pending.`),
     IssuedAt: z.date().describe(`
         * * Field Name: IssuedAt
         * * Display Name: Issued At
         * * SQL Data Type: date
-        * * Description: Date on which the credential was issued or most recently renewed.`),
+        * * Description: Effective issue or latest renewal date.`),
     ExpiresAt: z.date().describe(`
         * * Field Name: ExpiresAt
         * * Display Name: Expires At
         * * SQL Data Type: date
-        * * Description: Date on which the credential term expires.`),
+        * * Description: Date on which the current credential term expires.`),
     EvidenceURL: z.string().nullable().describe(`
         * * Field Name: EvidenceURL
         * * Display Name: Evidence URL
         * * SQL Data Type: nvarchar(86)
-        * * Description: Relative URL path to publicly view and verify credential authenticity.`),
+        * * Description: Relative URL path for public credential verification.`),
 });
 
 export type mjBizAppsCredentialingvwActiveCredentialRegistryEntityType = z.infer<typeof mjBizAppsCredentialingvwActiveCredentialRegistrySchema>;
@@ -846,19 +842,15 @@ export const mjBizAppsCredentialingApplicationSchema = z.object({
         * * Display Name: Status ID
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Space Type Status (vwSpaceTypeStatus.ID)`),
+    ImageURL: z.string().nullable().describe(`
+        * * Field Name: ImageURL
+        * * Display Name: Image URL
+        * * SQL Data Type: nvarchar(MAX)`),
     OrganizationID: z.string().nullable().describe(`
         * * Field Name: OrganizationID
         * * Display Name: Organization ID
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)`),
-    ImageURL: z.string().nullable().describe(`
-        * * Field Name: ImageURL
-        * * Display Name: Image URL
-        * * SQL Data Type: nvarchar(MAX)`),
-    ProgramVersion: z.string().nullable().describe(`
-        * * Field Name: ProgramVersion
-        * * Display Name: Program Version
-        * * SQL Data Type: nvarchar(50)`),
     SubmittedByUser: z.string().nullable().describe(`
         * * Field Name: SubmittedByUser
         * * Display Name: Submitted By User
@@ -1759,23 +1751,23 @@ export const mjBizAppsCredentialingDecisionSchema = z.object({
         * * SQL Data Type: nvarchar(20)`),
     RootSupersedesDecisionID: z.string().nullable().describe(`
         * * Field Name: RootSupersedesDecisionID
-        * * Display Name: Root Supersedes Decision ID
+        * * Display Name: Root Supersedes Decision
         * * SQL Data Type: uniqueidentifier`),
     SupersedesDecisionIDDepth: z.number().nullable().describe(`
         * * Field Name: SupersedesDecisionIDDepth
-        * * Display Name: Supersedes Decision ID Depth
+        * * Display Name: Supersedes Decision Depth
         * * SQL Data Type: int`),
     SupersedesDecisionIDPath: z.string().nullable().describe(`
         * * Field Name: SupersedesDecisionIDPath
-        * * Display Name: Supersedes Decision ID Path
+        * * Display Name: Supersedes Decision Path
         * * SQL Data Type: nvarchar(MAX)`),
     SupersedesDecisionIDIsLeaf: z.boolean().nullable().describe(`
         * * Field Name: SupersedesDecisionIDIsLeaf
-        * * Display Name: Supersedes Decision ID Is Leaf
+        * * Display Name: Is Leaf Decision
         * * SQL Data Type: bit`),
     SupersedesDecisionIDChildCount: z.number().nullable().describe(`
         * * Field Name: SupersedesDecisionIDChildCount
-        * * Display Name: Supersedes Decision ID Child Count
+        * * Display Name: Supersedes Decision Child Count
         * * SQL Data Type: int`),
 });
 
@@ -1903,10 +1895,6 @@ export const mjBizAppsCredentialingDocumentRequirementSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    ProgramVersion: z.string().nullable().describe(`
-        * * Field Name: ProgramVersion
-        * * Display Name: Program Version
-        * * SQL Data Type: nvarchar(50)`),
 });
 
 export type mjBizAppsCredentialingDocumentRequirementEntityType = z.infer<typeof mjBizAppsCredentialingDocumentRequirementSchema>;
@@ -2072,10 +2060,6 @@ export const mjBizAppsCredentialingEvaluationRunSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    ProgramVersion: z.string().nullable().describe(`
-        * * Field Name: ProgramVersion
-        * * Display Name: Program Version
-        * * SQL Data Type: nvarchar(50)`),
     StartedByUser: z.string().nullable().describe(`
         * * Field Name: StartedByUser
         * * Display Name: Started By User
@@ -2249,26 +2233,6 @@ export const mjBizAppsCredentialingEvidenceDocumentSchema = z.object({
         * * Field Name: UploadedByUser
         * * Display Name: Uploaded By User
         * * SQL Data Type: nvarchar(100)`),
-    RootSupersedesDocumentID: z.string().nullable().describe(`
-        * * Field Name: RootSupersedesDocumentID
-        * * Display Name: Root Supersedes Document ID
-        * * SQL Data Type: uniqueidentifier`),
-    SupersedesDocumentIDDepth: z.number().nullable().describe(`
-        * * Field Name: SupersedesDocumentIDDepth
-        * * Display Name: Supersedes Document ID Depth
-        * * SQL Data Type: int`),
-    SupersedesDocumentIDPath: z.string().nullable().describe(`
-        * * Field Name: SupersedesDocumentIDPath
-        * * Display Name: Supersedes Document ID Path
-        * * SQL Data Type: nvarchar(MAX)`),
-    SupersedesDocumentIDIsLeaf: z.boolean().nullable().describe(`
-        * * Field Name: SupersedesDocumentIDIsLeaf
-        * * Display Name: Supersedes Document ID Is Leaf
-        * * SQL Data Type: bit`),
-    SupersedesDocumentIDChildCount: z.number().nullable().describe(`
-        * * Field Name: SupersedesDocumentIDChildCount
-        * * Display Name: Supersedes Document ID Child Count
-        * * SQL Data Type: int`),
 });
 
 export type mjBizAppsCredentialingEvidenceDocumentEntityType = z.infer<typeof mjBizAppsCredentialingEvidenceDocumentSchema>;
@@ -2690,10 +2654,6 @@ export const mjBizAppsCredentialingModeChangeSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    ProgramVersion: z.string().nullable().describe(`
-        * * Field Name: ProgramVersion
-        * * Display Name: Program Version
-        * * SQL Data Type: nvarchar(50)`),
     ChangedByUser: z.string().nullable().describe(`
         * * Field Name: ChangedByUser
         * * Display Name: Changed By User
@@ -3407,10 +3367,6 @@ export const mjBizAppsCredentialingProgramVersionHookSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    ProgramVersion: z.string().nullable().describe(`
-        * * Field Name: ProgramVersion
-        * * Display Name: Program Version
-        * * SQL Data Type: nvarchar(50)`),
     Action: z.string().nullable().describe(`
         * * Field Name: Action
         * * Display Name: Action
@@ -3466,10 +3422,6 @@ export const mjBizAppsCredentialingProgramVersionStageSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    ProgramVersion: z.string().nullable().describe(`
-        * * Field Name: ProgramVersion
-        * * Display Name: Program Version
-        * * SQL Data Type: nvarchar(50)`),
 });
 
 export type mjBizAppsCredentialingProgramVersionStageEntityType = z.infer<typeof mjBizAppsCredentialingProgramVersionStageSchema>;
@@ -3677,40 +3629,16 @@ export const mjBizAppsCredentialingProgramVersionSchema = z.object({
         * * Description: Approval threshold required when DecisionMode is Panel Vote: Majority, Two Thirds, or Unanimous.`),
     Program: z.string().nullable().describe(`
         * * Field Name: Program
-        * * Display Name: Program Name
+        * * Display Name: Program
         * * SQL Data Type: nvarchar(255)`),
-    ClonedFromVersion: z.string().nullable().describe(`
-        * * Field Name: ClonedFromVersion
-        * * Display Name: Cloned From Version
-        * * SQL Data Type: nvarchar(50)`),
     Committee: z.string().nullable().describe(`
         * * Field Name: Committee
-        * * Display Name: Committee Name
+        * * Display Name: Committee
         * * SQL Data Type: nvarchar(200)`),
     IntakeForm: z.string().nullable().describe(`
         * * Field Name: IntakeForm
-        * * Display Name: Intake Form Name
+        * * Display Name: Intake Form
         * * SQL Data Type: nvarchar(255)`),
-    RootClonedFromVersionID: z.string().nullable().describe(`
-        * * Field Name: RootClonedFromVersionID
-        * * Display Name: Root Cloned From Version
-        * * SQL Data Type: uniqueidentifier`),
-    ClonedFromVersionIDDepth: z.number().nullable().describe(`
-        * * Field Name: ClonedFromVersionIDDepth
-        * * Display Name: Cloned From Version Depth
-        * * SQL Data Type: int`),
-    ClonedFromVersionIDPath: z.string().nullable().describe(`
-        * * Field Name: ClonedFromVersionIDPath
-        * * Display Name: Cloned From Version Path
-        * * SQL Data Type: nvarchar(MAX)`),
-    ClonedFromVersionIDIsLeaf: z.boolean().nullable().describe(`
-        * * Field Name: ClonedFromVersionIDIsLeaf
-        * * Display Name: Cloned From Version Is Leaf
-        * * SQL Data Type: bit`),
-    ClonedFromVersionIDChildCount: z.number().nullable().describe(`
-        * * Field Name: ClonedFromVersionIDChildCount
-        * * Display Name: Cloned From Version Child Count
-        * * SQL Data Type: int`),
 });
 
 export type mjBizAppsCredentialingProgramVersionEntityType = z.infer<typeof mjBizAppsCredentialingProgramVersionSchema>;
@@ -4128,10 +4056,6 @@ export const mjBizAppsCredentialingResponseSourceSchema = z.object({
         * * Display Name: Last Dry Run Note
         * * SQL Data Type: nvarchar(500)
         * * Description: Diagnostic note recorded by the most recent dry run.`),
-    ProgramVersion: z.string().nullable().describe(`
-        * * Field Name: ProgramVersion
-        * * Display Name: Program Version
-        * * SQL Data Type: nvarchar(50)`),
     DocumentRequirement: z.string().nullable().describe(`
         * * Field Name: DocumentRequirement
         * * Display Name: Document Requirement
@@ -4288,15 +4212,15 @@ export const mjBizAppsCredentialingReviewAssignmentSchema = z.object({
         * * SQL Data Type: nvarchar(200)`),
     ReviewerUser: z.string().nullable().describe(`
         * * Field Name: ReviewerUser
-        * * Display Name: Reviewer User Name
+        * * Display Name: Reviewer User
         * * SQL Data Type: nvarchar(100)`),
     AssignedByUser: z.string().nullable().describe(`
         * * Field Name: AssignedByUser
-        * * Display Name: Assigned By User Name
+        * * Display Name: Assigned By User
         * * SQL Data Type: nvarchar(100)`),
     ReviewTeam: z.string().nullable().describe(`
         * * Field Name: ReviewTeam
-        * * Display Name: Review Team Name
+        * * Display Name: Review Team
         * * SQL Data Type: nvarchar(200)`),
 });
 
@@ -4440,23 +4364,23 @@ export const mjBizAppsCredentialingReviewMessageSchema = z.object({
         * * SQL Data Type: nvarchar(255)`),
     RootReleasesMessageID: z.string().nullable().describe(`
         * * Field Name: RootReleasesMessageID
-        * * Display Name: Root Releases Message ID
+        * * Display Name: Root Releases Message
         * * SQL Data Type: uniqueidentifier`),
     ReleasesMessageIDDepth: z.number().nullable().describe(`
         * * Field Name: ReleasesMessageIDDepth
-        * * Display Name: Releases Message ID Depth
+        * * Display Name: Releases Message Depth
         * * SQL Data Type: int`),
     ReleasesMessageIDPath: z.string().nullable().describe(`
         * * Field Name: ReleasesMessageIDPath
-        * * Display Name: Releases Message ID Path
+        * * Display Name: Releases Message Path
         * * SQL Data Type: nvarchar(MAX)`),
     ReleasesMessageIDIsLeaf: z.boolean().nullable().describe(`
         * * Field Name: ReleasesMessageIDIsLeaf
-        * * Display Name: Releases Message ID Is Leaf
+        * * Display Name: Is Leaf Message
         * * SQL Data Type: bit`),
     ReleasesMessageIDChildCount: z.number().nullable().describe(`
         * * Field Name: ReleasesMessageIDChildCount
-        * * Display Name: Releases Message ID Child Count
+        * * Display Name: Child Message Count
         * * SQL Data Type: int`),
 });
 
@@ -4699,23 +4623,23 @@ export const mjBizAppsCredentialingReviewObservationSchema = z.object({
         * * SQL Data Type: nvarchar(255)`),
     RootParentObservationID: z.string().nullable().describe(`
         * * Field Name: RootParentObservationID
-        * * Display Name: Root Parent Observation ID
+        * * Display Name: Root Parent Observation
         * * SQL Data Type: uniqueidentifier`),
     ParentObservationIDDepth: z.number().nullable().describe(`
         * * Field Name: ParentObservationIDDepth
-        * * Display Name: Parent Observation ID Depth
+        * * Display Name: Parent Observation Depth
         * * SQL Data Type: int`),
     ParentObservationIDPath: z.string().nullable().describe(`
         * * Field Name: ParentObservationIDPath
-        * * Display Name: Parent Observation ID Path
+        * * Display Name: Parent Observation Path
         * * SQL Data Type: nvarchar(MAX)`),
     ParentObservationIDIsLeaf: z.boolean().nullable().describe(`
         * * Field Name: ParentObservationIDIsLeaf
-        * * Display Name: Parent Observation ID Is Leaf
+        * * Display Name: Parent Observation Is Leaf
         * * SQL Data Type: bit`),
     ParentObservationIDChildCount: z.number().nullable().describe(`
         * * Field Name: ParentObservationIDChildCount
-        * * Display Name: Parent Observation ID Child Count
+        * * Display Name: Parent Observation Child Count
         * * SQL Data Type: int`),
 });
 
@@ -5059,15 +4983,15 @@ export const mjBizAppsCredentialingReviewTeamSchema = z.object({
         * * Display Name: Status ID
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Space Type Status (vwSpaceTypeStatus.ID)`),
+    ImageURL: z.string().nullable().describe(`
+        * * Field Name: ImageURL
+        * * Display Name: Image URL
+        * * SQL Data Type: nvarchar(MAX)`),
     OrganizationID: z.string().nullable().describe(`
         * * Field Name: OrganizationID
         * * Display Name: Organization
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)`),
-    ImageURL: z.string().nullable().describe(`
-        * * Field Name: ImageURL
-        * * Display Name: Image URL
-        * * SQL Data Type: nvarchar(MAX)`),
     Application: z.string().nullable().describe(`
         * * Field Name: Application
         * * Display Name: Application
@@ -5122,10 +5046,6 @@ export const mjBizAppsCredentialingSectionSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    ProgramVersion: z.string().nullable().describe(`
-        * * Field Name: ProgramVersion
-        * * Display Name: Program Version
-        * * SQL Data Type: nvarchar(50)`),
 });
 
 export type mjBizAppsCredentialingSectionEntityType = z.infer<typeof mjBizAppsCredentialingSectionSchema>;
@@ -5221,7 +5141,7 @@ export const mjBizAppsCredentialingSiteVisitSchema = z.object({
         * * SQL Data Type: nvarchar(200)`),
     ReviewTeam: z.string().nullable().describe(`
         * * Field Name: ReviewTeam
-        * * Display Name: Review Team Name
+        * * Display Name: Review Team
         * * SQL Data Type: nvarchar(200)`),
 });
 
@@ -5608,10 +5528,6 @@ export const mjBizAppsCredentialingStandardSchema = z.object({
         * * Field Name: Section
         * * Display Name: Section
         * * SQL Data Type: nvarchar(255)`),
-    ProgramVersion: z.string().nullable().describe(`
-        * * Field Name: ProgramVersion
-        * * Display Name: Program Version
-        * * SQL Data Type: nvarchar(50)`),
     Rubric: z.string().nullable().describe(`
         * * Field Name: Rubric
         * * Display Name: Rubric

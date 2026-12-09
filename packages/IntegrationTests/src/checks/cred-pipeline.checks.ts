@@ -1339,9 +1339,12 @@ const checks: NamedCheck[] = [
                     'Historical Denied decision is excluded',
                 );
                 const liveMonth = new Date(livePrompt.RunAt).toISOString().slice(0, 7);
+                // Rounded as the operation rounds: half up on whole 1e-8 units. `TotalCost * 1_000_000` as a float puts a
+                // cost that ends on a half of the sixth decimal (0.00197250) just below it and rounds the other way.
+                const liveCost = Math.round(Math.round(Number(livePrompt.TotalCost) * 100_000_000) / 100) / 1_000_000;
                 AssertEqual(
                     JSON.stringify(res.Output.AiCostPerApplication),
-                    JSON.stringify([{ Month: liveMonth, Cost: Math.round(Number(livePrompt.TotalCost) * 1_000_000) / 1_000_000, UnpricedRuns: 0 }]),
+                    JSON.stringify([{ Month: liveMonth, Cost: liveCost, UnpricedRuns: 0 }]),
                     'Only live non-evaluation prompt run is counted in AiCostPerApplication',
                 );
             },

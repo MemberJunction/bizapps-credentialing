@@ -16,15 +16,7 @@ export class mjBizAppsCredentialingProgramVersionFormComponent extends BaseFormC
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'programVersionDetails', sectionName: 'Program Version Details', isExpanded: true },
-            { sectionKey: 'lifecycleTimestamps', sectionName: 'Lifecycle Timestamps', isExpanded: true },
-            { sectionKey: 'versionLineage', sectionName: 'Version Lineage', isExpanded: true },
-            { sectionKey: 'reviewAndCommitteeSettings', sectionName: 'Review and Committee Settings', isExpanded: true },
-            { sectionKey: 'applicationRequirements', sectionName: 'Application Requirements', isExpanded: true },
-            { sectionKey: 'promotionAndAutomationThresholds', sectionName: 'Promotion and Automation Thresholds', isExpanded: true },
-            { sectionKey: 'renewalSettings', sectionName: 'Renewal Settings', isExpanded: true },
-            { sectionKey: 'workflowAndCommunication', sectionName: 'Workflow and Communication', isExpanded: true },
-            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
+            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
             { sectionKey: 'mJBizAppsCredentialingStandards', sectionName: 'Standards', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingDocumentRequirements', sectionName: 'Document Requirements', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingSections', sectionName: 'Sections', isExpanded: false },

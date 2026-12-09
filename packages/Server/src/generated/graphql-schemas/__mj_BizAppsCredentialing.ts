@@ -25,41 +25,41 @@ import { mjBizAppsCredentialingvwActiveCredentialRegistryEntity, mjBizAppsCreden
 //****************************************************************************
 @ObjectType({ description: "Public registry view of person-subject credentials for cross-app verification (FR-12.6)." })
 export class mjBizAppsCredentialingvwActiveCredentialRegistry_ {
-    @Field({description: "Unique identifier of the underlying credential record."}) 
+    @Field({description: "Unique identifier of the credential."}) 
     @MaxLength(36)
     ID: string;
         
-    @Field({nullable: true, description: "Unique identifier of the person holding this accredited credential."}) 
+    @Field({nullable: true, description: "Unique identifier of the person holding the credential."}) 
     @MaxLength(36)
     PersonID?: string;
         
-    @Field({nullable: true, description: "Identifier of the credentialing program under which this credential was issued."}) 
+    @Field({nullable: true, description: "The program under which this credential was issued."}) 
     @MaxLength(36)
     ProgramID?: string;
         
-    @Field({nullable: true, description: "Code prefix or identifier of the credential program."}) 
+    @Field({nullable: true, description: "Prefix code of the credentialing program."}) 
     @MaxLength(20)
     CredentialCode?: string;
         
-    @Field({nullable: true, description: "Full display name of the credential awarded."}) 
+    @Field({nullable: true, description: "Name of the credentialing program."}) 
     @MaxLength(255)
     CredentialName?: string;
         
-    @Field({nullable: true, description: "Name of the issuing accrediting organization or external issuing body."}) 
+    @Field({nullable: true, description: "Name of the external issuer or accrediting organization."}) 
     @MaxLength(255)
     IssuerName?: string;
         
-    @Field({nullable: true, description: "Public lifecycle status of the credential (e.g., Active, Expired, Pending)."}) 
+    @Field({nullable: true, description: "Current lifecycle status of the credential, with Suspended mapped to Pending."}) 
     @MaxLength(20)
     Status?: string;
         
-    @Field({nullable: true, description: "Date on which the credential was issued or most recently renewed."}) 
+    @Field({nullable: true, description: "Effective issue or latest renewal date."}) 
     IssuedAt?: Date;
         
-    @Field({nullable: true, description: "Date on which the credential term expires."}) 
+    @Field({nullable: true, description: "Date on which the current credential term expires."}) 
     ExpiresAt?: Date;
         
-    @Field({nullable: true, description: "Relative URL path to publicly view and verify credential authenticity."}) 
+    @Field({nullable: true, description: "Relative URL path for public credential verification."}) 
     @MaxLength(86)
     EvidenceURL?: string;
         
@@ -1789,15 +1789,11 @@ export class mjBizAppsCredentialingApplication_ {
     StatusID?: string;
         
     @Field({nullable: true}) 
-    @MaxLength(36)
-    OrganizationID?: string;
-        
-    @Field({nullable: true}) 
     ImageURL?: string;
         
     @Field({nullable: true}) 
-    @MaxLength(50)
-    ProgramVersion?: string;
+    @MaxLength(36)
+    OrganizationID?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -1974,10 +1970,10 @@ export class CreatemjBizAppsCredentialingApplicationInput {
     StatusID: string | null;
 
     @Field({ nullable: true })
-    OrganizationID: string | null;
+    ImageURL: string | null;
 
     @Field({ nullable: true })
-    ImageURL: string | null;
+    OrganizationID: string | null;
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
@@ -2134,10 +2130,10 @@ export class UpdatemjBizAppsCredentialingApplicationInput {
     StatusID?: string | null;
 
     @Field({ nullable: true })
-    OrganizationID?: string | null;
+    ImageURL?: string | null;
 
     @Field({ nullable: true })
-    ImageURL?: string | null;
+    OrganizationID?: string | null;
 
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];
@@ -4801,10 +4797,6 @@ export class mjBizAppsCredentialingDocumentRequirement_ {
     @Field() 
     _mj__UpdatedAt: Date;
         
-    @Field({nullable: true}) 
-    @MaxLength(50)
-    ProgramVersion?: string;
-        
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
         
@@ -5220,10 +5212,6 @@ export class mjBizAppsCredentialingEvaluationRun_ {
     _mj__UpdatedAt: Date;
         
     @Field({nullable: true}) 
-    @MaxLength(50)
-    ProgramVersion?: string;
-        
-    @Field({nullable: true}) 
     @MaxLength(100)
     StartedByUser?: string;
         
@@ -5515,22 +5503,6 @@ export class mjBizAppsCredentialingEvidenceDocument_ {
     @Field({nullable: true}) 
     @MaxLength(100)
     UploadedByUser?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    RootSupersedesDocumentID?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    SupersedesDocumentIDDepth?: number;
-        
-    @Field({nullable: true}) 
-    SupersedesDocumentIDPath?: string;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    SupersedesDocumentIDIsLeaf?: boolean;
-        
-    @Field(() => Int, {nullable: true}) 
-    SupersedesDocumentIDChildCount?: number;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -6767,10 +6739,6 @@ export class mjBizAppsCredentialingModeChange_ {
         
     @Field() 
     _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
-    @MaxLength(50)
-    ProgramVersion?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -8773,10 +8741,6 @@ export class mjBizAppsCredentialingProgramVersionHook_ {
     _mj__UpdatedAt: Date;
         
     @Field({nullable: true}) 
-    @MaxLength(50)
-    ProgramVersion?: string;
-        
-    @Field({nullable: true}) 
     @MaxLength(425)
     Action?: string;
         
@@ -8994,10 +8958,6 @@ export class mjBizAppsCredentialingProgramVersionStage_ {
         
     @Field() 
     _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
-    @MaxLength(50)
-    ProgramVersion?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -9250,32 +9210,12 @@ export class mjBizAppsCredentialingProgramVersion_ {
     Program?: string;
         
     @Field({nullable: true}) 
-    @MaxLength(50)
-    ClonedFromVersion?: string;
-        
-    @Field({nullable: true}) 
     @MaxLength(200)
     Committee?: string;
         
     @Field({nullable: true}) 
     @MaxLength(255)
     IntakeForm?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    RootClonedFromVersionID?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    ClonedFromVersionIDDepth?: number;
-        
-    @Field({nullable: true}) 
-    ClonedFromVersionIDPath?: string;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    ClonedFromVersionIDIsLeaf?: boolean;
-        
-    @Field(() => Int, {nullable: true}) 
-    ClonedFromVersionIDChildCount?: number;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -10482,10 +10422,6 @@ export class mjBizAppsCredentialingResponseSource_ {
     @Field({nullable: true, description: "Diagnostic note recorded by the most recent dry run."}) 
     @MaxLength(500)
     LastDryRunNote?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(50)
-    ProgramVersion?: string;
         
     @Field({nullable: true}) 
     @MaxLength(255)
@@ -12483,11 +12419,11 @@ export class mjBizAppsCredentialingReviewTeam_ {
     StatusID?: string;
         
     @Field({nullable: true}) 
-    @MaxLength(36)
-    OrganizationID?: string;
+    ImageURL?: string;
         
     @Field({nullable: true}) 
-    ImageURL?: string;
+    @MaxLength(36)
+    OrganizationID?: string;
         
     @Field({nullable: true}) 
     @MaxLength(200)
@@ -12567,10 +12503,10 @@ export class CreatemjBizAppsCredentialingReviewTeamInput {
     StatusID: string | null;
 
     @Field({ nullable: true })
-    OrganizationID: string | null;
+    ImageURL: string | null;
 
     @Field({ nullable: true })
-    ImageURL: string | null;
+    OrganizationID: string | null;
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
@@ -12646,10 +12582,10 @@ export class UpdatemjBizAppsCredentialingReviewTeamInput {
     StatusID?: string | null;
 
     @Field({ nullable: true })
-    OrganizationID?: string | null;
+    ImageURL?: string | null;
 
     @Field({ nullable: true })
-    ImageURL?: string | null;
+    OrganizationID?: string | null;
 
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];
@@ -12776,10 +12712,6 @@ export class mjBizAppsCredentialingSection_ {
         
     @Field() 
     _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
-    @MaxLength(50)
-    ProgramVersion?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -13794,10 +13726,6 @@ export class mjBizAppsCredentialingStandard_ {
     @Field({nullable: true}) 
     @MaxLength(255)
     Section?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(50)
-    ProgramVersion?: string;
         
     @Field({nullable: true}) 
     @MaxLength(255)

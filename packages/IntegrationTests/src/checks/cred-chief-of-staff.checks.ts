@@ -72,6 +72,13 @@ const checks: NamedCheck[] = [
             await AIEngine.Instance.Config(true, system(), ctx.Provider);
             const agent = AIEngine.Instance.Agents.find((a) => a.Name === CHIEF_OF_STAFF_AGENT);
             Assert(agent != null, `the "${CHIEF_OF_STAFF_AGENT}" agent is installed`);
+            // The agent sees the skills catalog only when it may activate skills itself. MJ's metadata declares
+            // 'Auto'; a host whose row says otherwise never offers the Credentialing skill, whatever the model does.
+            Assert(
+                agent.SkillActivationMode === 'Auto',
+                `the "${CHIEF_OF_STAFF_AGENT}" agent may activate skills itself: SkillActivationMode is '${agent.SkillActivationMode}', ` +
+                    `MJ's agent metadata declares 'Auto' (push MJ's metadata/agents again to restore it)`,
+            );
 
             const before = await mutationSnapshot(ctx);
             const runner = new AgentRunner(ctx.Provider);

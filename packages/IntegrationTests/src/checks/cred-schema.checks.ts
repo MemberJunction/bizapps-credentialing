@@ -228,28 +228,28 @@ const checks: NamedCheck[] = [
                 await expectRefusedSave(
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'Gate', StageCode: null, TimeoutHours: 24, ActionID: actionID }),
                     'Gate hook with NULL StageCode is refused',
-                    ['CK_ProgramVersionHook_StageRequired', "Stage code is required when Hook Point is 'Gate' or 'On Enter'."],
+                    ['CK_ProgramVersionHook_StageRequired', "Stage Code is required when Hook Point is 'Gate' or 'On Enter'."],
                 );
                 await expectRefusedSave(
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'On Enter', StageCode: 'In Review', IsBlocking: true, ActionID: actionID }),
                     'IsBlocking=1 on On Enter is refused',
-                    ['CK_ProgramVersionHook_BlockingGate', 'Only Gate hook points can be blocking.'],
+                    ['CK_ProgramVersionHook_BlockingGate', "Only hooks with a Hook Point of 'Gate' can be configured as blocking."],
                 );
                 await expectRefusedSave(
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'On Signed', StageCode: 'Committee', ActionID: actionID }),
                     'On Signed hook with StageCode is refused',
-                    ['CK_ProgramVersionHook_StageRequired', "Stage code must be empty when Hook Point is not 'Gate' or 'On Enter'."],
+                    ['CK_ProgramVersionHook_StageRequired', "Stage Code must be empty when Hook Point is not 'Gate' or 'On Enter'."],
                 );
                 await expectRefusedSave(
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'On Enter', StageCode: 'In Review', TargetKind: 'Action', ActionID: null }),
                     'Action hook without ActionID is refused',
-                    ['CK_ProgramVersionHook_Target', 'When TargetKind is Action, ActionID must be provided and AgentID must be empty.'],
+                    ['CK_ProgramVersionHook_Target', "When TargetKind is 'Action', Action must be specified and Agent must be empty."],
                 );
 
                 await expectRefusedSave(
                     await newStage(ctx, scratch.Version.ID, 'Screening', 0),
                     'ProgramVersionStage with WindowDays=0 is refused',
-                    ['CK_ProgramVersionStage_WindowDays', 'Window days must be at least 1 when specified.'],
+                    ['CK_ProgramVersionStage_WindowDays', 'Window days must be greater than or equal to 1.'],
                 );
                 const stage = await newStage(ctx, scratch.Version.ID, 'Screening', null);
                 await RequireSave(stage, 'valid ProgramVersionStage');
@@ -298,7 +298,7 @@ const checks: NamedCheck[] = [
                 await expectRefusedSave(
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'Gate', StageCode: 'In Review', TimeoutHours: null, IsBlocking: true, ActionID: actionID }),
                     'Gate hook without TimeoutHours is refused',
-                    ['CK_ProgramVersionHook_GateTimeout', 'Timeout hours must be specified when the hook point is Gate.'],
+                    ['CK_ProgramVersionHook_GateTimeout', "Timeout hours must be specified when HookPoint is set to 'Gate'."],
                 );
                 const validGate = await newHook(ctx, scratch.Version.ID, { HookPoint: 'Gate', StageCode: 'In Review', TimeoutHours: 24, IsBlocking: true, ActionID: actionID });
                 await RequireSave(validGate, 'Gate hook with TimeoutHours succeeds');
@@ -515,7 +515,7 @@ const checks: NamedCheck[] = [
                 badDeferred.Label = 'Bad Deferred';
                 badDeferred.Disposition = 'Deferred';
                 badDeferred.Standing = 'Full';
-                await expectScopeRefused(scope, badDeferred, 'Deferred with Standing', ['CK_ProgramOutcome_StandingApproved', 'Standing can only be set when Disposition is Approved.']);
+                await expectScopeRefused(scope, badDeferred, 'Deferred with Standing', ['CK_ProgramOutcome_StandingApproved', "Standing can only be assigned when Disposition is 'Approved'."]);
 
                 const badDenied = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingProgramOutcomeEntity>(
                     CredentialingEntity.ProgramOutcome,
@@ -527,7 +527,7 @@ const checks: NamedCheck[] = [
                 badDenied.Label = 'Bad Denied';
                 badDenied.Disposition = 'Denied';
                 badDenied.Standing = 'Probation';
-                await expectScopeRefused(scope, badDenied, 'Denied with Standing', ['CK_ProgramOutcome_StandingApproved', 'Standing can only be set when Disposition is Approved.']);
+                await expectScopeRefused(scope, badDenied, 'Denied with Standing', ['CK_ProgramOutcome_StandingApproved', "Standing can only be assigned when Disposition is 'Approved'."]);
 
                 const good = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingProgramOutcomeEntity>(
                     CredentialingEntity.ProgramOutcome,
@@ -831,7 +831,7 @@ const checks: NamedCheck[] = [
                 badVisit.StartsAt = new Date('2027-02-02T10:00:00Z');
                 badVisit.EndsAt = new Date('2027-02-01T10:00:00Z');
                 badVisit.Format = 'On Site';
-                await expectScopeRefused(scope, badVisit, 'SiteVisit EndsAt before StartsAt', ['CK_SiteVisit_EndsAfterStarts', 'End date and time must be on or after the start date and time.']);
+                await expectScopeRefused(scope, badVisit, 'SiteVisit EndsAt before StartsAt', ['CK_SiteVisit_EndsAfterStarts', 'The end time must be on or after the start time.']);
 
                 const visit = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingSiteVisitEntity>(CredentialingEntity.SiteVisit, system);
                 visit.NewRecord();
@@ -1378,7 +1378,7 @@ const checks: NamedCheck[] = [
                 badExternal.ExpiresOn = new Date('2029-01-01T00:00:00Z');
                 badExternal.IssuingSource = 'External Issuer' as mjBizAppsCredentialingCredentialEntity['IssuingSource'];
                 badExternal.ExternalIssuerName = null;
-                await expectScopeRefused(scope, badExternal, 'External Issuer without ExternalIssuerName', ['CK_Credential_ExternalIssuerName', 'External issuer name is required when the issuing source is External Issuer.']);
+                await expectScopeRefused(scope, badExternal, 'External Issuer without ExternalIssuerName', ['CK_Credential_ExternalIssuerName', 'External Issuer Name is required when Issuing Source is "External Issuer".']);
 
                 const suspendedCred = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingCredentialEntity>(CredentialingEntity.Credential, system);
                 suspendedCred.NewRecord();

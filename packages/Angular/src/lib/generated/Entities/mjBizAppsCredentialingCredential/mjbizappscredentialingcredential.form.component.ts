@@ -26,8 +26,7 @@ export class mjBizAppsCredentialingCredentialFormComponent extends BaseFormCompo
             { sectionKey: 'mJBizAppsCredentialingCycles', sectionName: 'Cycles', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingCredentialStatusChanges', sectionName: 'Credential Status Changes', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingHookRuns', sectionName: 'Hook Runs', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingCredentialScopes', sectionName: 'Credential Scopes', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingAccreditedCredentials', sectionName: 'Accredited Credentials', isExpanded: false }
+            { sectionKey: 'mJBizAppsCredentialingCredentialScopes', sectionName: 'Credential Scopes', isExpanded: false }
         ]);
     }
 }

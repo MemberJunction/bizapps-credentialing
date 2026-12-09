@@ -19,7 +19,6 @@ export class mjBizAppsCredentialingApplicationFormComponent extends BaseFormComp
             { sectionKey: 'applicationDetails', sectionName: 'Application Details', isExpanded: true },
             { sectionKey: 'submissionAndProcessing', sectionName: 'Submission and Processing', isExpanded: true },
             { sectionKey: 'attestationAndWithdrawal', sectionName: 'Attestation and Withdrawal', isExpanded: true },
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
             { sectionKey: 'spaceDetails', sectionName: 'Space Details', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingStandardResponses', sectionName: 'Standard Responses', isExpanded: false },
