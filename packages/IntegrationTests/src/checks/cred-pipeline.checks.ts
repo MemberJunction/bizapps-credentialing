@@ -874,58 +874,72 @@ const checks: NamedCheck[] = [
                     'Applicant',
                 );
                 const submittedAt = new Date('2026-11-10T00:00:00Z');
-                await OperationWrite.Run(ctx.Provider, async (scope) => {
-                    for (let i = 0; i < 500; i++) {
-                        const subject = await ctx.Provider.GetEntityObject<SubjectEntity>(CredentialingEntity.Subject, system);
-                        subject.NewRecord();
-                        subject.AccreditingOrganizationID = orgID;
-                        subject.SubjectType = 'Organization';
-                        subject.DisplayName = `Scale Applicant ${String(i).padStart(3, '0')} ${hex}`;
-                        subject.PrimaryEmail = `scale.${i}.${hex}@example.test`;
-                        subject.Status = 'Active';
-                        await scope.Save(subject);
-
-                        const app = await ctx.Provider.GetEntityObject<ApplicationEntity>(CredentialingEntity.Application, system);
-                        app.NewRecord();
-                        app.SubjectID = subject.ID;
-                        app.ProgramVersionID = tree.Version.ID;
-                        app.Status = i % 5 === 0 ? 'Info Requested' : i % 3 === 0 ? 'Committee' : 'In Review';
-                        app.IsHistorical = false;
-                        app.SubmittedAt = submittedAt;
-                        app.StageEnteredAt = submittedAt;
-                        app.SubmittedByUserID = scaleSubmitter.ID;
-                        await scope.Save(app);
-                    }
-                });
-
                 const provider = ctx.Provider;
                 if (!(provider instanceof GenericDatabaseProvider)) {
                     throw new Error('server transport provider is not GenericDatabaseProvider');
                 }
-                const origRunView = provider.RunView;
-                const origRunViews = provider.RunViews;
-                let providerCalls = 0;
-                provider.RunView = ((...args: Parameters<GenericDatabaseProvider['RunView']>) => {
-                    providerCalls++;
-                    return origRunView.apply(provider, args);
-                }) as GenericDatabaseProvider['RunView'];
-                provider.RunViews = ((...args: Parameters<GenericDatabaseProvider['RunViews']>) => {
-                    providerCalls++;
-                    return origRunViews.apply(provider, args);
-                }) as GenericDatabaseProvider['RunViews'];
-
-                let res;
+                // The 500 applications are read inside the transaction that seeds them, and that transaction rolls
+                // back. Each application is a space with seats; a run that committed them left 500 spaces behind,
+                // and every later run of this check seeded more slowly until it ran out of time.
+                const measured: { Result: Awaited<ReturnType<GetPipelineOperation['Execute']>> | null; ProviderCalls: number } = {
+                    Result: null,
+                    ProviderCalls: 0,
+                };
+                const rolledBack = new Error('the scale fixtures were rolled back');
                 try {
-                    res = await new GetPipelineOperation().Execute(
-                        { AccreditingOrganizationID: orgID, Page: 1 },
-                        { provider: ctx.Provider, user: world.StaffA },
-                    );
-                } finally {
-                    provider.RunView = origRunView;
-                    provider.RunViews = origRunViews;
+                    await OperationWrite.Run(provider, async (scope) => {
+                        for (let i = 0; i < 500; i++) {
+                            const subject = await provider.GetEntityObject<SubjectEntity>(CredentialingEntity.Subject, system);
+                            subject.NewRecord();
+                            subject.AccreditingOrganizationID = orgID;
+                            subject.SubjectType = 'Organization';
+                            subject.DisplayName = `Scale Applicant ${String(i).padStart(3, '0')} ${hex}`;
+                            subject.PrimaryEmail = `scale.${i}.${hex}@example.test`;
+                            subject.Status = 'Active';
+                            await scope.Save(subject);
+
+                            const app = await provider.GetEntityObject<ApplicationEntity>(CredentialingEntity.Application, system);
+                            app.NewRecord();
+                            app.SubjectID = subject.ID;
+                            app.ProgramVersionID = tree.Version.ID;
+                            app.Status = i % 5 === 0 ? 'Info Requested' : i % 3 === 0 ? 'Committee' : 'In Review';
+                            app.IsHistorical = false;
+                            app.SubmittedAt = submittedAt;
+                            app.StageEnteredAt = submittedAt;
+                            app.SubmittedByUserID = scaleSubmitter.ID;
+                            await scope.Save(app);
+                        }
+
+                        const origRunView = provider.RunView;
+                        const origRunViews = provider.RunViews;
+                        provider.RunView = ((...args: Parameters<GenericDatabaseProvider['RunView']>) => {
+                            measured.ProviderCalls++;
+                            return origRunView.apply(provider, args);
+                        }) as GenericDatabaseProvider['RunView'];
+                        provider.RunViews = ((...args: Parameters<GenericDatabaseProvider['RunViews']>) => {
+                            measured.ProviderCalls++;
+                            return origRunViews.apply(provider, args);
+                        }) as GenericDatabaseProvider['RunViews'];
+                        try {
+                            measured.Result = await new GetPipelineOperation().Execute(
+                                { AccreditingOrganizationID: orgID, Page: 1 },
+                                { provider, user: world.StaffA },
+                            );
+                        } finally {
+                            provider.RunView = origRunView;
+                            provider.RunViews = origRunViews;
+                        }
+                        throw rolledBack;
+                    });
+                } catch (e) {
+                    if (e !== rolledBack) {
+                        throw e;
+                    }
                 }
 
-                Assert(res.Success && res.Output != null, `GetPipeline for 500 apps succeeded (${describe(res)})`);
+                const res = measured.Result;
+                const providerCalls = measured.ProviderCalls;
+                Assert(res != null && res.Success && res.Output != null, `GetPipeline for 500 apps succeeded (${res == null ? 'not run' : describe(res)})`);
                 AssertEqual(res.Output.Total, 500, 'Total is 500');
                 AssertEqual(res.Output.Rows.length, 50, 'Page 1 returns 50 rows');
                 AssertEqual(res.Output.Kpis.Active, 500, 'Active KPI counts all 500');
