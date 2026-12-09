@@ -36,8 +36,8 @@ import {
     type MySubject,
 } from '@mj-biz-apps/credentialing-core';
 import { ApplicantMessages } from '../shared/applicant-messages';
-import { DocumentViewerComponent } from './document-viewer.component';
-import { EvidenceClient, type UploadResult } from './evidence-client';
+import { DocumentViewerComponent } from '../../shared/document-viewer.component';
+import { EvidenceClient, type UploadResult } from '../../shared/evidence-client';
 import {
     CanReadAgain,
     DefaultAttestationStatement,
@@ -84,7 +84,7 @@ export class DocumentLibraryPage extends BaseAngularComponent implements OnDestr
         return this._subject;
     }
     public set Subject(value: MySubject | null) {
-        const changed = value?.SubjectID !== this._subject?.SubjectID;
+        const changed = !UUIDsEqual(value?.SubjectID, this._subject?.SubjectID);
         this._subject = value;
         if (changed) {
             this.Library = null;
@@ -118,7 +118,7 @@ export class DocumentLibraryPage extends BaseAngularComponent implements OnDestr
     }
     public set RequestedDocumentID(value: string | null) {
         const normalized = value?.trim() || null;
-        if (normalized !== this._requestedDocumentID) {
+        if (!UUIDsEqual(normalized, this._requestedDocumentID)) {
             this._requestedDocumentID = normalized;
             if (normalized && this.Library) {
                 this.openRequestedDocument(normalized);
@@ -132,7 +132,7 @@ export class DocumentLibraryPage extends BaseAngularComponent implements OnDestr
     }
     public set RequestedRequirementID(value: string | null) {
         const normalized = value?.trim() || null;
-        if (normalized !== this._requestedRequirementID) {
+        if (!UUIDsEqual(normalized, this._requestedRequirementID)) {
             this._requestedRequirementID = normalized;
             if (normalized && this.Library) {
                 this.openRequestedRequirement(normalized);

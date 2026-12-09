@@ -17,7 +17,7 @@
   "mjVersionRange": ">=6.3.0-edge.1 <7.0.0",
   "dependencies": {
     "mj-bizapps-common": {
-      "version": ">=5.62.0 <7.0.0",
+      "version": ">=5.66.0 <7.0.0",
       "repository": "https://github.com/MemberJunction/bizapps-common"
     },
     "mj-bizapps-tasks": {
@@ -27,6 +27,14 @@
     "mj-committees": {
       "version": ">=1.5.0 <7.0.0",
       "repository": "https://github.com/MemberJunction/bizapps-committees"
+    },
+    "mj-bizapps-collaboration": {
+      "version": ">=0.1.0 <7.0.0",
+      "repository": "https://github.com/MemberJunction/bizapps-collaboration"
+    },
+    "mj-bizapps-forms": {
+      "version": ">=1.0.0 <7.0.0",
+      "repository": "https://github.com/MemberJunction/bizapps-forms"
     }
   },
   "schema": {

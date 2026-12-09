@@ -18,6 +18,8 @@ function makeSection(id: string, num: string, confirmed: number, total: number, 
             IntakeMode: 'Manual',
             IsEligibility: false,
             IsNewForVersion: hasNew && i === 0,
+            Flags: [],
+            MessageCount: 0,
             EvidenceHint: null,
             Response: {
                 ResponseID: `R-${id}-${i}`,

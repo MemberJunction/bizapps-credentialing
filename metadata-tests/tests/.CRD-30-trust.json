@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-30 - Trust",
+    "Description": "Trust, agreement statistics and gated promotion (review plan Task 16): AgreementStatistics.Recompute counts Agree and Agree With Changes across current production non-automated non-imported Agent observations and distinct reviewers while preserving ReplayFloor; GetTrust projects KPIs, thresholds, ledger rows (Not measured when unmeasured), monthly trends, per-section agreement, and evaluation placeholder; ChangeEvaluationMode enforces PromotionRules in order including interpretive lock, Active version, PromotionEnabled, missing-statistic sentences, and exact threshold passes; direct Standard.EvaluationMode save refused; lowering by a second staff member in one click; ModeChange rows record thresholds and statistics; staff-b refused; promoted AI Automated standard writes automated-result row on next review run while reviewers retain evidence, explanation and comparable answers; hourly sweep step claims SweepRun once per hour.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-trust checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-trust"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "750F145F-900C-49A3-A0AC-F76B4E915DB1"
+  }
+}

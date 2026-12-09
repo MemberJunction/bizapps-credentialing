@@ -2,10 +2,14 @@
   "entity": "MJ: AI Skills",
   "filePattern": "**/.*.json",
   "pull": {
-    "filter": "Name IN ('Credentialing & Accreditation')",
+    "filter": "Name IN ('Credentialing')",
     "relatedEntities": {
       "MJ: AI Agent Skills": {
         "entity": "MJ: AI Agent Skills",
+        "foreignKey": "SkillID"
+      },
+      "MJ: AI Skill Actions": {
+        "entity": "MJ: AI Skill Actions",
         "foreignKey": "SkillID"
       }
     }

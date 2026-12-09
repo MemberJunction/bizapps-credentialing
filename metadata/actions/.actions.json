@@ -1,0 +1,1745 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing: Get Hook Context",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Returns the application or credential context for a live Running Credentialing hook run as JSON on Context, without reviewer, committee, or staff identities.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Get Hook Context",
+      "IconClass": "fa-solid fa-circle-info",
+      "UserPrompt": "Load the context for a live Credentialing hook run.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active"
+    },
+    "primaryKey": {
+      "ID": "21E8FA26-B170-47FF-9D06-B35C01ABA72C"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "HookRunID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the Running HookRun authorizing this call."
+          },
+          "primaryKey": {
+            "ID": "612FF421-1E7A-40DF-A191-E93412C91DD5"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Context",
+            "Type": "Output",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "JSON string containing the HookContext for the run."
+          },
+          "primaryKey": {
+            "ID": "8F0CFCAF-2BA6-496F-B8F5-DB52CCBA0F1E"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Hook context loaded."
+          },
+          "primaryKey": {
+            "ID": "265AEDF5-862B-4F97-B79B-DA31DB06173E"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or HookRun failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "03B893A1-7276-447A-9318-95BBD9EFB334"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error loading hook context."
+          },
+          "primaryKey": {
+            "ID": "875D68B4-C135-485B-A038-41338A04D978"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Record Check Result",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Records an ApplicationCheck result (Passed, Failed, or Needs Review) for a live Running application hook run without changing the run's status.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Record Check Result",
+      "IconClass": "fa-solid fa-clipboard-check",
+      "UserPrompt": "Record an application check result for a live Credentialing hook run.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active"
+    },
+    "primaryKey": {
+      "ID": "2EE5E748-2DB5-4A75-B567-0B0897F4D524"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "HookRunID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the Running HookRun authorizing this check result."
+          },
+          "primaryKey": {
+            "ID": "8F4890D5-C85B-46DE-B9BE-C77519D7A249"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Result",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "Check outcome: Passed, Failed, or Needs Review."
+          },
+          "primaryKey": {
+            "ID": "01110534-D98C-42F4-B0FD-B3A0056E54C4"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Summary",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "Summary explanation of the check result."
+          },
+          "primaryKey": {
+            "ID": "7555E629-CE4B-414D-BA1B-EFD83C40945D"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "EvidenceDocumentID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "Optional EvidenceDocument ID supporting the check result."
+          },
+          "primaryKey": {
+            "ID": "387A4F86-24E3-40A3-A818-C10F1FA241E0"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Check result recorded."
+          },
+          "primaryKey": {
+            "ID": "E453FA92-605F-4D0E-89D9-0FDAFC8E18F2"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller, HookRun, or Result failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "91B96447-02BE-4BAC-BAF9-564B8D339A2D"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error recording check result."
+          },
+          "primaryKey": {
+            "ID": "E3D21901-DAAB-4E7A-82E2-C19FBEF740A4"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Post Observation",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Writes an Internal-lane proposed Agent observation for a live Running application hook run.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Post Observation",
+      "IconClass": "fa-solid fa-comment-dots",
+      "UserPrompt": "Post an internal agent observation for a live Credentialing hook run.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active"
+    },
+    "primaryKey": {
+      "ID": "E1C1A0B9-961F-4D5C-9434-270226AFC4B2"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "HookRunID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the Running HookRun authorizing this observation."
+          },
+          "primaryKey": {
+            "ID": "CD33E74F-59EC-4ED7-B7D3-9F14A2BF12A8"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "StandardCode",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "Code of the program version standard this observation concerns."
+          },
+          "primaryKey": {
+            "ID": "6AB82222-9A4A-4468-98B5-49730E557C71"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "ObservationType",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "Category of observation: Comment, Discrepancy, Finding, Flag, or Recommendation."
+          },
+          "primaryKey": {
+            "ID": "E5F6F77C-A653-4056-B635-EBBCD84B1830"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Severity",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "Severity of the observation: Low, Medium, or High."
+          },
+          "primaryKey": {
+            "ID": "26D1838F-9B6E-46C2-A678-578040F252A8"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Body",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "Observation body text."
+          },
+          "primaryKey": {
+            "ID": "77BCF3DB-7C37-4EB4-94C0-0CEF58D33294"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Excerpt",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "Optional quoted excerpt from the application's frozen documents."
+          },
+          "primaryKey": {
+            "ID": "B9E5FF55-6CAA-4569-AD84-2E9620E27BB6"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Observation posted."
+          },
+          "primaryKey": {
+            "ID": "269B227C-BBFF-415B-9505-0016BFA29C79"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller, HookRun, or observation fields failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "CDF9F641-488E-4CB2-A0AE-5227B90DFC6A"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error posting observation."
+          },
+          "primaryKey": {
+            "ID": "F9C76CE7-FC33-4861-8A30-E56B4887B239"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Start Hooks",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Starts matching Credentialing program version hooks as durable task graphs for a lifecycle trigger record.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Start Hooks",
+      "IconClass": "fa-solid fa-play",
+      "UserPrompt": "Start matching Credentialing hooks for a trigger record.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "B8E4FA91-7076-409A-9D63-08F81F6269F1"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "TriggerEntity",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "Originating Credentialing entity name (Application Stage Changes, Decisions, Credentials, or Cycles)."
+          },
+          "primaryKey": {
+            "ID": "60BFAC8C-C518-44D5-98D9-2E1E5D576702"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "RecordID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the triggering record."
+          },
+          "primaryKey": {
+            "ID": "F7B02AD7-8F63-4355-858A-D36411B6057F"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Point",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "Lifecycle hook point being triggered (On Enter, On Signed, On Issued, or On Cycle Opened)."
+          },
+          "primaryKey": {
+            "ID": "8ECFC970-9A65-46EB-A5DA-78D12A20CF2A"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Matching hooks started or adopted idempotently."
+          },
+          "primaryKey": {
+            "ID": "95D2C76C-CC0D-450F-A0BF-3853E6BD1DA7"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or trigger inputs failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "B67D6723-DFEC-467F-A197-6EE1022A1A73"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error starting hooks."
+          },
+          "primaryKey": {
+            "ID": "6A0966C0-AF59-4A3A-ADB2-27A837194209"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Finish Hook Run",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Finalizes a live Credentialing HookRun on task graph completion or failure, and ensures Gate hooks hold a current check.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Finish Hook Run",
+      "IconClass": "fa-solid fa-flag-checkered",
+      "UserPrompt": "Finalize a Credentialing hook run from its workflow graph.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "59981E25-129E-47E7-8E0C-E0429979A389"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "HookRunID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the HookRun to finalize."
+          },
+          "primaryKey": {
+            "ID": "0EDE0F85-CBCB-40CA-8547-85AE19479311"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Outcome",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "Task graph outcome (Complete or Failed)."
+          },
+          "primaryKey": {
+            "ID": "DBB5EB6A-3C5D-4E83-B0F0-DDC36FA38772"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Error",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "Optional failure detail when Outcome is Failed."
+          },
+          "primaryKey": {
+            "ID": "8FA931B2-AD28-4756-83CA-1F9B6FEADB2A"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "HookRun finalized or already terminal."
+          },
+          "primaryKey": {
+            "ID": "42CC8F3B-7391-4917-B0D2-3F3CAB2DA5BC"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or HookRun failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "E962B3C6-878B-4313-8C7C-73449DBD6B56"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error finishing hook run."
+          },
+          "primaryKey": {
+            "ID": "94D5B36B-5887-409E-8FC7-2EEF661C8103"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Clean Up After Withdrawal",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Supersedes live Running HookRuns for a withdrawn or closed application and cancels their durable task graphs.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Clean Up After Withdrawal",
+      "IconClass": "fa-solid fa-broom",
+      "UserPrompt": "Cancel active hook runs for a withdrawn or closed application.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "44A23D67-67B5-453C-A510-796840E15F03"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "ApplicationID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the withdrawn or closed application."
+          },
+          "primaryKey": {
+            "ID": "43634FDA-CADF-49C1-B3FE-B4576597B808"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Running hook runs superseded and task graphs cancelled."
+          },
+          "primaryKey": {
+            "ID": "1C8A77A0-CC0B-4670-A56B-C8949D95F851"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or ApplicationID failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "BFAE18D2-804C-4274-9827-3572D25E14AE"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error cleaning up after withdrawal."
+          },
+          "primaryKey": {
+            "ID": "58843BD5-EC98-4033-8E46-BCE4339AFA35"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Signal Staff Task",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Signals the waiting TaskGraph Human step for a completed or rejected Credentialing StaffTask.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Signal Staff Task",
+      "IconClass": "fa-solid fa-bell",
+      "UserPrompt": "Signal a waiting TaskGraph Human step for a completed Credentialing staff task.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "F09F302C-B755-400F-9CE0-473D38D64251"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "StaffTaskID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the completed or rejected StaffTask."
+          },
+          "primaryKey": {
+            "ID": "024D1AD5-839A-4B27-BCB3-6FB0D9E79EC6"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Waiting step completed or already finished in the matching status."
+          },
+          "primaryKey": {
+            "ID": "19174901-EF64-40FC-A19E-2E1626770B11"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Waiting step refused the signal or caller failed authorization."
+          },
+          "primaryKey": {
+            "ID": "C7470A8A-4BAA-4322-969B-2F5C37791163"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error signalling staff task."
+          },
+          "primaryKey": {
+            "ID": "92547734-68CC-479E-B8D5-C112E653A17C"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Reconcile Team Spaces",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Reconciles Collaboration team spaces and Credentialing-managed seats for a single Credentialing application.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Reconcile Team Spaces",
+      "IconClass": "fa-solid fa-people-group",
+      "UserPrompt": "Reconcile Collaboration team spaces for a Credentialing application.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "276CD1BD-7666-4273-ADD9-2ABBB4015785"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "ApplicationID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the Credentialing Application to reconcile."
+          },
+          "primaryKey": {
+            "ID": "0A92593D-7240-4359-925B-2A2B1E245658"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "EnqueuedAt",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "When the step was enqueued (ISO 8601). A step skips only for an identical step enqueued after it that has not started."
+          },
+          "primaryKey": {
+            "ID": "623B47A9-206F-4B3E-A0BC-1DB1EE026125"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Team spaces and seats reconciled."
+          },
+          "primaryKey": {
+            "ID": "3F7AC26D-4F0D-48E7-8DD1-0B3F52A55223"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or ApplicationID failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "59158238-69F2-49C0-87A9-33F686BD7559"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error reconciling application team spaces."
+          },
+          "primaryKey": {
+            "ID": "489BA1C0-4599-429D-A777-389FC145C6FC"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Reconcile Organization Team Spaces",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Reconciles Collaboration team spaces for each live Credentialing application past Draft belonging to an accrediting organization.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Reconcile Organization Team Spaces",
+      "IconClass": "fa-solid fa-building-user",
+      "UserPrompt": "Reconcile Collaboration team spaces for all live applications of an accrediting organization.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "F40A0365-B3DC-433B-84D5-3B9D311D7842"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "AccreditingOrganizationID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the Accrediting Organization whose live applications should be reconciled."
+          },
+          "primaryKey": {
+            "ID": "774AC685-2F0B-40FA-844F-5620AE8B889B"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "EnqueuedAt",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "When the step was enqueued (ISO 8601). A step skips only for an identical step enqueued after it that has not started."
+          },
+          "primaryKey": {
+            "ID": "1FBE51CD-6A71-4A70-9631-A4A1697C6B33"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Organization team spaces reconciled."
+          },
+          "primaryKey": {
+            "ID": "127077B8-130D-45A0-BFAE-3A6600E49525"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or AccreditingOrganizationID failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "40B4E96A-0BBD-4A6B-B348-33972A492DB6"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error reconciling organization team spaces."
+          },
+          "primaryKey": {
+            "ID": "BB93B81E-AB57-4FD8-A702-5DC8B1A8F39F"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Notify Overdue Condition",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Queues a once-per-day Condition overdue notification to organization staff for an open Decision Condition past its due date.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Notify Overdue Condition",
+      "IconClass": "fa-solid fa-bell",
+      "UserPrompt": "Notify organization staff about an overdue decision condition.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "ABC2A0CF-2D96-48E2-9062-4D68B5600688"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "DecisionConditionID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the Decision Condition to check and notify staff about."
+          },
+          "primaryKey": {
+            "ID": "E5ABA552-D6E1-44C6-BEB8-1853BCEF3FA4"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Overdue condition processed."
+          },
+          "primaryKey": {
+            "ID": "9BCC9C4D-B6AE-4EC1-932F-833F202F8106"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or DecisionConditionID failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "6F47B931-8396-4EA8-AA00-280E02B4649A"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error notifying overdue condition."
+          },
+          "primaryKey": {
+            "ID": "F02EF910-F470-46B1-ADA1-49CC61DE8702"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Create Application From Intake",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Creates or idempotently returns a Draft Credentialing application for a completed anonymous intake form response whose form is linked to an Active Program Version.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Create Application From Intake",
+      "IconClass": "fa-solid fa-file-circle-plus",
+      "UserPrompt": "Create a Credentialing Draft application from an anonymous eligibility intake form response.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "ABAF25E8-C978-48ED-88EB-3F0D2CAEBD5E"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "FormResponseID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the completed FormResponse record."
+          },
+          "primaryKey": {
+            "ID": "B8AB9541-9486-4D4E-A5E0-2B88FBC66D05"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "FormID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the Form that was submitted."
+          },
+          "primaryKey": {
+            "ID": "5DB8CAD9-DFC3-448E-9AB5-BDF43686BFA4"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "ApplicationID",
+            "Type": "Output",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "ID of the created or existing Draft application."
+          },
+          "primaryKey": {
+            "ID": "11AA22BE-0BD7-49E7-8451-BAF55941AFFF"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Created",
+            "Type": "Output",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "True when a new application was created; false when an existing intake application was returned."
+          },
+          "primaryKey": {
+            "ID": "4D15667E-BF74-4FF0-B5CD-5DE960B45A0D"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Draft application created or returned."
+          },
+          "primaryKey": {
+            "ID": "DFBA56CA-2E29-41F7-8FD8-CA46F4AB99D0"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Response did not complete the form, lacks RespondentPersonID, or no active program accepts this form."
+          },
+          "primaryKey": {
+            "ID": "21B9C336-8DFC-44E9-A1D5-A7E2726A6C0B"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error creating application from intake."
+          },
+          "primaryKey": {
+            "ID": "734CCF85-B1B0-44A3-9C91-611E8C3008E3"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Send Intake Invitation",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Issues and sends the applicant magic-link invitation after an intake-created Draft application commits.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Send Intake Invitation",
+      "IconClass": "fa-solid fa-envelope-open-text",
+      "UserPrompt": "Send the magic-link applicant invitation for a committed intake Draft application.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "F12166FD-A744-476D-A1BC-00BCBDDD6171"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "FormResponseID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the intake FormResponse record."
+          },
+          "primaryKey": {
+            "ID": "6C376008-E6DE-405A-8109-2049A9EB0AE5"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "ApplicationID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "Optional ID of the created Draft application."
+          },
+          "primaryKey": {
+            "ID": "AA706A10-126C-4E45-A91F-B7362938C138"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Email",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "Optional applicant email override."
+          },
+          "primaryKey": {
+            "ID": "44AB43B5-6109-4B72-9B8F-57E42B7B631A"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "EmailSent",
+            "Type": "Output",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "True when the invitation email was delivered."
+          },
+          "primaryKey": {
+            "ID": "D636B1BB-EA86-4520-B9CD-7874CC4B4414"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "InvitationUrl",
+            "Type": "Output",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "Issued magic-link invitation URL."
+          },
+          "primaryKey": {
+            "ID": "DB0ABFB5-4D47-4FFE-88AE-A5CFCBDA2619"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Intake invitation issued."
+          },
+          "primaryKey": {
+            "ID": "8D1B5E3C-9F31-42B4-9604-8AE3A8D11E01"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or FormResponseID refused."
+          },
+          "primaryKey": {
+            "ID": "E2761B29-D015-4D0B-9452-87D53F5A6E02"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Invitation link could not be issued."
+          },
+          "primaryKey": {
+            "ID": "39F6D81C-45F2-476B-A798-E4A65CE2D703"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Open Panel Vote",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Opens a panel vote election via the registered BasePanelVoteProvider when an application enters Committee under Panel Vote decision mode.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Open Panel Vote",
+      "IconClass": "fa-solid fa-check-to-slot",
+      "UserPrompt": "Open a panel vote for an application entering Committee.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "C361BB64-44CC-4AAB-87B9-E7BAA0CA52EE"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "StageChangeID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the ApplicationStageChange into Committee that serves as the idempotency key."
+          },
+          "primaryKey": {
+            "ID": "64C8155B-BFA7-4787-BB11-52AE880FE493"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Panel vote opened, skipped cleanly, or empty-roster notification recorded."
+          },
+          "primaryKey": {
+            "ID": "8AA0855B-953F-47B0-9DC7-D2097D49D511"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or StageChangeID failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "E3ECFD0E-B006-49EC-9979-E500E943A58A"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Record Assessment Result",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Records a current AssessmentResult (Passed/Failed, optional Score, Source, ExternalReference, RubricEvaluationID) for an Assessment standard of a live Running application hook run.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Record Assessment Result",
+      "IconClass": "fa-solid fa-award",
+      "UserPrompt": "Record an assessment result for an Assessment standard of a live Credentialing hook run.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active"
+    },
+    "primaryKey": {
+      "ID": "15F5D585-922D-4F3B-B722-FF94FFA947A0"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "HookRunID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the Running HookRun authorizing this assessment result."
+          },
+          "primaryKey": {
+            "ID": "66A5AC5E-946A-4ECD-A17F-BE875E9A1681"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "StandardCode",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "Code of the Assessment standard receiving this result."
+          },
+          "primaryKey": {
+            "ID": "5AE8F170-E37F-4702-B64A-D55CBCF31308"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Passed",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "Whether the assessment passed (true or false)."
+          },
+          "primaryKey": {
+            "ID": "AB782362-5EEF-4452-9449-83010C5A990E"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Score",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "Optional normalized score between 0 and 1."
+          },
+          "primaryKey": {
+            "ID": "CEF27D4F-1E40-48AB-9900-8BC17F2D7B0D"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "Source",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "Source that produced the result (defaults to the hook's Name when omitted)."
+          },
+          "primaryKey": {
+            "ID": "119E03B0-F0E5-403C-903A-962366D72691"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "ExternalReference",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "Optional identifier in the external assessment system."
+          },
+          "primaryKey": {
+            "ID": "4CC112DF-7CC3-4B87-BC8B-EB34EBE8D44B"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "RubricEvaluationID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "Optional MJ RubricEvaluation ID backing a rubric-scored result."
+          },
+          "primaryKey": {
+            "ID": "6BFDC20B-E3AB-4101-9890-803361BABF18"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Assessment result recorded."
+          },
+          "primaryKey": {
+            "ID": "8F4F1886-14F9-4880-9400-7E9F1A9059A3"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller, HookRun, application state, standard, or score failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "D4EED670-70D4-4127-A5E4-60C515493015"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error recording assessment result."
+          },
+          "primaryKey": {
+            "ID": "8389D3D9-1CA4-4253-B5BA-A77B15E56C29"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Dispatch Submission",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Runs a submitted Credentialing application's submission subscribers once, as the durable step its submission enqueued.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Dispatch Submission",
+      "IconClass": "fa-solid fa-paper-plane",
+      "UserPrompt": "Dispatch a Credentialing application's submission.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "7DA75459-BB0A-482C-BB1F-E539A831907A"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "ApplicationID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the submitted Credentialing Application."
+          },
+          "primaryKey": {
+            "ID": "DCD065E5-6658-4D32-A20D-C1E94A46770E"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "DispatchID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "Identifies this dispatch across the step's retries, so a retry resumes its own claim."
+          },
+          "primaryKey": {
+            "ID": "69D195AE-0824-45B5-9990-C658C3684426"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Dispatched, already dispatched, held by another dispatch, or given up with the note written."
+          },
+          "primaryKey": {
+            "ID": "F35453A8-5A9F-47EF-B23B-E10BA373CF8C"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "FAILED",
+            "IsSuccess": false,
+            "Description": "A subscriber failed; the dispatcher retries the step."
+          },
+          "primaryKey": {
+            "ID": "9B55B6F5-95EA-46FE-9E5C-73D456611C5B"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or parameters failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "AABD7C13-3207-41CE-A5C4-D0717C3C15AC"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error dispatching the submission."
+          },
+          "primaryKey": {
+            "ID": "491401CB-03F4-4EF3-8404-FCB6BFDBBEA7"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Complete Letter",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Stores a signed Credentialing decision's letter unless it already has one, as the durable step its signing enqueued.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Complete Letter",
+      "IconClass": "fa-solid fa-file-signature",
+      "UserPrompt": "Complete a signed Credentialing decision's letter.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "F4D6F708-EE00-45B7-83CE-02C91CB3F3F5"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "DecisionID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the signed Credentialing Decision."
+          },
+          "primaryKey": {
+            "ID": "6E1CC399-D11F-4A44-BEA9-5EBB4B1FB9EE"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "The letter was stored, or the decision already had it."
+          },
+          "primaryKey": {
+            "ID": "C45F70D6-2701-45A3-96FC-0AB5983A6253"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "FAILED",
+            "IsSuccess": false,
+            "Description": "The letter could not be stored here; the dispatcher retries the step."
+          },
+          "primaryKey": {
+            "ID": "D0EFDA75-85D3-4262-82B4-01F935632F07"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or parameters failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "0E0F2D4A-BFA1-4614-93CD-F6E81B82B36C"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error storing the letter."
+          },
+          "primaryKey": {
+            "ID": "A957C4B0-07A0-47A9-A58D-28971B7DA177"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Advance Committee Window",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Advances one Credentialing application at Committee whose passive-approval window has closed, under its locks.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Advance Committee Window",
+      "IconClass": "fa-solid fa-gavel",
+      "UserPrompt": "Advances one Credentialing application at Committee whose passive-approval window has closed, under its locks.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "3A46279C-57F3-4184-9E2E-9A0D5AA32393"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "ApplicationID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the Credentialing Application at Committee."
+          },
+          "primaryKey": {
+            "ID": "9AFED6E9-5148-4A11-A8FC-5B5F0F986614"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "The record's scheduled work is done (or there was none due)."
+          },
+          "primaryKey": {
+            "ID": "56D17E31-5EAA-4FB5-961B-E39DF9463D4C"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or parameters failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "14D50E73-62CA-43B7-B1FA-4C73BFC163A1"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error running the record's scheduled work."
+          },
+          "primaryKey": {
+            "ID": "14E44E84-81D5-41BD-86D7-3DEFFFF33879"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Advance Renewal",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Opens due renewal cycles, creates and carries forward renewals, expires and reminds for one Credentialing credential, under its locks.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Advance Renewal",
+      "IconClass": "fa-solid fa-rotate",
+      "UserPrompt": "Opens due renewal cycles, creates and carries forward renewals, expires and reminds for one Credentialing credential, under its locks.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "9C2FD0DF-D458-4CEE-9745-AA2453405EA2"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "CredentialID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the Credentialing Credential."
+          },
+          "primaryKey": {
+            "ID": "09C9B351-7412-4B2E-8AA6-5ABD1EB334A1"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "The record's scheduled work is done (or there was none due)."
+          },
+          "primaryKey": {
+            "ID": "36DF9309-1353-491B-A9C8-E6F1E6F1FE09"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or parameters failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "52DEDBA0-D9BF-413E-B9B1-3F3D7E7DE7E6"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error running the record's scheduled work."
+          },
+          "primaryKey": {
+            "ID": "A63DC5E3-EF26-49DE-B3A8-40AE1AA53E8D"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Recompute Agreement",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Recomputes one Credentialing program's per-lineage reviewer agreement statistics.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Recompute Agreement",
+      "IconClass": "fa-solid fa-chart-simple",
+      "UserPrompt": "Recomputes one Credentialing program's per-lineage reviewer agreement statistics.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "C3F1725B-E71C-4059-9B30-52DC00A0D391"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "ProgramID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the Credentialing Program."
+          },
+          "primaryKey": {
+            "ID": "3F26BC0D-3C64-46BD-BFF3-AB7D62652C66"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "The record's scheduled work is done (or there was none due)."
+          },
+          "primaryKey": {
+            "ID": "2649C796-7ECE-4ED9-A789-78D7FA92B52B"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or parameters failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "518E3C12-4BA0-47DE-8FE6-B92B60960D47"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error running the record's scheduled work."
+          },
+          "primaryKey": {
+            "ID": "52E212CB-FAE6-4577-BC3C-070CB9189283"
+          }
+        }
+      ]
+    }
+  }
+]

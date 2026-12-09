@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { ChangeDetectorRef, Injector, runInInjectionContext } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
-import { RunView } from '@memberjunction/core';
+import { ProviderConfigDataBase, RunView } from '@memberjunction/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     AttestInLieuOperation,
@@ -12,8 +12,30 @@ import {
     type MySubject,
 } from '@mj-biz-apps/credentialing-core';
 import { DocumentLibraryPage } from '../document-library.page';
-import { DocumentViewerComponent } from '../document-viewer.component';
-import { EvidenceClient } from '../evidence-client';
+import { DocumentViewerComponent } from '../../../shared/document-viewer.component';
+import { EvidenceClient } from '../../../shared/evidence-client';
+import { EntitiesOnlyProvider } from '@memberjunction/unit-testing';
+import { TestRunView, ViewResult } from '../../../__tests__/support/TestDoubles';
+
+/** Provider config data carrying MJAPI's URL and bearer token, as GraphQLProviderConfigData does. */
+class EvidenceConfigData extends ProviderConfigDataBase<Record<string, never>> {
+    constructor(public readonly URL: string, public readonly Token: string) {
+        super({});
+    }
+}
+
+/** A metadata provider whose config carries MJAPI's URL and token, as GraphQLDataProvider's does. */
+class ConfiguredProvider extends EntitiesOnlyProvider {
+    private readonly config = new EvidenceConfigData('http://localhost:4050/', 'tok');
+
+    constructor() {
+        super([]);
+    }
+
+    public override get ConfigData(): EvidenceConfigData {
+        return this.config;
+    }
+}
 
 const SUBJECT: MySubject = {
     SubjectID: 'S1111111-1111-1111-1111-111111111111',
@@ -241,14 +263,14 @@ describe('DocumentLibraryPage and DocumentViewerComponent', () => {
 
     it('opens the viewer dialog only while it is in the document', async () => {
         vi.spyOn(EvidenceClient.prototype, 'Fetch').mockResolvedValue(new Blob([]));
-        vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
-            RunView: vi.fn().mockResolvedValue({ Success: true, Results: [] }),
-        } as unknown as ReturnType<typeof RunView.FromMetadataProvider>);
+        const rv = TestRunView();
+        vi.spyOn(rv, 'RunView').mockResolvedValue(ViewResult([]));
+        vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue(rv);
         for (const connected of [false, true]) {
             const viewer = createViewer();
-            viewer.Provider = { ConfigData: { URL: 'http://localhost:4050/', Token: 'tok' } } as unknown as DocumentViewerComponent['Provider'];
+            viewer.Provider = new ConfiguredProvider();
             const showModal = vi.fn();
-            viewer.DialogRef = { nativeElement: { isConnected: connected, open: false, showModal } as unknown as HTMLDialogElement };
+            viewer.DialogRef = { nativeElement: { isConnected: connected, open: false, showModal, close: vi.fn() } };
             viewer.DocumentID = 'D1111111-1111-1111-1111-111111111111';
             viewer.Visible = true;
             await new Promise((r) => setTimeout(r, 0));
@@ -263,10 +285,8 @@ describe('DocumentLibraryPage and DocumentViewerComponent', () => {
         vi.spyOn(EvidenceClient.prototype, 'Fetch').mockResolvedValue(
             new Blob([new Uint8Array([0x25, 0x50, 0x44, 0x46])], { type: 'application/pdf' }),
         );
-        vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
-            RunView: vi.fn().mockResolvedValue({
-                Success: true,
-                Results: [
+        const rv = TestRunView();
+        vi.spyOn(rv, 'RunView').mockResolvedValue(ViewResult([
                     {
                         ID: 'D1111111-1111-1111-1111-111111111111',
                         FileName: 'safety-policy.pdf',
@@ -275,12 +295,11 @@ describe('DocumentLibraryPage and DocumentViewerComponent', () => {
                         TextNote: null,
                         ExtractedText: 'Intro. The practice reviews its policy annually. End.',
                     },
-                ],
-            }),
-        } as unknown as ReturnType<typeof RunView.FromMetadataProvider>);
+                ]));
+        vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue(rv);
 
         const viewer = createViewer();
-        viewer.Provider = { ConfigData: { URL: 'http://localhost:4050/', Token: 'tok' } } as unknown as DocumentViewerComponent['Provider'];
+        viewer.Provider = new ConfiguredProvider();
         viewer.DocumentID = 'D1111111-1111-1111-1111-111111111111';
         viewer.Citation = {
             Excerpt: 'The practice reviews its policy annually.',

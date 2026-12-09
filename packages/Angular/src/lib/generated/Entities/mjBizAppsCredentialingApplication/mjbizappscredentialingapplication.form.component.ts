@@ -16,9 +16,34 @@ export class mjBizAppsCredentialingApplicationFormComponent extends BaseFormComp
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
+            { sectionKey: 'applicationDetails', sectionName: 'Application Details', isExpanded: true },
+            { sectionKey: 'submissionAndProcessing', sectionName: 'Submission and Processing', isExpanded: true },
+            { sectionKey: 'attestationAndWithdrawal', sectionName: 'Attestation and Withdrawal', isExpanded: true },
+            { sectionKey: 'spaceDetails', sectionName: 'Space Details', isExpanded: true },
+            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingStandardResponses', sectionName: 'Standard Responses', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingApplicationDocuments', sectionName: 'Application Documents', isExpanded: false }
+            { sectionKey: 'mJBizAppsCredentialingApplicationDocuments', sectionName: 'Application Documents', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingApplicationClockPauses', sectionName: 'Application Clock Pauses', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingCredentials', sectionName: 'Credentials', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingCommitteeObjections', sectionName: 'Committee Objections', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingReviewRuns', sectionName: 'Review Runs', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingDecisions', sectionName: 'Decisions', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingApplicationStageChanges', sectionName: 'Application Stage Changes', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingReviewMessages', sectionName: 'Review Messages', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingReviewObservations', sectionName: 'Review Observations', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingReviewAssignments', sectionName: 'Review Assignments', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingHookRuns', sectionName: 'Hook Runs', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingApplicationChecks', sectionName: 'Application Checks', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingStaffTasks', sectionName: 'Staff Tasks', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingTeamReports', sectionName: 'Team Reports', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingApplicationStandardScopes', sectionName: 'Application Standard Scopes', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingReportResponses', sectionName: 'Report Responses', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingDecisionConditions', sectionName: 'Decision Conditions', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingReviewTeams', sectionName: 'Review Teams', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingSiteVisits', sectionName: 'Site Visits', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingAssessmentResults', sectionName: 'Assessment Results', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingPanelVotes', sectionName: 'Panel Votes', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingOralBoardSessions', sectionName: 'Oral Board Sessions', isExpanded: false }
         ]);
     }
 }

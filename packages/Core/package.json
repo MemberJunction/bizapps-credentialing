@@ -13,7 +13,8 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc && tsc-alias -f",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck:tests": "tsc -p tsconfig.test.json"
   },
   "repository": {
     "type": "git",
@@ -27,7 +28,7 @@
     "@memberjunction/core": "^6.3.0-edge.1",
     "@memberjunction/global": "^6.3.0-edge.1",
     "@mj-biz-apps/committees-entities": ">=1.5.0 <7.0.0",
-    "@mj-biz-apps/common-entities": ">=5.62.0 <7.0.0",
+    "@mj-biz-apps/common-entities": ">=5.66.0 <7.0.0",
     "@mj-biz-apps/tasks-entities": ">=1.13.0 <7.0.0"
   },
   "devDependencies": {

@@ -162,3 +162,81 @@
 .cred-my-apps__switch-btn {
     min-height: 44px;
 }
+
+.cred-my-apps__badge {
+    display: inline-block;
+    padding: 0.1rem var(--mj-space-2, 0.5rem);
+    border-radius: var(--mj-radius-sm, 4px);
+    background: color-mix(in srgb, var(--mj-brand-primary) 12%, transparent);
+    color: var(--mj-brand-primary);
+    font-size: var(--mj-text-xs, 0.75rem);
+    font-weight: var(--mj-font-medium, 500);
+}
+
+.cred-my-apps__renewal-note {
+    margin: var(--mj-space-1, 0.25rem) 0 0;
+    font-size: var(--mj-text-sm, 0.875rem);
+    color: var(--mj-text-secondary);
+}
+
+.cred-my-apps__visits {
+    list-style: none;
+    margin: var(--mj-space-1, 0.25rem) 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-1, 0.25rem);
+}
+
+.cred-my-apps__visit-line {
+    font-size: var(--mj-text-sm, 0.875rem);
+    color: var(--mj-text-primary);
+}
+
+.cred-my-apps__visit-location {
+    color: var(--mj-text-secondary);
+}
+
+.cred-my-apps__needs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-1, 4px);
+    margin-top: var(--mj-space-2, 8px);
+}
+
+.cred-my-apps__needs-title {
+    font-size: var(--mj-text-xs, 0.75rem);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--mj-text-secondary);
+}
+
+.cred-my-apps__needs-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-1, 4px);
+}
+
+.cred-my-apps__needs-item {
+    padding: var(--mj-space-1, 4px) var(--mj-space-2, 8px);
+    border-left: 3px solid var(--mj-status-info);
+    background: var(--mj-bg-surface-sunken);
+    border-radius: var(--mj-radius-sm, 4px);
+    font-size: var(--mj-text-sm, 0.875rem);
+}
+
+.cred-my-apps__needs-item[data-tone='warn'] {
+    border-left-color: var(--mj-status-warning);
+}
+
+.cred-my-apps__needs-item[data-tone='danger'] {
+    border-left-color: var(--mj-status-error);
+}
+
+.cred-my-apps__needs-detail {
+    color: var(--mj-text-secondary);
+}

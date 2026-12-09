@@ -15,6 +15,7 @@ import {
     DiscoverCompiledWidgets,
 } from '@memberjunction/ng-dashboard-viewer';
 import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
+import { EntitiesOnlyProvider } from '@memberjunction/unit-testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
     CREDENTIALING_PENDING_REVIEWS_WIDGET_KEY,
@@ -76,79 +77,85 @@ interface MockProviderHandle {
     RunViewsCalls: RunViewParams[][];
 }
 
+/** A provider that knows no entities and answers `RunViews` with `serve`, recording each batch it was asked for. */
+class WidgetTestProvider extends EntitiesOnlyProvider {
+    public readonly Calls: RunViewParams[][] = [];
+
+    constructor(
+        currentUser: UserInfo,
+        private readonly serve: <T>(params: RunViewParams[]) => RunViewResult<T>[],
+    ) {
+        super([], currentUser);
+    }
+
+    public override async RunViews<T = unknown>(params: RunViewParams[]): Promise<RunViewResult<T>[]> {
+        this.Calls.push(params);
+        return this.serve<T>(params);
+    }
+}
+
 function createMockProvider(
     apps: readonly RawPendingReviewApplicationRow[],
     subjects: readonly RawPendingReviewSubjectRow[],
     shouldFail = false,
 ): MockProviderHandle {
-    const runViewsCalls: RunViewParams[][] = [];
     const currentUser = new UserInfo(undefined, {
         ID: 'user-reviewer-1',
         Name: 'Senior Reviewer',
         Email: 'reviewer@icf-cheese.org',
     });
 
-    const provider = {
-        CurrentUser: currentUser,
-        Entities: [],
-        EntityByName: () => undefined,
-        RunView: async <T>(params: RunViewParams): Promise<RunViewResult<T>> => {
-            const [first] = await provider.RunViews<T>([params]);
-            return first;
-        },
-        RunViews: async <T>(params: RunViewParams[]): Promise<RunViewResult<T>[]> => {
-            runViewsCalls.push(params);
-            if (shouldFail) {
-                return params.map(() => ({
-                    Success: false,
-                    Results: [] as T[],
-                    RowCount: 0,
-                    TotalRowCount: 0,
-                    ExecutionTime: 1,
-                    ErrorMessage: 'Pending reviews query failed',
-                    UserViewID: '',
-                }));
-            }
-            return params.map((p) => {
-                if (p.EntityName === CredentialingEntity.Application) {
-                    const limited = typeof p.MaxRows === 'number' ? apps.slice(0, p.MaxRows) : [...apps];
-                    const result: RunViewResult<RawPendingReviewApplicationRow> = {
-                        Success: true,
-                        Results: limited,
-                        RowCount: limited.length,
-                        TotalRowCount: limited.length,
-                        ExecutionTime: 2,
-                        ErrorMessage: '',
-                        UserViewID: '',
-                    };
-                    return result as RunViewResult<T>;
-                }
-                if (p.EntityName === CredentialingEntity.Subject) {
-                    const result: RunViewResult<RawPendingReviewSubjectRow> = {
-                        Success: true,
-                        Results: [...subjects],
-                        RowCount: subjects.length,
-                        TotalRowCount: subjects.length,
-                        ExecutionTime: 2,
-                        ErrorMessage: '',
-                        UserViewID: '',
-                    };
-                    return result as RunViewResult<T>;
-                }
-                return {
+    const provider = new WidgetTestProvider(currentUser, <T>(params: RunViewParams[]): RunViewResult<T>[] => {
+        if (shouldFail) {
+            return params.map(() => ({
+                Success: false,
+                Results: [] as T[],
+                RowCount: 0,
+                TotalRowCount: 0,
+                ExecutionTime: 1,
+                ErrorMessage: 'Pending reviews query failed',
+                UserViewRunID: '',
+            }));
+        }
+        return params.map((p) => {
+            if (p.EntityName === CredentialingEntity.Application) {
+                const limited = typeof p.MaxRows === 'number' ? apps.slice(0, p.MaxRows) : [...apps];
+                const result: RunViewResult<RawPendingReviewApplicationRow> = {
                     Success: true,
-                    Results: [] as T[],
-                    RowCount: 0,
-                    TotalRowCount: 0,
-                    ExecutionTime: 1,
+                    Results: limited,
+                    RowCount: limited.length,
+                    TotalRowCount: limited.length,
+                    ExecutionTime: 2,
                     ErrorMessage: '',
-                    UserViewID: '',
+                    UserViewRunID: '',
                 };
-            });
-        },
-    } as IMetadataProvider;
+                return result as RunViewResult<T>;
+            }
+            if (p.EntityName === CredentialingEntity.Subject) {
+                const result: RunViewResult<RawPendingReviewSubjectRow> = {
+                    Success: true,
+                    Results: [...subjects],
+                    RowCount: subjects.length,
+                    TotalRowCount: subjects.length,
+                    ExecutionTime: 2,
+                    ErrorMessage: '',
+                    UserViewRunID: '',
+                };
+                return result as RunViewResult<T>;
+            }
+            return {
+                Success: true,
+                Results: [] as T[],
+                RowCount: 0,
+                TotalRowCount: 0,
+                ExecutionTime: 1,
+                ErrorMessage: '',
+                UserViewRunID: '',
+            };
+        });
+    });
 
-    return { Provider: provider, RunViewsCalls: runViewsCalls };
+    return { Provider: provider, RunViewsCalls: provider.Calls };
 }
 
 function makeHostProps(overrides: Partial<WidgetHostProps> = {}): WidgetHostProps {

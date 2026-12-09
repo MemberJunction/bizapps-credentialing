@@ -1,0 +1,44 @@
+<div class="cred-prov">
+    <button
+        mjButton
+        Variant="outline"
+        type="button"
+        [attr.aria-expanded]="IsOpen"
+        [attr.aria-controls]="RegionID"
+        (click)="Toggle()">
+        <i class="fa-solid" [class.fa-chevron-down]="!IsOpen" [class.fa-chevron-up]="IsOpen" aria-hidden="true"></i>
+        {{ IsOpen ? 'Hide how this was produced' : 'Show how this was produced' }}
+    </button>
+    @if (IsOpen) {
+        <div class="cred-prov__body" [id]="RegionID" role="region" aria-label="How this was produced">
+            @if (IsLoading) {
+                <mj-loading Text="Loading how this was produced..."></mj-loading>
+            } @else if (ErrorMessage) {
+                <p class="cred-prov__error" role="alert">
+                    <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                    {{ ErrorMessage }}
+                </p>
+            } @else {
+                <p class="cred-prov__run">{{ RunText }}</p>
+                @if (Steps.length === 0) {
+                    <p class="cred-prov__muted">No model call is recorded for this item.</p>
+                } @else {
+                    <ul class="cred-prov__steps">
+                        @for (step of Steps; track $index) {
+                            <li class="cred-prov__step">
+                                <strong class="cred-prov__prompt">{{ step.Prompt }}</strong>
+                                <dl class="cred-prov__facts">
+                                    <div><dt>Model</dt><dd>{{ step.Model }}</dd></div>
+                                    <div><dt>Template</dt><dd>{{ step.Template }}</dd></div>
+                                    <div><dt>Tokens</dt><dd>{{ step.Tokens }}</dd></div>
+                                    <div><dt>Time</dt><dd>{{ step.Latency }}</dd></div>
+                                    <div><dt>Cost</dt><dd>{{ step.Cost }}</dd></div>
+                                </dl>
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+        </div>
+    }
+</div>

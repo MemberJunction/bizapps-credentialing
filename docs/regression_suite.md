@@ -6,7 +6,9 @@ organizations, staff membership, role-scoped navigation, and Program Studio (pro
 sections, standards, document requirements, version settings and the version lifecycle); and the
 second: invitations and the Pipeline, the applicant area, the Standards Runner, the document library
 and viewer, reading on the AI model, prefill with citations, review and submit, and applicant
-isolation (sections O–V).
+isolation (sections O–V); and the third: renewal, people, the Pipeline's stages, assignments, the review
+workspace, AI review, data bindings, verification, conversations, the committee docket, decisions,
+signing, trust and replay, Program Studio additions, the dashboard and the isolation gate (sections W–AM).
 
 It is written to be followed by a person or by an agent with a browser tool. Every case has an ID,
 the persona to sign in as, the steps, the expected result, and, where a write is involved, the
@@ -43,8 +45,14 @@ corepack pnpm run -s persona <name>
 | `applicant-two` | `applicant.two@example.test` | Credentialing Applicant, contact of both Body A subjects (subject picker) | magic link |
 | `applicant-org-b` | `applicant.orgb@example.test` | Credentialing Applicant, contact of `Sample Applicant Org B` (Body B) | magic link |
 | `applicant-reading` | `applicant.reading@example.test` | Credentialing Applicant, contact of `Sample Reading Applicant` (`Sample Reading Program`) | magic link |
-| `reviewer-a` | `reviewer.a@example.test` | Credentialing Reviewer | magic link |
-| `committee-a` | `committee.a@example.test` | Credentialing Committee | magic link |
+| `applicant-facility` | `applicant.facility@example.test` | Credentialing Applicant, contact of `Sample Accreditation Facility` (`Sample Facility Accreditation`, Organization subject) | magic link |
+| `reviewer-a` | `reviewer.a@example.test` | Credentialing Reviewer; assigned (Reviewer 1, section Governance) to `Sample Applicant One`'s In Review application on `Sample Review Program` | magic link |
+| `reviewer-b` | `reviewer.b@example.test` | Credentialing Reviewer, no assignment | magic link |
+| `reviewer-conflicted` | `reviewer.conflicted@example.test` | Credentialing Reviewer and a contact of `Sample Applicant One`; holds an assignment the world wrote directly, which never opens | magic link |
+| `committee-a` | `committee.a@example.test` | Credentialing Committee; active member of Body A's committee | magic link |
+| `committee-b` | `committee.b@example.test` | Credentialing Committee; active member of Body A's committee | magic link |
+| `committee-org-b` | `committee.orgb@example.test` | Credentialing Committee; active member of Body B's committee only | magic link |
+| `signatory-a` | `signatory.a@example.test` | Credentialing Committee; the active signatory (Executive Director) of Body A | magic link |
 
 - A **token** persona prints `token=<jwt>`. Open
   `http://localhost:4251/app/credentialing#token=<jwt>` in a fresh browser context.
@@ -58,7 +66,9 @@ corepack pnpm run -s persona <name>
 Pick a short run ID (six characters, for example the output of `openssl rand -hex 3`, upper-cased)
 and use it wherever the steps say `<RUN>`. It keeps a run's data apart from earlier runs and from
 the test world. Nothing in this suite changes the world's own programs (`Sample Certified
-Practitioner`, `Placeholder Organization Program (sample data)`, `Sample Program B`).
+Practitioner`, `Placeholder Organization Program (sample data)`, `Sample Program B`). Browser walks
+that create applications must use a scratch subject, never a world subject (`cred-applicant-world.4`
+requires each world subject to hold only its world applications).
 
 ### 0.4 Database checks
 
@@ -395,10 +405,11 @@ Run these in the same session; each must pass in full.
 |---|---|
 | `corepack pnpm run build` | 7 of 7 packages build, 0 TypeScript errors |
 | `corepack pnpm test` | every package's tests pass, 0 failed |
-| `MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "<row>"` for every row in `metadata-tests/tests/` (`CRD-00 - Smoke` … `CRD-15 - Applicant world`, sixteen rows) | every row passes with 0 failed and 0 skipped checks |
+| `MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "<row>"` for every row in `metadata-tests/tests/` (`CRD-00 - Smoke` … `CRD-29 - Renewal`, thirty rows) | every row passes with 0 failed and 0 skipped checks |
 | `corepack pnpm run test:integration` (after an MJAPI restart) | 0 failed |
 | `corepack pnpm run seed:dev` | 2 passed, 0 failed; a second run creates nothing |
 | `corepack pnpm run probe:isolation` | every case `PASS` |
+| `corepack pnpm run check:prompts` | `4 templates match their composed sources.` (exit 0) |
 
 ## O. Invitations and the Pipeline
 
@@ -513,10 +524,236 @@ The full read-path and write-path isolation cases are automated: `corepack pnpm 
 
 ---
 
+## W. Renewal (review-to-release Task 15)
+
+Run after `CRD-15 - Applicant world` (it writes the renewal world and runs one sweep pass over it).
+
+| # | As | Do | Expect |
+|---|---|---|---|
+| W1 | applicant-a | My Applications | `Sample Renewal Program` and `Sample Lapsed Program` each list a Draft with the `Renewal` badge and `This is a renewal. Answers were carried forward from your 2026 application. Review each one before you confirm it.` |
+| W2 | applicant-a | Continue the `Sample Renewal Program` renewal | the runner shows the badge and the banner; both answers are `Drafted by assistant`, `Drafted from Prior application`, `Carried forward from your previous application. Review it before you confirm it.`; none is confirmed |
+| W3 | applicant-a | My Credentials | `SRN-2026-00001` Active, `Your renewal window is open until … (UTC).`; `SXP-2026-00001` Expired with the stamp note and `This credential expired on … (UTC). Your renewal is still open: completing it reinstates the credential.` |
+| W4 | staff-a | Pipeline → `Renewals (n)` | `SXP-2026-00001` `Expired, renewal open`, `SRN-2026-00001` `Renewal in progress`, each with `Open renewal`; KPI `Renewal windows with no application` counts open windows without one; a program with no Active version shows `No active version to renew on.` |
+| W5 | sqlcmd | `SELECT * FROM __mj_BizAppsCredentialing.SweepRun WHERE StepName = 'renewal'` | one row per UTC hour the servers ran, each `FinishedAt` set with the pass's counts |
+
+## X. People: reviewers, committee members, signatories (review-to-release)
+
+Use scratch people (`walk.*.<run>@example.test`), never a world persona.
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| X1 | staff-a | People → `Invite reviewer` (email, first, last). | A dialog with the sign-in link (`No email was sent from this server…`). The reviewer is listed with `Send a new link`. | user with `Credentialing Reviewer`; `OrganizationReviewer` row |
+| X2 | staff-a | `Add committee member` on a committee of the organization. | Link shown; member listed under the committee. | Common person linked to the user; `Membership` `Active` in an `Active` term |
+| X3 | staff-a | `Name a signatory` with a signature title. | Link shown; listed `Active` with `Deactivate`. | `OrganizationSignatory.IsActive = 1` |
+| X4 | staff-a | Template panel: `Load default frame` when the body is the default. | Disabled, with `This template already holds the default frame.` under it. | — |
+
+## Y. Pipeline: stages, information requests, the clock (review-to-release)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| Y1 | staff-a | A Submitted row → `Start review`. | `In Review`; primary action `Assign reviewers`. | `ApplicationStageChange` Submitted → In Review |
+| Y2 | staff-a | Detail → `Request information` with a sentence. | `Info Requested`; the applicant sees the sentence from `Staff`. | `ApplicationClockPause` with the reason |
+| Y3 | staff-a | `Resume review`. | `In Review`; `Information requests & clock pauses` reads `Paused 0 days: … Paused by … Resumed by …`. | pause `ResumedAt` set |
+| Y4 | staff-a | Row → `Send to committee`. | `Committee`; primary action `Draft decision`. | stage change; `CommitteeWindowClosesAt` set |
+
+## Z. Assignments (review-to-release)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| Z1 | staff-a | `Assign reviewers` → pick the applicant's own contact (invited as a reviewer). | `This reviewer is connected to the applicant and cannot review this application.` | no `ReviewAssignment` row |
+| Z2 | staff-a | Assign two reviewers. | `Assigned as Reviewer 1.`, `Assigned as Reviewer 2.` | two assignments, one `ReviewAssignmentSection` each |
+| Z3 | reviewer | Assignments → `Open workspace`. | `Conflict-of-interest attestation`; `Confirm no conflict` opens the workspace. | `ConflictAttestedAt`, `Status = In Progress` |
+| Z4 | reviewer | With one application's workspace open, back to Assignments, open another application. | The second application's workspace (never `You have no assignment on this application.`). | — |
+
+## AA. Workspace, reactions and commentary (review-to-release)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AA1 | reviewer | An AI observation → `Agree`. | `Recorded. Your judgment calibrates automation for this standard.` | `ObservationReaction` `Agree`, `IsCurrent` |
+| AA2 | reviewer | `Disagree` → one-line reason → `Save disagreement`. | Recorded; the reason is required. | `Rationale` stored |
+| AA3 | reviewer | `Add internal review note`; the other reviewer `Reply`. | Note under `Reviewer 1`, reply under `Reviewer 2`; no names to the applicant. | human `ReviewObservation` rows |
+| AA4 | reviewer | Show how this was produced. | What / Why / How with the prompt run. | `AIPromptRunID` on the observation |
+
+## AB. AI review on submission (review-to-release)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AB1 | applicant | Submit an application on a version with at least one AI Assisted standard. | — | a `Verify` run (when a binding verifies) and a `Review` run, `IsSubmissionRun`, both `Complete`; rows only for non-Human-Only standards; `RowsRefused 0` |
+| AB2 | staff-a | A version whose standards are all Human Only. | No review run. | none |
+| AB3 | reviewer | A version with `Reviewers see AI observations` off. | No assistant observations shown to reviewers (staff still see them). | rows exist |
+
+## AC. Data bindings (review-to-release)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AC1 | staff-a | Data Bindings → `Add binding` on a Prefill standard: Host Query, `Sample Person Record`, a field, mode `Both` → `Save as Proposed` → `Activate`. | `Binding activated. Existing Draft applications are being updated in the background.` | `ResponseSource` `Host Query`/`Both`/`Active` |
+| AC2 | applicant | `Refresh prefills`. | `Drafted from Sample Person Record`. | response `SourceType = Host Query`, `Prefilled` |
+| AC3 | keyboard | Open `Add binding` with Enter; Tab and Shift+Tab; Escape. | Focus starts in the panel (`Source type`), stays inside, and returns to `Add binding`; the panel is a named dialog with a `Close` button. | — |
+
+## AD. Verification (review-to-release)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AD1 | applicant | Confirm an answer that differs from the bound record and submit. | Reviewer and staff see `Response Verifier` `Discrepancy` with `Expected` / `Found`; the applicant's answer reads `Flagged`. | `Verify` run, one `Discrepancy` row |
+
+## AE. Conversations and the release queue (review-to-release)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AE1 | reviewer | Conversation on a standard → Internal discussion, tick `Reviewer 2`, send. | Shown under Internal discussion. | `ReviewMessage` `Internal`, `Not Required` |
+| AE2 | reviewer | `With the applicant` → send. | `Waiting for staff release`. | `ReleaseState = Pending` |
+| AE3 | staff-a | Pipeline → Messages awaiting release → `Rewrite` → text and note → `Send rewritten`. | The item leaves the queue; the applicant reads the rewritten text from `Staff`. | original `Rewritten`; a staff message `ReleasesMessageID` set; `MessageRelease` `Rewritten` |
+| AE4 | applicant | Reply in `Application conversation with staff`. | Shown as `You`. | applicant message |
+
+## AF. Committee docket and objections (review-to-release)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AF1 | member | Committee Docket → the application. | Window close in UTC, AI summary, unresolved flags, `Raise objection`. | — |
+| AF2 | member | `Raise objection` → note → `Submit objection`. | Listed `Open`. | `CommitteeObjection` `Open` |
+| AF3 | staff-a | Detail → outcome → `Resolve objection`. | `Resolved` with the outcome and who. | `Resolved`, `ResolvedAt` |
+| AF4 | world | `mj test run --name "CRD-15 - Applicant world"` for a `Walk …` program. | The docket says `The window has closed. Waiting for staff to draft the decision.` | `CommitteeWindowClosesAt` in the past |
+
+## AG. Decisions, recommendations and the letter (review-to-release)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AG1 | staff-a | Decision & letter: outcome, effective date, `Add` an open finding, `Add note`, `Save draft`. | `Decision draft saved.`; `Recommendations (2)`. | `Decision` `Draft`; 2 `Recommendation` rows |
+| AG2 | staff-a | `Compose letter` → `Save draft` → `Send to executive`. | Letter with the outcome sentence and recommendations; `Executive Sign-Off`, `With Executive`. | stage change; decision `With Executive` |
+
+## AH. Signing and issuance (review-to-release)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AH1 | signatory | Docket → the application → `Sign and issue — as <name>, <title>` → confirm. | `Signed and issued. Credential <PREFIX>-<label>-00001.` | decision `Signed` with signer; letter file and hash; credential Active; one Pending cycle |
+| AH2 | applicant | My Credentials → `Download letter`, `Download certificate`. | Both `200 application/pdf`. | — |
+
+## AI. Trust, promotion and replay (review-to-release)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AI1 | staff-a | Trust → the program after reviews. | Observations reviewed, overall agreement and per-standard rates match the reactions. | `AgreementStatistic` |
+| AI2 | staff-a | `Raise to AI Assisted` on a Human Only standard of an Active version. | Mode shown `AI Assisted`. | `ModeChange` with evidence |
+| AI3 | staff-a | `Raise to AI Automated` with no replay floor. | `Mode change refused` / `No replay floor has been measured for this standard yet.` | no row |
+| AI4 | admin shell | `corepack pnpm run import:bundle packages/IntegrationTests/src/world/sample-import --organization "Sample Accrediting Body A" --by admin@memberjunction.org`; then Trust → `Sample Replay Program` → `Start evaluation`. | `Imported (batch …)` with the counts of `docs/import-format.md`; the panel goes `Running` → `Complete` with progress and `Agreement with past reviewers`. | `EvaluationRun` Complete; `EvaluationMatch` rows; `ImportBatch` |
+
+## AJ. Renewal of an issued credential (review-to-release)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AJ1 | world | `CRD-15` after a `Walk …` credential is issued. | — | the cycle `Open`; a Draft renewal `IsRenewal` with carried answers (`Prior Response`) |
+| AJ2 | applicant | My Applications; continue. | `Renewal` badge and banner; carried answers read `Carried forward from your previous application. Review it before you confirm it.` | — |
+| AJ3 | all | Submit, committee, decide, sign. | `Signed and issued. Credential <same number>.` | one credential row; old cycle `Closed`, a new one `Pending`; dates from the renewal's effective date |
+
+## AK. Program Studio additions and the dashboard (review-to-release)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AK1 | staff-a | Program Studio → a standard → `What applicants cited & lineage`, `Standard change history`. | Counts, cited documents, lineage, history entries. | `RecordChange` rows |
+| AK2 | staff-a | Dashboard → a program. | KPIs and five charts match the tables; `Show as table` for each. | — |
+
+## AL. The isolation gate and outsiders by URL (review-to-release)
+
+| ID | Persona | Steps | Expected |
+|---|---|---|---|
+| AL1 | staff-b | `/app/credentialing/Pipeline?applicationId=<walk application>` | Body B's Pipeline and `Record not found.` |
+| AL2 | applicant-b | `/app/credentialing/Standards?subjectId=<walk subject>&applicationId=<walk application>`; then random IDs. | `This area is not available to your account.` both times. |
+| AL3 | reviewer of another application | `/app/credentialing/Workspace?applicationId=<walk application>`; then a random ID. | `You have no assignment on this application.` both times. |
+| AL4 | member of another committee | Committee Docket with the walk's ID. | Only their committee's applications. |
+| AL5 | each of the above | `GET /credentialing/decisions/<id>/letter`, `/credentials/<id>/certificate`, `/evidence/<id>/content`, `/applications/<id>/documents/<id>/content` and `/text`. | `404 {"Message":"Record not found."}`, identical to a random ID. |
+| AL6 | shell | `corepack pnpm run probe:isolation` | `113/113 cases passed`; a transport failure prints `TRANSPORT FAILURE …` with its cause. |
+
+## AM. Look and accessibility of the review-to-release screens
+
+| ID | Steps | Expected |
+|---|---|---|
+| AM1 | Each screen at 768 px, light and dark. | No sideways scroll; every control at least 44 px; status in words. |
+| AM2 | Every disabled control. | Its reason in visible text, linked by `aria-describedby`. |
+| AM3 | Dialogs and slide panels by keyboard. | Focus moves in, stays in, returns to the opener. |
+| AM4 | Console on each screen. | Only MemberJunction's own `[WARNING] [Cache] … lacks read permission` lines. |
+
+## AN. Stages and automations (Layering Phase 1)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AN1 | `staff-a` | Program Studio → select or create a Draft version → **Stage plan** panel → toggle `Screening`, `Site Visit`, `Team Report`, `Response to Report` (`Response window (days)` = `14`), `Executive Sign-Off`; inspect `Decision mode` (`Panel vote` disabled with reason); toggle `AI pre-review on submit`; save. | Each enabled stage saves cleanly; `Panel vote` shows disabled explanation linked by `aria-describedby`. | `SELECT StageCode, WindowDays FROM __mj_BizAppsCredentialing.vwProgramVersionStages WHERE ProgramVersionID = '<v>'` |
+| AN2 | `staff-a` | Same Draft version → **Automations & hooks** panel → `Add hook` → add an `On Enter` hook on `In Review` and a `Gate` hook (`Blocking`, `On failure: Hold`, `Timeout (hours): 24`) on `In Review` targeting an active Action or Agent; save; activate the version. | Both hooks appear in the version hook list and as stage chips inside **Stage plan**. On the `Active` version, **Stage plan** switches become read-only values and `Add hook` / `Edit` / `Delete` controls are hidden. | `SELECT Name, HookPoint, StageCode, TargetKind, IsBlocking, OnFailure FROM __mj_BizAppsCredentialing.vwProgramVersionHooks WHERE ProgramVersionID = '<v>' ORDER BY Sequence` |
+| AN3 | `staff-a` | Open Pipeline → select an application at `In Review` on a version with a `Gate` hook (with a `Needs Review` or `Failed` check, or a live `Running` run) → inspect **Checks & automations** → click `End run` (if running) or `Override`, enter a reason, confirm, and advance the application past the stage. | Blocking non-passing gate refuses stage advance with the gate sentence until overridden; `Override` flips the check state to `Passed` (`Overridden: <reason>`) and allows advancing to the next stage. | `SELECT Result, OverrideReason, OverriddenAt FROM __mj_BizAppsCredentialing.vwApplicationChecks WHERE ApplicationID = '<a>' AND IsCurrent = 1` and `HookRun.Status` |
+| AN4 | `staff-b` | Navigate to `/app/credentialing/ProgramStudio` and `/app/credentialing/Pipeline` (including `?applicationId=<AN3 app>`). | Body B's programs and pipeline only; Body A's version stage plan, hooks, checks, hook runs, and staff tasks are never visible, and `?applicationId=<AN3 app>` refuses with `Record not found.` | Zero rows for Body A versions/apps returned to `staff-b`. |
+| AN5 | `applicant-a` | Sign in via `persona applicant-a` → open Standards Runner / Application workspace for `Sample Applicant One`'s active application (and navigate to staff routes by URL if tested). | Applicant workspace shows only standards, documents, and applicant submission state; never displays hook runs, application checks, override reasons, or internal staff tasks. | `vwHookRuns`, `vwApplicationChecks`, `vwStaffTasks` have zero read grants for `Credentialing Applicant`. |
+| AN6 | `reviewer-a` | Sign in via `persona reviewer-a` → open Review Workspace for the assigned application. | Workspace shows assigned standards, anonymized documents/responses, and AI/reviewer observations; never displays hook run records, check details, override reasons, or staff task lists. | `vwHookRuns`, `vwApplicationChecks`, `vwStaffTasks` have zero read grants for `Credentialing Reviewer`. |
+
+## AO. Team spaces (Layering Phase 2)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AO1 | `staff-a` | Open **Pipeline** → select `Sample Applicant One`'s active application on `Sample Review Program` → verify both **Open team space (Application)** and **Open team space (Review panel)** appear → click **Open team space (Application)** → inspect the **Application** tab → click **Open in Credentialing (Pipeline)**. | Opens Credentialing's **Team spaces** view on `Sample Applicant One — Sample Review Program`; **Application** tab shows `Staff` audience, stage/status, due dates, and **Open in Credentialing (Pipeline)** returns to Pipeline detail. | `Space` + `SpaceAnchor` (`IsPrimary = 1`) for the application; `SpaceMember` holds `not.set@nowhere.com` (`owner`, `Active`) and `staff.a@example.test` (`member`, `Active`, `SyncSource = 'credentialing'`). |
+| AO2 | `staff-a` | From the same application's Pipeline detail, click **Open team space (Review panel)** → verify `Sample Applicant One — Sample Review Program (Review Panel)` opens with the **Application** tab and members/work surfaces, and confirm no applicant contact is listed in members. | Opens the child `review-panel` space (`ParentID` = the application space); **Application** tab renders status, stage, and due dates, and no applicant user appears in the space roster. | `SELECT st.Code, s.ParentID, st.DefaultAgentRetrieval, u.Email, srt.Code AS RoleCode, sm.Status, sm.SyncSource FROM __mj_BizAppsCollaboration.Space s JOIN __mj_BizAppsCollaboration.SpaceType st ON st.ID = s.SpaceTypeID JOIN __mj_BizAppsCollaboration.SpaceMember sm ON sm.SpaceID = s.ID JOIN __mj_BizAppsCollaboration.SpaceRoleType srt ON srt.ID = sm.SpaceRoleTypeID JOIN __mj.[User] u ON u.ID = sm.UserID WHERE s.Name LIKE N'Sample Applicant One%'` |
+| AO3 | `staff-b` | Open **Team spaces**, then navigate directly to `/app/credentialing/Team%20spaces?view=space&space=<Body A application space ID>` and `/app/credentialing/Pipeline?applicationId=<Sample Applicant One app ID>`. | Body B sees zero Body A spaces in the space list; the deep-linked space ID never loads Body A's space or Application tab; Pipeline shows Body B with `Record not found.` | `SpaceMember` has 0 rows for `staff.b@example.test` on Body A spaces; `Visible Spaces` RLS filter returns 0 Body A spaces. |
+| AO4 | `reviewer-a` | Sign in via `persona reviewer-a` magic link → open **Assignments** → open the **Workspace** for `Sample Applicant One` (`Sample Review Program`) → click **Open team space** → inspect the **Application** tab and space list → click **Open in Credentialing (Workspace)**. | **Team spaces** opens `Sample Applicant One — Sample Review Program (Review Panel)` inside Credentialing; **Application** tab shows `Reviewer` audience, stage/status, due dates, assigned sections (`Governance`), and returns to Review Workspace; the parent `credential-application` space is absent. | `reviewer.a@example.test` holds `Active` `member` (`SyncSource = 'credentialing'`) in the `review-panel` space and 0 rows in the `credential-application` space. |
+| AO5 | `reviewer-b` | Sign in via `persona reviewer-b` magic link → open **Assignments** → open **Team spaces** (`/app/credentialing/Team%20spaces`) and deep-link `?view=space&space=<Body A review-panel space ID>` and `/app/credentialing/Workspace?applicationId=<Sample Applicant One app ID>`. | Assignments shows no assignment on `Sample Review Program`; Team spaces shows 0 Body A world spaces and never loads the deep-linked panel space; Workspace shows `You have no assignment on this application.` | `SpaceMember` has 0 rows for `reviewer.b@example.test` on any `Sample*` world space (`Sample Applicant One`, `Sample Applicant Two`). |
+| AO6 | `applicant-a` | Sign in via `persona applicant-a` magic link → inspect navigation, **My Applications**, and **Standards** for `Sample Applicant One` → navigate directly to `/app/credentialing/Team%20spaces` and `?view=space&space=<Body A application space ID>`. | No **Team spaces** nav item and no **Open team space** control anywhere in applicant views; direct URL renders Collaboration's fail-closed `Error Loading Workspace` (`Collaboration couldn't load your spaces. Please try again.`) with zero Collaboration data loaded. | `SELECT COUNT(*) FROM __mj_BizAppsCollaboration.SpaceMember sm JOIN __mj.[User] u ON u.ID = sm.UserID WHERE u.Email = N'applicant.a@example.test'` returns `0`; `Credentialing Applicant` holds 0 Collaboration permissions. |
+
+## AP. Organization accreditation (Layering Phase 3)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AP1 | `staff-a` | Invite `Sample Accreditation Facility` to `Sample Facility Accreditation (2026)` (active stages: `Screening`, `In Review`, `Site Visit`, `Team Report`, `Response to Report` `14` days, `Committee`, `Executive Sign-Off`). Sign in as `applicant-facility` → complete responses in **Standards** and submit. | Application advances to `Submitted`; **Standards** renders the submitted application and `Submitted` status for `Sample Accreditation Facility`. | `Application` has `Status = 'Submitted'` on `Sample Facility Accreditation (2026)`; `StandardResponse` rows are `Confirmed`. |
+| AP2 | `staff-a`, `reviewer-a` | Advance `Submitted` → `Screening` → `In Review`; create `Desk Review` team, assign `reviewer-a` (`Chair`), attest no conflict, post an observation on `1.1`, complete assignment. Advance → `Site Visit`; create `Site Visit` team, assign `reviewer-a` as `Chair`, schedule `On Site` visit at `Sample Accreditation Facility — East Campus`, mark visit `Completed`. | **Pipeline** renders the `Site Visit` team (`Facility Site Visit Team`) and `Completed` site visit details cleanly. | `ReviewTeam` (`Desk Review`, `Site Visit`), `ReviewTeamMember` (`Role = 'Chair'`), and `SiteVisit` (`Status = 'Completed'`) exist on the application. |
+| AP3 | `reviewer-a`, `staff-a` | Advance `Site Visit` → `Team Report`. As `reviewer-a` (`Chair`), author and submit the team report citing the observation; view **Workspace** → **Team report** tab. As `staff-a`, release the report and advance → `Response to Report`. | Chair sees team report `Submitted` in **Workspace**; release notifies the applicant and enables response submission. | `TeamReport` has `Status = 'Released'` and linked observation row in `TeamReportObservation`. |
+| AP4 | `applicant-facility` | Call/open **Team report** in **My Applications**, verify `AuthorLabel = 'Review team'` and zero reviewer identity strings (`reviewer.a@example.test` absent), then submit an applicant response (`SubmitReportResponse`). | **My Applications** → **Team report** displays `Review team` and the submitted **Your response** block with zero reviewer identity leaked. | `ReportResponse` stores `Body` and `SubmittedByUserID` for `applicant.facility@example.test`; `GetTeamReport` omits author identity to applicant callers. |
+| AP5 | `staff-a`, `signatory-a` | Advance → `Committee`, wait for committee window close (or close in walk harness), open **Pipeline** decision panel, choose outcome `Accredited with conditions`, attach structured condition on `1.1` with due date, select site `Sample Accreditation Facility — East Campus`, compose letter, send to executive (`SendToExecutive`), and sign as `signatory-a` (`SignDecision`). Open **Committee Docket** as `signatory-a`. | Issued credential receives `Standing = 'Conditional'`, structured `DecisionCondition` (`Open`), and `CredentialScope` covering `East Campus`; **Committee Docket** renders cleanly with zero page errors. | `Decision` (`Status = 'Signed'`), `DecisionCondition` (`Status = 'Open'`), `DecisionSiteScope`, `Credential` (`Standing = 'Conditional'`), and `CredentialScope` rows exist. |
+| AP6 | `staff-a`, `applicant-facility` | Start `Monitoring Report` follow-up linked to the `Open` condition → sign in as `applicant-facility` and open **Standards** for the monitoring application → save, confirm, submit → as `staff-a` advance `Submitted` → `Screening` → `In Review` → resolve condition `Met` (`ResolveFollowUp`). Open **My Credentials** (`applicant-facility`) and anonymous `/credentialing/verify/<token>`. | Applicant **Standards** scopes strictly to condition standard `1.1` and shows monitoring banner (`This is a monitoring report for the conditions of <number>.`); **Pipeline** shows monitoring app `Decided`; **My Credentials** shows `Conditional` standing and `Met` condition; public verify page renders `Conditional` standing and covered site `Sample Accreditation Facility — East Campus`. | `Application` (`Kind = 'Monitoring Report'`, `Status = 'Decided'`), `ApplicationStandardScope` scoped to `1.1`, `DecisionCondition` (`Status = 'Met'`, `MonitoringApplicationID` set). |
+
+## AQ. Intake (Layering Phase 4)
+
+| ID | Persona | Steps | Expected | Database check |
+|---|---|---|---|---|
+| AQ1 | `staff-a` | Program Studio → select or create a scratch Draft version → **Settings** → inspect **Intake form** picker (published non-template forms plus `None`), choose a published intake form, and click **Save settings**; reload and inspect the stored value; also inspect an `Active` version's **Settings**. | Draft **Intake form** saves and persists across reload; `Active` version renders **Intake form** as read-only text (no dropdown). | `SELECT IntakeFormID FROM __mj_BizAppsCredentialing.ProgramVersion WHERE ID = '<v>'` |
+| AQ2 | `staff-b` | Open **Program Studio** and **Pipeline** (`?applicationId=<AQ4 app>`). | Body B's programs and pipeline only; `?applicationId=<AQ4 app>` shows `Record not found.` and zero Body A intake applications or subjects appear. | `Forms Automation Runner` and `staff-b` read zero Body A applications outside their scope. |
+| AQ3 | anonymous | Open the active intake form's public link (`/f/<slug>`) in a signed-out browser context, enter name/email and select the disqualifying option (`No`), and submit. | Forms displays the `Not eligible` ending screen; no draft application or invitation is created. | `FormResponse.Status = 'Disqualified'`; `0` `FormAutomationRun` rows; `0` `Application` rows with `IntakeFormResponseID = '<resp>'`. |
+| AQ4 | anonymous, intake applicant | Open `/f/<slug>` in a fresh signed-out browser context, enter a unique respondent name/email (`Morgan Intake <RUN>`) and select the eligible option (`Yes`), submit, wait for the automations and durable invitation task to finish, then open the issued magic link (`Continue to sign in`). | Forms displays the `Thank you` ending screen; `Forms: Upsert Respondent Person` and `Credentialing: Create Application From Intake` complete (`Succeeded`); the magic link signs into MJExplorer **My Applications** / **Standards** showing the new `Draft` `Initial` application for the scratch intake program with zero page errors. | `Subject` (`PartyRecordID` linked to Common `Person`), `Application` (`Status = 'Draft'`, `Kind = 'Initial'`, `IntakeFormResponseID = '<resp>'`), and `MJ: Tasks` (`Credentialing intake invitation <resp>`, `Status = 'Complete'`). |
+
 ## Run log
 
 Record each run here: date, commit, run ID, who ran it, and the result of every case (Pass, Fail
 with what was seen, or Not run with the reason). A failed case links to its issue or fix.
+
+### Run 4 — 2026-11-20, Section AQ (Intake, Phase 4)
+
+- **Build under test:** `feature/c4-forms-intake` (`eabb8a3`, `T30` verification against live MJAPI on `:4050` and MJExplorer on `:4251`).
+- **Run ID:** `269FBA`
+- **Driven by:** Headless Playwright (`staff-a`, `staff-b`, signed-out anonymous `/f/cred-e2e-ae63b13f` sessions, and the redeemed magic-link intake applicant session) plus `sqlcmd` against `MJ_6_2_2_CLEAN_credentialing`.
+
+| Section | Cases | Result |
+|---|---|---|
+| AQ. Intake | `AQ1` | Pass (`staff-a`: created scratch Draft `Walk Intake AQ 269FBA` (`B74F78AE-8136-4EA8-855C-9A40C2838749`), chose published form `Credentialing Intake E2E ae63b13f` (`fe994e02-ef44-4cf0-ae50-bd76475df9e7`) in **Intake form**, saved `Settings saved.`, confirmed persistence across reload and in `ProgramVersion.IntakeFormID`; opened Active `Scratch Intake Program ae63b13f` (`2026`) **Settings** and verified `Intake form` renders read-only as `Credentialing Intake E2E ae63b13f`; screenshots `t30-studio-intake-picker.png`, `t30-studio-intake-active.png`) |
+| AQ | `AQ2` | Pass (`staff-b`: navigated to `/app/credentialing/Pipeline?applicationId=30695b34-872e-46fd-b48c-59e5c985eec9`, confirmed Body B pipeline only, `Record not found.`, and zero Body A intake subject/program leakage; screenshot `t30-staff-b-isolation.png`) |
+| AQ | `AQ3` | Pass (anonymous: submitted `Disqualified AQ 269FBA` / `dq.aq.269fba@example.test` with `No` at `/f/cred-e2e-ae63b13f`, saw `Not eligible` ending; DB confirmed `FormResponse` `be42a30c-497c-44cd-8f8d-334d2d2f9d5b` `Status = 'Disqualified'`, `0` `FormAutomationRun` rows, and `0` `Application` rows; screenshot `t30-intake-disqualified.png`) |
+| AQ | `AQ4` | Pass (anonymous → applicant: submitted `Morgan AQ 269FBA` / `morgan.aq.269fba@example.test` with `Yes` at `/f/cred-e2e-ae63b13f`, saw `Thank you` ending; DB confirmed `FormResponse` `fe4782af-1a0b-4df1-b79b-f41573fecb2d`, `2` `Succeeded` `FormAutomationRun` rows, `Subject` `b0d89d25-722c-47bb-a225-6be2c8fcd7da`, `Application` `30695b34-872e-46fd-b48c-59e5c985eec9` (`Draft`, `Initial`), and `Complete` `Credentialing: Send Intake Invitation` task; redeemed issued magic link through `Continue to sign in` into MJExplorer Standards showing `Scratch Intake Program ae63b13f 2026 Draft` and Standard `1.1`; `PAGE_ERRORS: 0`; screenshots `t30-intake-eligible.png`, `t30-draft-from-intake.png`) |
+
+### Run 3 — 2026-11-20, Section AP (Organization accreditation, Phase 3)
+
+- **Build under test:** `feature/c3-org-accreditation` (`T27` verification against live MJAPI on `:4050` and MJExplorer on `:4251`).
+- **Driven by:** Headless Playwright (`staff-a`, `applicant-facility`, `reviewer-a`, `signatory-a`, plus signed-out public verify session) and live remoted operations + `sqlcmd` against `MJ_6_2_2_CLEAN_credentialing`.
+
+| Section | Cases | Result |
+|---|---|---|
+| AP. Organization accreditation | `AP1`–`AP6` | Pass (`Sample Accreditation Facility` walked end to end on `Sample Facility Accreditation (2026)` through invite, submit, `Screening`, `In Review`, `Desk Review`, `Site Visit` completed at `East Campus`, chair `Team Report` released with `AuthorLabel = 'Review team'` and zero reviewer identity leak, `SubmitReportResponse`, `Committee` decision `Accredited with conditions` + structured condition on `1.1` + site scope `East Campus`, `signatory-a` sign issuing `Conditional` credential `SFA-2026-00002`, `Monitoring Report` scoped to `1.1`, resolved `Met`; `PAGE_ERRORS: 0`; 10 screenshots saved in `docs/verification/c3-2026-11/t27-*.png`) |
+
+### Run 2 — 2026-11-19, Section AN (Stages and automations, Phase 1)
+
+- **Build under test:** `feature/c1-stage-plan-and-hooks` (`T11` verification against live MJAPI on `:4050` and MJExplorer on `:4251`).
+- **Driven by:** Orca embedded browser CLI (`staff-a`, `staff-b`, `applicant-a`, `reviewer-a` in clean cleared-storage sessions) plus `sqlcmd` against `MJ_6_2_2_CLEAN_credentialing`.
+
+| Section | Cases | Result |
+|---|---|---|
+| AN. Stages and automations | `AN1` | Pass (`staff-a`: created draft `T11 Walk Program 3FBF79`, toggled all five optional stages, set `Response window (days)` to `14`, saw `Panel vote` disabled with `Install the panel-vote add-on to use this.`, saved `Stage plan saved.`; `vwProgramVersionStages` confirmed 5 rows; deleted scratch draft afterward) |
+| AN | `AN2` | Pass (`staff-a`: added blocking `Gate` hook `Walk License Gate` on `In Review`, saw chip under `In Review` in `Stage plan` and row in `vwProgramVersionHooks`; opened Active `Sample Review Program (2026)` → `Settings` and confirmed `Stage plan` toggles became read-only text and hook edit/add/delete controls were hidden with the Active lock explanation) |
+| AN | `AN3` | Pass (`staff-a`: opened scratch `In Review` app `e9dec0b0-8ef7-43d7-bd33-b5308b59861b` in Pipeline, opened `Override` on `Needs review` check `Inactive Action Gate 17cf7682`, confirmed `Walk AN3 exception approved`; UI updated to `Passed` · `Overridden: Walk AN3 exception approved` and `vwApplicationChecks` recorded `OverrideReason` and `OverriddenAt`) |
+| AN | `AN4` | Pass (`staff-b`: opened `/app/credentialing/Pipeline?applicationId=e9dec0b0-8ef7-43d7-bd33-b5308b59861b`, saw Body B's pipeline with dismissible notice and zero Body A data; opened Program Studio and saw only `Sample Accrediting Body B` programs) |
+| AN | `AN5` | Pass (`applicant-a`: signed in via magic link, opened `Sample Applicant Program (2026 · Draft)` in Standards Runner, confirmed no checks, hook runs, overrides, or staff tasks appear) |
+| AN | `AN6` | Pass (`reviewer-a`: signed in via magic link, opened attested `Workspace Program 46dc56eb` in Review Workspace, confirmed no checks, hook runs, overrides, or staff tasks appear) |
 
 ### Run 1 — 2026-11-17, run ID `9599A7`
 
@@ -655,3 +892,20 @@ packages passing (219 tests); `CRD-00` 1, `CRD-01` 1, `CRD-02` 12, `CRD-03` 12, 
 CoreEntitiesServer 94, Angular 312, Server 50, IntegrationTests 15); the sixteen `CRD-*` rows 133
 checks, 0 failed, 0 skipped (`CRD-10`, `CRD-14`, `CRD-15` re-run after the last fixes);
 `test:integration` 23/0; `seed:dev` 2/0; `probe:isolation` 34/34.
+
+### Run 3 — 2026-11-19, review-to-release verification (sections W–AM)
+
+Run on a database rebuilt from nothing; the full record is `docs/verification/b-2026-11.md`, "Task 22".
+All cases passed after the fixes recorded there: the workspace opened from Assignments for a second
+application (Z4) and the interface findings of AM1–AM3 (small targets, unlinked disabled reasons, slide
+panels without focus handling).
+
+### Run 4 — 2026-11-20, Team spaces (section AO, Layering Phase 2)
+
+- **Build under test:** `feature/c2-collaboration` (`T17` verification on a clean rebuilt `MJ_6_2_2_CLEAN_credentialing` database against live MJAPI `:4050` and MJExplorer `:4251`, full record in `docs/verification/c2-2026-11.md`).
+- **AO1 (`staff-a`):** Pass (with Collaboration `100-space unordered load` quirk noted) — Pipeline detail for `Sample Applicant One — Sample Review Program (2026)` shows both **Open team space (Application)** and **Open team space (Review panel)**; clicking **Open team space (Application)** opens `/app/credentialing/Team%20spaces?view=space&space=5CC10761-C28D-4C03-B4CB-CC5296309A87`; **Application** tab displays `Staff` audience, status/stage, due dates, and **Open in Credentialing (Pipeline)** returns to Pipeline detail. Because `staff-a` holds >100 active spaces after running `CRD-00`–`CRD-37`, Collaboration's unordered `MaxRows: 100` space loader did not include `5CC10761-...` in its initial 100-row list and rendered `Verify Subject 03f9975e — Verify Program 03f9975e` (earlier Task 16 screenshot `t16-open-team-space.png` / `t16-application-tab.png` verified `Sample Applicant One` directly when `staff-a` held fewer than 100 spaces). DB confirmed `Space` `5cc10761-c28d-4c03-b4cb-cc5296309a87` (`credential-application`, `IsPrimary = 1` anchor) with `not.set@nowhere.com` (`owner`, `Active`) and `staff.a@example.test` (`member`, `Active`, `SyncSource = 'credentialing'`).
+- **AO2 (`staff-a`):** Pass (same `100-space unordered load` fallback in Collaboration UI when >100 spaces exist) — **Open team space (Review panel)** navigates to `?view=space&space=08061033-41F7-4CE2-B97D-547D631AAD25`; **People** tab (`ao2` / `t16`) and DB confirm `review-panel` space `08061033-41f7-4ce2-b97d-547d631aad25` (`ParentID = 5cc10761-c28d-4c03-b4cb-cc5296309a87`, `DefaultAgentRetrieval = ExcludedEntirely`) with `not.set@nowhere.com` (`owner`), `staff.a@example.test` (`member`, `credentialing`), `reviewer.a@example.test` (`member`, `credentialing`), and zero applicant contacts.
+- **AO3 (`staff-b`):** Pass (`ao3-staff-b-space-blocked.png`) — `Team spaces` shows `Access Restricted` with zero Body A spaces; deep-linking `?view=space&space=5cc10761-c28d-4c03-b4cb-cc5296309a87` refuses to load Body A data; deep-linking `/app/credentialing/Pipeline?applicationId=ada73b67-bf89-4b55-b9d2-5a21875a4bde` renders Body B's Pipeline with `Record not found.`
+- **AO4 (`reviewer-a`):** Pass (`ao4-reviewer-a-panel.png`) — From **Assignments** → `Sample Review Program` → Workspace → **Open team space**, **Team spaces** opens `Sample Applicant One — Sample Review Program (Review Panel)` (`?view=space&space=08061033-41F7-4CE2-B97D-547D631AAD25`); **Application** tab renders `Reviewer` audience, `In Review`, `Assignment: In Progress`, `Conflict check: Attested Nov 20, 2026`, `Review due`, assigned section `1. Governance`, and **Open in Credentialing (Workspace)** returns to Review Workspace; deep-linking parent space `5cc10761-...` refuses to load it. DB confirms `reviewer.a@example.test` holds `Active` `member` only on the child `review-panel` space.
+- **AO5 (`reviewer-b`):** Pass (`ao5-reviewer-b-space-blocked.png`) — **Assignments** shows zero `Sample Review Program` assignments (only the two unclosed scratch assignments from `CRD-20`/`CRD-21`); deep-linking `?view=space&space=08061033-41F7-4CE2-B97D-547d631aad25` never loads `Sample Applicant One`'s Review Panel space; deep-linking `/app/credentialing/Workspace?applicationId=ada73b67-bf89-4b55-b9d2-5a21875a4bde` shows `You have no assignment on this application.` DB confirms `0` `SpaceMember` rows for `reviewer.b@example.test` on `Sample*` world spaces.
+- **AO6 (`applicant-a`):** Pass (`ao6-applicant-a-blocked.png`) — Applicant navigation (`My Applications`, `Standards`, `Documents`, `My Credentials`) has no **Team spaces** link or **Open team space** control; direct navigation to `/app/credentialing/Team%20spaces` or `?view=space&space=5cc10761-c28d-4c03-b4cb-cc5296309a87` renders `Error Loading Workspace — Collaboration couldn't load your spaces. Please try again.` with zero Collaboration data loaded. DB confirms `applicant.a@example.test` has `0` `SpaceMember` rows and `Credentialing Applicant` holds zero Collaboration permissions.

@@ -64,5 +64,27 @@
     "primaryKey": {
       "ID": "C0778F68-0E59-4A08-9F3C-BE82185CB8FA"
     }
+  },
+  {
+    "fields": {
+      "ApplicationID": "@lookup:MJ: Applications.Name=Collaboration",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Staff",
+      "CanAccess": true,
+      "CanAdmin": false
+    },
+    "primaryKey": {
+      "ID": "6BFCC5CC-5C3D-4BE5-9838-ACE3EFF2DD7D"
+    }
+  },
+  {
+    "fields": {
+      "ApplicationID": "@lookup:MJ: Applications.Name=Collaboration",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "CanAccess": true,
+      "CanAdmin": false
+    },
+    "primaryKey": {
+      "ID": "BC355532-B088-4D94-88DF-FD3ACCE95A44"
+    }
   }
 ]

@@ -36,13 +36,47 @@
                 <div class="cred-std__pair">
                     <div class="cred-std__field">
                         <span id="cred-std-response-label" class="cred-std__label">Response type</span>
-                        <mj-dropdown name="responseType" AriaLabelledBy="cred-std-response-label" [Data]="ResponseTypes" [(ngModel)]="Standard.ResponseType"></mj-dropdown>
+                        <mj-dropdown name="responseType" AriaLabelledBy="cred-std-response-label" [Data]="ResponseTypes" [(ngModel)]="Standard.ResponseType" (ngModelChange)="OnResponseTypeChanged($event)"></mj-dropdown>
                     </div>
                     <div class="cred-std__field">
                         <span id="cred-std-intake-label" class="cred-std__label">Intake mode</span>
                         <mj-dropdown name="intakeMode" AriaLabelledBy="cred-std-intake-label" [Data]="IntakeModes" [(ngModel)]="Standard.IntakeMode"></mj-dropdown>
                     </div>
                 </div>
+                @if (IsAssessment) {
+                    <div class="cred-std__pair">
+                        <div class="cred-std__field">
+                            <span id="cred-std-timing-label" class="cred-std__label">Assessment timing</span>
+                            <mj-dropdown name="assessmentTiming" AriaLabelledBy="cred-std-timing-label" [Data]="AssessmentTimings" [(ngModel)]="Standard.AssessmentTiming"></mj-dropdown>
+                            @if (ErrorFor('AssessmentTiming')) {
+                                <p id="cred-std-timing-error" class="cred-std__error" role="alert">{{ ErrorFor('AssessmentTiming') }}</p>
+                            }
+                        </div>
+                        <div class="cred-std__field">
+                            <label for="cred-std-passing-score">Passing score (0 to 1, optional)</label>
+                            <input id="cred-std-passing-score" name="passingScore" type="number" min="0" max="1" step="0.01" class="mj-input"
+                                [ngModel]="Standard.PassingScore" (ngModelChange)="OnPassingScoreInput($event)"
+                                [attr.aria-invalid]="ErrorFor('PassingScore') ? 'true' : null"
+                                [attr.aria-describedby]="ErrorFor('PassingScore') ? 'cred-std-passing-score-error' : null" />
+                            @if (ErrorFor('PassingScore')) {
+                                <p id="cred-std-passing-score-error" class="cred-std__error" role="alert">{{ ErrorFor('PassingScore') }}</p>
+                            }
+                        </div>
+                    </div>
+                    <div class="cred-std__field">
+                        <span id="cred-std-rubric-label" class="cred-std__label">Oral board rubric (optional)</span>
+                        <mj-dropdown
+                            name="rubricId"
+                            AriaLabelledBy="cred-std-rubric-label"
+                            [Data]="RubricChoices"
+                            TextField="Name"
+                            ValueField="ID"
+                            [ValuePrimitive]="true"
+                            [ngModel]="Standard.RubricID ?? ''"
+                            (ngModelChange)="OnRubricChanged($event)">
+                        </mj-dropdown>
+                    </div>
+                }
                 <div class="cred-std__switches">
                     <div class="cred-std__switch">
                         <mj-switch name="interpretive" InputId="cred-std-interpretive" [(ngModel)]="Standard.IsInterpretive"
@@ -104,6 +138,10 @@
                 <dt>Statement</dt><dd data-field="Statement">{{ Standard.Statement }}</dd>
                 <dt>Guidance</dt><dd data-field="Guidance">{{ Standard.Guidance || 'None' }}</dd>
                 <dt>Response type</dt><dd data-field="ResponseType">{{ Standard.ResponseType }}</dd>
+                @if (IsAssessment) {
+                    <dt>Assessment timing</dt><dd data-field="AssessmentTiming">{{ Standard.AssessmentTiming || 'Not set' }}</dd>
+                    <dt>Passing score</dt><dd data-field="PassingScore">{{ Standard.PassingScore != null ? Standard.PassingScore : 'External pass/fail' }}</dd>
+                }
                 <dt>Intake mode</dt><dd data-field="IntakeMode">{{ Standard.IntakeMode }}</dd>
                 <dt>Interpretive</dt><dd data-field="IsInterpretive">{{ Standard.IsInterpretive ? 'Yes' : 'No' }}</dd>
                 <dt>Eligibility</dt><dd data-field="IsEligibility">{{ Standard.IsEligibility ? 'Yes' : 'No' }}</dd>
@@ -121,6 +159,18 @@
                 (ReloadRequested)="ReloadRequested.emit()">
             </bizapps-cred-response-sources>
             }
+        }
+        @if (!IsNew) {
+            <bizapps-cred-standard-usage
+                [Provider]="ProviderToUse"
+                [StandardID]="Standard.ID">
+            </bizapps-cred-standard-usage>
+            <bizapps-cred-record-history
+                [Provider]="ProviderToUse"
+                Entity="Standard"
+                [RecordID]="Standard.ID"
+                Title="Standard change history">
+            </bizapps-cred-record-history>
         }
     }
 </section>

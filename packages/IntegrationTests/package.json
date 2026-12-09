@@ -12,7 +12,8 @@
   },
   "scripts": {
     "build": "tsc && tsc-alias -f",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck:tests": "tsc -p tsconfig.test.json"
   },
   "repository": {
     "type": "git",
@@ -20,34 +21,63 @@
   },
   "license": "BUSL-1.1",
   "dependencies": {
+    "@mj-biz-apps/credentialing-actions": "6.3.0-edge.1",
     "@mj-biz-apps/credentialing-core": "6.3.0-edge.1",
     "@mj-biz-apps/credentialing-core-entities-server": "6.3.0-edge.1",
     "@mj-biz-apps/credentialing-entities": "6.3.0-edge.1",
     "@mj-biz-apps/credentialing-server": "6.3.0-edge.1"
   },
   "peerDependencies": {
+    "@memberjunction/actions": "^6.3.0-edge.1",
+    "@memberjunction/actions-base": "^6.3.0-edge.1",
+    "@memberjunction/ai-agents": "^6.3.0-edge.1",
+    "@memberjunction/ai-core-plus": "^6.3.0-edge.1",
+    "@memberjunction/aiengine": "^6.3.0-edge.1",
     "@memberjunction/core": "^6.3.0-edge.1",
     "@memberjunction/core-entities": "^6.3.0-edge.1",
     "@memberjunction/generic-database-provider": "^6.3.0-edge.1",
     "@memberjunction/global": "^6.3.0-edge.1",
     "@memberjunction/graphql-dataprovider": "^6.3.0-edge.1",
     "@memberjunction/testing-integration": "^6.3.0-edge.1",
+    "@memberjunction/work-queue-core": "^6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-entities": ">=0.1.0 <7.0.0",
+    "@mj-biz-apps/collaboration-core-entities-server": ">=0.1.0 <7.0.0",
+    "@mj-biz-apps/committees-core-entities-server": ">=1.5.0 <7.0.0",
     "@mj-biz-apps/committees-entities": ">=1.5.0 <7.0.0",
-    "@mj-biz-apps/common-entities": ">=5.62.0 <7.0.0"
+    "@mj-biz-apps/common-entities": ">=5.66.0 <7.0.0",
+    "@mj-biz-apps/common-server": ">=5.66.0 <7.0.0",
+    "@mj-biz-apps/forms-core-entities-server": ">=1.0.0 <7.0.0",
+    "@mj-biz-apps/forms-entities": ">=1.0.0 <7.0.0",
+    "@mj-biz-apps/tasks-entities": ">=1.13.0 <7.0.0",
+    "@mj-biz-apps/tasks-entities-server": ">=1.13.0 <7.0.0"
   },
   "devDependencies": {
+    "@memberjunction/actions": "6.3.0-edge.1",
+    "@memberjunction/actions-base": "6.3.0-edge.1",
+    "@memberjunction/ai-agents": "6.3.0-edge.1",
+    "@memberjunction/ai-core-plus": "6.3.0-edge.1",
+    "@memberjunction/aiengine": "6.3.0-edge.1",
     "@memberjunction/core": "6.3.0-edge.1",
     "@memberjunction/core-entities": "6.3.0-edge.1",
     "@memberjunction/generic-database-provider": "6.3.0-edge.1",
     "@memberjunction/global": "6.3.0-edge.1",
     "@memberjunction/graphql-dataprovider": "6.3.0-edge.1",
     "@memberjunction/testing-integration": "6.3.0-edge.1",
+    "@memberjunction/work-queue-core": "6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-entities": "0.1.0",
+    "@mj-biz-apps/collaboration-core-entities-server": "0.1.0",
+    "@mj-biz-apps/committees-core-entities-server": "1.5.0",
     "@mj-biz-apps/committees-entities": "1.5.0",
     "@mj-biz-apps/common-entities": "5.66.0",
+    "@mj-biz-apps/common-server": "5.66.0",
+    "@mj-biz-apps/forms-core-entities-server": "1.0.0",
+    "@mj-biz-apps/forms-entities": "1.0.0",
+    "@mj-biz-apps/tasks-entities": "1.13.0",
+    "@mj-biz-apps/tasks-entities-server": "1.13.0",
     "@types/node": "^22.10.0",
     "tsc-alias": "^1.8.16",
-    "typescript": "^5.9.3",
     "vite": "^7.1.5",
+    "typescript": "^5.9.3",
     "vitest": "^4.0.18"
   }
 }

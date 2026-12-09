@@ -19,7 +19,11 @@ export class mjBizAppsCredentialingAccreditingOrganizationFormComponent extends 
             { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
             { sectionKey: 'mJBizAppsCredentialingOrganizationMemberships', sectionName: 'Organization Memberships', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingPrograms', sectionName: 'Programs', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingSubjects', sectionName: 'Subjects', isExpanded: false }
+            { sectionKey: 'mJBizAppsCredentialingSubjects', sectionName: 'Subjects', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingImportBatches', sectionName: 'Import Batches', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingOrganizationSignatories', sectionName: 'Organization Signatories', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingOrganizationReviewers', sectionName: 'Organization Reviewers', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingOrganizationTemplates', sectionName: 'Organization Templates', isExpanded: false }
         ]);
     }
 }

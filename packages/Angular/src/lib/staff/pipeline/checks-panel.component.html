@@ -1,0 +1,175 @@
+@if (ShouldShow) {
+    <section class="cred-checks-panel" aria-label="Checks and stage tasks">
+        <div class="cred-checks-panel__header">
+            <h3 class="cred-checks-panel__title">Checks &amp; automations</h3>
+            @if (HasMissingGateRun) {
+                <button
+                    mjButton
+                    Variant="outline"
+                    type="button"
+                    [disabled]="BusyKey !== null"
+                    (click)="RunMissingStageHooks()">
+                    {{ BusyKey === 'run-stage-hooks' ? 'Starting…' : 'Run stage checks' }}
+                </button>
+            }
+        </div>
+
+        @if (ErrorMessage) {
+            <mj-alert Variant="error" [Message]="ErrorMessage"></mj-alert>
+        }
+
+        @if (Entries.length > 0) {
+            <ul class="cred-checks-panel__list">
+                @for (entry of Entries; track entry.Key) {
+                    <li class="cred-checks-panel__row" [attr.data-state]="entry.State">
+                        <div class="cred-checks-panel__row-main">
+                            <span class="cred-checks-panel__pill" [class]="'cred-checks-panel__pill cred-checks-panel__pill--' + entry.State">
+                                @if (entry.State === 'running') {
+                                    <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+                                }
+                                {{ StateLabel(entry.State) }}
+                            </span>
+                            <div class="cred-checks-panel__row-text">
+                                <span class="cred-checks-panel__row-label">{{ entry.Label }}</span>
+                                <span class="cred-checks-panel__row-detail">{{ entry.Detail }}</span>
+                            </div>
+                            <div class="cred-checks-panel__row-actions">
+                                @if (entry.CanOverride && entry.CheckID !== OverridingCheckID) {
+                                    <button
+                                        mjButton
+                                        Variant="outline"
+                                        type="button"
+                                        [disabled]="BusyKey !== null"
+                                        (click)="OpenOverride(entry)">
+                                        Override
+                                    </button>
+                                }
+                                @if (entry.CanEndRun && entry.HookRunID !== EndingRunID) {
+                                    <button
+                                        mjButton
+                                        Variant="outline"
+                                        type="button"
+                                        [disabled]="BusyKey !== null"
+                                        (click)="OpenEndRun(entry)">
+                                        End run
+                                    </button>
+                                }
+                            </div>
+                        </div>
+
+                        @if (entry.CheckID && entry.CheckID === OverridingCheckID) {
+                            <div class="cred-checks-panel__inline-form">
+                                <label class="cred-checks-panel__inline-label" [for]="'cred-override-' + entry.CheckID">
+                                    Reason for overriding check
+                                </label>
+                                <input
+                                    [id]="'cred-override-' + entry.CheckID"
+                                    class="mj-input"
+                                    type="text"
+                                    maxlength="500"
+                                    [(ngModel)]="OverrideReason"
+                                    placeholder="Explain why this check can proceed…" />
+                                <div class="cred-checks-panel__inline-actions">
+                                    <button
+                                        mjButton
+                                        Variant="primary"
+                                        type="button"
+                                        [disabled]="BusyKey !== null"
+                                        (click)="SubmitOverride()">
+                                        {{ BusyKey === 'override:' + entry.CheckID ? 'Saving…' : 'Confirm override' }}
+                                    </button>
+                                    <button
+                                        mjButton
+                                        Variant="outline"
+                                        type="button"
+                                        [disabled]="BusyKey !== null"
+                                        (click)="CancelOverride()">
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
+                        }
+
+                        @if (entry.HookRunID && entry.HookRunID === EndingRunID) {
+                            <div class="cred-checks-panel__inline-form">
+                                <label class="cred-checks-panel__inline-label" [for]="'cred-end-run-' + entry.HookRunID">
+                                    Reason for ending stuck run
+                                </label>
+                                <input
+                                    [id]="'cred-end-run-' + entry.HookRunID"
+                                    class="mj-input"
+                                    type="text"
+                                    maxlength="500"
+                                    [(ngModel)]="EndRunReason"
+                                    placeholder="Why are you ending this run?" />
+                                <div class="cred-checks-panel__inline-actions">
+                                    <button
+                                        mjButton
+                                        Variant="primary"
+                                        type="button"
+                                        [disabled]="BusyKey !== null"
+                                        (click)="SubmitEndRun()">
+                                        {{ BusyKey === 'end:' + entry.HookRunID ? 'Ending…' : 'Confirm end run' }}
+                                    </button>
+                                    <button
+                                        mjButton
+                                        Variant="outline"
+                                        type="button"
+                                        [disabled]="BusyKey !== null"
+                                        (click)="CancelEndRun()">
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (OpenStaffTasks.length > 0) {
+            <div class="cred-checks-panel__tasks">
+                <h4 class="cred-checks-panel__tasks-heading">Open staff tasks</h4>
+                <ul class="cred-checks-panel__task-list">
+                    @for (task of OpenStaffTasks; track task.ID) {
+                        <li class="cred-checks-panel__task">
+                            <div class="cred-checks-panel__task-info">
+                                <span class="cred-checks-panel__task-name">{{ task.Name }}</span>
+                                @if (task.Instructions) {
+                                    <span class="cred-checks-panel__task-instructions">{{ task.Instructions }}</span>
+                                }
+                            </div>
+                            <div class="cred-checks-panel__task-controls">
+                                <input
+                                    [id]="'cred-task-note-' + task.ID"
+                                    class="mj-input"
+                                    type="text"
+                                    maxlength="500"
+                                    [ngModel]="TaskNote(task.ID)"
+                                    (ngModelChange)="SetTaskNote(task.ID, $event)"
+                                    placeholder="Optional completion note…"
+                                    aria-label="Task note" />
+                                <button
+                                    mjButton
+                                    Variant="primary"
+                                    type="button"
+                                    [disabled]="BusyKey !== null"
+                                    (click)="CompleteTask(task, 'Done')">
+                                    Done
+                                </button>
+                                <button
+                                    mjButton
+                                    Variant="outline"
+                                    type="button"
+                                    [disabled]="BusyKey !== null"
+                                    (click)="CompleteTask(task, 'Rejected')">
+                                    Rejected
+                                </button>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </section>
+}

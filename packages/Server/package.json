@@ -10,12 +10,13 @@
       "default": "./dist/index.js"
     },
     "./notifications": {
-      "types": "./dist/notifications/EngineStaffNotifier.d.ts",
-      "default": "./dist/notifications/EngineStaffNotifier.js"
+      "types": "./dist/notifications/EngineNotifier.d.ts",
+      "default": "./dist/notifications/EngineNotifier.js"
     }
   },
   "files": [
-    "/dist"
+    "/dist",
+    "/fonts"
   ],
   "publishConfig": {
     "access": "public"
@@ -23,7 +24,8 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc && tsc-alias -f",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck:tests": "tsc -p tsconfig.test.json"
   },
   "repository": {
     "type": "git",
@@ -35,7 +37,9 @@
     "@mj-biz-apps/credentialing-core": "6.3.0-edge.1",
     "@mj-biz-apps/credentialing-core-entities-server": "6.3.0-edge.1",
     "@mj-biz-apps/credentialing-entities": "6.3.0-edge.1",
-    "class-validator": "^0.14.3"
+    "class-validator": "^0.14.3",
+    "fontkit": "^2.0.4",
+    "pdfkit": "^0.17.2"
   },
   "peerDependencies": {
     "@memberjunction/ai": "^6.3.0-edge.1",
@@ -51,7 +55,9 @@
     "@memberjunction/server-extensions-core": "^6.3.0-edge.1",
     "@memberjunction/sqlserver-dataprovider": "^6.3.0-edge.1",
     "@memberjunction/storage": "^6.3.0-edge.1",
-    "express": "^5.2.1"
+    "@memberjunction/templates": "^6.3.0-edge.1",
+    "express": "^5.2.1",
+    "mssql": "^12.2.0"
   },
   "devDependencies": {
     "@memberjunction/ai": "6.3.0-edge.1",
@@ -67,8 +73,14 @@
     "@memberjunction/server-extensions-core": "6.3.0-edge.1",
     "@memberjunction/sqlserver-dataprovider": "6.3.0-edge.1",
     "@memberjunction/storage": "6.3.0-edge.1",
+    "@memberjunction/templates": "6.3.0-edge.1",
+    "@memberjunction/unit-testing": "6.3.0-edge.1",
     "@types/express": "^5.0.6",
+    "@types/fontkit": "^2.0.8",
+    "@types/mssql": "^9.1.9",
+    "@types/pdfkit": "^0.17.6",
     "express": "^5.2.1",
+    "mssql": "12.7.0",
     "typescript": "^5.9.3"
   }
 }

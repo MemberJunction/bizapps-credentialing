@@ -90,3 +90,8 @@
         border-bottom: 1px solid var(--mj-border-default);
     }
 }
+
+/* MJ's tab navigation buttons are 32 px; this screen's are given 44 px (scoped to this screen). */
+:host ::ng-deep mj-tab-nav [role='tab'] {
+    min-height: 44px;
+}

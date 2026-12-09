@@ -1,0 +1,101 @@
+:host {
+    display: block;
+}
+
+.cred-history {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-2, 0.5rem);
+    margin-top: var(--mj-space-3, 0.75rem);
+    padding-top: var(--mj-space-3, 0.75rem);
+    border-top: 1px solid var(--mj-border-default);
+}
+
+.cred-history__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mj-space-2, 0.5rem);
+}
+
+.cred-history__toggle {
+    min-height: 44px;
+}
+
+.cred-history__panel {
+    padding: var(--mj-space-3, 0.75rem);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-md, 6px);
+    background: var(--mj-bg-surface-sunken, var(--mj-bg-surface));
+}
+
+.cred-history__empty {
+    margin: 0;
+    font-size: var(--mj-text-sm, 0.875rem);
+    color: var(--mj-text-secondary);
+}
+
+.cred-history__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-3, 0.75rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cred-history__entry {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-1, 0.25rem);
+    padding-bottom: var(--mj-space-2, 0.5rem);
+    border-bottom: 1px solid var(--mj-border-default);
+
+    &:last-child {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
+}
+
+.cred-history__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--mj-space-2, 0.5rem);
+}
+
+.cred-history__actor {
+    font-size: var(--mj-text-sm, 0.875rem);
+    color: var(--mj-text-primary);
+}
+
+.cred-history__time {
+    font-size: var(--mj-text-xs, 0.75rem);
+    color: var(--mj-text-secondary);
+}
+
+.cred-history__fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-1, 0.25rem);
+    margin: 0;
+}
+
+.cred-history__field {
+    display: grid;
+    grid-template-columns: minmax(8rem, max-content) 1fr;
+    gap: var(--mj-space-2, 0.5rem);
+    font-size: var(--mj-text-sm, 0.875rem);
+
+    dt {
+        font-weight: var(--mj-font-medium, 500);
+        color: var(--mj-text-secondary);
+    }
+
+    dd {
+        margin: 0;
+        color: var(--mj-text-primary);
+        word-break: break-word;
+    }
+}

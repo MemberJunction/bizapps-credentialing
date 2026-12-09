@@ -1,0 +1,25 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-19 - Pipeline",
+    "Description": "Verify Staff Pipeline operations: stage whitelist with/without screening and executive approval, skipped stage refusal, cross-org and external-role isolation, ExpectedStatus optimistic concurrency, parallel advance serialization, clock pause/resume with MessageWriter and Notifications.Queue outbox and RunningDays calculation, historical application exclusion and refusal, search validation before any read, and GetPipeline 500-application round-trip limit.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-pipeline checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-pipeline"
+        }
+      ]
+    },
+    "Status": "Active",
+    "MaxExecutionTimeMS": 600000
+  },
+  "primaryKey": {
+    "ID": "9E46A2C1-4D83-4B21-A71F-82B5E41D7A39"
+  }
+}

@@ -22,6 +22,7 @@ import { MJAlertComponent, MJDropdownComponent, MJEmptyStateComponent, MJTabNavC
 import type { CreateCommitteeOutput } from '@mj-biz-apps/credentialing-core';
 import type { mjBizAppsCredentialingProgramVersionEntity } from '@mj-biz-apps/credentialing-entities';
 import { DocumentRequirementsComponent } from './document-requirements.component';
+import { ProgramOutcomesComponent } from './outcomes.component';
 import { ProgramListComponent } from './program-list.component';
 import { ProgramWizardComponent, type WizardOrganization } from './program-wizard.component';
 import { StandardEditorComponent, type NewStandardTarget } from './standard-editor.component';
@@ -32,6 +33,7 @@ import { StudioViewModel, type StudioVersionView } from './studio-view-model';
 import { VersionSettingsComponent } from './version-settings.component';
 import { VersionTreeComponent } from './version-tree.component';
 import { StudioMessages } from '../studio-messages';
+import { UUIDsEqual } from '@memberjunction/global';
 
 /** What the page selects; the host mirrors it in the URL. */
 export interface StudioSelection {
@@ -41,7 +43,7 @@ export interface StudioSelection {
 
 export type StudioMode = 'Empty' | 'Wizard' | 'Program';
 export type ProgramLoadState = 'Loading' | 'Loaded' | 'NotFound' | 'Error';
-export type StudioTab = 'Standards' | 'Settings' | 'Documents';
+export type StudioTab = 'Standards' | 'Settings' | 'Documents' | 'Outcomes';
 
 /** The not-found sentence: the same for a program that does not exist and one the user cannot read. */
 export const PROGRAM_NOT_FOUND_MESSAGE = 'This program does not exist, or you do not have access to it.';
@@ -62,6 +64,7 @@ export const PROGRAM_NOT_FOUND_MESSAGE = 'This program does not exist, or you do
         StandardEditorComponent,
         VersionSettingsComponent,
         DocumentRequirementsComponent,
+        ProgramOutcomesComponent,
     ],
     templateUrl: './program-studio.page.html',
     styleUrls: ['./program-studio.page.scss'],
@@ -121,11 +124,13 @@ export class ProgramStudioPage extends BaseAngularComponent {
     public IsRefreshing = false;
 
     public get Tabs(): TabConfig[] {
-        const docs = this.Bundle && this.SelectedVersionID ? this.Bundle.Requirements.filter((r) => r.ProgramVersionID.toLowerCase() === this.SelectedVersionID?.toLowerCase()).length : 0;
+        const docs = this.Bundle && this.SelectedVersionID ? this.Bundle.Requirements.filter((r) => UUIDsEqual(r.ProgramVersionID, this.SelectedVersionID)).length : 0;
+        const outcomes = this.Bundle ? this.Bundle.Outcomes.filter((o) => o.IsActive).length : 0;
         return [
             { key: 'Standards', label: 'Sections and standards', icon: 'fa-solid fa-list-ol' },
             { key: 'Settings', label: 'Settings', icon: 'fa-solid fa-sliders' },
             { key: 'Documents', label: 'Document requirements', icon: 'fa-solid fa-file-lines', badge: docs || null },
+            { key: 'Outcomes', label: 'Decision outcomes', icon: 'fa-solid fa-gavel', badge: outcomes || null },
         ];
     }
 
@@ -175,7 +180,7 @@ export class ProgramStudioPage extends BaseAngularComponent {
     }
 
     public OnTabChange(key: string): void {
-        this.Tab = key === 'Settings' || key === 'Documents' ? key : 'Standards';
+        this.Tab = key === 'Settings' || key === 'Documents' || key === 'Outcomes' ? key : 'Standards';
         this.cdr.markForCheck();
     }
 

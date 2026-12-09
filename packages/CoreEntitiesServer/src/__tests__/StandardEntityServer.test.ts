@@ -37,6 +37,12 @@ function viewResult(p: ViewParams): ViewResult {
     }
 }
 
+/** The provider base classes the `@memberjunction/core` mock exports; the SQL Server provider mock extends them. */
+const fakeProviders = vi.hoisted(() => {
+    class ProviderBase {}
+    return { ProviderBase };
+});
+
 vi.mock('@memberjunction/global', () => ({
     RegisterClass: () => () => {},
     IsValidUUID: (v: string | null | undefined) =>
@@ -53,7 +59,6 @@ vi.mock('@memberjunction/core', () => {
         constructor(public Success: boolean, public Message: string, public Type: string) {}
         get CompleteMessage(): string { return this.Message; }
     }
-    class ProviderBase {}
     // The shared operation contracts in @mj-biz-apps/credentialing-core extend this at import time.
     class BaseRemotableOperation {}
     const runView = {
@@ -62,9 +67,10 @@ vi.mock('@memberjunction/core', () => {
     };
     return {
         BaseEntity: class {},
+        EntityInfo: class {},
         BaseEntityResult,
         BaseRemotableOperation,
-        ProviderBase,
+        ProviderBase: fakeProviders.ProviderBase,
         LogError: vi.fn(),
         RunInEntityTransaction: async <T>(_provider: object, work: () => Promise<T>): Promise<T> => work(),
         RunView: { FromMetadataProvider: () => runView },
@@ -74,8 +80,7 @@ vi.mock('@memberjunction/core', () => {
 });
 
 vi.mock('@memberjunction/sqlserver-dataprovider', async () => {
-    const core = await import('@memberjunction/core');
-    class SQLServerDataProvider extends core.ProviderBase {
+    class SQLServerDataProvider extends fakeProviders.ProviderBase {
         async ExecuteSQL(query: string): Promise<Array<{ Result: number }>> {
             sqlSeen.push(query);
             return [{ Result: 0 }];
@@ -97,6 +102,9 @@ vi.mock('@mj-biz-apps/credentialing-entities', async () => {
             LineageKey = 'E0000000-0000-0000-0000-000000000001';
             EvaluationMode: 'Human Only' | 'AI Assisted' | 'AI Automated' = 'Human Only';
             IsInterpretive = false;
+            ResponseType: 'Attestation' | 'Narrative' | 'Evidence' | 'Composite' | 'Assessment' = 'Narrative';
+            AssessmentTiming: 'Before Submission' | 'During Review' | null = null;
+            PassingScore: number | null = null;
             IsSaved = false;
             ActiveUser = { ID: 'user-1', Email: 'user@example.test' };
             ProviderToUse = provider;
@@ -121,8 +129,12 @@ vi.mock('@mj-biz-apps/credentialing-entities', async () => {
 
 const { StandardEntityServer } = await import('../StandardEntityServer.js');
 
+const { EntityInfo } = await import('@memberjunction/core');
+/** The entity servers' constructors take the entity's metadata; the fake entity classes above ignore it. */
+const ENTITY_INFO = new EntityInfo();
+
 function newStandard(code: string): InstanceType<typeof StandardEntityServer> {
-    const standard = new StandardEntityServer();
+    const standard = new StandardEntityServer(ENTITY_INFO);
     standard.Code = code;
     return standard;
 }
@@ -195,5 +207,28 @@ describe('StandardEntityServer', () => {
         standard.Statement = '  The applicant has a policy.  ';
         expect(await standard.Save()).toBe(true);
         expect(standard.Statement).toBe('The applicant has a policy.');
+    });
+
+    it('enforces AssessmentTiming and PassingScore 0..1 when saving an Assessment standard', async () => {
+        const missingTiming = newStandard('A.1');
+        missingTiming.ResponseType = 'Assessment';
+        missingTiming.AssessmentTiming = null;
+        expect(await missingTiming.Save()).toBe(false);
+        expect(missingTiming.LatestResult?.CompleteMessage).toBe(
+            'Choose when this assessment is completed (Before Submission or During Review).',
+        );
+
+        const badScore = newStandard('A.2');
+        badScore.ResponseType = 'Assessment';
+        badScore.AssessmentTiming = 'During Review';
+        badScore.PassingScore = 1.25;
+        expect(await badScore.Save()).toBe(false);
+        expect(badScore.LatestResult?.CompleteMessage).toBe('Passing score must be between 0 and 1.');
+
+        const ok = newStandard('A.3');
+        ok.ResponseType = 'Assessment';
+        ok.AssessmentTiming = 'Before Submission';
+        ok.PassingScore = 0.8;
+        expect(await ok.Save()).toBe(true);
     });
 });

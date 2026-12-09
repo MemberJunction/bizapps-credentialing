@@ -15,7 +15,8 @@ export class mjBizAppsCredentialingApplicationDocumentFormComponent extends Base
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true }
+            { sectionKey: 'applicationAndDocumentLinks', sectionName: 'Application and Document Links', isExpanded: true },
+            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }
 }

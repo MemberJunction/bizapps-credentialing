@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-33 - Import",
+    "Description": "Historical import (review plan Task 18, FR-18, BR-16), driving the sample bundle retargeted to a scratch program per check: validation problems are reported together, and an unknown version label or an existing credential number refuses the whole bundle with nothing written; the import's counts, lineage matching and the skipped list, and every imported row's shape (historical Decided applications, Confirmed answers with their original dates, signed imported decisions with no signer or letter, internal human commentary with no author on the row and the authors only on the batch, documents never queued for reading, an Import credential keeping its number with a Pending cycle); the same bundle twice imports once; a stop after the second of three applications then the same command again yields three applications and no duplicate subject, application, answer, observation or credential, with the interrupted files removed; an imported ...-00002 followed by two live issues yields distinct numbers; imported rows refuse updates and deletes while a live answer still saves; historical applications are absent from the pipeline, assignments, docket, comparable answers and statistics and present for replay; the imported credential's cycle opens with the clock moved and its renewal carries forward the imported answers; staff of the other organization see nothing; only an instance administrator may import.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-import checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-import"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "2559D80F-E3BF-4B0E-9D22-C82C85E3DDC1"
+  }
+}

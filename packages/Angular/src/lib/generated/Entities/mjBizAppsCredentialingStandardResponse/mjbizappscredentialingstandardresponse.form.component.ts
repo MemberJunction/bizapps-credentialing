@@ -16,7 +16,11 @@ export class mjBizAppsCredentialingStandardResponseFormComponent extends BaseFor
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
+            { sectionKey: 'applicationReference', sectionName: 'Application Reference', isExpanded: true },
+            { sectionKey: 'responseDetails', sectionName: 'Response Details', isExpanded: true },
+            { sectionKey: 'reviewAndConfirmation', sectionName: 'Review and Confirmation', isExpanded: true },
+            { sectionKey: 'sourceProvenance', sectionName: 'Source Provenance', isExpanded: true },
+            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingResponseCitations', sectionName: 'Response Citations', isExpanded: false }
         ]);
     }

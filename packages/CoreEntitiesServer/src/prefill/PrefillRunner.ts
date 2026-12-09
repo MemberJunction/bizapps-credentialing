@@ -1,11 +1,13 @@
 import {
     EntitySaveOptions,
+    LogError,
     RunView,
     type IMetadataProvider,
     type UserInfo,
 } from '@memberjunction/core';
-import { EscapeSQLString, IsValidUUID } from '@memberjunction/global';
+import { EscapeSQLString, IsValidUUID, UUIDsEqual } from '@memberjunction/global';
 import {
+    CARRY_FORWARD_SOURCE_ID,
     CredentialingEntity,
     NOT_FOUND_REASON,
     PrefillResolution,
@@ -24,6 +26,8 @@ import type {
     mjBizAppsCredentialingResponseCitationEntity,
     mjBizAppsCredentialingStandardResponseEntity,
 } from '@mj-biz-apps/credentialing-entities';
+import { HostQueryEvaluator } from '../bindings/HostQueryEvaluator.js';
+import { PriorResponseEvaluator } from '../bindings/PriorResponseEvaluator.js';
 import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite, type OperationWriteScope } from '../guards/OperationWrite.js';
 import { SystemUser } from '../guards/SystemUser.js';
@@ -51,6 +55,8 @@ export interface PrefillApplicationRecord {
     SubjectID: string;
     ProgramVersionID: string;
     Status: ApplicationStatus;
+    /** A renewal: prior-answer candidates carry staleness, and carry-forward versions add the implicit source. */
+    IsRenewal?: boolean;
 }
 
 /** Response fields read and written during prefill resolution. */
@@ -105,6 +111,7 @@ export interface PrefillApplicationHeader {
     SubjectID: string;
     ProgramVersionID?: string;
     Sources?: ResponseSourceRow[];
+    IsRenewal?: boolean;
 }
 
 /** Data adapter separating locking/persistence from the resolution algorithm for unit testing. */
@@ -157,7 +164,7 @@ export class PrefillWorker {
             if (appHeader.Sources != null) {
                 const [state, candidatesByStandard] = await Promise.all([
                     scope.LoadState(),
-                    this.evaluateAll(appHeader.Sources, appHeader.SubjectID, writer, provider),
+                    this.evaluateAll(appHeader.Sources, appHeader.SubjectID, appHeader.ID, appHeader.IsRenewal === true, writer, provider),
                 ]);
                 if (state.Application.Status !== 'Draft') {
                     return zeroCounts();
@@ -170,7 +177,14 @@ export class PrefillWorker {
                 return zeroCounts();
             }
 
-            const candidatesByStandard = await this.evaluateAll(state.Sources, state.Application.SubjectID, writer, provider);
+            const candidatesByStandard = await this.evaluateAll(
+                state.Sources,
+                state.Application.SubjectID,
+                state.Application.ID,
+                state.Application.IsRenewal === true,
+                writer,
+                provider,
+            );
             return this.applyAll(scope, state, candidatesByStandard);
         });
     }
@@ -178,15 +192,20 @@ export class PrefillWorker {
     private async evaluateAll(
         sources: readonly ResponseSourceRow[],
         subjectID: string,
+        applicationID: string,
+        isRenewal: boolean,
         writer: UserInfo,
         provider?: IMetadataProvider,
     ): Promise<Map<string, SourceCandidate[]>> {
         const merged = new Map<string, SourceCandidate[]>();
-        if (sources.length === 0) {
+        const activeSources = sources.filter(
+            (s) => (s.Status == null || s.Status === 'Active') && (s.Mode === 'Prefill Only' || s.Mode === 'Both'),
+        );
+        if (activeSources.length === 0) {
             return merged;
         }
         const byType = new Map<ResponseSourceType, ResponseSourceRow[]>();
-        for (const source of sources) {
+        for (const source of activeSources) {
             const list = byType.get(source.SourceType) ?? [];
             list.push(source);
             byType.set(source.SourceType, list);
@@ -196,6 +215,8 @@ export class PrefillWorker {
             if (group == null || group.length === 0) continue;
             const evaluated = await evaluator.Evaluate(group, {
                 SubjectID: subjectID,
+                ApplicationID: applicationID,
+                IsRenewal: isRenewal,
                 Provider: provider as IMetadataProvider,
                 User: writer,
             });
@@ -228,23 +249,25 @@ export class PrefillWorker {
         for (const response of state.Responses) {
             const intakeMode = state.Standards.get(response.StandardID.toLowerCase()) ?? 'Manual';
             const candidates = candidatesByStandard.get(response.StandardID.toLowerCase()) ?? [];
-            const picked = PrefillResolution.Pick(candidates);
+            const { Picked: picked, IntakeMode: effectiveIntake } = PrefillResolution.PickForIntake(candidates, intakeMode);
             const outcome = PrefillResolution.Apply(
                 {
                     Status: response.Status,
                     AuthorType: response.AuthorType,
                     ResponseText: response.ResponseText,
                     SelfAssessment: response.SelfAssessment,
+                    SourceType: response.SourceType,
                     SourceReference: response.SourceReference,
                     SourceRawValue: response.SourceRawValue,
                 },
-                intakeMode,
+                effectiveIntake,
                 picked,
             );
             await this.applyOutcome(
                 scope,
                 response,
                 outcome,
+                picked?.MarkStale === true,
                 citationsByResponse.get(response.ID.toLowerCase()) ?? [],
                 retrievedAt,
                 counts,
@@ -257,12 +280,20 @@ export class PrefillWorker {
         scope: PrefillTransactionScope,
         response: PrefillResponseRecord,
         outcome: PrefillOutcome,
+        markStale: boolean,
         existingCitations: readonly PrefillCitationRecord[],
         retrievedAt: Date,
         counts: RefreshPrefillsOutput,
     ): Promise<void> {
         switch (outcome.Kind) {
             case 'Unchanged':
+                // A carried answer whose source value has not changed keeps its IsStale; one that has
+                // become stale since it was drafted (its document superseded) is marked, never unmarked.
+                if (markStale && !response.IsStale && response.Status === 'Prefilled') {
+                    await scope.UpdateResponse(response.ID, { IsStale: true });
+                    counts.MarkedStale++;
+                    return;
+                }
                 counts.Unchanged++;
                 return;
             case 'MarkedStale':
@@ -298,7 +329,7 @@ export class PrefillWorker {
                     SourceReference: outcome.SourceReference,
                     SourceRetrievedAt: retrievedAt,
                     SourceRawValue: outcome.SourceRawValue,
-                    IsStale: false,
+                    IsStale: markStale,
                 });
                 await this.replaceCitations(scope, response.ID, existingCitations, outcome.Citation);
                 counts.Prefilled++;
@@ -350,8 +381,35 @@ interface RawStandardIntakeRow {
     IntakeMode: IntakeMode;
 }
 
+interface RawCarryForwardRow {
+    AutoCarryForwardOnRenewal: boolean | number;
+}
+
+/**
+ * The implicit carry-forward source of one standard of a renewal on a version with
+ * `AutoCarryForwardOnRenewal` (review plan Task 15): the prior-answer evaluator, ranked after every
+ * explicit Active source. No binding row exists for it; nothing is written to the version.
+ */
+export function CarryForwardSource(standardID: string, programVersionID: string): ResponseSourceRow {
+    return {
+        ID: CARRY_FORWARD_SOURCE_ID,
+        StandardID: standardID,
+        ProgramVersionID: programVersionID,
+        SourceType: 'Prior Response',
+        DocumentRequirementID: null,
+        QueryID: null,
+        ResultField: null,
+        PartyParameter: null,
+        Status: 'Active',
+        Mode: 'Prefill Only',
+        Rank: Number.MAX_SAFE_INTEGER,
+        Sequence: 0,
+    };
+}
+
 class DatabasePrefillData implements PrefillData {
     private preloadedVersionID: string | null = null;
+    private preloadedIsRenewal = false;
     private preloadedStandards: Map<string, IntakeMode> | null = null;
     private preloadedSources: ResponseSourceRow[] | null = null;
 
@@ -370,11 +428,12 @@ class DatabasePrefillData implements PrefillData {
             ID: string;
             SubjectID: string;
             ProgramVersionID: string;
+            IsRenewal: boolean | number;
         }>(
             {
                 EntityName: CredentialingEntity.Application,
                 ExtraFilter: `ID = '${EscapeSQLString(applicationID)}'`,
-                Fields: ['ID', 'SubjectID', 'ProgramVersionID'],
+                Fields: ['ID', 'SubjectID', 'ProgramVersionID', 'IsRenewal'],
                 ResultType: 'simple',
                 MaxRows: 1,
                 SkipTotalRowCount: true,
@@ -387,8 +446,10 @@ class DatabasePrefillData implements PrefillData {
         }
         // Program version authoring (standards and sources) is not protected by the subject lock,
         // so pre-loading it here lets InsideLock run response/citation reads and extraction evaluation in one step.
-        const authoring = await this.loadVersionAuthoring(row.ProgramVersionID);
+        const isRenewal = row.IsRenewal === true || row.IsRenewal === 1;
+        const authoring = await this.loadVersionAuthoring(row.ProgramVersionID, isRenewal);
         this.preloadedVersionID = row.ProgramVersionID.toLowerCase();
+        this.preloadedIsRenewal = isRenewal;
         this.preloadedStandards = authoring.Standards;
         this.preloadedSources = authoring.Sources;
         return {
@@ -396,16 +457,23 @@ class DatabasePrefillData implements PrefillData {
             SubjectID: row.SubjectID,
             ProgramVersionID: row.ProgramVersionID,
             Sources: authoring.Sources,
+            IsRenewal: isRenewal,
         };
     }
 
+    /**
+     * The version's standards (intake modes) and Active prefill sources. For a renewal on a version with
+     * `AutoCarryForwardOnRenewal`, every standard also gets the implicit carry-forward source
+     * ({@link CarryForwardSource}).
+     */
     private async loadVersionAuthoring(
         programVersionID: string,
+        isRenewal: boolean,
     ): Promise<{ Standards: Map<string, IntakeMode>; Sources: ResponseSourceRow[] }> {
         const escapedVersionID = EscapeSQLString(programVersionID);
         const system = SystemUser.Get(PURPOSE);
         const systemAuthoring = await RunView.FromMetadataProvider(this.provider).RunViews<
-            RawStandardIntakeRow | ResponseSourceRow
+            RawStandardIntakeRow | ResponseSourceRow | RawCarryForwardRow
         >(
             [
                 {
@@ -418,13 +486,17 @@ class DatabasePrefillData implements PrefillData {
                 },
                 {
                     EntityName: CredentialingEntity.ResponseSource,
-                    ExtraFilter: `ProgramVersionID = '${escapedVersionID}' AND Mode IN ('Prefill Only', 'Both')`,
+                    ExtraFilter: `ProgramVersionID = '${escapedVersionID}' AND Status = 'Active' AND Mode IN ('Prefill Only', 'Both')`,
                     Fields: [
                         'ID',
                         'StandardID',
                         'ProgramVersionID',
                         'SourceType',
                         'DocumentRequirementID',
+                        'QueryID',
+                        'ResultField',
+                        'PartyParameter',
+                        'Status',
                         'Mode',
                         'Rank',
                         'Sequence',
@@ -434,21 +506,32 @@ class DatabasePrefillData implements PrefillData {
                     IgnoreMaxRows: true,
                     SkipTotalRowCount: true,
                 },
+                {
+                    EntityName: CredentialingEntity.ProgramVersion,
+                    ExtraFilter: `ID = '${escapedVersionID}'`,
+                    Fields: ['AutoCarryForwardOnRenewal'],
+                    ResultType: 'simple',
+                    MaxRows: 1,
+                    SkipTotalRowCount: true,
+                },
             ],
             system,
         );
-        if (!systemAuthoring[0].Success || !systemAuthoring[1].Success) {
-            throw new Error(
-                `Loading standards and sources for prefill failed: ${systemAuthoring[0].ErrorMessage ?? systemAuthoring[1].ErrorMessage ?? 'unknown error'}`,
-            );
+        const failed = systemAuthoring.find((r) => !r.Success);
+        if (failed != null) {
+            throw new Error(`Loading standards and sources for prefill failed: ${failed.ErrorMessage ?? 'unknown error'}`);
         }
         const standards = new Map<string, IntakeMode>();
-        for (const st of (systemAuthoring[0].Results ?? []) as RawStandardIntakeRow[]) {
+        const standardRows = (systemAuthoring[0].Results ?? []) as RawStandardIntakeRow[];
+        for (const st of standardRows) {
             standards.set(st.ID.toLowerCase(), st.IntakeMode);
         }
+        const sources = (systemAuthoring[1].Results ?? []) as ResponseSourceRow[];
+        const carry = ((systemAuthoring[2].Results ?? []) as RawCarryForwardRow[])[0];
+        const carriesForward = isRenewal && carry != null && (carry.AutoCarryForwardOnRenewal === true || carry.AutoCarryForwardOnRenewal === 1);
         return {
             Standards: standards,
-            Sources: (systemAuthoring[1].Results ?? []) as ResponseSourceRow[],
+            Sources: carriesForward ? [...sources, ...standardRows.map((st) => CarryForwardSource(st.ID, programVersionID))] : sources,
         };
     }
 
@@ -497,7 +580,7 @@ class DatabasePrefillData implements PrefillData {
                     {
                         EntityName: CredentialingEntity.Application,
                         ExtraFilter: `ID = '${escapedAppID}'`,
-                        Fields: ['ID', 'SubjectID', 'ProgramVersionID', 'Status'],
+                        Fields: ['ID', 'SubjectID', 'ProgramVersionID', 'Status', 'IsRenewal'],
                         ResultType: 'simple',
                         MaxRows: 1,
                         SkipTotalRowCount: true,
@@ -564,15 +647,17 @@ class DatabasePrefillData implements PrefillData {
             citationEntities.set(c.ID.toLowerCase(), c);
         }
 
+        const isRenewal = Boolean(app.IsRenewal);
         const authoring =
-            this.preloadedVersionID === app.ProgramVersionID.toLowerCase() &&
+            UUIDsEqual(this.preloadedVersionID, app.ProgramVersionID) &&
+            this.preloadedIsRenewal === isRenewal &&
             this.preloadedStandards != null &&
             this.preloadedSources != null
                 ? { Standards: this.preloadedStandards, Sources: this.preloadedSources }
-                : await this.loadVersionAuthoring(app.ProgramVersionID);
+                : await this.loadVersionAuthoring(app.ProgramVersionID, isRenewal);
 
         return {
-            Application: app,
+            Application: { ...app, IsRenewal: isRenewal },
             Standards: authoring.Standards,
             Sources: authoring.Sources,
             Responses: responses.map((r) => ({
@@ -673,11 +758,62 @@ export class PrefillRunner {
         applicationID: string,
         provider: IMetadataProvider,
         writer: UserInfo,
-        evaluators: readonly SourceEvaluator[] = [new DocumentExtractionEvaluator()],
+        evaluators: readonly SourceEvaluator[] = [
+            new DocumentExtractionEvaluator(),
+            new HostQueryEvaluator(),
+            new PriorResponseEvaluator(),
+        ],
     ): Promise<RefreshPrefillsOutput> {
         const data = new DatabasePrefillData(provider, writer);
         const worker = new PrefillWorker(data, evaluators, () => new Date(), PrefillRunner.Seams);
         return worker.RunForApplication(applicationID, writer, provider);
+    }
+
+    /**
+     * Background entry point called after a binding is activated on a version.
+     * Runs each Draft application of `programVersionID` in its own isolated `InBackground` unit as the system user.
+     */
+    public static async RunForVersion(programVersionID: string): Promise<void> {
+        if (!IsValidUUID(programVersionID)) {
+            return;
+        }
+        const system = SystemUser.Get(PURPOSE);
+        const draftAppIDs = await CredentialingServices.InBackground(async (provider) => {
+            const res = await RunView.FromMetadataProvider(provider).RunView<{ ID: string }>(
+                {
+                    EntityName: CredentialingEntity.Application,
+                    ExtraFilter: `ProgramVersionID = '${EscapeSQLString(programVersionID)}' AND Status = 'Draft'`,
+                    Fields: ['ID'],
+                    ResultType: 'simple',
+                    IgnoreMaxRows: true,
+                    SkipTotalRowCount: true,
+                },
+                system,
+            );
+            if (!res.Success) {
+                throw new Error(
+                    `Finding Draft applications for version ${programVersionID} failed: ${res.ErrorMessage ?? 'unknown error'}`,
+                );
+            }
+            return (res.Results ?? []).map((r) => r.ID);
+        });
+
+        for (const appID of draftAppIDs) {
+            await CredentialingServices.InBackground((provider) =>
+                PrefillRunner.RunForApplication(appID, provider, system),
+            );
+        }
+    }
+
+    /** Fire-and-forget trigger used when a binding is activated; never throws into the caller. */
+    public static TriggerForVersion(programVersionID: string): void {
+        if (!CredentialingServices.IsRegistered('Providers')) {
+            return;
+        }
+        void PrefillRunner.RunForVersion(programVersionID).catch((err: unknown) => {
+            const msg = err instanceof Error ? err.message : String(err);
+            LogError(`PrefillRunner: background version prefill failed for ${programVersionID}: ${msg}`);
+        });
     }
 
     /**

@@ -78,8 +78,9 @@ export class SaveResponseSourcesServerOperation extends SaveResponseSourcesOpera
                 OperationSupport.Refuse(NOT_FOUND_REASON);
             }
 
+            const docStored = stored.filter((row) => row.SourceType === 'Document Extraction');
             const storedByID = new Map<string, ResponseSourceEntity>();
-            for (const row of stored) {
+            for (const row of docStored) {
                 storedByID.set(row.ID.toLowerCase(), row);
             }
 
@@ -112,8 +113,9 @@ export class SaveResponseSourcesServerOperation extends SaveResponseSourcesOpera
                 ),
             );
 
-            // Delete removed rows first so re-adding a removed requirement never collides during entity validation.
-            const removed = stored.filter((row) => !seenIDs.has(row.ID.toLowerCase()));
+            // Delete removed document extraction rows first so re-adding a removed requirement never collides
+            // during entity validation, while preserving Host Query and Prior Response bindings.
+            const removed = docStored.filter((row) => !seenIDs.has(row.ID.toLowerCase()));
             for (const row of removed) {
                 await this.deleteRow(row);
             }

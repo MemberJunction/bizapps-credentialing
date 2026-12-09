@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-26 - Docket",
+    "Description": "Committee Docket, passive approval window, objections and summary anonymity (review plan Task 12): GetDocket lists only the caller's committees and signatory organizations at committee stages and excludes conflicted members; RaiseObjection requires a note, Committee standing, and an open window under the application lock and raises a staff notification; ResolveObjection records the staff outcome; CommitteeWindow.AdvanceDue advances once across concurrent sweeps, skips open objections and returned decisions, writes zero rows on versions without executive approval, and recovers from interruption; GetDocketSummary passes audience anonymity.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-docket checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-docket"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "C87792F7-A6D5-4FD8-824A-1AB14F9BE413"
+  }
+}

@@ -1,0 +1,342 @@
+<div class="cred-bindings">
+    <header class="cred-bindings__header">
+        <div>
+            <h1 class="cred-bindings__title">Data Bindings</h1>
+            <p class="cred-bindings__subtitle">
+                Configure where each standard draws or verifies its answer, test against an applicant, and activate when ready.
+            </p>
+        </div>
+
+        <div class="cred-bindings__selectors">
+            @if (Organizations.length > 1) {
+                <div class="cred-bindings__field">
+                    <label for="cred-bindings-org">Organization</label>
+                    <select
+                        id="cred-bindings-org"
+                        [ngModel]="SelectedOrgID"
+                        (ngModelChange)="SelectOrg($event)">
+                        @for (org of Organizations; track org.ID) {
+                            <option [value]="org.ID">{{ org.Name }}</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            @if (Programs.length > 0) {
+                <div class="cred-bindings__field">
+                    <label for="cred-bindings-program">Program</label>
+                    <select
+                        id="cred-bindings-program"
+                        [ngModel]="CurrentProgramID"
+                        (ngModelChange)="SelectProgram($event)">
+                        @for (prog of Programs; track prog.ID) {
+                            <option [value]="prog.ID">{{ prog.Name }}</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            @if (Versions.length > 0) {
+                <div class="cred-bindings__field">
+                    <label for="cred-bindings-version">Version</label>
+                    <select
+                        id="cred-bindings-version"
+                        [ngModel]="CurrentVersionID"
+                        (ngModelChange)="SelectVersion($event)">
+                        @for (ver of Versions; track ver.ID) {
+                            <option [value]="ver.ID">{{ ver.Label }} ({{ ver.Status }})</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            @if (DryRunSubjects.length > 0) {
+                <div class="cred-bindings__field">
+                    <label for="cred-bindings-subject">Dry-run subject</label>
+                    <select
+                        id="cred-bindings-subject"
+                        [(ngModel)]="SelectedSubjectID">
+                        @for (subj of DryRunSubjects; track subj.SubjectID) {
+                            <option [value]="subj.SubjectID">{{ subj.DisplayName }} ({{ subj.ApplicationStatus }})</option>
+                        }
+                    </select>
+                </div>
+            }
+        </div>
+    </header>
+
+    @if (ErrorMessage) {
+        <mj-alert Variant="error" Title="Action could not be completed" [Message]="ErrorMessage"></mj-alert>
+    }
+    @if (NoticeMessage) {
+        <mj-alert Variant="success" Title="Saved" [Message]="NoticeMessage"></mj-alert>
+    }
+    @if (IsVersionRetired) {
+        <mj-alert Variant="info" Title="Retired version" [Message]="RetiredVersionNote"></mj-alert>
+    }
+
+    @if (LatestDryRunResult) {
+        <section class="cred-bindings__dryrun-banner" aria-live="polite">
+            <div class="cred-bindings__dryrun-head">
+                <span class="cred-bindings__badge" [attr.data-tone]="OutcomeToneOf(LatestDryRunResult.Outcome)">
+                    {{ LatestDryRunResult.Outcome }}
+                </span>
+                <strong>{{ LatestDryRunResult.SubjectName }}</strong>
+                <span class="cred-bindings__dryrun-sentence">{{ LatestDryRunResult.BindingSentence }}</span>
+                <button
+                    type="button"
+                    class="cred-bindings__link-btn"
+                    (click)="LatestDryRunResult = null">
+                    Dismiss
+                </button>
+            </div>
+            @if (LatestDryRunResult.Value != null) {
+                <p class="cred-bindings__dryrun-value">Returned value: <code>{{ LatestDryRunResult.Value }}</code></p>
+            }
+            <p class="cred-bindings__dryrun-note">{{ LatestDryRunResult.Note }}</p>
+        </section>
+    }
+
+    @if (Loading || BindingsLoading) {
+        <mj-loading Text="Loading data bindings..."></mj-loading>
+    } @else if (Programs.length === 0) {
+        <mj-empty-state
+            Icon="fa-solid fa-diagram-project"
+            Title="No programs yet"
+            Message="Create a program in Program Studio first, then return here to configure its data bindings.">
+        </mj-empty-state>
+    } @else if (Versions.length === 0) {
+        <mj-empty-state
+            Icon="fa-solid fa-code-branch"
+            Title="No versions yet"
+            Message="This program has no versions to configure yet.">
+        </mj-empty-state>
+    } @else if (Standards.length === 0) {
+        <mj-empty-state
+            Icon="fa-solid fa-list-check"
+            Title="No standards in this version"
+            Message="Add standards to this version in Program Studio before binding sources to them.">
+        </mj-empty-state>
+    } @else {
+        <div class="cred-bindings__standards">
+            @for (std of Standards; track std.StandardID) {
+                <section class="cred-bindings__card">
+                    <div class="cred-bindings__card-head">
+                        <div class="cred-bindings__std-meta">
+                            <span class="cred-bindings__std-code">{{ std.Code }}</span>
+                            <span class="cred-bindings__std-intake">{{ std.IntakeMode }}</span>
+                            <h2 class="cred-bindings__std-statement">{{ std.Statement }}</h2>
+                        </div>
+                        @if (!IsVersionRetired) {
+                            <button
+                                mjButton
+                                variant="outline"
+                                type="button"
+                                (click)="OpenAddEditor(std)">
+                                Add binding
+                            </button>
+                        }
+                    </div>
+
+                    @if (std.Bindings.length === 0) {
+                        <p class="cred-bindings__empty-std">No sources bound to this standard yet.</p>
+                    } @else {
+                        <ul class="cred-bindings__list">
+                            @for (b of std.Bindings; track b.ResponseSourceID; let idx = $index) {
+                                <li class="cred-bindings__row">
+                                    <div class="cred-bindings__row-main">
+                                        <div class="cred-bindings__row-badges">
+                                            <span class="cred-bindings__badge" [attr.data-tone]="StatusToneOf(b)">{{ b.Status }}</span>
+                                            <span class="cred-bindings__meta-tag">{{ b.SourceType }}</span>
+                                            <span class="cred-bindings__meta-tag">{{ b.Mode }}</span>
+                                        </div>
+                                        <p class="cred-bindings__sentence">{{ b.Sentence }}</p>
+                                        @if (!b.CanActivate && b.CannotActivateReason) {
+                                            <p class="cred-bindings__warning">{{ b.CannotActivateReason }}</p>
+                                        }
+                                        @if (b.LastDryRun) {
+                                            <p class="cred-bindings__last-run">
+                                                <span class="cred-bindings__badge" [attr.data-tone]="OutcomeToneOf(b.LastDryRun.Outcome)">
+                                                    {{ b.LastDryRun.Outcome }}
+                                                </span>
+                                                <span>{{ FormatTimestamp(b.LastDryRun.At) }}</span>
+                                                <span>— {{ b.LastDryRun.Note }}</span>
+                                            </p>
+                                        }
+                                    </div>
+
+                                    <div class="cred-bindings__row-actions">
+                                        @if (!IsVersionRetired) {
+                                            <button
+                                                type="button"
+                                                class="cred-bindings__icon-btn"
+                                                [disabled]="!CanMove(std, idx, 'up')"
+                                                [attr.aria-label]="'Move rank ' + b.Rank + ' up'"
+                                                (click)="MoveBinding(std, idx, 'up')">
+                                                Up
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="cred-bindings__icon-btn"
+                                                [disabled]="!CanMove(std, idx, 'down')"
+                                                [attr.aria-label]="'Move rank ' + b.Rank + ' down'"
+                                                (click)="MoveBinding(std, idx, 'down')">
+                                                Down
+                                            </button>
+
+                                            @if (b.SourceType !== 'Document Extraction') {
+                                                <button
+                                                    type="button"
+                                                    class="cred-bindings__icon-btn"
+                                                    [disabled]="BusyBindingID != null"
+                                                    (click)="OpenEditEditor(std, b)">
+                                                    Edit
+                                                </button>
+                                            }
+                                        }
+
+                                        <button
+                                            type="button"
+                                            class="cred-bindings__icon-btn"
+                                            [disabled]="!SelectedSubjectID || BusyBindingID != null || IsVersionRetired"
+                                            [title]="DryRunSubjects.length === 0 ? 'No subject holds an application on this version yet.' : 'Run against selected dry-run subject'"
+                                            (click)="RunDryRun(std, b)">
+                                            Dry run
+                                        </button>
+
+                                        @for (act of ActionsFor(b); track act.To) {
+                                            <button
+                                                mjButton
+                                                [variant]="act.Tone === 'primary' ? 'primary' : (act.Tone === 'danger' ? 'danger' : 'outline')"
+                                                type="button"
+                                                [disabled]="act.Disabled || BusyBindingID != null"
+                                                [title]="act.DisabledReason ?? ''"
+                                                (click)="SetStatus(std, b, act)">
+                                                {{ act.Label }}
+                                            </button>
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </section>
+            }
+        </div>
+    }
+
+    @if (Editor) {
+        <mj-slide-panel
+            credFocusPanel
+            [Visible]="true"
+            [Title]="Editor.ResponseSourceID ? 'Edit binding' : 'Add binding'"
+            [WidthPx]="520"
+            (Closed)="CloseEditor()">
+            <form class="cred-bindings__editor" (ngSubmit)="SaveEditor()">
+                <div class="cred-bindings__editor-context">
+                    <strong>{{ Editor.StandardCode }}</strong>
+                    <p>{{ Editor.StandardStatement }}</p>
+                </div>
+
+                @if (EditorError) {
+                    <mj-alert Variant="error" Title="Could not save binding" [Message]="EditorError"></mj-alert>
+                }
+
+                <div class="cred-bindings__editor-field">
+                    <label for="cred-editor-source-type">Source type</label>
+                    <select
+                        id="cred-editor-source-type"
+                        name="SourceType"
+                        [ngModel]="Editor.SourceType"
+                        [disabled]="Editor.ResponseSourceID != null"
+                        (ngModelChange)="OnEditorSourceTypeChange($event)">
+                        <option value="Host Query">Host Query</option>
+                        <option value="Prior Response">Prior Response</option>
+                    </select>
+                </div>
+
+                @if (Editor.SourceType === 'Host Query') {
+                    @if (BindableQueries.length === 0) {
+                        <mj-alert
+                            Variant="warning"
+                            Title="No bindable queries found"
+                            Message="Ask an administrator to add a saved query in the Credentialing Bindings category.">
+                        </mj-alert>
+                    }
+                    <div class="cred-bindings__editor-field">
+                        <label for="cred-editor-query">Bindable query</label>
+                        <select
+                            id="cred-editor-query"
+                            name="QueryID"
+                            [ngModel]="Editor.QueryID"
+                            (ngModelChange)="OnEditorQueryChange($event)">
+                            <option value="">Choose a query...</option>
+                            @for (q of BindableQueries; track q.QueryID) {
+                                <option [value]="q.QueryID">{{ q.Name }}</option>
+                            }
+                        </select>
+                        @if (SelectedQuery?.Description) {
+                            <small class="cred-bindings__hint">{{ SelectedQuery!.Description }}</small>
+                        }
+                    </div>
+
+                    <div class="cred-bindings__editor-field">
+                        <label for="cred-editor-result-field">Result field</label>
+                        <select
+                            id="cred-editor-result-field"
+                            name="ResultField"
+                            [(ngModel)]="Editor.ResultField">
+                            <option value="">Choose a field...</option>
+                            @for (opt of EditorFieldOptions; track opt.Value) {
+                                <option [value]="opt.Value">{{ opt.Label }}</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="cred-bindings__editor-field">
+                        <label for="cred-editor-party-param">Subject parameter</label>
+                        <select
+                            id="cred-editor-party-param"
+                            name="PartyParameter"
+                            [(ngModel)]="Editor.PartyParameter">
+                            <option value="">Choose a parameter...</option>
+                            @for (opt of EditorParameterOptions; track opt.Value) {
+                                <option [value]="opt.Value">{{ opt.Label }}</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="cred-bindings__editor-field">
+                        <label for="cred-editor-mode">Mode</label>
+                        <select
+                            id="cred-editor-mode"
+                            name="Mode"
+                            [(ngModel)]="Editor.Mode">
+                            @for (m of Modes; track m) {
+                                <option [value]="m">{{ m }}</option>
+                            }
+                        </select>
+                    </div>
+                } @else {
+                    <p class="cred-bindings__hint">{{ PriorResponseNote }}</p>
+                }
+
+                <div class="cred-bindings__preview">
+                    <span class="cred-bindings__preview-label">Plain-language preview</span>
+                    <p>{{ EditorPreviewSentence }}</p>
+                </div>
+
+                <div class="cred-bindings__editor-actions">
+                    <button mjButton variant="outline" type="button" (click)="CloseEditor()">Cancel</button>
+                    <button
+                        mjButton
+                        variant="primary"
+                        type="submit"
+                        [disabled]="Saving || (Editor.SourceType === 'Host Query' && (!Editor.QueryID || !Editor.ResultField || !Editor.PartyParameter))">
+                        Save as Proposed
+                    </button>
+                </div>
+            </form>
+        </mj-slide-panel>
+    }
+</div>

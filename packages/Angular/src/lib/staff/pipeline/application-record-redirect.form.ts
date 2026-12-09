@@ -1,17 +1,17 @@
 /**
- * Custom form override for `MJ_BizApps_Credentialing: Applications`.
+ * Custom form override for `MJ_BizApps_Credentialing: Applications` — where every credentialing
+ * notification lands when clicked (review plan Task 11; `docs/dev-instance.md`, "Where a
+ * notification lands").
  *
- * `UserNotificationsComponent` in MJ Explorer opens entity-backed notifications using the
- * `Records` resource type (`OpenEntityRecord('MJ_BizApps_Credentialing: Applications', key)`).
- * When a credentialing staff user opens an application record through that route, this
- * override routes straight into the Credentialing app's Pipeline tab with that application
- * selected and closes the temporary record tab.
- *
- * MJ 6.2.2 stores bare UUIDs in `MJ: User Notifications.ResourceRecordID` (`uniqueidentifier`),
- * while `UserNotificationsComponent.navigateToResource` parses with `SimpleLoadFromURLSegment`,
- * which produces an empty key for bare UUIDs and opens the `/new` record route. When `record.ID`
- * is absent on that route, we fall back to the most recently read/updated notification targeting
- * `MJ_BizApps_Credentialing: Applications` in `SharedService.UserNotifications`.
+ * `UserNotificationsComponent` in MJ Explorer 6.2.2 opens a `Records` notification with
+ * `OpenEntityRecord(<configuration.Entity>, key)`. Credentialing's notifications name this entity and
+ * carry their target screen and records under `CredentialingTarget` in the same configuration. The
+ * key reaches this form empty (`SimpleLoadFromURLSegment` drops a bare UUID and the `/new` route
+ * opens), so the form finds the notification just clicked in `SharedService.UserNotifications`
+ * (`PickClickedNotification`), opens its target screen in the Credentialing application for the
+ * user's audience (`LandingFor` — staff, reviewer, committee or applicant alike; a screen the user
+ * does not have opens their default screen), and closes the temporary record tab. A record opened by
+ * ID (a saved application) opens Staff's Pipeline as before.
  */
 import { Component, inject } from '@angular/core';
 import { Metadata } from '@memberjunction/core';
@@ -24,6 +24,7 @@ import { MJEmptyStateComponent } from '@memberjunction/ng-ui-components';
 import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
 import type { mjBizAppsCredentialingApplicationEntity } from '@mj-biz-apps/credentialing-entities';
 import { CredentialingRole } from '../../application/area-nav';
+import { LandingFor, PickClickedNotification, TargetOf } from '../../application/notification-landing';
 import { StandingService } from '../../shared/standing.service';
 import { PIPELINE_APPLICATION_CONFIG_KEY } from './pipeline-data';
 
@@ -35,12 +36,12 @@ import { PIPELINE_APPLICATION_CONFIG_KEY } from './pipeline-data';
     template: `
         <div class="cred-record-redirect">
             @if (Redirecting) {
-                <mj-loading Text="Opening application in Pipeline..."></mj-loading>
+                <mj-loading Text="Opening Credentialing..."></mj-loading>
             } @else {
                 <mj-empty-state
                     Icon="fa-solid fa-inbox"
                     Title="Application record"
-                    Message="Open the Pipeline tab in Credentialing to review this application."
+                    Message="Open Credentialing to see what this notification is about."
                     Role="status">
                 </mj-empty-state>
             }
@@ -58,30 +59,43 @@ export class ApplicationRecordRedirectFormComponent extends BaseFormComponent {
 
     public override async ngOnInit(): Promise<void> {
         await super.ngOnInit();
-        const applicationID = this.resolveTargetApplicationID();
-        if (!applicationID || !this.navigation) {
+        if (!this.navigation) {
             return;
         }
+        const standing = await StandingService.ForProvider(Metadata.Provider).Load();
+        const credApp = this.appManager?.GetAppByName('Credentialing');
+        const savedID = this.record?.IsSaved ? this.record.ID?.trim() || null : null;
+        const clicked = savedID == null ? PickClickedNotification(this.notificationCandidates(), new Date()) : null;
+        const target = clicked != null ? TargetOf(clicked.Configuration) : null;
+        const landing =
+            savedID != null && standing.RoleNames.includes(CredentialingRole.Staff) && standing.StaffOrganizations.length > 0
+                ? { Label: 'Pipeline', QueryParams: { applicationId: savedID }, IsFallback: false }
+                : LandingFor(target, standing);
+        if (landing == null) {
+            return;
+        }
+        this.Redirecting = true;
         try {
-            const standing = await StandingService.ForProvider(Metadata.Provider).Load();
-            const isStaff =
-                standing.RoleNames.includes(CredentialingRole.Staff) &&
-                standing.StaffOrganizations.length > 0;
-            if (!isStaff) {
-                return;
-            }
-            this.Redirecting = true;
-            const credApp = this.appManager?.GetAppByName('Credentialing');
-            await this.navigation.OpenNavItemByName(
-                'Pipeline',
-                { [PIPELINE_APPLICATION_CONFIG_KEY]: applicationID },
-                credApp?.ID,
-                { queryParams: { applicationId: applicationID } },
-            );
+            const applicationID = landing.QueryParams['applicationId'];
+            const configuration: Record<string, string> =
+                landing.Label === 'Pipeline' && applicationID ? { ...landing.QueryParams, [PIPELINE_APPLICATION_CONFIG_KEY]: applicationID } : { ...landing.QueryParams };
+            await this.navigation.OpenNavItemByName(landing.Label, configuration, credApp?.ID, { queryParams: landing.QueryParams });
             this.closeApplicationRecordTabs();
         } finally {
             this.Redirecting = false;
         }
+    }
+
+    /** The user's notifications, as the landing rules read them. */
+    private notificationCandidates(): Array<{ Unread: boolean; Dirty: boolean; ReadAt: Date | null; UpdatedAt: Date | null; ResourceConfiguration: string | null; Configuration: string | null }> {
+        return SharedService.UserNotifications.map((n) => ({
+            Unread: Boolean(n.Unread),
+            Dirty: n.Dirty,
+            ReadAt: n.ReadAt ?? null,
+            UpdatedAt: n.__mj_UpdatedAt ?? null,
+            ResourceConfiguration: n.ResourceConfiguration ?? null,
+            Configuration: n.ResourceConfiguration ?? null,
+        }));
     }
 
     private closeApplicationRecordTabs(): void {
@@ -91,36 +105,6 @@ export class ApplicationRecordRedirectFormComponent extends BaseFormComponent {
                 this.workspace?.CloseTab(tab.id);
             }
         }
-    }
-
-    private resolveTargetApplicationID(): string | null {
-        const directID = this.record?.IsSaved ? this.record.ID?.trim() : null;
-        if (directID) {
-            return directID;
-        }
-        const candidates = SharedService.UserNotifications.filter(
-            (n) =>
-                Boolean(n.ResourceRecordID) &&
-                (n.ResourceConfiguration ?? '').includes(CredentialingEntity.Application),
-        );
-        if (candidates.length === 0) {
-            return null;
-        }
-        const justClicked = candidates.find((n) => n.Dirty && !n.Unread);
-        if (justClicked?.ResourceRecordID) {
-            return justClicked.ResourceRecordID.toString().trim() || null;
-        }
-        const sorted = [...candidates].sort((a, b) => {
-            const aRead = a.Unread ? 0 : 1;
-            const bRead = b.Unread ? 0 : 1;
-            if (bRead !== aRead) {
-                return bRead - aRead;
-            }
-            const aTime = new Date(a.ReadAt ?? a.__mj_UpdatedAt ?? a.__mj_CreatedAt ?? 0).getTime();
-            const bTime = new Date(b.ReadAt ?? b.__mj_UpdatedAt ?? b.__mj_CreatedAt ?? 0).getTime();
-            return bTime - aTime;
-        });
-        return sorted[0]?.ResourceRecordID?.toString().trim() || null;
     }
 }
 

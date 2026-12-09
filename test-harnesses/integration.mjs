@@ -13,7 +13,8 @@
  * (mj/packages/TestingFramework/testing-integration/src/registry.ts, B32).
  */
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import dotenv from 'dotenv';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -32,6 +33,7 @@ const ALL_BUNDLES = [
     'cred-world',
     'cred-users',
     'cred-evidence',
+    'cred-people-wire',
 ];
 
 /** Bundles registered inside another bundle's `.checks.js` module. */
@@ -53,6 +55,11 @@ const SERVER_ONLY_BUNDLES = {
     'cred-reader': 'CRD-12 - Reader',
     'cred-prefill': 'CRD-13 - Prefill',
     'cred-submission': 'CRD-14 - Submission',
+    'cred-people': 'CRD-18 - People',
+    'cred-pipeline': 'CRD-19 - Pipeline',
+    'cred-assign': 'CRD-20 - Assignments',
+    'cred-workspace': 'CRD-21 - Workspace',
+    'cred-renewal': 'CRD-29 - Renewal',
 };
 
 const args = process.argv.slice(2);
@@ -62,6 +69,11 @@ const { bootstrapIntegrationClient } = await import('@memberjunction/testing-int
 const { Metadata } = await import('@memberjunction/core');
 const { IntegrationCheckRegistry } = await import('@memberjunction/testing-integration/registry');
 
+// Collaboration's client classes, before startup as Explorer's manifest loads them: the PermissionEngine builds the
+// 'Collaboration Spaces' domain's provider at startup, and Committees' committees and terms are Collaboration spaces.
+// Resolved through the IntegrationTests package, which declares the dependency (the repo root does not).
+const integrationTestsRequire = createRequire(path.join(here, '../packages/IntegrationTests/package.json'));
+await import(pathToFileURL(integrationTestsRequire.resolve('@mj-biz-apps/collaboration-entities')).href);
 await bootstrapIntegrationClient();
 // The client entity classes, as Explorer loads them (by path: the repo root does not depend on the package).
 await import('../packages/Entities/dist/index.js');

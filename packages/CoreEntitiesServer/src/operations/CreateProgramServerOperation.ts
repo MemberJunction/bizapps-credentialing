@@ -1,6 +1,7 @@
 /**
- * Server body of `Credentialing.CreateProgram` (FRD FR-2.1): the program and its first Draft version,
- * saved as the caller in one transaction, so both rows are written or neither is.
+ * Server body of `Credentialing.CreateProgram` (FRD FR-2.1): the program (whose `ProgramEntityServer`
+ * seeds its default `ProgramOutcome` rows in the same transaction) and its first Draft version,
+ * saved as the caller in one transaction, so all rows are written or none are.
  */
 import { BaseRemotableOperation, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';

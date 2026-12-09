@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { ChangeDetectorRef, Injector, runInInjectionContext } from '@angular/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GetMySubjectsOperation, type MySubject } from '@mj-biz-apps/credentialing-core';
+import { GetDocumentLibraryOperation, GetMyCredentialsOperation, GetMySubjectsOperation, type MySubject } from '@mj-biz-apps/credentialing-core';
 import { SubjectContext } from '../../../shared/subject-context.service';
 import { MyApplicationsPage } from '../my-applications.page';
 
@@ -20,6 +20,8 @@ const S1: MySubject = {
             SubmittedAt: null,
             ConfirmedCount: 1,
             StandardCount: 3,
+            IsRenewal: false,
+            RenewalBanner: null,
         },
     ],
 };
@@ -121,5 +123,44 @@ describe('MyApplicationsPage', () => {
         await page.Load();
         expect(page.ErrorMessage).not.toContain('Error executing SQL');
         expect(page.ErrorMessage).toContain('could not be loaded');
+    });
+
+    it('builds each application its needs-you list and emits OpenSpace with the application ID', async () => {
+        vi.spyOn(GetMySubjectsOperation.prototype, 'Execute').mockResolvedValue({ Success: true, ResultCode: 'SUCCESS', Output: { Subjects: [S1] } });
+        vi.spyOn(GetDocumentLibraryOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: {
+                Ledgers: [
+                    {
+                        ProgramName: 'Sample Applicant Program',
+                        VersionLabel: '2026',
+                        ApplicationID: S1.Applications[0].ApplicationID,
+                        ApplicationStatus: 'Draft',
+                        Rows: [{ RequirementID: 'R1', Name: 'License', Description: null, IsRequired: true, RestrictedAllowed: false, Document: null, Attestation: null, Locked: false, LockedReason: null }],
+                    },
+                ],
+                General: [],
+            },
+        });
+        vi.spyOn(GetMyCredentialsOperation.prototype, 'Execute').mockResolvedValue({ Success: true, ResultCode: 'SUCCESS', Output: { Credentials: [], RegistryNote: '' } });
+        const { page } = createPage();
+        await page.Load();
+        const app = S1.Applications[0];
+        await page.LoadNeedsYou(S1);
+        expect(page.NeedsYouOf(app).map((i) => i.Label)).toEqual(['Confirm 2 standards', 'Upload License']);
+
+        const opened: string[] = [];
+        page.OpenSpace.subscribe((i) => opened.push(i.ApplicationID));
+        page.OpenAppSpace(S1, app);
+        expect(opened).toEqual([app.ApplicationID]);
+    });
+
+    it('keeps the row-only needs-you list when the ledger and credentials cannot be read', async () => {
+        vi.spyOn(GetDocumentLibraryOperation.prototype, 'Execute').mockRejectedValue(new Error('denied'));
+        vi.spyOn(GetMyCredentialsOperation.prototype, 'Execute').mockResolvedValue({ Success: false, ResultCode: 'ERROR', ErrorMessage: 'no' });
+        const { page } = createPage();
+        await page.LoadNeedsYou(S1);
+        expect(page.NeedsYouOf(S1.Applications[0]).map((i) => i.Key)).toEqual(['confirm-standards']);
     });
 });

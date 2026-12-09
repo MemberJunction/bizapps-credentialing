@@ -1,0 +1,265 @@
+/**
+ * Committee Docket screen (FR-11.1, FR-11.2, review plan Task 12).
+ *
+ * Lists every application at `Committee` or `Executive Sign-Off` for the signed-in committee member
+ * or active signatory (excluding conflicted subjects), displays its passive approval window state
+ * and committee summary (recommendations, unresolved flags, anonymous reviewer consensus, notes
+ * before the committee, objections, and AI review run summary), lets a committee member quote a
+ * committee note into the application conversation, and lets a committee member raise an objection
+ * while the passive window is open. An active signatory signs or returns a decision awaiting
+ * sign-off from the sign panel (review plan Task 14).
+ */
+import { ChangeDetectorRef, Component, Input, ViewChild, inject, type OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { UUIDsEqual } from '@memberjunction/global';
+import { BaseAngularComponent } from '@memberjunction/ng-base-types';
+import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
+import {
+    MJAlertComponent,
+    MJButtonDirective,
+    MJDialogActionsComponent,
+    MJDialogComponent,
+    MJEmptyStateComponent,
+} from '@memberjunction/ng-ui-components';
+import {
+    GetDocketOperation,
+    GetDocketSummaryOperation,
+    RaiseObjectionOperation,
+    type DocketRow,
+    type DocketSummary,
+    type MessageView,
+} from '@mj-biz-apps/credentialing-core';
+import { ApplicantMessages } from '../../applicant/shared/applicant-messages';
+import { ConversationComponent } from '../../shared/conversation/conversation.component';
+import { RecordHistoryComponent } from '../../shared/record-history/record-history.component';
+import { SignPanelComponent } from './sign-panel.component';
+import {
+    CanRaiseObjectionForRow,
+    FormatQuoteBody,
+    FormatWindowClosesAt,
+    ObjectionStatusTone,
+    PanelVoteBadgeLabel,
+    type DocketTone,
+} from './docket-model';
+
+const DATE_TIME_FORMAT = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+
+@Component({
+    standalone: true,
+    selector: 'bizapps-cred-docket',
+    imports: [
+        FormsModule,
+        SharedGenericModule,
+        MJAlertComponent,
+        MJButtonDirective,
+        MJDialogComponent,
+        MJDialogActionsComponent,
+        MJEmptyStateComponent,
+        ConversationComponent,
+        RecordHistoryComponent,
+        SignPanelComponent,
+    ],
+    templateUrl: './docket.page.html',
+    styleUrls: ['./docket.page.scss'],
+})
+export class DocketPage extends BaseAngularComponent implements OnInit {
+    private readonly cdr = inject(ChangeDetectorRef);
+    private loaded = false;
+    private _refreshKey: number | null = null;
+
+    @ViewChild('docketConversation')
+    private conversation?: ConversationComponent;
+
+    @Input()
+    public get RefreshKey(): number | null {
+        return this._refreshKey;
+    }
+    public set RefreshKey(value: number | null) {
+        const previous = this._refreshKey;
+        this._refreshKey = value;
+        if (previous != null && value !== previous && this.loaded) {
+            void this.Load();
+        }
+    }
+
+    public Applications: DocketRow[] = [];
+    public SelectedApplicationID: string | null = null;
+    public Summary: DocketSummary | null = null;
+
+    public IsLoading = false;
+    public IsLoadingSummary = false;
+    public ErrorMessage = '';
+    public SummaryError = '';
+    public StatusNotice = '';
+
+    public ObjectionDialogOpen = false;
+    public ObjectionNote = '';
+    public ObjectionError = '';
+    public IsSubmittingObjection = false;
+
+    public async ngOnInit(): Promise<void> {
+        this.loaded = true;
+        await this.Load();
+    }
+
+    public get SelectedRow(): DocketRow | null {
+        if (!this.SelectedApplicationID) {
+            return null;
+        }
+        return this.Applications.find((r) => UUIDsEqual(r.ApplicationID, this.SelectedApplicationID)) ?? null;
+    }
+
+    public CanRaiseObjection(row: DocketRow): boolean {
+        return CanRaiseObjectionForRow(row);
+    }
+
+    public FormatWindowClose(iso: string | null): string {
+        return FormatWindowClosesAt(iso);
+    }
+
+    public FormatTimestamp(iso: string): string {
+        const d = new Date(iso);
+        return Number.isNaN(d.getTime()) ? iso : DATE_TIME_FORMAT.format(d);
+    }
+
+    public StatusTone(status: 'Open' | 'Resolved'): DocketTone {
+        return ObjectionStatusTone(status);
+    }
+
+    public PanelVoteBadge(row: DocketRow): string | null {
+        return PanelVoteBadgeLabel(row);
+    }
+
+    public IsSelected(row: DocketRow): boolean {
+        return this.SelectedApplicationID != null && UUIDsEqual(row.ApplicationID, this.SelectedApplicationID);
+    }
+
+    public async Load(): Promise<void> {
+        this.IsLoading = true;
+        this.ErrorMessage = '';
+        this.cdr.detectChanges();
+        try {
+            const res = await new GetDocketOperation().Execute({}, { provider: this.ProviderToUse });
+            if (!res.Success || res.Output == null) {
+                this.ErrorMessage = ApplicantMessages.ForUser(res.ErrorMessage || 'Could not load the committee docket.', 'load');
+                this.Applications = [];
+                this.SelectedApplicationID = null;
+                this.Summary = null;
+                return;
+            }
+            this.Applications = res.Output.Applications;
+            const currentStillPresent =
+                this.SelectedApplicationID != null &&
+                this.Applications.some((a) => UUIDsEqual(a.ApplicationID, this.SelectedApplicationID));
+            const nextID = currentStillPresent ? this.SelectedApplicationID : (this.Applications[0]?.ApplicationID ?? null);
+            this.SelectedApplicationID = nextID;
+            if (nextID) {
+                await this.loadSummary(nextID);
+            } else {
+                this.Summary = null;
+            }
+        } catch (err: unknown) {
+            this.ErrorMessage = ApplicantMessages.FromError(err, 'load');
+        } finally {
+            this.IsLoading = false;
+            this.cdr.detectChanges();
+        }
+    }
+
+    public async SelectApplication(row: DocketRow): Promise<void> {
+        if (this.IsSelected(row) && this.Summary != null) {
+            return;
+        }
+        this.SelectedApplicationID = row.ApplicationID;
+        this.StatusNotice = '';
+        await this.loadSummary(row.ApplicationID);
+    }
+
+    /** After the signatory signed or returned the decision: say so and reload the docket. */
+    public async OnSigningDone(notice: string): Promise<void> {
+        this.StatusNotice = notice;
+        await this.Load();
+    }
+
+    public QuoteCommitteeNote(note: MessageView): void {
+        if (this.conversation) {
+            this.conversation.QuoteNote(note.Body, note.AuthorLabel);
+            return;
+        }
+        void FormatQuoteBody(note);
+    }
+
+    public OpenObjectionDialog(): void {
+        if (!this.SelectedRow || !this.CanRaiseObjection(this.SelectedRow)) {
+            return;
+        }
+        this.ObjectionNote = '';
+        this.ObjectionError = '';
+        this.ObjectionDialogOpen = true;
+        this.cdr.detectChanges();
+    }
+
+    public CloseObjectionDialog(): void {
+        if (this.IsSubmittingObjection) {
+            return;
+        }
+        this.ObjectionDialogOpen = false;
+        this.ObjectionError = '';
+        this.cdr.detectChanges();
+    }
+
+    public async SubmitObjection(): Promise<void> {
+        const target = this.SelectedRow;
+        if (!target || this.IsSubmittingObjection) {
+            return;
+        }
+        if (!this.ObjectionNote.trim()) {
+            this.ObjectionError = 'Please describe the reason for this objection before submitting.';
+            this.cdr.detectChanges();
+            return;
+        }
+        this.IsSubmittingObjection = true;
+        this.ObjectionError = '';
+        this.cdr.detectChanges();
+        try {
+            const res = await new RaiseObjectionOperation().Execute(
+                { ApplicationID: target.ApplicationID, Note: this.ObjectionNote.trim() },
+                { provider: this.ProviderToUse },
+            );
+            if (!res.Success) {
+                this.ObjectionError = ApplicantMessages.ForUser(res.ErrorMessage || 'Could not record the objection.', 'save');
+                return;
+            }
+            this.ObjectionDialogOpen = false;
+            this.ObjectionNote = '';
+            this.StatusNotice = 'Objection recorded. Credentialing staff have been notified and automated advancement is paused.';
+            await this.Load();
+        } catch (err: unknown) {
+            this.ObjectionError = ApplicantMessages.FromError(err, 'save');
+        } finally {
+            this.IsSubmittingObjection = false;
+            this.cdr.detectChanges();
+        }
+    }
+
+    private async loadSummary(applicationID: string): Promise<void> {
+        this.IsLoadingSummary = true;
+        this.SummaryError = '';
+        this.cdr.detectChanges();
+        try {
+            const res = await new GetDocketSummaryOperation().Execute({ ApplicationID: applicationID }, { provider: this.ProviderToUse });
+            if (!res.Success || res.Output == null) {
+                this.SummaryError = ApplicantMessages.ForUser(res.ErrorMessage || 'Could not load the application summary.', 'load');
+                this.Summary = null;
+                return;
+            }
+            this.Summary = res.Output;
+        } catch (err: unknown) {
+            this.SummaryError = ApplicantMessages.FromError(err, 'load');
+            this.Summary = null;
+        } finally {
+            this.IsLoadingSummary = false;
+            this.cdr.detectChanges();
+        }
+    }
+}

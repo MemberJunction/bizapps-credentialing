@@ -1,0 +1,425 @@
+<div class="cred-trust">
+    <header class="cred-trust__header">
+        <div>
+            <h1 class="cred-trust__title">Trust</h1>
+            <p class="cred-trust__subtitle">
+                Reviewer agreement with AI observations, promotion readiness thresholds, and per-standard evaluation modes.
+            </p>
+        </div>
+
+        <div class="cred-trust__selectors">
+            @if (Organizations.length > 1) {
+                <div class="cred-trust__field">
+                    <label for="cred-trust-org">Organization</label>
+                    <select
+                        id="cred-trust-org"
+                        [ngModel]="SelectedOrgID"
+                        (ngModelChange)="SelectOrg($event)">
+                        @for (org of Organizations; track org.ID) {
+                            <option [value]="org.ID">{{ org.Name }}</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            @if (Programs.length > 0) {
+                <div class="cred-trust__field">
+                    <label for="cred-trust-program">Program</label>
+                    <select
+                        id="cred-trust-program"
+                        [ngModel]="CurrentProgramID"
+                        (ngModelChange)="SelectProgram($event)">
+                        @for (prog of Programs; track prog.ID) {
+                            <option [value]="prog.ID">{{ prog.Name }}</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            @if (Versions.length > 0) {
+                <div class="cred-trust__field">
+                    <label for="cred-trust-version">Version</label>
+                    <select
+                        id="cred-trust-version"
+                        [ngModel]="CurrentVersionID"
+                        (ngModelChange)="SelectVersion($event)">
+                        @for (ver of Versions; track ver.ID) {
+                            <option [value]="ver.ID">{{ ver.Label }} ({{ ver.Status }})</option>
+                        }
+                    </select>
+                </div>
+            }
+        </div>
+    </header>
+
+    @if (ErrorMessage) {
+        <mj-alert Variant="error" Title="Trust could not load" [Message]="ErrorMessage"></mj-alert>
+    } @else if (IsCatalogLoading) {
+        <mj-loading Text="Loading program versions..."></mj-loading>
+    } @else if (Programs.length === 0 || Versions.length === 0) {
+        <mj-empty-state
+            Icon="fa-solid fa-shield-halved"
+            Title="No program versions yet"
+            Message="Create and publish a program in Program Studio to track reviewer agreement and manage AI evaluation modes.">
+        </mj-empty-state>
+    } @else if (IsTrustLoading && Trust == null) {
+        <mj-loading Text="Loading agreement statistics..."></mj-loading>
+    } @else if (Trust; as trust) {
+        @if (CurrentVersion; as ver) {
+            @if (ver.Status !== 'Active') {
+                <mj-alert
+                    Variant="info"
+                    Role="status"
+                    [Message]="'Viewing ' + ver.Status + ' version ' + ver.Label + '. Promotion requires an Active version.'">
+                </mj-alert>
+            }
+        }
+
+        <section class="cred-trust__kpis" aria-label="Agreement summary metrics">
+            <article class="cred-trust__kpi-card">
+                <span class="cred-trust__kpi-label">Observations reviewed</span>
+                <strong class="cred-trust__kpi-value">{{ trust.Kpis.ObservationsReviewed }}</strong>
+            </article>
+            <article class="cred-trust__kpi-card">
+                <span class="cred-trust__kpi-label">Overall agreement</span>
+                <strong class="cred-trust__kpi-value">{{ FormatRate(trust.Kpis.Agreement) }}</strong>
+            </article>
+            <article class="cred-trust__kpi-card">
+                <span class="cred-trust__kpi-label">AI Automated standards</span>
+                <strong class="cred-trust__kpi-value">{{ trust.Kpis.Automated }}</strong>
+            </article>
+            <article class="cred-trust__kpi-card">
+                <span class="cred-trust__kpi-label">Always human reviewed</span>
+                <strong class="cred-trust__kpi-value">{{ trust.Kpis.HumanAlways }}</strong>
+            </article>
+        </section>
+
+        <section class="cred-trust__panel cred-trust__thresholds" aria-labelledby="cred-trust-thresholds-heading">
+            <div class="cred-trust__panel-header">
+                <div>
+                    <h2 id="cred-trust-thresholds-heading" class="cred-trust__panel-title">Promotion thresholds</h2>
+                    <p class="cred-trust__panel-subtitle">
+                        AI Automated readiness:
+                        <strong>{{ trust.PromotionEnabled ? 'Enabled for this version' : 'Disabled for this version' }}</strong>
+                    </p>
+                </div>
+            </div>
+
+            <dl class="cred-trust__threshold-grid">
+                <div class="cred-trust__threshold-item">
+                    <dt>Minimum agreement rate</dt>
+                    <dd>{{ FormatRate(trust.Thresholds.MinimumAgreeRate) }}</dd>
+                </div>
+                <div class="cred-trust__threshold-item">
+                    <dt>Minimum observations</dt>
+                    <dd>{{ trust.Thresholds.MinimumObservations }}</dd>
+                </div>
+                <div class="cred-trust__threshold-item">
+                    <dt>Minimum reviewers</dt>
+                    <dd>{{ trust.Thresholds.MinimumReviewers }}</dd>
+                </div>
+                <div class="cred-trust__threshold-item">
+                    <dt>Minimum replay floor</dt>
+                    <dd>{{ FormatRate(trust.Thresholds.MinimumReplayFloor) }}</dd>
+                </div>
+            </dl>
+
+            <p class="cred-trust__policy-note">{{ TrustDecisionSentence }}</p>
+        </section>
+
+        <div class="cred-trust__charts-grid">
+            <section class="cred-trust__panel" aria-labelledby="cred-trust-monthly-heading">
+                <div class="cred-trust__panel-header">
+                    <h2 id="cred-trust-monthly-heading" class="cred-trust__panel-title">Agreement over time</h2>
+                    <button
+                        mjButton
+                        type="button"
+                        variant="outline"
+                        [attr.aria-pressed]="ShowMonthlyTable"
+                        (click)="ToggleMonthlyTable()">
+                        {{ ShowMonthlyTable ? 'View as chart' : 'View as table' }}
+                    </button>
+                </div>
+
+                @if (ShowMonthlyTable) {
+                    @if (MonthlyChart.TableRows.length === 0) {
+                        <p class="cred-trust__empty-note">No monthly agreement statistics measured yet.</p>
+                    } @else {
+                        <div class="cred-trust__table-wrap">
+                            <table class="cred-trust__table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Month</th>
+                                        <th scope="col">Agreement</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (pt of MonthlyChart.TableRows; track pt.Month) {
+                                        <tr>
+                                            <td>{{ pt.Month }}</td>
+                                            <td>{{ pt.AgreeRateText }}</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                } @else {
+                    <mj-area-chart
+                        [AriaLabel]="'Monthly agreement rate trend'"
+                        [Categories]="MonthlyChart.Categories"
+                        [Series]="MonthlyChart.Series"
+                        [ValueFormatter]="FormatPercentValue"
+                        [ShowLegend]="false"
+                        [ShowTooltip]="true"
+                        [ShowGridlines]="true"
+                        [Height]="240"
+                        EmptyMessage="No monthly agreement statistics measured yet.">
+                    </mj-area-chart>
+                }
+            </section>
+
+            <section class="cred-trust__panel" aria-labelledby="cred-trust-section-heading">
+                <div class="cred-trust__panel-header">
+                    <h2 id="cred-trust-section-heading" class="cred-trust__panel-title">Agreement by section</h2>
+                    <button
+                        mjButton
+                        type="button"
+                        variant="outline"
+                        [attr.aria-pressed]="ShowSectionTable"
+                        (click)="ToggleSectionTable()">
+                        {{ ShowSectionTable ? 'View as chart' : 'View as table' }}
+                    </button>
+                </div>
+
+                @if (ShowSectionTable) {
+                    @if (SectionChart.TableRows.length === 0) {
+                        <p class="cred-trust__empty-note">No section agreement statistics measured yet.</p>
+                    } @else {
+                        <div class="cred-trust__table-wrap">
+                            <table class="cred-trust__table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Section</th>
+                                        <th scope="col">Agreement</th>
+                                        <th scope="col">Observations</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (pt of SectionChart.TableRows; track pt.SectionLabel) {
+                                        <tr>
+                                            <td>{{ pt.SectionLabel }}</td>
+                                            <td>{{ pt.AgreeRateText }}</td>
+                                            <td>{{ pt.Observations }}</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                } @else {
+                    <mj-bar-chart
+                        [AriaLabel]="'Agreement rate by section'"
+                        Orientation="horizontal"
+                        [Categories]="SectionChart.Categories"
+                        [Series]="SectionChart.Series"
+                        [ValueFormatter]="FormatPercentValue"
+                        [ShowLegend]="false"
+                        [ShowTooltip]="true"
+                        [ShowGridlines]="true"
+                        [Height]="240"
+                        EmptyMessage="No section agreement statistics measured yet.">
+                    </mj-bar-chart>
+                }
+            </section>
+        </div>
+
+        <section class="cred-trust__panel" aria-labelledby="cred-trust-eval-heading">
+            <div class="cred-trust__panel-header">
+                <div>
+                    <h2 id="cred-trust-eval-heading" class="cred-trust__panel-title">Replay evaluation</h2>
+                    <p class="cred-trust__panel-subtitle">{{ ReplayAgreementSentence }}</p>
+                </div>
+                <button
+                    mjButton
+                    type="button"
+                    variant="primary"
+                    [disabled]="!trust.EvaluationStart.CanStart || IsStartingEvaluation"
+                    [attr.aria-describedby]="trust.EvaluationStart.Reason ? 'cred-trust-eval-reason' : null"
+                    (click)="StartEvaluation()">
+                    {{ IsStartingEvaluation ? 'Starting...' : 'Start evaluation' }}
+                </button>
+            </div>
+            @if (!trust.EvaluationStart.CanStart && trust.EvaluationStart.Reason) {
+                <p id="cred-trust-eval-reason" class="cred-trust__reason">{{ trust.EvaluationStart.Reason }}</p>
+            }
+            @if (EvaluationError) {
+                <mj-alert
+                    Variant="error"
+                    Role="alert"
+                    Title="The evaluation could not start"
+                    [Message]="EvaluationError"
+                    [Dismissible]="true"
+                    (Dismissed)="EvaluationError = ''">
+                </mj-alert>
+            }
+
+            @if (trust.Evaluation; as evaluation) {
+                <dl class="cred-trust__threshold-grid" aria-live="polite">
+                    <div class="cred-trust__threshold-item">
+                        <dt>Status</dt>
+                        <dd>{{ evaluation.Status }}</dd>
+                    </div>
+                    <div class="cred-trust__threshold-item">
+                        <dt>Progress</dt>
+                        <dd>{{ EvaluationProgress() }}</dd>
+                    </div>
+                    <div class="cred-trust__threshold-item">
+                        <dt>Agreement with past reviewers</dt>
+                        <dd>{{ FormatRate(evaluation.Agreement) }}</dd>
+                    </div>
+                    <div class="cred-trust__threshold-item">
+                        <dt>Started</dt>
+                        <dd>{{ evaluation.StartedAt ? (evaluation.StartedAt | date: 'medium' : 'UTC') + ' UTC' : 'Not started' }}</dd>
+                    </div>
+                </dl>
+                @if (evaluation.Note) {
+                    <p class="cred-trust__reason">{{ evaluation.Note }}</p>
+                }
+                <div class="cred-trust__table-wrap">
+                    <table class="cred-trust__table">
+                        <caption class="cred-trust__caption">Agreement with past reviewers by standard</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Standard</th>
+                                <th scope="col">Past reviewer comments</th>
+                                <th scope="col">Also raised by the assistant</th>
+                                <th scope="col">Agreement</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (line of evaluation.Lineages; track line.LineageKey) {
+                                <tr>
+                                    <td class="cred-trust__std-cell">
+                                        <div class="cred-trust__std-code">{{ line.Code }}</div>
+                                        <div class="cred-trust__std-statement">{{ line.Statement }}</div>
+                                    </td>
+                                    <td>{{ line.HumanObservations }}</td>
+                                    <td>{{ line.Matched }}</td>
+                                    <td>{{ FormatRate(line.Agreement) }}</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            } @else {
+                <p class="cred-trust__empty-note">{{ NoEvaluationMessage }}</p>
+            }
+        </section>
+
+        <section class="cred-trust__panel" aria-labelledby="cred-trust-ledger-heading">
+            <div class="cred-trust__panel-header">
+                <div>
+                    <h2 id="cred-trust-ledger-heading" class="cred-trust__panel-title">Standards</h2>
+                    <p class="cred-trust__panel-subtitle">
+                        All-time agreement statistics for each standard's lineage and current evaluation mode.
+                    </p>
+                </div>
+            </div>
+
+            @if (ActionError) {
+                <mj-alert
+                    Variant="error"
+                    Role="alert"
+                    Title="Mode change refused"
+                    [Message]="ActionError"
+                    [Dismissible]="true"
+                    (Dismissed)="ActionError = ''">
+                </mj-alert>
+            }
+            @if (ActionNotice) {
+                <mj-alert
+                    Variant="success"
+                    Role="status"
+                    Title="Evaluation mode updated"
+                    [Message]="ActionNotice"
+                    [Dismissible]="true"
+                    (Dismissed)="ActionNotice = ''">
+                </mj-alert>
+            }
+
+            @if (trust.Ledger.length === 0) {
+                <p class="cred-trust__empty-note">This version has no standards yet.</p>
+            } @else {
+                <div class="cred-trust__table-wrap">
+                    <table class="cred-trust__table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Standard</th>
+                                <th scope="col">Evaluation mode</th>
+                                <th scope="col">Agreement</th>
+                                <th scope="col">Observations</th>
+                                <th scope="col">Reviewers</th>
+                                <th scope="col">Replay floor</th>
+                                <th scope="col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (row of trust.Ledger; track row.StandardID) {
+                                <tr>
+                                    <td class="cred-trust__std-cell">
+                                        <div class="cred-trust__std-code">{{ row.Code }}</div>
+                                        <div class="cred-trust__std-statement">{{ row.Statement }}</div>
+                                    </td>
+                                    <td>
+                                        <span [class]="'cred-trust__mode-badge ' + ModeBadgeClass(row.Mode)">
+                                            <i [class]="ModeIcon(row.Mode)" aria-hidden="true"></i>
+                                            <span>{{ row.Mode }}</span>
+                                        </span>
+                                    </td>
+                                    <td>{{ FormatRate(row.AgreeRate) }}</td>
+                                    <td>{{ row.Observations }}</td>
+                                    <td>{{ row.Reviewers }}</td>
+                                    <td>{{ FormatRate(row.ReplayFloor) }}</td>
+                                    <td class="cred-trust__actions-cell">
+                                        @if (row.IsInterpretive) {
+                                            <span class="cred-trust__interpretive-note">{{ InterpretiveRowNote }}</span>
+                                        } @else {
+                                            <div class="cred-trust__action-buttons">
+                                                @if (row.CanRaiseTo; as raiseTarget) {
+                                                    <button
+                                                        mjButton
+                                                        type="button"
+                                                        variant="primary"
+                                                        [disabled]="BusyStandardID !== null"
+                                                        (click)="Raise(row)">
+                                                        Raise to {{ raiseTarget }}
+                                                    </button>
+                                                }
+                                                @if (row.CanLower) {
+                                                    @for (lowerTarget of LowerTargets(row.Mode); track lowerTarget) {
+                                                        <button
+                                                            mjButton
+                                                            type="button"
+                                                            variant="outline"
+                                                            [disabled]="BusyStandardID !== null"
+                                                            (click)="Lower(row, lowerTarget)">
+                                                            Lower to {{ lowerTarget }}
+                                                        </button>
+                                                    }
+                                                }
+                                            </div>
+                                            @if (row.CannotRaiseReason) {
+                                                <div class="cred-trust__reason">{{ row.CannotRaiseReason }}</div>
+                                            }
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>

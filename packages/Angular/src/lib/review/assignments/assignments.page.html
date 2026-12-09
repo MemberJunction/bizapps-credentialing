@@ -1,0 +1,129 @@
+<div class="cred-assignments">
+    <header class="cred-assignments__header">
+        <div>
+            <h1 class="cred-assignments__title">Assignments</h1>
+            @if (!IsLoading && !ErrorMessage && IsReviewer) {
+                <p class="cred-assignments__calibration">{{ CalibrationSentence }}</p>
+            }
+        </div>
+    </header>
+
+    @if (ReadyNotice) {
+        <mj-alert
+            Variant="info"
+            Role="status"
+            [Message]="ReadyNotice"
+            [Dismissible]="true"
+            (Dismissed)="ReadyNotice = ''">
+        </mj-alert>
+    }
+
+    @if (IsLoading) {
+        <mj-loading Text="Loading your review assignments..."></mj-loading>
+    } @else if (ErrorMessage) {
+        <mj-alert Variant="error" Title="Assignments could not load" [Message]="ErrorMessage"></mj-alert>
+    } @else if (Assignments.length === 0) {
+        <mj-empty-state
+            Icon="fa-solid fa-clipboard-check"
+            [Message]="NoAssignmentsMessage"
+            Role="status">
+        </mj-empty-state>
+    } @else {
+        <ul class="cred-assignments__list">
+            @for (assignment of Assignments; track assignment.ReviewAssignmentID) {
+                <li class="cred-assignments__card">
+                    <div class="cred-assignments__card-head">
+                        <div class="cred-assignments__card-titles">
+                            <div class="cred-assignments__program-row">
+                                <h2 class="cred-assignments__program">{{ assignment.ProgramName }}</h2>
+                                <span class="cred-assignments__version">{{ assignment.VersionLabel }}</span>
+                                @if (assignment.IsRenewal) {
+                                    <span class="cred-assignments__renewal">Renewal</span>
+                                }
+                                @if (assignment.TeamName) {
+                                    <span class="cred-assignments__status">
+                                        {{ assignment.TeamName }}@if (assignment.TeamRole) { · {{ assignment.TeamRole }} }
+                                    </span>
+                                }
+                                <span class="cred-assignments__status">
+                                    <i [class]="StatusIcon(assignment.Status)" aria-hidden="true"></i>
+                                    {{ assignment.Status }}
+                                </span>
+                            </div>
+                            <p class="cred-assignments__applicant">Applicant: <strong>{{ assignment.SubjectLabel }}</strong></p>
+                        </div>
+                        <button
+                            mjButton
+                            [Variant]="assignment.Status === 'Complete' ? 'outline' : 'primary'"
+                            type="button"
+                            class="cred-assignments__action-btn"
+                            (click)="OpenAssignment(assignment)">
+                            {{ ActionLabel(assignment) }}
+                        </button>
+                    </div>
+
+                    <div class="cred-assignments__meta-row">
+                        <span class="cred-assignments__meta-item">{{ FormatDueDate(assignment.DueAt) }}</span>
+                        <span class="cred-assignments__meta-item">{{ DiscussionLabel(assignment.InternalMessagesSinceLastVisit) }}</span>
+                        @if (FormatAttested(assignment.ConflictAttestedAt); as attestedText) {
+                            <span class="cred-assignments__meta-item">Conflict attested {{ attestedText }}</span>
+                        } @else {
+                            <span class="cred-assignments__meta-item cred-assignments__meta-item--notice">
+                                Conflict attestation required before opening
+                            </span>
+                        }
+                    </div>
+
+                    <ul class="cred-assignments__sections" aria-label="Assigned sections">
+                        @for (section of assignment.Sections; track section.SectionID) {
+                            <li class="cred-assignments__section-row">
+                                <span class="cred-assignments__section-name">
+                                    {{ section.Number }}. {{ section.Name }}
+                                </span>
+                                <span class="cred-assignments__section-stats">
+                                    {{ section.StandardCount }} {{ section.StandardCount === 1 ? 'standard' : 'standards' }}
+                                    · {{ SectionProgress(section) }}
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (AttestingAssignment; as target) {
+        <mj-dialog
+            [Visible]="true"
+            Title="Conflict-of-interest attestation"
+            (Close)="CloseAttestation()">
+            <div class="cred-assignments__dialog-body">
+                <p class="cred-assignments__dialog-context">
+                    <strong>{{ target.SubjectLabel }}</strong> — {{ target.ProgramName }} ({{ target.VersionLabel }})
+                </p>
+                <p class="cred-assignments__dialog-prompt">{{ ConflictPrompt }}</p>
+                @if (AttestError) {
+                    <mj-alert Variant="error" [Message]="AttestError"></mj-alert>
+                }
+            </div>
+            <mj-dialog-actions>
+                <button
+                    mjButton
+                    Variant="primary"
+                    type="button"
+                    [disabled]="IsAttesting"
+                    (click)="ConfirmNoConflict()">
+                    {{ IsAttesting ? 'Confirming...' : 'Confirm no conflict' }}
+                </button>
+                <button
+                    mjButton
+                    Variant="outline"
+                    type="button"
+                    [disabled]="IsAttesting"
+                    (click)="CloseAttestation()">
+                    Cancel
+                </button>
+            </mj-dialog-actions>
+        </mj-dialog>
+    }
+</div>

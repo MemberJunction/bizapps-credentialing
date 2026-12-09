@@ -3,6 +3,7 @@
  * which field a server refusal is about. No Angular, no data access.
  */
 import type { RequirementRow, SectionRow, StandardRow } from './studio-data';
+import { UUIDsEqual } from '@memberjunction/global';
 
 /** A section with its standards, both in display order. */
 export interface TreeSection {
@@ -29,7 +30,7 @@ export type SectionErrorField = 'Number' | 'Name' | 'Form';
 export type RequirementErrorField = 'Name' | 'Form';
 
 /** Which field of the standard editor a refusal concerns. */
-export type StandardErrorField = 'Code' | 'Statement' | 'IsInterpretive' | 'Form';
+export type StandardErrorField = 'Code' | 'Statement' | 'IsInterpretive' | 'AssessmentTiming' | 'PassingScore' | 'Form';
 
 export class StudioTree {
     /**
@@ -47,7 +48,7 @@ export class StudioTree {
         return StudioTree.Sort(own, (s) => s.Number).map((section) => ({
             Section: section,
             Standards: StudioTree.Sort(
-                standards.filter((st) => st.SectionID.toLowerCase() === section.ID.toLowerCase()),
+                standards.filter((st) => UUIDsEqual(st.SectionID, section.ID)),
                 (st) => st.Code,
             ),
         }));
@@ -118,6 +119,12 @@ export class StudioTree {
         }
         if (/\binterpretive\b/i.test(message)) {
             return 'IsInterpretive';
+        }
+        if (/\bassessment\b.*\bcompleted\b|\btiming\b/i.test(message)) {
+            return 'AssessmentTiming';
+        }
+        if (/\bpassing score\b/i.test(message)) {
+            return 'PassingScore';
         }
         return 'Form';
     }

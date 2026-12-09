@@ -48,4 +48,48 @@ describe('ProgramRules', () => {
             expect(ProgramRules.RequiredTextFields).toEqual(['Name', 'CredentialPrefix', 'SubjectNoun']);
         });
     });
+
+    describe('DefaultOutcomes', () => {
+        it('returns the five accreditation outcomes with standings and condition requirements', () => {
+            expect(ProgramRules.DefaultOutcomes('Accreditation')).toEqual([
+                { Code: 'accredited', Label: 'Accredited', Disposition: 'Approved', Standing: 'Full', RequiresConditions: false },
+                { Code: 'accredited-with-conditions', Label: 'Accredited with conditions', Disposition: 'Approved', Standing: 'Conditional', RequiresConditions: true },
+                { Code: 'probation', Label: 'Accredited on probation', Disposition: 'Approved', Standing: 'Probation', RequiresConditions: true },
+                { Code: 'deferred', Label: 'Deferred', Disposition: 'Deferred', Standing: null, RequiresConditions: false },
+                { Code: 'denied', Label: 'Denied', Disposition: 'Denied', Standing: null, RequiresConditions: false },
+            ]);
+        });
+
+        it.each([
+            ['Certification', 'Certified'],
+            ['Recognition', 'Recognized'],
+            ['License', 'Licensed'],
+        ] as const)('returns three outcomes for %s worded by OutcomeWord', (programType, approvedLabel) => {
+            expect(ProgramRules.DefaultOutcomes(programType)).toEqual([
+                { Code: 'approved', Label: approvedLabel, Disposition: 'Approved', Standing: null, RequiresConditions: false },
+                { Code: 'deferred', Label: 'Deferred', Disposition: 'Deferred', Standing: null, RequiresConditions: false },
+                { Code: 'denied', Label: 'Denied', Disposition: 'Denied', Standing: null, RequiresConditions: false },
+            ]);
+        });
+
+        it('validates outcome definitions before saving', () => {
+            expect(ProgramRules.ValidateOutcomes([])).toEqual({ Allowed: false, Reason: 'Keep at least one active outcome for this program.' });
+            expect(
+                ProgramRules.ValidateOutcomes([
+                    { Code: 'accredited', Label: 'Accredited', Disposition: 'Approved', Standing: 'Full', RequiresConditions: false, IsActive: false },
+                ]),
+            ).toEqual({ Allowed: false, Reason: 'Keep at least one active outcome for this program.' });
+            expect(
+                ProgramRules.ValidateOutcomes([
+                    { Code: 'deferred', Label: 'Deferred', Disposition: 'Deferred', Standing: 'Full', RequiresConditions: false, IsActive: true },
+                ]),
+            ).toEqual({ Allowed: false, Reason: 'Only an Approved outcome can set a credential standing.' });
+            expect(
+                ProgramRules.ValidateOutcomes([
+                    { Code: 'dup', Label: 'One', Disposition: 'Approved', Standing: 'Full', RequiresConditions: false, IsActive: true },
+                    { Code: 'DUP', Label: 'Two', Disposition: 'Deferred', Standing: null, RequiresConditions: false, IsActive: true },
+                ]),
+            ).toEqual({ Allowed: false, Reason: 'Outcome code DUP is already used in this program.' });
+        });
+    });
 });

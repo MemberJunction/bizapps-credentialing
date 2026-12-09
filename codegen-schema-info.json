@@ -1,0 +1,15 @@
+{
+  "description": "Declares Application and ReviewTeam as IsA children of Collaboration's Space. CodeGen sets Entity.ParentID from this, then generates each child's view (joined to Space's) and its typed accessors.",
+  "ISARelationships": [
+    {
+      "ChildEntity": "MJ_BizApps_Credentialing: Applications",
+      "ParentEntity": "MJ_BizApps_Collaboration: Spaces",
+      "SchemaName": "__mj_BizAppsCredentialing"
+    },
+    {
+      "ChildEntity": "MJ_BizApps_Credentialing: Review Teams",
+      "ParentEntity": "MJ_BizApps_Collaboration: Spaces",
+      "SchemaName": "__mj_BizAppsCredentialing"
+    }
+  ]
+}

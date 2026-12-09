@@ -1,10 +1,17 @@
 import { DatabaseProviderBase } from '@memberjunction/core';
-import { CredentialingServices } from '@mj-biz-apps/credentialing-core-entities-server';
+import { CredentialingServices, RegisterReviewSubmissionSubscriber } from '@mj-biz-apps/credentialing-core-entities-server';
 import { WorkerTextExtractor } from '../evidence/WorkerTextExtractor.js';
 import { MagicLinkInvitationIssuer } from '../invitations/MagicLinkInvitationIssuer.js';
-import { EngineStaffNotifier } from '../notifications/EngineStaffNotifier.js';
+import { EngineNotifier } from '../notifications/EngineNotifier.js';
 import { PromptEvidenceReader } from '../reading/PromptEvidenceReader.js';
 import { PromptTextRecognizer } from '../reading/PromptTextRecognizer.js';
+import { PromptEquivalenceJudge } from '../review/PromptEquivalenceJudge.js';
+import { PromptConversationReplier } from '../review/PromptConversationReplier.js';
+import { PromptReviewer } from '../review/PromptReviewer.js';
+import { PromptReplayJudge } from '../review/PromptReplayJudge.js';
+import { PromptHandbookReader } from '../review/PromptHandbookReader.js';
+import { TextTemplates } from '../documents/TextTemplates.js';
+import { PdfRenderer } from '../documents/PdfRenderer.js';
 
 /**
  * Registers the server-side implementations (`@memberjunction/server`, magic-link service, storage,
@@ -30,10 +37,20 @@ export function RegisterCredentialingServices(): void {
         Text: new WorkerTextExtractor(),
         Recognizer: new PromptTextRecognizer(),
         Reader: new PromptEvidenceReader(),
-        Notifier: new EngineStaffNotifier(),
-        // The reading queue's nudge (OnEvidenceStored) is registered when the background work starts
-        // (reading/background.ts, from the evidence extension once the server has booted).
+        Notifier: new EngineNotifier(),
+        Reviewer: new PromptReviewer(),
+        EquivalenceJudge: new PromptEquivalenceJudge(),
+        Replier: new PromptConversationReplier(),
+        ReplayJudge: new PromptReplayJudge(),
+        HandbookReader: new PromptHandbookReader(),
+        Templates: new TextTemplates(),
+        Documents: new PdfRenderer(),
+        // Uploads are read by the credentialing.reading work-queue handler, not a nudge (OnEvidenceStored is unset).
         // The evidence store is registered by EvidenceRouteExtension when it starts, because the
         // storage account it uses is one of that extension's settings.
     });
+    // A submitted application gets one AI review run (idempotent per application; review plan Task 8).
+    // The review queue drains from the app's sweep (a step registered by LoadBizAppsCredentialingEntitiesServer)
+    // and from the nudge each enqueue sends.
+    RegisterReviewSubmissionSubscriber();
 }

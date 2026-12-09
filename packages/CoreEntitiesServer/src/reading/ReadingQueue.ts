@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { LogError } from '@memberjunction/core';
 import { BaseSingleton } from '@memberjunction/global';
 import { SystemUser } from '../guards/SystemUser.js';
 import { CredentialingServices } from '../services/CredentialingServices.js';
 import { DatabaseReadingData } from './DatabaseReadingData.js';
-import { ReadingWorker, type DrainCounts, type ReadingQueueSeams } from './ReadingWorker.js';
+import { ReadingWorker, type DrainCounts, type ReadingDelivery, type ReadingDeliveryResult, type ReadingQueueSeams } from './ReadingWorker.js';
 
 /** Minutes after which an uploaded file that no document references is removed by the sweep. */
 export const ORPHAN_FILE_MINUTES = 60;
@@ -24,13 +23,16 @@ class ReadingQueueStore extends BaseSingleton<ReadingQueueStore> {
 
 /**
  * The reading queue (plan Task 9): recognizes scans and reads uploaded evidence into located
- * extractions, from a queue kept on the document row and arbitrated by the database.
+ * extractions. Since plan Task 40 the work rides MJ's work queue: the upload (and "Read again")
+ * publishes a `credentialing.reading` message in its transaction (`PublishReading`), and the
+ * `credentialing.reading.read` subscription (partitioned `Exclusive` by subject) calls {@link Deliver}.
  *
- * - {@link Nudge}: after an upload commits (fire and forget).
- * - {@link DrainOnce}: claim and read every candidate; single-flight per process.
- * - {@link Sweep}: at boot and every {@link SweepEveryMinutes}: contributed steps, the requeue rules,
- *   orphan removal, the drain, and the re-run of a reading-committed hook that failed (at boot, of
- *   every reading finished within {@link PrefillLookBackMinutes}).
+ * - {@link Deliver}: one delivery of a document's message; the queue owns the retry.
+ * - {@link DrainOnce}: drain-only — claim and read every candidate created before the switch marker
+ *   (`SweepRun` 'ReadingQueue.Sweep' / 'SwitchedAt'), which has no message; single-flight per process.
+ * - {@link Sweep}: at boot and every {@link SweepEveryMinutes}: contributed steps, the requeue rules (pre-switch
+ *   documents only), orphan removal, the drain, and the re-run of a reading-committed hook that failed (at
+ *   boot, of every reading finished within {@link PrefillLookBackMinutes}).
  *
  * Every database write is an entity save under an application lock after a re-read, made as the
  * system user on a fresh isolated provider per unit of work (`DatabaseReadingData`); the model calls
@@ -50,26 +52,20 @@ export class ReadingQueue {
      * and its hook leaves nothing else to say the hook did not run.
      */
     public static readonly PrefillLookBackMinutes = 24 * 60;
-    /** Minutes a failed reading waits, per attempt already made, before the sweep tries it again. */
+    /** Minutes a failed reading waits, per attempt already made, before it is tried again (the queue's retry delay). */
     public static readonly RetrySpacingMinutes = 10;
     /** Test seams (see {@link ReadingQueueSeams}). */
     public static readonly Seams: ReadingQueueSeams = {};
 
-    /** Starts a drain without waiting for it; never throws into the caller. */
-    public static Nudge(): void {
-        try {
-            if (!CredentialingServices.IsRegistered('Providers')) {
-                return;
-            }
-            void ReadingQueue.worker()
-                .DrainOnce()
-                .catch((err: unknown) => LogError(`ReadingQueue: a nudged drain failed: ${err instanceof Error ? err.message : String(err)}`));
-        } catch (err: unknown) {
-            LogError(`ReadingQueue: the nudge failed: ${err instanceof Error ? err.message : String(err)}`);
-        }
+    /**
+     * One delivery of a document's work-queue message, on this process's worker (its failed reading-committed
+     * hooks are the sweep's to run again); see `ReadingWorker.Deliver`.
+     */
+    public static Deliver(documentID: string, delivery: ReadingDelivery): Promise<ReadingDeliveryResult> {
+        return ReadingQueue.worker().Deliver(documentID, delivery);
     }
 
-    /** Claims and reads every candidate document; see {@link ReadingWorker.DrainOnce}. */
+    /** Claims and reads every pre-switch candidate document (drain-only); see {@link ReadingWorker.DrainOnce}. */
     public static DrainOnce(): Promise<DrainCounts> {
         return ReadingQueue.worker().DrainOnce();
     }

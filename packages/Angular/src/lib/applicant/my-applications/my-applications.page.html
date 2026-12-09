@@ -69,7 +69,18 @@
                                     <div class="cred-my-apps__card-title-row">
                                         <h2 class="cred-my-apps__program">{{ app.ProgramName }}</h2>
                                         <span class="cred-my-apps__version">{{ app.VersionLabel }}</span>
+                                        @if (app.IsRenewal) {
+                                            <span class="cred-my-apps__badge">Renewal</span>
+                                        } @else if (app.Kind && app.Kind !== 'Initial') {
+                                            <span class="cred-my-apps__badge">{{ app.Kind }}</span>
+                                        }
                                     </div>
+                                    @if (app.RenewalBanner; as banner) {
+                                        <p class="cred-my-apps__renewal-note">{{ banner }}</p>
+                                    }
+                                    @if (app.FollowUpBanner; as followUpBanner) {
+                                        <p class="cred-my-apps__renewal-note">{{ followUpBanner }}</p>
+                                    }
                                     <p class="cred-my-apps__org">{{ app.OrganizationName }}</p>
                                     <div class="cred-my-apps__meta-row">
                                         <span class="cred-my-apps__status">
@@ -81,11 +92,56 @@
                                             <span class="cred-my-apps__submitted">Submitted {{ submittedDate }}</span>
                                         }
                                     </div>
+                                    @if (SiteVisitsOf(app).length > 0) {
+                                        <ul class="cred-my-apps__visits" aria-label="Site visits">
+                                            @for (visit of SiteVisitsOf(app); track visit.StartsAt + '-' + visit.Format) {
+                                                <li class="cred-my-apps__visit-line">
+                                                    <span>{{ SiteVisitText(visit) }}</span>
+                                                    @if (visit.Location) {
+                                                        <span class="cred-my-apps__visit-location"> · {{ visit.Location }}</span>
+                                                    }
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                    @if (NeedsYouOf(app).length > 0) {
+                                        <div class="cred-my-apps__needs" aria-label="Needs you">
+                                            <span class="cred-my-apps__needs-title">Needs you</span>
+                                            <ul class="cred-my-apps__needs-list">
+                                                @for (item of NeedsYouOf(app); track item.Key) {
+                                                    <li class="cred-my-apps__needs-item" [attr.data-tone]="item.Tone">
+                                                        {{ item.Label }}
+                                                        @if (item.Detail) {
+                                                            <span class="cred-my-apps__needs-detail"> · {{ item.Detail }}</span>
+                                                        }
+                                                    </li>
+                                                }
+                                            </ul>
+                                        </div>
+                                    }
                                 </div>
                                 <div class="cred-my-apps__card-actions">
                                     <button
                                         mjButton
-                                        [Variant]="app.Status === 'Draft' ? 'primary' : 'outline'"
+                                        Variant="primary"
+                                        type="button"
+                                        class="cred-my-apps__action-btn"
+                                        (click)="OpenAppSpace(View.Subject, app)">
+                                        Open application
+                                    </button>
+                                    @if (ShowTeamReportAction(app)) {
+                                        <button
+                                            mjButton
+                                            Variant="outline"
+                                            type="button"
+                                            class="cred-my-apps__action-btn"
+                                            (click)="OpenReport(View.Subject, app)">
+                                            {{ app.Status === 'Response to Report' ? 'Respond to report' : 'Team report' }}
+                                        </button>
+                                    }
+                                    <button
+                                        mjButton
+                                        Variant="outline"
                                         type="button"
                                         class="cred-my-apps__action-btn"
                                         (click)="OpenApp(View.Subject, app)">

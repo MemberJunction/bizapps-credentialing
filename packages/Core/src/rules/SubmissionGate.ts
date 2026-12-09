@@ -1,4 +1,5 @@
 import type { mjBizAppsCredentialingDocumentRequirementEntity } from '@mj-biz-apps/credentialing-entities';
+import { AssessmentRules, type AssessmentTiming } from './AssessmentRules.js';
 import { RequiredTextRule, type RuleResult } from './RuleResult.js';
 
 /** Sensitivity policy values derived from the generated DocumentRequirement entity. */
@@ -10,6 +11,9 @@ export interface GateStandard {
     Code: string;
     IsEligibility: boolean;
     Confirmed: boolean;
+    ResponseType?: string;
+    AssessmentTiming?: AssessmentTiming | null;
+    Assessment?: { Passed: boolean } | null;
 }
 
 /** Section summary evaluated by the submission gate. */
@@ -48,7 +52,7 @@ export interface GateInput {
 
 /** One item shown on the submission gate checklist. */
 export interface GateItem {
-    Kind: 'Section' | 'Document' | 'Eligibility' | 'Attestation';
+    Kind: 'Section' | 'Document' | 'Eligibility' | 'Assessment' | 'Attestation';
     Label: string;
     Passed: boolean;
     Detail: string;
@@ -92,15 +96,19 @@ export class SubmissionGate {
     }
 
     /**
-     * Evaluates eligibility standards, sections, required documents, and optional governing-body attestation.
+     * Evaluates eligibility standards, before-submission assessment standards, sections,
+     * required documents, and optional governing-body attestation.
      */
     public static Evaluate(input: GateInput, today: Date = new Date()): GateEvaluation {
         const eligibilityItems = SubmissionGate.buildEligibilityItems(input.Sections);
-        const sectionItems = input.Sections.map((section) => SubmissionGate.buildSectionItem(section));
+        const assessmentItems = SubmissionGate.buildAssessmentItems(input.Sections);
+        const sectionItems = input.Sections
+            .map((section) => SubmissionGate.buildSectionItem(section))
+            .filter((item): item is GateItem => item != null);
         const documentItems = input.Requirements.filter((req) => req.IsRequired).map((req) =>
             SubmissionGate.buildDocumentItem(req)
         );
-        const items: GateItem[] = [...eligibilityItems, ...sectionItems, ...documentItems];
+        const items: GateItem[] = [...eligibilityItems, ...assessmentItems, ...sectionItems, ...documentItems];
 
         if (input.Version.RequiresGoverningBodyAttestation) {
             items.push(SubmissionGate.buildAttestationItem(input.Attestation, today));
@@ -160,7 +168,7 @@ export class SubmissionGate {
         const items: GateItem[] = [];
         for (const section of sections) {
             for (const standard of section.Standards) {
-                if (!standard.IsEligibility) {
+                if (!standard.IsEligibility || standard.ResponseType === 'Assessment') {
                     continue;
                 }
                 items.push({
@@ -179,9 +187,39 @@ export class SubmissionGate {
         return items;
     }
 
-    private static buildSectionItem(section: GateSection): GateItem {
-        const total = section.Standards.length;
-        const confirmed = section.Standards.filter((s) => s.Confirmed).length;
+    private static buildAssessmentItems(sections: readonly GateSection[]): GateItem[] {
+        const items: GateItem[] = [];
+        for (const section of sections) {
+            for (const standard of section.Standards) {
+                if (standard.ResponseType !== 'Assessment' || standard.AssessmentTiming !== 'Before Submission') {
+                    continue;
+                }
+                const result = standard.Assessment ?? null;
+                const passed = AssessmentRules.IsSatisfied(result);
+                const detail = result == null ? 'Assessment result pending' : passed ? 'Passed' : 'Did not pass';
+                items.push({
+                    Kind: 'Assessment',
+                    Label: `Assessment: ${standard.Code}`,
+                    Passed: passed,
+                    Detail: detail,
+                    Target: {
+                        Screen: 'Standards',
+                        SectionID: section.SectionID,
+                        StandardID: standard.StandardID,
+                    },
+                });
+            }
+        }
+        return items;
+    }
+
+    private static buildSectionItem(section: GateSection): GateItem | null {
+        const answerable = section.Standards.filter((s) => s.ResponseType !== 'Assessment');
+        if (answerable.length === 0 && section.Standards.length > 0) {
+            return null;
+        }
+        const total = answerable.length;
+        const confirmed = answerable.filter((s) => s.Confirmed).length;
         return {
             Kind: 'Section',
             Label: `${section.Number}. ${section.Name}`,

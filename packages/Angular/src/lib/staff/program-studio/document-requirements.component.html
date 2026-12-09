@@ -13,8 +13,8 @@
                         <span class="cred-docs__meta">{{ row.IsRequired ? 'Required' : 'Optional' }} · {{ row.SensitivityPolicy }}</span>
                         @if (CanAuthor) {
                             <span class="cred-docs__buttons">
-                                <button mjButton Variant="flat" Size="sm" type="button" [disabled]="IsBusy" (click)="StartEdit(row)" [attr.aria-label]="'Edit ' + row.Name">Edit</button>
-                                <button mjButton Variant="flat" Size="sm" type="button" [disabled]="IsBusy" (click)="Delete(row)" [attr.aria-label]="'Delete ' + row.Name">Delete</button>
+                                <button mjButton Variant="flat" type="button" [disabled]="IsBusy" (click)="StartEdit(row)" [attr.aria-label]="'Edit ' + row.Name">Edit</button>
+                                <button mjButton Variant="flat" type="button" [disabled]="IsBusy" (click)="Delete(row)" [attr.aria-label]="'Delete ' + row.Name">Delete</button>
                             </span>
                         }
                     </div>
@@ -51,8 +51,8 @@
                     <mj-dropdown name="policy" [AriaLabelledBy]="'cred-doc-policy-label-' + target" [Data]="SensitivityPolicies" [(ngModel)]="Editing.SensitivityPolicy"></mj-dropdown>
                 </div>
                 <div class="cred-docs__buttons">
-                    <button mjButton Variant="primary" Size="sm" type="submit" [disabled]="IsBusy">{{ target === 'new' ? 'Add' : 'Save' }}</button>
-                    <button mjButton Variant="outline" Size="sm" type="button" [disabled]="IsBusy" (click)="CancelEdit()">Cancel</button>
+                    <button mjButton Variant="primary" type="submit" [disabled]="IsBusy">{{ target === 'new' ? 'Add' : 'Save' }}</button>
+                    <button mjButton Variant="outline" type="button" [disabled]="IsBusy" (click)="CancelEdit()">Cancel</button>
                 </div>
                 <div aria-live="polite">
                     @if (FieldErrorFor(target, 'Form')) {
@@ -61,7 +61,7 @@
                 </div>
             </form>
         } @else {
-            <button mjButton Variant="outline" Size="sm" type="button" [disabled]="IsBusy || Editing !== null" (click)="StartAdd()">
+            <button mjButton Variant="outline" type="button" [disabled]="IsBusy || Editing !== null" (click)="StartAdd()">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i> Add document requirement
             </button>
         }

@@ -1,18 +1,32 @@
 import type { BaseEntity, UserInfo } from '@memberjunction/core';
+import { UUIDsEqual } from '@memberjunction/global';
 import type { MJUserApplicationEntity, MJUserEntity, MJUserRoleEntity } from '@memberjunction/core-entities';
 import { Assert, type IntegrationCheckContext } from '@memberjunction/testing-integration/registry';
 import { LoadGeneratedEntities as LoadCommonEntities, type mjBizAppsCommonOrganizationEntity } from '@mj-biz-apps/common-entities';
+// Committees' committees and terms are subtypes of Collaboration spaces: their parent rows need Collaboration's classes.
+import '@mj-biz-apps/collaboration-entities';
 import { LoadGeneratedEntities as LoadCommitteesEntities, type mjBizAppsCommitteesCommitteeEntity } from '@mj-biz-apps/committees-entities';
-import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
+import { CredentialingEntity, type EvaluationMode } from '@mj-biz-apps/credentialing-core';
 import type {
     mjBizAppsCredentialingAccreditingOrganizationEntity,
     mjBizAppsCredentialingOrganizationMembershipEntity,
     mjBizAppsCredentialingResponseSourceEntity,
 } from '@mj-biz-apps/credentialing-entities';
 import { FindRows, LoadUserInfo, Quote, RequireSave, View } from '../wire.js';
-import { EnsureWorldApplication, EnsureWorldSubject } from './applicant-world.js';
+import {
+    AccreditationProgramSpec,
+    ConfigureAccreditationVersion,
+    EnsureAccreditationWorld,
+} from './accreditation-world.js';
+import { EnsureWorldApplication, EnsureWorldSubject, GetApplicantWorldWriter, RepairWorldContactRows } from './applicant-world.js';
+import { EnsureWorldBindableQuery } from './bindable-query.js';
+import { EnsureReviewWorld } from './review-world.js';
+import { ConfigureRenewalWorldVersion, EnsureRenewalWorld, LAPSED_PROGRAM_NAME, RENEWAL_PROGRAM_NAME, RenewalWorldProgramSpec } from './renewal-world.js';
+import { EnsureReplayWorld, ReplayProgramSpec } from './replay-world.js';
+import { EnsureWalkWorld } from './walk-world.js';
 import { PlaceholderOrganizationProgramSpec } from './placeholder-organization-program.js';
 import { EnsureProgramTree, type ProgramTree, type ProgramTreeSpec, type SectionSpec, type StandardSpec } from './program-tree.js';
+import { RepairWorldMemberships } from './scratch-staff.js';
 import {
     GetWorld,
     SetWorld,
@@ -224,6 +238,11 @@ async function ensureCommittee(ctx: IntegrationCheckContext, owner: WorldOrganiz
         committee.OrganizationID = owner.OrganizationID;
         await RequireSave(committee, `committee ${name}`);
     }
+    // A space's organization is fixed when it is created, so a committee saved without one cannot be repaired here.
+    Assert(
+        UUIDsEqual(committee.OrganizationID, owner.OrganizationID),
+        `committee ${name} belongs to organization ${String(committee.OrganizationID)}, expected ${owner.OrganizationID}: rebuild the world database`,
+    );
     return { ID: committee.ID, Name: committee.Name };
 }
 
@@ -472,12 +491,135 @@ async function ensureReadingSources(ctx: IntegrationCheckContext, tree: ProgramT
         const source = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingResponseSourceEntity>(CredentialingEntity.ResponseSource, ctx.User);
         source.NewRecord();
         source.StandardID = standard.ID;
+        source.ProgramVersionID = tree.Version.ID;
         source.SourceType = 'Document Extraction';
         source.DocumentRequirementID = requirement.ID;
         source.Mode = 'Prefill Only';
         source.Rank = 1;
         source.Sequence = 0;
         await RequireSave(source, `the source binding ${standard.Code} to ${READING_BOUND_REQUIREMENT}`);
+    }
+}
+
+/** The program the review world's applications are on (plan Task 3). */
+export const REVIEW_PROGRAM_NAME = 'Sample Review Program';
+
+/** `Sample Review Program` in OrgA: version `2026`, deciding committee CommitteeA, two sections of two standards; activated by the loader. */
+function reviewProgramSpec(orgA: WorldOrganization, committee: WorldCommittee): ProgramTreeSpec {
+    return {
+        AccreditingOrganizationID: orgA.ID,
+        Program: { Name: REVIEW_PROGRAM_NAME, ProgramType: 'Certification', SubjectType: 'Person', SubjectNoun: 'professional', CredentialPrefix: 'SRV' },
+        Version: { Label: '2026', CommitteeID: committee.ID },
+        Sections: [
+            {
+                Number: '1',
+                Name: 'Governance',
+                Sequence: 1,
+                Standards: [
+                    { Code: '1.1', Statement: 'The practice has a written governance policy.', ResponseType: 'Narrative', Sequence: 1 },
+                    { Code: '1.2', Statement: 'The board reviews the governance policy each year.', ResponseType: 'Narrative', Sequence: 2 },
+                ],
+            },
+            {
+                Number: '2',
+                Name: 'Operations',
+                Sequence: 2,
+                Standards: [
+                    { Code: '2.1', Statement: 'The practice records every client complaint.', ResponseType: 'Narrative', Sequence: 1 },
+                    { Code: '2.2', Statement: 'Each complaint is answered within thirty days.', ResponseType: 'Narrative', Sequence: 2 },
+                ],
+            },
+        ],
+        DocumentRequirements: [{ Name: 'Governance policy', Sequence: 1 }],
+    };
+}
+
+/** The program of the world's signing walk (review plan Task 14). */
+export const ISSUANCE_PROGRAM_NAME = 'Sample Issuance Program';
+
+/**
+ * `Sample Issuance Program` in OrgA: version `2026`, deciding committee CommitteeA, executive approval
+ * on, one standard. The review world carries one application of `Sample Applicant One` on it to
+ * `Executive Sign-Off` with a decision `With Executive`, which signatory-a signs in the browser.
+ */
+function issuanceProgramSpec(orgA: WorldOrganization, committee: WorldCommittee): ProgramTreeSpec {
+    return {
+        AccreditingOrganizationID: orgA.ID,
+        Program: { Name: ISSUANCE_PROGRAM_NAME, ProgramType: 'Recognition', SubjectType: 'Person', SubjectNoun: 'professional', CredentialPrefix: 'SIS' },
+        Version: { Label: '2026', CommitteeID: committee.ID },
+        Sections: [
+            {
+                Number: '1',
+                Name: 'Practice',
+                Sequence: 1,
+                Standards: [{ Code: '1.1', Statement: 'The practice keeps a current written safety policy.', ResponseType: 'Narrative', Sequence: 1 }],
+            },
+        ],
+        DocumentRequirements: [],
+    };
+}
+
+/** The program of the isolation gate's lifecycle (review plan Task 21, probe P23). */
+export const GATE_PROGRAM_NAME = 'Sample Gate Program';
+/** The gate program's own deciding committee: no world person sits on it; the probe seats its own scratch member each run. */
+export const GATE_COMMITTEE_NAME = 'Sample Gate Committee';
+
+/**
+ * `Sample Gate Program` in OrgA: version `2026`, deciding committee `Sample Gate Committee`, executive
+ * approval on, two sections (two standards and one). No world subject applies to it: the isolation
+ * probe invites its own scratch applicant, reviewers and committee member each run and carries that
+ * application through the product's operations. The one step the product cannot take on the day — the
+ * committee's passive window passing — is the world's: each load closes the window of every gate
+ * application at `Committee` ({@link EnsureReviewWorld}).
+ */
+function gateProgramSpec(orgA: WorldOrganization, committee: WorldCommittee): ProgramTreeSpec {
+    return {
+        AccreditingOrganizationID: orgA.ID,
+        Program: { Name: GATE_PROGRAM_NAME, ProgramType: 'Certification', SubjectType: 'Person', SubjectNoun: 'professional', CredentialPrefix: 'SGT' },
+        Version: { Label: '2026', CommitteeID: committee.ID },
+        Sections: [
+            {
+                Number: '1',
+                Name: 'Governance',
+                Sequence: 1,
+                Standards: [
+                    { Code: '1.1', Statement: 'The practice has a written governance policy.', ResponseType: 'Narrative', Sequence: 1 },
+                    { Code: '1.2', Statement: 'The board reviews the governance policy each year.', ResponseType: 'Narrative', Sequence: 2 },
+                ],
+            },
+            {
+                Number: '2',
+                Name: 'Operations',
+                Sequence: 2,
+                Standards: [{ Code: '2.1', Statement: 'The practice records every client complaint.', ResponseType: 'Narrative', Sequence: 1 }],
+            },
+        ],
+        DocumentRequirements: [],
+    };
+}
+
+/**
+ * The evaluation modes of the sample review program, so the AI review has standards to read (review
+ * plan Task 8): `1.1` and `2.1` AI Assisted, `1.2` AI Automated, `2.2` Human Only. Set through the
+ * sanctioned mode write (`SetEvaluationMode`) after activation, as modes change on an Active version.
+ */
+export const REVIEW_PROGRAM_MODES: Readonly<Record<string, EvaluationMode>> = { '1.1': 'AI Assisted', '1.2': 'AI Automated', '2.1': 'AI Assisted', '2.2': 'Human Only' };
+
+async function ensureReviewModes(ctx: IntegrationCheckContext, tree: ProgramTree): Promise<void> {
+    for (const standard of tree.Sections.flatMap((s) => s.Standards)) {
+        const mode = REVIEW_PROGRAM_MODES[standard.Code];
+        if (mode == null || standard.EvaluationMode === mode) {
+            continue;
+        }
+        const setMode = GetApplicantWorldWriter()?.SetEvaluationMode;
+        if (setMode == null) {
+            throw new Error(
+                `The review program's evaluation modes are written only on the server transport: run ` +
+                    `MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-17 - Review isolation" first.`,
+            );
+        }
+        await setMode(ctx, standard.ID, mode);
+        standard.EvaluationMode = mode;
     }
 }
 
@@ -505,8 +647,19 @@ async function ensureActiveProgram(
 export async function EnsureWorldData(ctx: IntegrationCheckContext): Promise<WorldData> {
     const orgA = await ensureAccreditingOrganization(ctx, ORG_A_NAME);
     const orgB = await ensureAccreditingOrganization(ctx, ORG_B_NAME);
-    await ensureMembership(ctx, orgA, await LoadUserInfo(ctx, STAFF_A_EMAIL));
-    await ensureMembership(ctx, orgB, await LoadUserInfo(ctx, STAFF_B_EMAIL));
+    const staffA = await LoadUserInfo(ctx, STAFF_A_EMAIL);
+    const staffB = await LoadUserInfo(ctx, STAFF_B_EMAIL);
+    await ensureMembership(ctx, orgA, staffA);
+    await ensureMembership(ctx, orgB, staffB);
+    // OrgA's staff is staff-a and OrgB's is staff-b; any other member is a check's leftover scratch
+    // staff, and every staff-addressed event fans out to all of them (world/scratch-staff.ts).
+    // Server transport only, like the contact repair (the client harness only finds the world).
+    if (GetApplicantWorldWriter() != null) {
+        await RepairWorldMemberships(ctx, [
+            { OrganizationID: orgA.ID, Label: orgA.Name, UserIDs: [staffA.ID] },
+            { OrganizationID: orgB.ID, Label: orgB.Name, UserIDs: [staffB.ID] },
+        ]);
+    }
     const committeeA = await ensureCommittee(ctx, orgA, COMMITTEE_A_NAME);
     const committeeB = await ensureCommittee(ctx, orgB, COMMITTEE_B_NAME);
     const sampleProgram = await EnsureProgramTree(ctx, sampleProgramSpec(orgA, committeeA), ctx.User);
@@ -517,6 +670,24 @@ export async function EnsureWorldData(ctx: IntegrationCheckContext): Promise<Wor
     const largeProgram = await ensureActiveProgram(ctx, sampleLargeProgramSpec(orgA, committeeA));
     const evidenceProgram = await ensureActiveProgram(ctx, evidenceProgramSpec(orgA, committeeA));
     const readingProgram = await ensureActiveProgram(ctx, readingProgramSpec(orgA, committeeA), (tree) => ensureReadingSources(ctx, tree));
+    const reviewProgram = await ensureActiveProgram(ctx, reviewProgramSpec(orgA, committeeA));
+    await ensureReviewModes(ctx, reviewProgram);
+    const issuanceProgram = await ensureActiveProgram(ctx, issuanceProgramSpec(orgA, committeeA), async (tree) => {
+        tree.Version.RequiresExecutiveApproval = true;
+    });
+    const gateCommittee = await ensureCommittee(ctx, orgA, GATE_COMMITTEE_NAME);
+    const gateProgram = await ensureActiveProgram(ctx, gateProgramSpec(orgA, gateCommittee), async (tree) => {
+        tree.Version.RequiresExecutiveApproval = true;
+    });
+    const renewalProgram = await ensureActiveProgram(ctx, RenewalWorldProgramSpec(orgA, committeeA, RENEWAL_PROGRAM_NAME, 'SRN'), async (tree) => ConfigureRenewalWorldVersion(tree));
+    const lapsedProgram = await ensureActiveProgram(ctx, RenewalWorldProgramSpec(orgA, committeeA, LAPSED_PROGRAM_NAME, 'SXP'), async (tree) => ConfigureRenewalWorldVersion(tree));
+    const replayProgram = await ensureActiveProgram(ctx, ReplayProgramSpec(orgA, committeeA));
+    const accreditationProgram = await ensureActiveProgram(
+        ctx,
+        AccreditationProgramSpec(orgA, committeeA),
+        (tree) => ConfigureAccreditationVersion(ctx, tree),
+    );
+    const bindableQuery = await EnsureWorldBindableQuery(ctx);
     return {
         OrgA: orgA,
         OrgB: orgB,
@@ -530,6 +701,15 @@ export async function EnsureWorldData(ctx: IntegrationCheckContext): Promise<Wor
         LargeProgram: largeProgram,
         EvidenceProgram: evidenceProgram,
         ReadingProgram: readingProgram,
+        ReviewProgram: reviewProgram,
+        IssuanceProgram: issuanceProgram,
+        GateCommittee: gateCommittee,
+        GateProgram: gateProgram,
+        BindableQuery: bindableQuery,
+        RenewalProgram: renewalProgram,
+        LapsedProgram: lapsedProgram,
+        ReplayProgram: replayProgram,
+        AccreditationProgram: accreditationProgram,
     };
 }
 
@@ -607,7 +787,26 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<Credentia
     const users = await EnsureWorldUsers(ctx);
     const data = await EnsureWorldData(ctx);
     const applicants = await EnsureApplicantWorld(ctx, users, data);
-    const world: CredentialingWorld = { Loaded: true, ...users, ...data, Applicants: applicants };
+    const review = await EnsureReviewWorld(ctx, { EnsureUser, EnsureCredentialingApplication: ensureCredentialingApplication }, users, data, applicants);
+    await RepairWorldContactRows(ctx, [
+        { User: users.ApplicantA, AllowedSubjectIDs: [applicants.SubjectOne.ID] },
+        { User: applicants.SubjectTwo.Contacts[0], AllowedSubjectIDs: [applicants.SubjectTwo.ID] },
+        { User: users.ApplicantTwo, AllowedSubjectIDs: [applicants.SubjectOne.ID, applicants.SubjectTwo.ID] },
+        { User: applicants.SubjectOrgB.Contacts[0], AllowedSubjectIDs: [applicants.SubjectOrgB.ID] },
+        { User: applicants.SubjectEvidence.Contacts[0], AllowedSubjectIDs: [applicants.SubjectEvidence.ID] },
+        { User: applicants.SubjectReading.Contacts[0], AllowedSubjectIDs: [applicants.SubjectReading.ID] },
+        { User: review.ReviewerConflicted, AllowedSubjectIDs: [applicants.SubjectOne.ID] },
+    ]);
+    const renewals = await EnsureRenewalWorld(ctx, applicants.SubjectOne, data.RenewalProgram, data.LapsedProgram);
+    const replay = await EnsureReplayWorld(ctx, data.ReplayProgram, data.OrgA);
+    const accreditation = await EnsureAccreditationWorld(
+        ctx,
+        { EnsureUser, EnsureCredentialingApplication: ensureCredentialingApplication },
+        users,
+        data,
+    );
+    await EnsureWalkWorld(ctx, data.OrgA.ID);
+    const world: CredentialingWorld = { Loaded: true, ...users, ...data, Applicants: applicants, Review: review, Renewals: renewals, Replay: replay, Accreditation: accreditation };
     SetWorld(world);
     return world;
 }

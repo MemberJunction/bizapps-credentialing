@@ -21,6 +21,11 @@
                 <div class="cred-runner__title-row">
                     <h1 class="cred-runner__title">{{ ws.Application.ProgramName }}</h1>
                     <span class="cred-runner__version">{{ ws.Application.VersionLabel }}</span>
+                    @if (ws.Application.IsRenewal) {
+                        <span class="cred-runner__badge">Renewal</span>
+                    } @else if (ws.Application.Kind && ws.Application.Kind !== 'Initial') {
+                        <span class="cred-runner__badge">{{ ws.Application.Kind }}</span>
+                    }
                     <span class="cred-runner__status">{{ ws.Application.Status }}</span>
                 </div>
                 <p class="cred-runner__subtitle">
@@ -37,11 +42,20 @@
                             (ngModelChange)="OnSelectApplication($event)">
                             @for (app of Applications; track app.ApplicationID) {
                                 <option [value]="app.ApplicationID">
-                                    {{ app.ProgramName }} ({{ app.VersionLabel }} · {{ app.Status }})
+                                    {{ app.ProgramName }} ({{ app.VersionLabel }}{{ app.IsRenewal ? ' · Renewal' : '' }} · {{ app.Status }})
                                 </option>
                             }
                         </select>
                     </label>
+                }
+                @if (ShowTeamReportButton) {
+                    <button
+                        mjButton
+                        Variant="outline"
+                        type="button"
+                        (click)="OnOpenTeamReport()">
+                        Team report
+                    </button>
                 }
                 @if (CanWithdraw) {
                     <button
@@ -52,15 +66,32 @@
                         Withdraw application
                     </button>
                 }
-                <button
-                    mjButton
-                    Variant="primary"
-                    type="button"
-                    (click)="OnReviewAndSubmit()">
-                    Review and submit
-                </button>
+                @if (CanReviewAndSubmit) {
+                    <button
+                        mjButton
+                        Variant="primary"
+                        type="button"
+                        (click)="OnReviewAndSubmit()">
+                        Review and submit
+                    </button>
+                }
             </div>
         </header>
+
+        <bizapps-cred-conversation
+            Title="Application conversation with staff"
+            [ApplicationID]="ws.Application.ApplicationID"
+            [StandardID]="null"
+            [Count]="ws.ApplicationMessageCount">
+        </bizapps-cred-conversation>
+
+        @if (ws.Application.RenewalBanner; as renewalMsg) {
+            <mj-alert Variant="info" Title="Renewal" [Message]="renewalMsg"></mj-alert>
+        }
+
+        @if (ws.Application.FollowUpBanner; as followUpMsg) {
+            <mj-alert Variant="info" [Title]="ws.Application.Kind || 'Follow-up'" [Message]="followUpMsg"></mj-alert>
+        }
 
         @if (ApplicationLockedBanner; as lockedMsg) {
             <mj-alert Variant="info" [Message]="lockedMsg"></mj-alert>

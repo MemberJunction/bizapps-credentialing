@@ -1,0 +1,25 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing: Advance Renewals",
+      "Description": "Hourly renewal work for every Active or Expired credential: open due cycles, create and carry forward renewals, expire lapsed credentials, send reminders.",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Credentials",
+      "Status": "Active",
+      "WorkType": "Action",
+      "ActionID": "@lookup:MJ: Actions.Name=Credentialing: Advance Renewal",
+      "InputMapping": "{\"CredentialID\":\"recordId\"}",
+      "ScopeType": "Filter",
+      "ScopeFilter": "Status IN ('Active', 'Expired')",
+      "SkipUnchanged": false,
+      "OnDemandEnabled": true,
+      "ScheduleEnabled": true,
+      "CronExpression": "0 0 * * * *",
+      "Timezone": "UTC",
+      "BatchSize": 50,
+      "MaxConcurrency": 1
+    },
+    "primaryKey": {
+      "ID": "784F8B95-AB78-4E78-B2FD-0E51C8FD9C77"
+    }
+  }
+]

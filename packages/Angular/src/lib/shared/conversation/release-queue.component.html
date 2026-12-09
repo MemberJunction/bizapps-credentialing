@@ -1,0 +1,62 @@
+<section class="cred-rq" aria-label="Messages awaiting release">
+    <header class="cred-rq__head">
+        <h3 class="cred-rq__title"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> Messages awaiting release ({{ Items.length }})</h3>
+        <button mjButton Variant="flat" type="button" (click)="Load()" [disabled]="IsLoading">Refresh</button>
+    </header>
+    <p class="cred-rq__lead">A reviewer's message reaches the applicant only after staff release it. The applicant sees it from Staff, never from the reviewer.</p>
+    @if (IsLoading && Items.length === 0) {
+        <mj-loading Text="Loading the release queue..."></mj-loading>
+    } @else if (ErrorMessage) {
+        <p class="cred-rq__error" role="alert">{{ ErrorMessage }}</p>
+    } @else if (Items.length === 0) {
+        <p class="cred-rq__muted">No message is waiting for release.</p>
+    } @else {
+        <ul class="cred-rq__list">
+            @for (item of Items; track item.Message.MessageID) {
+                <li class="cred-rq__item">
+                    <div class="cred-rq__meta">
+                        <strong>{{ item.Message.SubjectName }}</strong>
+                        <span>{{ item.Message.ProgramName }}</span>
+                        @if (item.Message.StandardCode) {
+                            <span>Standard {{ item.Message.StandardCode }}</span>
+                        }
+                        <span>{{ item.Message.AuthorLabel }} · {{ MessageTime(item.Message.CreatedAt) }}</span>
+                        <button mjButton Variant="flat" type="button" (click)="OpenApplication.emit(item.Message.ApplicationID)">Open application</button>
+                    </div>
+                    <p class="cred-rq__text">{{ item.Message.Body }}</p>
+                    @if (item.Mode === 'Rewrite') {
+                        <label class="cred-rq__field">
+                            <span>What the applicant will read</span>
+                            <textarea rows="3" [(ngModel)]="item.Rewritten" maxlength="8000"></textarea>
+                        </label>
+                    }
+                    <label class="cred-rq__field">
+                        <span>Note for staff (optional)</span>
+                        <input type="text" [(ngModel)]="item.Note" maxlength="1000" />
+                    </label>
+                    @if (item.Error) {
+                        <p class="cred-rq__error" role="alert">{{ item.Error }}</p>
+                    }
+                    <div class="cred-rq__actions">
+                        @switch (item.Mode) {
+                            @case ('Rewrite') {
+                                <button mjButton Variant="primary" type="button" [disabled]="item.Busy || !item.Rewritten.trim()" (click)="Decide(item, 'Rewritten')">Send rewritten</button>
+                                <button mjButton Variant="flat" type="button" [disabled]="item.Busy" (click)="Cancel(item)">Cancel</button>
+                            }
+                            @case ('ConfirmDecline') {
+                                <span class="cred-rq__confirm">The applicant will never see this message.</span>
+                                <button mjButton Variant="danger" type="button" [disabled]="item.Busy" (click)="Decide(item, 'Declined')">Decline</button>
+                                <button mjButton Variant="flat" type="button" [disabled]="item.Busy" (click)="Cancel(item)">Keep waiting</button>
+                            }
+                            @default {
+                                <button mjButton Variant="primary" type="button" [disabled]="item.Busy" (click)="Decide(item, 'Released')">Release</button>
+                                <button mjButton Variant="outline" type="button" [disabled]="item.Busy" (click)="StartRewrite(item)">Rewrite</button>
+                                <button mjButton Variant="outline" type="button" [disabled]="item.Busy" (click)="StartDecline(item)">Decline…</button>
+                            }
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</section>

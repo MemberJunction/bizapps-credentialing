@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-42 - Panel vote",
+    "Description": "Panel-vote extension point in core (layering plan Task 33): activation refused without a provider, entering Committee opens one vote with the conflict-free roster, Passed + drafted decision advances at window close, Failed holds and notifies staff, idempotent RecordResult, retry on crash after Open, withdrawal races and rollback, and empty-roster notification.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-panel checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-panel"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "3EF99A8A-C2C7-45EE-AD76-3320235B0969"
+  }
+}

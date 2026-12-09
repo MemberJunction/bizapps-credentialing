@@ -205,6 +205,21 @@ describe('ResponseRules', () => {
                 )
             ).toEqual({ Allowed: true });
         });
+
+        it('refuses confirming an Assessment standard', () => {
+            expect(
+                ResponseRules.CanConfirm(
+                    'Draft',
+                    draftResponse,
+                    { ResponseType: 'Assessment', IntakeMode: 'Manual' },
+                    0,
+                    null
+                )
+            ).toEqual({
+                Allowed: false,
+                Reason: 'Assessment standards are completed by an assessment result, not an applicant answer.',
+            });
+        });
     });
 
     describe('CanReopen', () => {

@@ -94,4 +94,42 @@ describe('InvitationRules', () => {
             ).toEqual({ Allowed: false, Reason: "Enter the contact's last name." });
         });
     });
+
+    describe('ValidatePersonFields', () => {
+        it('allows valid reviewer/committee/signatory fields and refuses missing or invalid fields', () => {
+            expect(
+                InvitationRules.ValidatePersonFields({ Email: 'r@example.test', FirstName: 'Riley', LastName: 'Reviewer' })
+            ).toEqual({ Allowed: true });
+            expect(
+                InvitationRules.ValidatePersonFields({
+                    Email: 's@example.test',
+                    FirstName: 'Sam',
+                    LastName: 'Signer',
+                    Title: 'Director',
+                    RequireTitle: true,
+                })
+            ).toEqual({ Allowed: true });
+            expect(
+                InvitationRules.ValidatePersonFields({ Email: '  ', FirstName: 'Riley', LastName: 'Reviewer' })
+            ).toEqual({ Allowed: false, Reason: "Enter the person's email address." });
+            expect(
+                InvitationRules.ValidatePersonFields({ Email: 'bad', FirstName: 'Riley', LastName: 'Reviewer' })
+            ).toEqual({ Allowed: false, Reason: 'Enter a valid email address.' });
+            expect(
+                InvitationRules.ValidatePersonFields({ Email: 'r@example.test', FirstName: ' ', LastName: 'Reviewer' })
+            ).toEqual({ Allowed: false, Reason: "Enter the person's first name." });
+            expect(
+                InvitationRules.ValidatePersonFields({
+                    Email: 's@example.test',
+                    FirstName: 'Sam',
+                    LastName: 'Signer',
+                    Title: '  ',
+                    RequireTitle: true,
+                })
+            ).toEqual({ Allowed: false, Reason: "Enter the signatory's title." });
+            expect(
+                InvitationRules.ValidatePersonFields({ Email: 's@example.test', FirstName: '', LastName: '', RequireName: false })
+            ).toEqual({ Allowed: true });
+        });
+    });
 });

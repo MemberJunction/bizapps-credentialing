@@ -14,16 +14,24 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { IMetadataProvider, UserInfo } from '@memberjunction/core';
+import { UUIDsEqual } from '@memberjunction/global';
 import { Assert, AssertEqual, IntegrationCheckRegistry, type IntegrationCheckContext, type NamedCheck } from '@memberjunction/testing-integration/registry';
 import { CredentialingEntity, NOT_FOUND_REASON, RequeueReadingOperation } from '@mj-biz-apps/credentialing-core';
 import {
+    CREDENTIALING_TOPICS,
     CredentialingServices,
     DatabaseReadingData,
+    READING_FAILED_FINAL_NOTE,
+    READING_FAILED_RETRY_NOTE,
+    READING_QUEUE_SWITCH,
+    ReadingHandler,
+    type ReadingMessage,
     EvidenceIntake,
     OperationWrite,
     ReadingQueue,
     ReadingWorker,
     SystemUser,
+    type DocumentCandidate,
     type DocumentLockScope,
     type ReadingCommitScope,
     type ReadingData,
@@ -32,10 +40,12 @@ import {
 } from '@mj-biz-apps/credentialing-core-entities-server';
 import type { mjBizAppsCredentialingEvidenceDocumentEntity } from '@mj-biz-apps/credentialing-entities';
 import { WithActors } from '../actors.js';
+import type { WorkContext, WorkMessage, WorkOutcome } from '@memberjunction/work-queue-core';
+import { AfterEveryCheckRow, HeldQueueWork, LetQueueWork } from '../queue-hold.js';
 import { FindRows, LoadEntity, LoadUserInfo, Quote } from '../wire.js';
 import { EnsureWorldSubject } from '../world/applicant-world.js';
 import { FixtureEvidenceStore, FixtureFound, FixtureReader, FixtureRecognizer, FixtureTextExtractor } from '../world/FixtureReading.js';
-import { GetOrLoadWorld, READING_BOUND_REQUIREMENT, READING_UNBOUND_REQUIREMENT } from '../world/load-world.js';
+import { APPLICANT_ROLE, EnsureUser, GetOrLoadWorld, READING_BOUND_REQUIREMENT, READING_UNBOUND_REQUIREMENT } from '../world/load-world.js';
 import type { CredentialingWorld } from '../world/world.js';
 
 type EvidenceDocumentEntity = mjBizAppsCredentialingEvidenceDocumentEntity;
@@ -104,8 +114,8 @@ async function registerFixtures(ctx: IntegrationCheckContext): Promise<Fixtures>
 }
 
 async function scratchSubject(ctx: IntegrationCheckContext, world: CredentialingWorld): Promise<Scratch> {
-    const contact = world.Applicants.SubjectReading.Contacts[0];
     const hex = runHex();
+    const contact = await EnsureUser(ctx, `reader.contact.${hex}@example.test`, `Reader${hex}`, [APPLICANT_ROLE], 'Applicant');
     const subject = await EnsureWorldSubject(ctx, {
         AccreditingOrganizationID: world.OrgA.ID,
         DisplayName: `Reading Check ${hex}`,
@@ -185,11 +195,19 @@ class OneDocumentData implements ReadingData {
 
     public constructor(private readonly documentID: string, private readonly failCommit: boolean) {}
 
-    public async FindCandidates(staleBefore: Date, subjectIDs: readonly string[] | null): Promise<string[]> {
-        return (await this.inner.FindCandidates(staleBefore, subjectIDs)).filter((id) => id.toLowerCase() === this.documentID.toLowerCase());
+    public async FindCandidates(staleBefore: Date, subjectIDs: readonly string[] | null, createdBefore: Date | null): Promise<DocumentCandidate[]> {
+        return (await this.inner.FindCandidates(staleBefore, subjectIDs, createdBefore)).filter((c) => UUIDsEqual(c.ID, this.documentID));
     }
 
-    public async FindRequeueable(): Promise<string[]> {
+    public LiveMessages(documentIDs: readonly string[]): Promise<Set<string>> {
+        return this.inner.LiveMessages(documentIDs);
+    }
+
+    public SwitchedAt(): Promise<Date | null> {
+        return this.inner.SwitchedAt();
+    }
+
+    public async FindRequeueable(): Promise<DocumentCandidate[]> {
         return [];
     }
 
@@ -225,7 +243,8 @@ function workerFor(fixtures: Fixtures, documentID: string, failCommit: boolean):
         Bytes: (fileID) => fixtures.Store.Get(fileID),
         ContextUser: system,
         NewClaimID: () => randomUUID().toUpperCase(),
-        Seams: {},
+        // This check's documents published no message (queue-hold.ts): to this worker they are pre-switch rows.
+        Seams: { SwitchedAt: AfterEveryCheckRow },
         Limits: { StaleAfterMinutes: ReadingQueue.StaleAfterMinutes, MaxAttempts: ReadingQueue.MaxAttempts, PrefillLookBackMinutes: ReadingQueue.PrefillLookBackMinutes, RetrySpacingMinutes: 0 },  // no wait between retries in checks; the spacing itself is unit-tested
         Committed: async () => undefined,
         SweepSteps: () => [],
@@ -239,6 +258,27 @@ async function setUp(ctx: IntegrationCheckContext): Promise<{ World: Credentiali
     const fixtures = await registerFixtures(ctx);
     const scratch = await scratchSubject(ctx, world);
     return { World: world, Fixtures: fixtures, Scratch: scratch };
+}
+
+/** The work-queue subscription that reads documents, as the database holds it. */
+const READING_SUBSCRIPTION = 'credentialing.reading.read';
+
+async function readingSubscription(ctx: IntegrationCheckContext): Promise<{ ID: string; PartitionMode: string; MaxAttempts: number }> {
+    const [row] = await FindRows<{ ID: string; PartitionMode: string; MaxAttempts: number }>(ctx, 'MJ: Work Queue Subscriptions', `Name = '${READING_SUBSCRIPTION}'`, ['ID', 'PartitionMode', 'MaxAttempts'], system());
+    Assert(row != null, `the ${READING_SUBSCRIPTION} subscription exists (metadata/work-queue-subscriptions)`);
+    return row;
+}
+
+/** The reading messages this process held back for one document (queue-hold.ts), as the handler receives them. */
+function heldReadingMessages(scratch: Scratch, documentID: string): WorkMessage<ReadingMessage>[] {
+    return HeldQueueWork(CREDENTIALING_TOPICS.Reading, scratch.SubjectID)
+        .filter((m) => UUIDsEqual((m.Request.Payload as ReadingMessage | undefined)?.EvidenceDocumentID, documentID))
+        .map((m) => ({ Payload: m.Request.Payload, PartitionKey: m.Request.PartitionKey }) as Partial<WorkMessage<ReadingMessage>> as WorkMessage<ReadingMessage>);
+}
+
+function deliveryContext(attempt: number, maxAttempts: number): WorkContext {
+    const log = { Info: () => undefined, Warn: () => undefined, Error: () => undefined };
+    return { Attempt: attempt, MaxAttempts: maxAttempts, Signal: new AbortController().signal, Log: log, SubscriptionName: READING_SUBSCRIPTION } as Partial<WorkContext> as WorkContext;
 }
 
 const checks: NamedCheck[] = [
@@ -545,6 +585,124 @@ const checks: NamedCheck[] = [
                 AssertEqual(current.length, 2, 'one current extraction per standard');
                 AssertEqual(new Set(current.map((r) => r.StandardID.toLowerCase())).size, 2, 'R.1 and R.2 each have exactly one');
                 assertSpans(current, complete.ExtractedText ?? '', 'cred-reader.12');
+            });
+        },
+    },
+    {
+        Id: 'cred-reader.13',
+        Name: 'MJAPI\'s work-queue host reads an upload: the message published in the upload\'s transaction (partitioned by subject, Exclusive) is delivered and the document reads Complete',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const subscription = await readingSubscription(ctx);
+            AssertEqual(subscription.PartitionMode, 'Exclusive', 'one subject\'s documents are read by one server at a time');
+            AssertEqual(subscription.MaxAttempts, ReadingQueue.MaxAttempts, 'the subscription\'s MaxAttempts is the queue\'s');
+            const { Fixtures: fixtures, Scratch: scratch } = await setUp(ctx);
+            LetQueueWork([scratch.SubjectID]);
+            // A requirement no standard reads: the server's real reader has nothing to call a model for.
+            const documentID = await upload(fixtures, ctx.Provider, scratch, scratch.Unbound, POLICY_TEXT, 'server-read');
+            const deadline = Date.now() + 120_000;
+            let document = await documentRow(ctx, documentID);
+            while (document.ReadingStatus === 'Pending' || document.ReadingStatus === 'Running') {
+                Assert(Date.now() < deadline, `the server read the document within two minutes (still ${document.ReadingStatus})`);
+                await new Promise((resolve) => setTimeout(resolve, 500));
+                document = await documentRow(ctx, documentID);
+            }
+            AssertEqual(document.ReadingStatus, 'Complete', 'reading status');
+            AssertEqual(document.ReadingNote, '0 passages found for 0 standards.', 'reading note');
+            AssertEqual(document.ReadingAttempts, 1, 'one attempt');
+            AssertEqual(fixtures.Reader.Calls.length, 0, 'this process read nothing');
+            // The host settles the delivery after the handler returns (MJ ConsumerRuntime: run, then settle), so the
+            // document can read Complete a moment before its delivery does.
+            const readDeliveries = (): Promise<{ ID: string; Status: string }[]> =>
+                FindRows<{ ID: string; Status: string }>(ctx, 'MJ: Work Queue Deliveries', `SubscriptionID = '${Quote(subscription.ID)}' AND PartitionKey = '${Quote(scratch.SubjectID.toLowerCase())}'`, ['ID', 'Status'], system());
+            const settleBy = Date.now() + 30_000;
+            let deliveries = await readDeliveries();
+            while (deliveries.length === 1 && deliveries[0].Status === 'InFlight' && Date.now() < settleBy) {
+                await new Promise((resolve) => setTimeout(resolve, 500));
+                deliveries = await readDeliveries();
+            }
+            Assert(deliveries.length === 1 && deliveries[0].Status === 'Completed', `one delivery, completed by the server's host (${JSON.stringify(deliveries)})`);
+            const dedupe = await FindRows<{ ID: string }>(ctx, 'MJ: Work Queue Deduplications', `DeduplicationKey = 'evidence-reading:${Quote(documentID.toLowerCase())}'`, ['ID'], system());
+            AssertEqual(dedupe.length, 1, 'the upload published the document\'s message once, under the document\'s key');
+        },
+    },
+    {
+        Id: 'cred-reader.14',
+        Name: 'a failed reading is retried by the queue and ends Failed after MaxAttempts: each failed attempt keeps what was found and asks for a spaced retry, the last gives the final sentence',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const subscription = await readingSubscription(ctx);
+            const { Fixtures: fixtures, Scratch: scratch } = await setUp(ctx);
+            fixtures.Reader.Answers.set('R.2', { Kind: 'Failed', Reason: 'The assistant service could not be reached.' });
+            await withQueueOn([scratch.SubjectID], async () => {
+                const documentID = await upload(fixtures, ctx.Provider, scratch, scratch.Bound, POLICY_TEXT, 'policy');
+                const [message] = heldReadingMessages(scratch, documentID);
+                Assert(message != null, 'the upload published the document\'s message in its transaction');
+                AssertEqual(message.PartitionKey, scratch.SubjectID.toLowerCase(), 'partitioned by the subject');
+                // The real retry spacing (withQueueOn's zero is for the drain).
+                ReadingQueue.Seams.RetrySpacingMinutes = undefined;
+                const outcomes: WorkOutcome[] = [];
+                for (let attempt = 1; attempt <= subscription.MaxAttempts; attempt++) {
+                    const outcome = await new ReadingHandler().Handle(message, deliveryContext(attempt, subscription.MaxAttempts));
+                    outcomes.push(outcome);
+                    if (attempt < subscription.MaxAttempts) {
+                        AssertEqual(outcome.Kind, 'Retry', `attempt ${attempt} asks the queue to retry`);
+                        AssertEqual(outcome.Kind === 'Retry' ? outcome.DelaySeconds : -1, ReadingQueue.RetrySpacingMinutes * 60 * attempt, `attempt ${attempt}'s retry waits RetrySpacingMinutes x ${attempt}`);
+                        const between = await documentRow(ctx, documentID);
+                        Assert(between.ReadingStatus === 'Failed' && between.ReadingNote === READING_FAILED_RETRY_NOTE && between.ReadingAttempts === attempt && between.ReadingClaimID == null, `between attempts the document is Failed with the retry sentence and claimable (${between.ReadingStatus}, ${between.ReadingAttempts})`);
+                    }
+                }
+                AssertEqual(outcomes.at(-1)?.Kind, 'Complete', `the last attempt completes the message (${JSON.stringify(outcomes)})`);
+                const failed = await documentRow(ctx, documentID);
+                AssertEqual(failed.ReadingStatus, 'Failed', 'the reading ended Failed');
+                AssertEqual(failed.ReadingNote, READING_FAILED_FINAL_NOTE, 'with the final sentence');
+                AssertEqual(failed.ReadingAttempts, ReadingQueue.MaxAttempts, 'after MaxAttempts');
+                const found = await extractions(ctx, documentID);
+                AssertEqual(found.length, 1, 'what was found for R.1 is stored once');
+                AssertEqual(fixtures.Reader.Calls.filter((c) => c.Code === 'R.2').length, ReadingQueue.MaxAttempts, 'one read of R.2 per attempt');
+                const redelivered = await new ReadingHandler().Handle(message, deliveryContext(1, subscription.MaxAttempts));
+                AssertEqual(redelivered.Kind, 'Complete', 'a redelivered message for the failed reading does nothing');
+                AssertEqual(fixtures.Reader.Calls.filter((c) => c.Code === 'R.2').length, ReadingQueue.MaxAttempts, 'and reads nothing');
+            });
+        },
+    },
+    {
+        Id: 'cred-reader.15',
+        Name: 'pre-switch pending ReadingQueue rows are drained exactly once: the drain-only sweep reads a document from before the switch and leaves a later one to its message',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const markers = await FindRows<{ ID: string }>(ctx, CredentialingEntity.SweepRun, `StepName = N'${READING_QUEUE_SWITCH.StepName}' AND Slot = N'${READING_QUEUE_SWITCH.Slot}'`, ['ID'], system());
+            AssertEqual(markers.length, 1, 'the switch migration wrote one marker');
+            const { Fixtures: fixtures, Scratch: scratch } = await setUp(ctx);
+            await withQueueOn([scratch.SubjectID], async () => {
+                try {
+                    const earlierID = await upload(fixtures, ctx.Provider, scratch, scratch.Bound, POLICY_TEXT, 'before-switch');
+                    const [earlier] = await FindRows<{ __mj_CreatedAt: Date }>(ctx, CredentialingEntity.EvidenceDocument, `ID = '${Quote(earlierID)}'`, ['__mj_CreatedAt'], system());
+                    await new Promise((resolve) => setTimeout(resolve, 50));
+                    const laterID = await upload(fixtures, ctx.Provider, scratch, null, POLICY_TEXT, 'after-switch');
+                    // The switch falls between the two uploads: the earlier one is a row from before the migration.
+                    const switchedAt = new Date(new Date(earlier.__mj_CreatedAt).getTime() + 1);
+                    ReadingQueue.Seams.SwitchedAt = () => switchedAt;
+                    await ReadingQueue.Sweep();
+                    await ReadingQueue.Sweep({ AtBoot: true });
+                    const old = await documentRow(ctx, earlierID);
+                    Assert(old.ReadingStatus === 'Complete' && old.ReadingAttempts === 1, `the sweep read the pre-switch document once (${old.ReadingStatus}, ${old.ReadingAttempts})`);
+                    const fresh = await documentRow(ctx, laterID);
+                    Assert(fresh.ReadingStatus === 'Pending' && fresh.ReadingAttempts === 0, `and left the later one to the queue (${fresh.ReadingStatus}, ${fresh.ReadingAttempts})`);
+                    AssertEqual(fixtures.Reader.Calls.length, 2, 'only the pre-switch document was read');
+
+                    const [message] = heldReadingMessages(scratch, laterID);
+                    Assert(message != null, 'the later document has its message');
+                    AssertEqual((await new ReadingHandler().Handle(message, deliveryContext(1, ReadingQueue.MaxAttempts))).Kind, 'Complete', 'its message read it');
+                    AssertEqual((await new ReadingHandler().Handle(message, deliveryContext(2, ReadingQueue.MaxAttempts))).Kind, 'Complete', 'a redelivery completes too');
+                    await ReadingQueue.Sweep();
+                    const read = await documentRow(ctx, laterID);
+                    Assert(read.ReadingStatus === 'Complete' && read.ReadingAttempts === 1, `the later document was read exactly once (${read.ReadingStatus}, ${read.ReadingAttempts})`);
+                    AssertEqual((await documentRow(ctx, earlierID)).ReadingAttempts, 1, 'the earlier one is still read once');
+                    AssertEqual(fixtures.Reader.Calls.length, 2, 'the later document (no bound requirement) needed no read');
+                } finally {
+                    ReadingQueue.Seams.SwitchedAt = AfterEveryCheckRow;
+                }
             });
         },
     },

@@ -158,6 +158,149 @@ describe('SubmissionGate', () => {
             expect(result.Gaps).toEqual([]);
             expect(result.Reason).toBeNull();
         });
+
+        it('gates submission on Before Submission assessment results without blocking on During Review assessments', () => {
+            const pendingBefore = SubmissionGate.Evaluate(
+                {
+                    Version: { RequiresGoverningBodyAttestation: false },
+                    Sections: [
+                        {
+                            SectionID: 'sec-1',
+                            Number: '1',
+                            Name: 'Assessments',
+                            Standards: [
+                                {
+                                    StandardID: 'std-1',
+                                    Code: '1.1',
+                                    IsEligibility: true,
+                                    Confirmed: false,
+                                    ResponseType: 'Assessment',
+                                    AssessmentTiming: 'Before Submission',
+                                    Assessment: null,
+                                },
+                                {
+                                    StandardID: 'std-2',
+                                    Code: '1.2',
+                                    IsEligibility: false,
+                                    Confirmed: false,
+                                    ResponseType: 'Assessment',
+                                    AssessmentTiming: 'During Review',
+                                    Assessment: null,
+                                },
+                            ],
+                        },
+                    ],
+                    Requirements: [],
+                    Attestation: null,
+                },
+                today
+            );
+
+            expect(pendingBefore.CanSubmit).toBe(false);
+            expect(pendingBefore.Items).toEqual([
+                {
+                    Kind: 'Assessment',
+                    Label: 'Assessment: 1.1',
+                    Passed: false,
+                    Detail: 'Assessment result pending',
+                    Target: { Screen: 'Standards', SectionID: 'sec-1', StandardID: 'std-1' },
+                },
+            ]);
+
+            const failedBefore = SubmissionGate.Evaluate(
+                {
+                    Version: { RequiresGoverningBodyAttestation: false },
+                    Sections: [
+                        {
+                            SectionID: 'sec-1',
+                            Number: '1',
+                            Name: 'Assessments',
+                            Standards: [
+                                {
+                                    StandardID: 'std-1',
+                                    Code: '1.1',
+                                    IsEligibility: false,
+                                    Confirmed: false,
+                                    ResponseType: 'Assessment',
+                                    AssessmentTiming: 'Before Submission',
+                                    Assessment: { Passed: false },
+                                },
+                            ],
+                        },
+                    ],
+                    Requirements: [],
+                    Attestation: null,
+                },
+                today
+            );
+            expect(failedBefore.CanSubmit).toBe(false);
+            expect(failedBefore.Items[0]).toMatchObject({
+                Kind: 'Assessment',
+                Passed: false,
+                Detail: 'Did not pass',
+            });
+
+            const passedBefore = SubmissionGate.Evaluate(
+                {
+                    Version: { RequiresGoverningBodyAttestation: false },
+                    Sections: [
+                        {
+                            SectionID: 'sec-1',
+                            Number: '1',
+                            Name: 'Mixed',
+                            Standards: [
+                                {
+                                    StandardID: 'std-0',
+                                    Code: '1.0',
+                                    IsEligibility: false,
+                                    Confirmed: true,
+                                    ResponseType: 'Narrative',
+                                },
+                                {
+                                    StandardID: 'std-1',
+                                    Code: '1.1',
+                                    IsEligibility: false,
+                                    Confirmed: false,
+                                    ResponseType: 'Assessment',
+                                    AssessmentTiming: 'Before Submission',
+                                    Assessment: { Passed: true },
+                                },
+                                {
+                                    StandardID: 'std-2',
+                                    Code: '1.2',
+                                    IsEligibility: false,
+                                    Confirmed: false,
+                                    ResponseType: 'Assessment',
+                                    AssessmentTiming: 'During Review',
+                                    Assessment: null,
+                                },
+                            ],
+                        },
+                    ],
+                    Requirements: [],
+                    Attestation: null,
+                },
+                today
+            );
+            expect(passedBefore.CanSubmit).toBe(true);
+            expect(passedBefore.Gaps).toEqual([]);
+            expect(passedBefore.Items).toEqual([
+                {
+                    Kind: 'Assessment',
+                    Label: 'Assessment: 1.1',
+                    Passed: true,
+                    Detail: 'Passed',
+                    Target: { Screen: 'Standards', SectionID: 'sec-1', StandardID: 'std-1' },
+                },
+                {
+                    Kind: 'Section',
+                    Label: '1. Mixed',
+                    Passed: true,
+                    Detail: '1 of 1 confirmed',
+                    Target: { Screen: 'Standards', SectionID: 'sec-1' },
+                },
+            ]);
+        });
     });
 
     describe('ValidateAttestation', () => {

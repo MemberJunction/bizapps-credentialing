@@ -2,7 +2,7 @@
 
 This document records the verified local development setup joining MemberJunction
 (`mj`), the BizApps dependency apps (`bizapps-common`, `bizapps-tasks`,
-`bizapps-committees`), and `bizapps-credentialing` in one linked pnpm workspace.
+`bizapps-committees`, `bizapps-collaboration`, `bizapps-forms`), and `bizapps-credentialing` in one linked pnpm workspace.
 
 ## Directory Layout & Sibling Versions
 
@@ -11,11 +11,13 @@ All repositories live as siblings inside a single workspace parent directory
 
 | Directory | Repository | Branch / Tag | `mj-app.json` Version | Role in Workspace |
 |---|---|---|---|---|
-| `mj/` | `MemberJunction/MJ` | tag `v6.2.2` | — | Core MJ framework, CLI, MJAPI, MJExplorer |
+| `mj/` | `MemberJunction/MJ` | branch `next` (`9bcf9b13aed`) | — | Core MJ framework, CLI, MJAPI, MJExplorer (`6.3.0-edge.1`) |
 | `bizapps-common/` | `MemberJunction/bizapps-common` | tag `v5.66.0` | `5.66.0` | Dependency app (`__mj_BizAppsCommon`). Its `next` branch was `5.65.0`, so tag `v5.66.0` is checked out to match the `@mj-biz-apps/common-entities@5.66.0` anchor. |
 | `bizapps-tasks/` | `MemberJunction/bizapps-tasks` | branch `next` | `1.13.0` | Dependency app (`__mj_BizAppsTasks`) |
 | `bizapps-committees/` | `MemberJunction/bizapps-committees` | branch `next` | `1.5.0` | Dependency app (`__mj_BizAppsCommittees`, manifest name `mj-committees`) |
-| `bizapps-credentialing/` | `MemberJunction/bizapps-credentialing` | branch `feature/b1-foundation` | `0.0.0` | Product app (`__mj_BizAppsCredentialing`) |
+| `bizapps-collaboration/` | `MemberJunction/bizapps-collaboration` | branch `next` (`d189790`) | `0.1.0` | Dependency app (`__mj_BizAppsCollaboration`, manifest name `mj-bizapps-collaboration`; see Task 12 notes below for local MJ-`next` compile patch) |
+| `bizapps-forms/` | `MemberJunction/bizapps-forms` | branch `next` (`a25875b3`) | `1.0.0` | Dependency app (`__mj_BizAppsForms`, manifest name `mj-bizapps-forms`) |
+| `bizapps-credentialing/` | `MemberJunction/bizapps-credentialing` | branch `feature/c4-forms-intake` | `0.0.0` | Product app (`__mj_BizAppsCredentialing`) |
 
 Workspace linking & build notes:
 - `node mj/packages/MJCLI/bin/run.js dev workspace` generates `pnpm-workspace.yaml`,
@@ -134,11 +136,11 @@ when `Credentialing` exists in `__mj.Application`, it also ensures the
     B1 verification: the variable was present but empty on this instance, and the token's `kid`
     changed at every restart; after setting it, a token minted before a restart still answered
     `CurrentUser` after it. Generate it without printing it — see "Rebuild from nothing", step 9.
-  - `dynamicPackages.server` registers `@mj-biz-apps/common-server` (`LoadBizAppsCommonServer`), `@mj-biz-apps/tasks-server` (`LoadBizAppsTasksServer`), `@mj-biz-apps/committees-server` (`LoadCommitteesServer`), and `@mj-biz-apps/credentialing-server` (`LoadBizAppsCredentialingServer`).
-  - `dynamicPackages.client` registers `@mj-biz-apps/common-ng`, `@mj-biz-apps/tasks-ng`, `@mj-biz-apps/committees-ng`, and `@mj-biz-apps/credentialing-ng` (`Enabled: true`).
+  - `dynamicPackages.server` registers `@mj-biz-apps/common-server` (`LoadBizAppsCommonServer`), `@mj-biz-apps/tasks-server` (`LoadBizAppsTasksServer`), `@mj-biz-apps/committees-server` (`LoadCommitteesServer`), `@mj-biz-apps/collaboration-server` (`LoadBizAppsCollaborationServer`), `@mj-biz-apps/forms-server` (`LoadBizAppsFormsServer`), and `@mj-biz-apps/credentialing-server` (`LoadBizAppsCredentialingServer`).
+  - `dynamicPackages.client` registers `@mj-biz-apps/common-ng`, `@mj-biz-apps/tasks-ng`, `@mj-biz-apps/committees-ng`, `@mj-biz-apps/collaboration-ng`, `@mj-biz-apps/forms-ng`, and `@mj-biz-apps/credentialing-ng` (`Enabled: true`).
 - `mj/packages/MJAPI/package.json` and `mj/packages/MJExplorer/package.json` list
   those server/client packages at their sibling versions (`5.66.0`, `1.13.0`,
-  `1.5.0`, `0.0.0`), plus any transitive workspace packages added by `mj:manifest:api`
+  `1.5.0`, `0.1.0`, `1.0.0`, `0.0.0`), plus any transitive workspace packages added by `mj:manifest:api`
   and `mj:manifest:explorer`. Run `corepack pnpm install` at the workspace parent after manifest regeneration.
 - Client bootstrap in MJ 6.2.2 writes `OPEN_APP_CLIENT_MODULES` directly into
   `mj/packages/MJExplorer/src/app/generated/class-registrations-manifest.ts`
@@ -154,7 +156,7 @@ when `Credentialing` exists in `__mj.Application`, it also ensures the
 | `corepack pnpm mj migrate` / `codegen` / `sync push` (core) | `mj/` | `mj/.env` | Core schema (`__mj`) and core metadata |
 | `corepack pnpm run start:api` | `mj/` (Turbo executes in `mj/packages/MJAPI/`) | `mj/packages/MJAPI/.env` | Symlinked to `mj/.env`; `GRAPHQL_PORT=4050` |
 | `corepack pnpm run start:explorer` | `mj/` | — | Serves on port `4251`, targets MJAPI `4050` |
-| Dependency `corepack pnpm run mj:migrate` | Each sibling repo root (`bizapps-common/`, `bizapps-tasks/`, `bizapps-committees/`) | `.env` at each sibling repo root | Leaf-first order (`common` -> `tasks` -> `committees`); **Attempt A worked** (see below) |
+| Dependency `corepack pnpm run mj:migrate` | Each sibling repo root (`bizapps-common/`, `bizapps-tasks/`, `bizapps-committees/`, `bizapps-collaboration/`, `bizapps-forms/`) | `.env` at each sibling repo root | Leaf-first order (`common` -> `tasks` -> `committees`/`collaboration`/`forms`); **Attempt A worked** (see below); `bizapps-collaboration` and `bizapps-forms` also run `corepack pnpm exec mj sync push --dir=metadata --ci` |
 | App `corepack pnpm run mj:migrate` | `bizapps-credentialing/` | `bizapps-credentialing/.env` | Creates `__mj_BizAppsCredentialing` and inserts `__mj.SchemaInfo` |
 | App `corepack pnpm run mj:codegen` | `bizapps-credentialing/` | `bizapps-credentialing/.env` | Resolves `bizapps-credentialing/mj.config.cjs` + `.env` |
 | App `corepack pnpm exec mj sync push --dir=metadata --ci` | `bizapps-credentialing/` | `bizapps-credentialing/.env` | Then `corepack pnpm run metadata:strip-sync` (removes the `sync` blocks the push wrote; see "Rebuild from nothing", step 5) |
@@ -164,12 +166,39 @@ when `Credentialing` exists in `__mj.Application`, it also ensures the
 **Attempt A succeeded directly; Attempt B (`mj app install`) was not needed.**
 With `.env` at each sibling repo root pointing to `MJ_6_2_2_CLEAN_credentialing`,
 running `corepack pnpm run mj:migrate` leaf-first in `bizapps-common/`, then
-`bizapps-tasks/`, then `bizapps-committees/` executed all shipped migrations
-including their `Metadata_Sync` migrations and ran `mj migrate`'s automatic
-per-schema metadata refresh (`spUpdateSchemaInfoFromDatabase` + entity metadata):
+`bizapps-tasks/`, then `bizapps-committees/`, then `bizapps-collaboration/` (plus `corepack pnpm exec mj sync push --dir=metadata --ci` in `bizapps-collaboration/`, which is pre-release `0.1.0` and does not yet ship a `Metadata_Sync` migration), then `bizapps-forms/` (plus `mj sync push --dir=metadata --ci` to populate `Forms Automation Service` / `Forms Automation Runner` and post-1.0 metadata) executed all migrations and metadata refresh:
 - `__mj_BizAppsCommon`: 31 tables, 30 entities, Application `Common` (plus legacy bucket `__mj_BizAppsCommon`)
 - `__mj_BizAppsTasks`: 22 tables, 21 entities, Application `Tasks`
 - `__mj_BizAppsCommittees`: 17 tables, 16 entities, Application `Committee Management`
+- `__mj_BizAppsCollaboration`: 14 tables, 13 entities, Application `Collaboration`, 7 `SpaceType` rows
+- `__mj_BizAppsForms`: 18 tables, 17 entities, `Forms Automation Service` user holding `Forms Automation Runner` role
+
+### Adding `bizapps-collaboration` (Phase 2, Task 12)
+
+1. Cloned `https://github.com/MemberJunction/bizapps-collaboration` (`next` at `d189790`) to `../bizapps-collaboration`.
+2. Re-ran `node mj/packages/MJCLI/bin/run.js dev workspace --force --no-install --dir /Users/arieglazier/repos/mj-work`, re-applied the `@typespec/ts-http-runtime` / `@azure/*` pins and the 12 Angular `21.2.22` overrides to parent `pnpm-workspace.yaml` (since `bizapps-committees`'s overrides revert Angular to `21.1.3`), and ran `corepack pnpm install && corepack pnpm prune` at the workspace parent. `dev workspace doctor` reported `11 passed, 0 failed` (18 client packages linked, single-copy Angular `21.2.22`).
+3. Registered `@mj-biz-apps/collaboration-server` (`LoadBizAppsCollaborationServer`, `AppName: 'mj-bizapps-collaboration'`) in `mj/mj.config.cjs` `dynamicPackages.server` and `@mj-biz-apps/collaboration-ng` in `dynamicPackages.client`, added the `0.1.0` Collaboration packages to `mj/packages/MJAPI/package.json` and `mj/packages/MJExplorer/package.json` (local-only, never committed to MJ), and regenerated manifests (`mj:manifest:api`: 404 classes / 17 packages; `mj:manifest:explorer`: 286 classes / 11 packages, 5 Open App client packages wired).
+4. **Local compile patch (never committed to Collaboration):** Collaboration `next` (`d189790`, targeting MJ `6.2.1`) failed to compile `@mj-biz-apps/collaboration-core-entities-server` against MJ `next` (`9bcf9b13aed`, `6.3.0-edge.1`) at `packages/CoreEntitiesServer/src/space-chat-decision-routing.ts:296` because `InterpretRoutingAnswers` in `@memberjunction/ai-core-plus` gained a required third parameter (`calibration: PlattCalibration | null | undefined`). Passing `null` locally (documented by MJ as uncalibrated / conservative) allowed `corepack pnpm --filter "@mj-biz-apps/collaboration-*" --workspace-concurrency=1 run build` (all 13 packages) and `corepack pnpm run build:api` (`229/229`) to succeed.
+5. Placed `.env` (gitignored) in `../bizapps-collaboration` pointing to `MJ_6_2_2_CLEAN_credentialing`, ran `corepack pnpm run mj:migrate` (`4 applied`, metadata refreshed for `__mj_BizAppsCollaboration`), then ran `corepack pnpm exec mj sync push --dir=metadata --ci` (`282 created, 28 updated, 27 unchanged, 0 errors`), followed by `git -C ../bizapps-collaboration checkout -- metadata/` to discard the local `sync` blocks written by the push.
+6. Restarted servers (`/Users/arieglazier/repos/mj-work/servers.sh restart all`): `logs/mjapi.log` confirmed `Loaded Open App server package: @mj-biz-apps/collaboration-server (ran LoadBizAppsCollaborationServer)`, `+15 resolver paths`, and `CollaborationEngineBase`; MJExplorer compiled and served on `4251`.
+
+### Adding `bizapps-forms` (Phase 4, Task 28)
+
+1. Cloned `https://github.com/MemberJunction/bizapps-forms` (`next` at `a25875b3`, `mj-bizapps-forms` `1.0.0`) to `../bizapps-forms`.
+2. Re-ran `node mj/packages/MJCLI/bin/run.js dev workspace --force --no-install --dir /Users/arieglazier/repos/mj-work`, re-applied the `@typespec/ts-http-runtime` / `@azure/*` pins and `'@angular/service-worker': '21.2.22'` to parent `pnpm-workspace.yaml` (since `bizapps-committees`'s overrides still set `@angular/service-worker` to `21.1.3`), and ran `corepack pnpm install && corepack pnpm prune` at the workspace parent.
+3. Built Forms at the workspace parent (`corepack pnpm --filter "@mj-biz-apps/forms-*" --workspace-concurrency=1 run build`): all 5 packages (`forms-entities`, `forms-ng` + `<mj-form>` widget bundle, `forms-core-entities-server`, `forms-actions`, `forms-server`) compiled cleanly against MJ `next` with zero patches.
+4. Placed `.env` (gitignored) in `../bizapps-forms` pointing to `MJ_6_2_2_CLEAN_credentialing`, ran `corepack pnpm run mj:migrate` (`49 applied`, metadata refreshed for `__mj_BizAppsForms`), then ran `corepack pnpm exec mj sync push --dir=metadata --ci` (`0 created, 6 updated, 201 unchanged, 0 errors`), followed by `git -C ../bizapps-forms checkout -- metadata/` to discard the `sync` blocks written by the push. Confirmed via `sqlcmd` that `__mj_BizAppsForms` holds 18 tables, 17 entities, and the `Forms Automation Service` user holding the `Forms Automation Runner` role.
+5. Registered `@mj-biz-apps/forms-server` (`LoadBizAppsFormsServer`, `AppName: 'mj-bizapps-forms'`) in `mj/mj.config.cjs` `dynamicPackages.server`, `@mj-biz-apps/forms-ng` in `dynamicPackages.client`, and `'Form Respondent'` in `magicLink.grantableRoleNames`; added `1.0.0` Forms packages to `mj/packages/MJAPI/package.json` and `mj/packages/MJExplorer/package.json` (local-only, never committed to MJ).
+6. **Local `MJAPI` manifest exclusion (never committed to MJ):** `@mj-biz-apps/forms-server` declares `@mj-biz-apps/forms-ng` as a dependency (so `WidgetBundleMiddleware` resolves `dist/widget/mj-form.js` at runtime). Because `mj/packages/MJAPI/package.json` `prestart` / `prebuild` only passed `--exclude-packages @memberjunction`, `mj codegen manifest` walked `@mj-biz-apps/forms-ng` into `MJAPI`'s server-side `class-registrations-manifest.ts` and `mj_api` failed on boot with `SyntaxError: The requested module '@memberjunction/ng-base-forms' does not provide an export named 'BaseFormComponent'`. Adding `--exclude-packages @mj-biz-apps/forms-ng` to `mj/packages/MJAPI/package.json`'s `prestart` and `prebuild` scripts (local-only) keeps `@mj-biz-apps/forms-ng` out of the server manifest (`515 classes, 20 packages`).
+7. Regenerated manifests (`mj:manifest:api` and `mj:manifest:explorer`: `341 classes from 13 packages`, `6 client packages wired`), ran `corepack pnpm install` at the workspace parent, built `mj_api` (`229/229`) and `mj_explorer` (`276/276`), and restarted servers (`/Users/arieglazier/repos/mj-work/servers.sh restart all`): `logs/mjapi.log` confirmed `Loaded Open App server package: @mj-biz-apps/forms-server (ran LoadBizAppsFormsServer)`, `+1 resolver path`, and the Forms routes (`/f/:slug`, `/forms/widget/mj-form.js`, `/forms/upload`, `/forms/asset`, `/forms/files/:fileId`).
+
+### Pushing Credentialing Space Types (Phase 2, Task 13)
+
+- `mj sync push` executes as `GetSystemUser()` (`mj/packages/MetadataSync/src/lib/provider-utils.ts`), which resolves the `System` user (`not.set@nowhere.com`) and requires that it hold the `Developer` role. Collaboration grants `Configure Space Types` (`__mj.[Authorization]`) to `Developer` (`Allow`), so `System` already holds `Configure Space Types` on this instance.
+- Exact push steps run from `bizapps-credentialing/`:
+  1. `corepack pnpm exec mj sync push --dir=metadata --ci` (`4 created, 1 updated, 293 unchanged, 0 errors`, creating the four `MJ_BizApps_Collaboration: Space Types` rows from `metadata/space-types/.space-types.json`).
+  2. `corepack pnpm run metadata:strip-sync` (removes the local `sync` blocks written by the push).
+  3. Confirmed via `sqlcmd` that `__mj_BizAppsCollaboration.SpaceType` holds all four codes (`credential-application`, `review-panel`, `site-visit-team`, `oral-board`) with `ServerDriverClass = 'CredentialingSpaceServerDriver'`, `UIDriverClass = 'CredentialingSpaceUIDriver'`, `Discoverability = 'Hidden'`, `JoinMode = 'InviteOnly'`, `DefaultAgentRetrieval = 'ExcludedEntirely'`, and `WorkPanel = 1`.
 
 ## Metadata & `SchemaInfo` Findings
 
@@ -323,7 +352,7 @@ Grants (`Type: Allow`; every granted operation of a filtered row carries the fil
 |---|---|---|
 | Credentialing Staff | Programs, Program Versions, Sections, Standards, Document Requirements | CRUD, filtered |
 | Credentialing Staff | Accrediting Organizations, Organization Memberships | Read, filtered |
-| Credentialing Staff | Committees: Committees | Read, `Credentialing: Staff Committees` (no Create: `Credentialing.CreateCommittee` writes the row itself) |
+| Credentialing Staff | Committees: Committees | Read, `Credentialing: Staff Committees` (no Create: BizApps Committees' `Committees.CreateCommittee` writes the row, admitting staff through `CredentialingCommitteeAccess`) |
 | Credentialing Staff | Committees: Types | Read, `Credentialing: Committee Type Catalog` (the New committee form lists them) |
 | Credentialing Admin | Accrediting Organizations, Organization Memberships | CRUD, unfiltered |
 | Committee, Reviewer, Applicant | the seven entities | none |
@@ -505,9 +534,11 @@ workspace parent during recovery, re-apply the `@typespec/ts-http-runtime` /
 at the workspace parent and `corepack pnpm --filter "@mj-biz-apps/common-*" run build`
 before `corepack pnpm run build`.
 
-Followed literally, top to bottom, for the B1 verification (`docs/verification/b1-2026-11.md`) and
-again for the B2 verification (`docs/verification/b2-2026-11.md`, 2026-11-17); every step below is the
-one that worked. Steps 3a, 7a and the counts were corrected by the B2 run.
+Followed literally, top to bottom, for the B1 verification (`docs/verification/b1-2026-11.md`), the
+B2 verification (`docs/verification/b2-2026-11.md`, 2026-11-17) and the review-to-release verification
+(`docs/verification/b-2026-11.md`, "Task 22", 2026-11-19); every step below is the one that worked.
+Steps 3a, 7a and the counts were corrected by the B2 run, and the counts, step 5's two push messages and
+the order after first-run setup by the review-to-release run.
 
 1. Stop MJAPI (`4050`) and MJExplorer (`4251`) so no open connections hold the database.
 2. Drop (if present) and recreate the database, with read-committed snapshot on:
@@ -541,11 +572,13 @@ one that worked. Steps 3a, 7a and the counts were corrected by the B2 run.
    git -C ../mj checkout -- metadata/component-libraries/.component-libraries.json metadata/components/.components.json
    ```
    MJ's migrate applied 162 migrations in about 250 s; `codegen --skipfiles` reported 446 entities.
-4. Migrate dependency apps leaf-first (with `.env` in each sibling root), and provision the local dev Owner user (`admin@memberjunction.org` with roles `Developer`, `Integration`, `UI`) from `bizapps-credentialing/`:
+4. Migrate dependency apps leaf-first (with `.env` in each sibling root; `bizapps-collaboration` also pushes `metadata/` until it ships a release `Metadata_Sync` migration), and provision the local dev Owner user (`admin@memberjunction.org` with roles `Developer`, `Integration`, `UI`) from `bizapps-credentialing/`:
    ```sh
    (cd ../bizapps-common && corepack pnpm run mj:migrate)
    (cd ../bizapps-tasks && corepack pnpm run mj:migrate)
    (cd ../bizapps-committees && corepack pnpm run mj:migrate)
+   (cd ../bizapps-collaboration && corepack pnpm run mj:migrate && corepack pnpm exec mj sync push --dir=metadata --ci && git checkout -- metadata/)
+   (cd ../bizapps-forms && corepack pnpm run mj:migrate && corepack pnpm exec mj sync push --dir=metadata --ci && git checkout -- metadata/)
    corepack pnpm run dev:owner
    ```
    On the first run `dev:owner` prints `Application 'Credentialing' not yet in metadata; skipping MJ:
@@ -574,7 +607,18 @@ one that worked. Steps 3a, 7a and the counts were corrected by the B2 run.
    (row-level security filters and permissions for the applicant-data entities, the two reading prompts
    with their templates, the `Credentialing: Application Submitted` notification type) a fresh push
    reports `created: 132, updated: 1` (B2 verification); `metadata:strip-sync` then removed 133 `sync`
-   blocks and `git status` was clean.
+   blocks and `git status` was clean. With the review-to-release records (four migrations in all; the
+   review, authoring and reply prompts; the new notification types, permissions and row filters) a fresh
+   push reports `created: 189, updated: 3, errorCount: 0` and `metadata:strip-sync` removes 192 blocks.
+   Two kinds of message in that push are expected and harmless:
+   - `Validation reported issues`: eight `bestpractice` warnings
+     (`relatedEntities['MJ: AI Prompt Models'] could be collections['Models']`), no errors; the `--ci`
+     JSON hides the text, `--dry-run --format text` shows it.
+   - `No suitable model found for prompt Template Parameter Extraction`: saving a template content runs
+     MJ's parameter extraction, whose AI step only adds descriptions and is caught as non-fatal
+     (`MJCoreEntitiesServer/src/custom/template-extraction/pipeline.ts`, `Template parameter AI enrichment
+     failed`); the parameters themselves are parsed without AI. The push process has no AI key
+     (`bizapps-credentialing/.env` holds none).
 6. Ensure `admin@memberjunction.org` has the `MJ: User Applications` row for `Credentialing` (either via `corepack pnpm run dev:owner` in `bizapps-credentialing/` when no browser is needed — idempotent via entity objects — or in Explorer via **Application launcher → Configure… → Available Applications → Add Credentialing → Save Changes**):
    ```sh
    corepack pnpm run dev:owner     # Granted MJ: User Applications 'Credentialing' to 'admin@memberjunction.org'.
@@ -583,9 +627,9 @@ one that worked. Steps 3a, 7a and the counts were corrected by the B2 run.
    (`MJ: Tests`) and strip their `sync` blocks the same way, then confirm CodeGen has nothing to change:
    ```sh
    corepack pnpm run build:packages
-   corepack pnpm exec mj sync push --dir=metadata-tests --ci     # created: 16 (CRD-00 … CRD-15)
+   corepack pnpm exec mj sync push --dir=metadata-tests --ci     # created: 37 (CRD-00 … CRD-36)
    corepack pnpm run metadata:strip-sync
-   corepack pnpm run mj:codegen                                  # 530 entities
+   corepack pnpm run mj:codegen                                  # 556 entities
    git status --short                                            # nothing under migrations/ or src/generated/
    ```
    Build before starting MJAPI: `mj/mj.config.cjs` `dynamicPackages.server` loads
@@ -668,7 +712,28 @@ already holds `Credentialing Staff` and the application row from `seed:users`, a
 neither a second time. `staff.a@example.test` then signs in **without an MJAPI restart** (the
 operation refreshes the user cache) and gets an empty Program Studio. The world loader finds that
 organization by name and adopts it as `OrgA` (`seed:dev` creates no second one). After that, run
-`pnpm test`, the `CRD-*` rows, restart MJAPI, then `test:integration`, `seed:dev`, `probe:isolation`.
+`pnpm test`, the `CRD-*` rows in number order (`CRD-32 - Adversarial` with the AI key in the shell, see
+"Replay evaluation"), restart MJAPI, then `test:integration`, `seed:dev`, `probe:isolation`.
+
+MJAPI keeps running while the rows run, and its own five-minute sweep works on everything in the
+database: it delivers owed notifications, claims Pending review and Replay runs (on the live model) and
+dispatches submitted applications. The checks are written for that (`cred-submission.16` counts rows
+the server delivered, the replay checks claim their runs together and wait out work the server took, and
+no check leaves Replay work behind), and the world records its past-submission applications as already
+dispatched so the server does not review them live.
+
+For an evaluation over the sample import bundle (the release walk's Trust step), import it once into the
+world's `Sample Replay Program` after the world is loaded:
+
+```sh
+corepack pnpm run import:bundle packages/IntegrationTests/src/world/sample-import --organization "Sample Accrediting Body A" --by admin@memberjunction.org
+# Imported (batch …). Subjects: 2 created … Decisions: 3; documents: 3; credentials: 1; renewal cycles: 1.
+```
+
+**The release walk's date steps.** Programs of Organization A named `Walk …` are built by hand in the
+browser for the release verification. Every world load (`CRD-15`) closes their open committee windows
+and moves the pending renewal windows of their Active credentials to open today, then runs one renewal
+sweep over them (`world/walk-world.ts`); with no such program it writes nothing.
 
 ## Running tests
 
@@ -738,6 +803,15 @@ A user API key (`mj_sk_…`, `x-api-key` header) is not used by this harness.
 | `cred-prefill` | `CRD-13 - Prefill` | server only |
 | `cred-submission` | `CRD-14 - Submission` | server only |
 | `cred-applicant-world` | `CRD-15 - Applicant world` | server only (asserts applicant world shape and reload idempotency) |
+| `cred-stage-plan` | `CRD-35 - Stage plan` | server only (stage plan transitions, validation, cloning, Active freeze, entity guard) |
+| `cred-hooks` | `CRD-36 - Hooks` | server only (requires running MJAPI with `TaskGraphDispatcher` and Google LLM API key for `.36`) |
+| `cred-collaboration` | `CRD-37 - Collaboration` | server only (requires running MJAPI with `TaskGraphDispatcher` for durable space reconciliation) |
+| `cred-teams` | `CRD-38 - Review teams` | server only (requires running MJAPI with `TaskGraphDispatcher` for team sub-space reconciliation) |
+| `cred-team-report` | `CRD-39 - Team report` | server only (team report authoring/submission/release, leak scan, applicant response freeze, stage window gates) |
+| `cred-follow-up` | `CRD-40 - Follow-up` | server only (monitoring, interim, and substantive-change follow-ups, scoping, Review Focus 5 scan, committee resolution) |
+| `cred-intake` | `CRD-41 - Intake` | server only (anonymous intake form action, `IntakeApplication.Create`, `ForPartyPerson` lock, idempotency, collision disambiguation, post-commit invitation) |
+| `cred-panel` | `CRD-42 - Panel vote` | server only (fixture `BasePanelVoteProvider` add-on extension point, roster conflict filter, durable open/void, idempotency, committee window advance) |
+| `cred-assessment` | `CRD-43 - Assessment` | server only (assessment standard authoring/clone rules, Before Submission & During Review gates, `Assessments.RecordResult`, staff operation, hook action, applicant score withholding) |
 
 ```sh
 MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-02 - Version rules"   # 12 checks
@@ -754,6 +828,15 @@ MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD
 MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-13 - Prefill"           # 9 checks
 MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-14 - Submission"        # 14 checks
 MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-15 - Applicant world"   # 2 checks
+MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-35 - Stage plan"        # 15 checks
+MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-36 - Hooks"             # 36 checks (needs MJAPI dispatcher + AI key)
+MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-37 - Collaboration"     # 12 checks (needs MJAPI dispatcher)
+MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-38 - Review teams"      # 6 checks (needs MJAPI dispatcher)
+MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-39 - Team report"       # 5 checks (server transport)
+MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-40 - Follow-up"         # 7 checks (server transport)
+MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-41 - Intake"            # 6 checks (server transport)
+MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-42 - Panel vote"        # 11 checks (server transport)
+MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-43 - Assessment"        # 7 checks (server transport)
 corepack pnpm run test:integration cred-operations-wire                                               # 3 checks, GraphQL
 corepack pnpm run test:integration cred-invite-wire                                                   # 3 checks, GraphQL
 corepack pnpm run test:integration                                                                    # 23 checks (every client bundle, cred-evidence's 12 included)
@@ -936,21 +1019,26 @@ roles from that cache only (`mj/packages/MJServer/src/auth/localDevAuth.ts:307-3
 pick the grant up from the cache's shared-store notice, its staleness check
 (`cacheSettings.userCacheCheckIntervalSeconds`, default 300) or a restart.
 
-**Creating a committee writes as the system user.** `Credentialing.CreateCommittee` exists because a
-version cannot be activated without a deciding committee, the picker lists only committees of the
-program's organization, and `Credentialing Staff` cannot open the Committees application (no `UI`
-role). Its input is `{ ProgramID, Name, CommitteeTypeID }`: the program is read as the caller
-(`Record not found.` otherwise), the accrediting organization's authoring lock is taken, the
-organization is read as the caller for its Common `OrganizationID`, and then — as the system user — the
-type and the name are checked and the `Committees: Committees` row is saved (`docs/isolation-read-paths.md`,
-"System-user work"). Column values, read from `bizapps-committees/migrations/B202602151200__v1.0__Committees_Baseline.sql`
-and the Committees application's own use of them: `Status` `Active` (the column default); `IsPublic`
-**0**, not the column default of 1 — in BizApps Committees a private committee is locked for a user who
-is neither Committees staff nor a member of it (`command-center.component.ts`, `applyLockState`), and a
-committee that decides credentialing applications should not be open to every Committees user until
-someone chooses that; `Description`, `ParentCommitteeID`, `CharterDocumentURL`, `MissionStatement`,
-`FormationDate` and `DissolutionDate` stay NULL. The change history of the new row names the system
-user, not the staff member who asked for it. Measured over GraphQL as `staff.a@example.test`: the
+**Committees create committees and memberships.** A version cannot be activated without a deciding
+committee, the picker lists only committees of the program's organization, and `Credentialing Staff`
+cannot open the Committees application (no `UI` role). Program Studio's `New committee` opens BizApps
+Committees' `committee-edit-dialog`, fixed to the program's Common organization, offering the committee
+types Credentialing reads, private by default; the dialog creates through `Committees.CreateCommittee`.
+`Credentialing.CreateCommittee` (input `{ ProgramID, Name, CommitteeTypeID }`) remains for server and
+integration callers: the program is read as the caller (`Record not found.` otherwise), the accrediting
+organization's authoring lock is taken, the organization is read as the caller for its Common
+`OrganizationID`, and `Committees.CreateCommittee` is called in-process as the caller with `IsPublic`
+false. Both paths reach Committees, which admits the caller through `CredentialingCommitteeAccess`
+(registered at priority 10 over Committees' default rule: `Credentialing Staff` with a membership of the
+accrediting organization behind the Common organization), checks the type and the name (unique among
+the organization's committees that are not Dissolved, under its own organization lock) and saves the
+row as the system user (`docs/isolation-read-paths.md`, "System-user work"). `Credentialing.SetCommitteeMember`
+likewise creates the user and person itself and calls `Committees.SetCommitteeMember` with the person's
+ID; Committees creates an Active term named for the years it spans (`2026`, `2026-2027`) when the
+committee has none, replacing Credentialing's `Current`. `IsPublic` **0**: in BizApps Committees a
+private committee is locked for a user who is neither Committees staff nor a member of it
+(`command-center.component.ts`, `applyLockState`). The change history of the new rows names the system
+user, not the staff member who asked for them; Committees logs the calling user to the server log. Measured over GraphQL as `staff.a@example.test`: the
 call succeeds, the committee is read back through `Committees: Committees` with `IsPublic` false and
 `Organization` `Sample Accrediting Body A`, `staff.b` reads zero rows for its ID, the same name in upper
 case is refused with the duplicate sentence, and a direct entity Create on `Committees: Committees` by
@@ -1131,6 +1219,11 @@ Verified from MJ v6.2.2 (`mj/packages/MJServer/src/index.ts:204-206, 1414-1428`,
   `cred-invite` registers a fixture `InvitationIssuer` and `cred-invite-wire` verifies live link issuance,
   `POST /magic-link/redeem?format=json`, invite metadata, and parallel new-email locking against running
   MJAPI on port `4050`.
+- **`Space Participant` must be grantable (C9).** Linking a subject contact to a user grants it Collaboration's
+  `Space Participant` (`SubjectContactEntityServer`). `MagicLinkService.isProtectedAccount` refuses to redeem a link
+  for an existing account holding any role outside `restrictedRoleName`, `grantableRoleNames` and the invited role, so
+  without `'Space Participant'` in `grantableRoleNames` every contact's re-issued or second invitation fails with "This
+  email matches an existing privileged account; magic-link provisioning was blocked."
 - **Principal for provisioning and invites:** `MJUserEntityServer` refuses user creation unless
   `contextUser.Type === 'Owner'`, and `CanIssueInvites` / `isInviterActive` require an active user whose
   role is in `inviteIssuerRoleNames` or an `Owner`/`Developer` allowed by core entity permissions on
@@ -1139,7 +1232,7 @@ Verified from MJ v6.2.2 (`mj/packages/MJServer/src/index.ts:204-206, 1414-1428`,
   removed from `magicLink.inviteIssuerRoleNames` (`[]` in local `../mj/mj.config.cjs`).
 - **Required host configuration (`mj.config.cjs`):** `magicLink.enabled: true`,
   `magicLink.inviteIssuerRoleNames: []`, `magicLink.grantableRoleNames` including
-  `'Credentialing Applicant'` (plus `'Magic Link Baseline'` as baseline role), `magicLink.explorerUrl`
+  `'Credentialing Applicant'` and `'Space Participant'` (plus `'Magic Link Baseline'` as baseline role), `magicLink.explorerUrl`
   pointing to Explorer (`http://localhost:4251`), and `magicLink.contextUserForProvisioning` pointing to an
   active `Owner` user (`System` when unset).
 
@@ -1422,3 +1515,618 @@ and `metadata/entity-permissions/.core-entity-permissions.json`):
 - **Notification type metadata:** `metadata/user-notification-types/.credentialing-notification-types.json`
   defines `Credentialing: Application Submitted` (`DefaultInApp: true`, `DefaultEmail: false`,
   `DefaultSMS: false`, `AllowUserPreference: true`), pushed via `mj sync push --dir=metadata`.
+
+## Review world, committee standing and review-data guards (review-to-release Task 3)
+
+**Committee standing — how the installed BizApps Committees (1.5.0, schema `__mj_BizAppsCommittees`)
+identifies an active member.** Read from the database (`INFORMATION_SCHEMA`, `sys.check_constraints`,
+`sys.foreign_keys`) and from the Committees source at `bizapps-committees/`:
+
+- a seat belongs to a **person**, not a user: `Membership.PersonID` is an FK to BizApps Common
+  `Person`, and a person names its platform user in `Person.LinkedUserID` (filtered unique index
+  `UQ_Person_LinkedUserID`). Committees' own authorization walks the same path
+  (`packages/Server/src/authorization/CommitteeAuthorization.ts`: user → person by `LinkedUserID` →
+  `Membership` with `Status = 'Active'` → `Term` → committee);
+- `Membership` columns `PersonID`, `RoleID`, `TermID`, `StartDate`, `Status` are NOT NULL;
+  `Status` is one of `Active`, `Pending`, `Suspended`, `Ended` (default `Active`); `EndDate` is
+  nullable;
+- `Term` is a child space of its committee (an IS-A of Collaboration `Space`): its committee is
+  `ParentID`, and `Name`, `Status` are NOT NULL while `StartedAt`, `PlannedCloseAt` and `ClosedAt` are
+  nullable. `Status` is one of `Active`, `Upcoming`, `Completed`;
+- `Role` is a seeded catalog: `Chair`, `Vice Chair`, `Secretary`, `Treasurer`, `Member`,
+  `Non-Voting Member`, `Liaison`, `Advisor`; every membership names one.
+
+`ReviewAccess.IsCommitteeMember` therefore counts a user as an active member of committee C when the
+Common person whose `LinkedUserID` is the user holds a membership with `Status = 'Active'` and an
+`EndDate` that is null or not yet passed, in a term of C whose `Status` is `Active`, in any role.
+The review world writes exactly that for `committee-a` and `committee-b` (CommitteeA) and
+`committee-org-b` (CommitteeB): a linked Common person, one term `Sample term from 2026` per committee
+(`Active`, open-ended), and an `Active` `Member` membership, all as the context user, as B1's world
+writes CommitteeA. Creating those three people logs `Could not find a class for action
+Common.LogActivity` in the `mj test` process, as described above for the applicant world.
+
+**The review world** (`packages/IntegrationTests/src/world/review-world.ts`, loaded after the
+applicant world): `Sample Review Program` (OrgA, Active `2026`, CommitteeA, sections `Governance` and
+`Operations` of two standards each); `Sample Applicant One`'s application on it at `In Review` and
+`Sample Applicant Two`'s at `Committee`, each with one confirmed response per standard (the stage is
+written directly: no operation moves an application past submission yet); reviewer-a assigned to
+`Governance` (Reviewer 1); reviewer-conflicted, a contact of `Sample Applicant One` (its contact row
+written under the subject lock), assigned to `Operations` (Reviewer 2) directly, as no operation
+would; signatory-a the active `OrganizationSignatory` of OrgA (`Executive Director`). Every
+credentialing row goes through the operation-only writer; a reload creates nothing. The personas
+`reviewer-a`, `reviewer-b`, `reviewer-conflicted`, `committee-a`, `committee-b`, `committee-org-b`,
+`signatory-a` (`scripts/dev/personas.json`) are world accounts, each holding exactly one credentialing
+role and the Credentialing application row, and sign in by magic link like the applicants.
+
+**Checks that need review rows write them in a rolled-back unit.** The append-only tables refuse
+every delete, so `CRD-16` and `CRD-17` write their scratch rows inside one `OperationWrite.Run` that
+throws at its end; the reads they make as world users run on the same provider inside that unit and
+see the rows. Nothing is left behind (after a run, the only rows in the 26 tables are the review
+world's).
+
+**`mj sync push` and `Failed to submit queue: … undefined:3999/api/entity-permissions`.** Pushing
+entity permissions prints this once. It comes from MJServer's `MJEntityPermissionEntityServer`
+(`mj/packages/MJServer/src/entitySubclasses/MJEntityPermissionEntityServer.server.ts`), which queues
+every changed permission's entity and posts the queue to the CodeGen API to regenerate SQL GRANTs for
+each role's `SQLName`. The push process has no `___codeGenAPIURL` configured, and every credentialing
+role's `SQLName` is NULL (`SELECT Name, SQLName FROM __mj.Role WHERE Name LIKE 'Credentialing%'`), so
+there is no grant to regenerate: the permission rows are written (the push reports them created) and
+MJAPI applies them after a restart.
+
+**`AuditRecordAccess`** is set on `Review Assignments` and `Observation Reactions` (NFR-2.1) by
+`metadata/entities/.record-access-audit.json` (an `@lookup` primary key on the CodeGen-created entity
+row, two fields); `SELECT Name, AuditRecordAccess FROM __mj.Entity WHERE Name IN (…)` returns 1 for both.
+
+## AI review runs: the queue, the Standards Reviewer and provenance (review-to-release Task 8)
+
+### Step 1 discovery: prompt-run columns and prompt partials (MJ v6.2.2)
+
+- **Where a model call's facts are read back.** Every run of a stored prompt writes one `MJ: AI Prompt
+  Runs` row (`__mj.AIPromptRun`, view `__mj.vwAIPromptRuns`); its ID is what `MJStoredPromptRunner`
+  returns as `PromptRunID` (`result.promptRun.ID`, see the reading-queue section above) and what
+  `ReviewObservation.AIPromptRunID` and `Extraction.AIPromptRunID` store. `Credentialing.GetProvenance`
+  reads, as the system user after standing: `Prompt` (view column: the prompt's name), `Model` (view
+  column: the model's name), `TokensUsed` (also `TokensPrompt`/`TokensCompletion`), `ExecutionTimeMS`
+  (latency), `TotalCost` (`decimal`, null when the model has no price; returned as null, never 0;
+  `CostCurrency` is `USD` on this instance), `RunAt`. Measured on this instance: a reader run
+  `0FC864B4-…` holds `Gemini 3.8 Flash`, 898 tokens, 3 212 ms, 0.00099750 USD.
+- **Template version.** The prompt-run row has no template-version column, and `MJ: Templates` /
+  `MJ: Template Contents` keep no version (only `__mj_UpdatedAt`). The run does store its rendered
+  messages (`Messages`). So every composed credentialing template ends with a line
+  `Template version: <first 12 hex of the SHA-256 of the composed text>`, which the rendered system
+  message carries into `Messages`; `GetProvenance` reads it from the run (`/Template version:
+  ([0-9a-f]{12})/`), so the version shown is the one that ran, not the one stored now. A run made
+  before the line existed reports null ("Version not recorded"). Measured: the submission run of the
+  runtime check used `af708d8d1310`; after the reviewer template gained the submission date, the
+  section re-run used `f5d89a328bbe`.
+- **Partials.** MJ 6.2.2 prompt metadata has no partial mechanism for a stand-alone prompt, and a
+  runtime `{% include %}` cannot work: `TemplateEntityLoader.GetSource` looks templates up by
+  `Number(name)` (`mj/packages/Templates/engine/src/TemplateEngine.ts:46-58`) while `AddTemplate`
+  keys them by UUID, so no stored template is ever found. Composition is therefore done at authoring
+  time: sources under `metadata/prompts/sources/` (one per prompt) and the shared partials under
+  `metadata/prompts/sources/partials/` (`domain-framing`, `observation-taxonomy` — which also carries
+  the severity rule: the model never assigns one — `locator-rules`, `anonymity`); a line
+  `<!-- partial: NAME -->` is replaced by the partial. `node scripts/dev/check-prompt-drift.mjs --write`
+  writes `metadata/prompts/templates/*.template.md` (what `mj sync push` sends, via `@file:`);
+  `corepack pnpm run check:prompts` composes again and exits 1 when a stored template differs (FR-8.6).
+  `sources/` is in the prompt folder's `ignoreDirectories`. The B2 reading templates go through the same
+  gate (their sources are their former text), so their runs carry a version too.
+
+### How it runs
+
+- **Prompts:** `Credentialing: Standards Reviewer` (JSON answer, `ValidationBehavior: Warn`, so
+  `ParseReviewerAnswer` decides; a verdict outside the five or another shape is `Failed`, and a
+  severity/type/lane in the answer is ignored) and `Credentialing: Application Summary` (text), both
+  Gemini 3.8 Flash then 3.5 Flash, `RequireSpecificModels`, temperature 0
+  (`metadata/prompts/.credentialing-review-prompts.json`). Every program word (name, organization,
+  subject noun, program type) is a parameter; a unit test greps the templates for the sample programs'
+  names and the program-type and subject-noun words. The packet carries the application's submission
+  date (`SubmittedOn`): measured on the first live run, without it the model judged "the board reviews
+  the policy each year" Met on a policy last reviewed in March 2024; with it the re-run found the
+  Discrepancy.
+- **Queue** (`packages/CoreEntitiesServer/src/review/`): `ReviewRunQueue` (facade), `ReviewRunWorker`
+  (logic, unit-tested over memory), `DatabaseReviewRunData` (system user, isolated provider per unit,
+  `OperationWrite` under the subject then application lock). Claimability is decided in one place,
+  `ReviewRunPlanning.IsClaimable` (a Pending run waits while another production run of the application
+  runs under a live claim; Task 10 adds "a Review waits for the Verify"). Each standard commits its
+  rows, its `ReviewRunStandard` checkpoint and the claim renewal in one transaction; a takeover skips
+  checkpointed standards. Only `Review` runs are accepted (`Reply`/`Verify`/`Replay` are refused until
+  their tasks).
+- **Statuses.** `Complete`; `Failed` with `FinishedAt` set is final (refused findings — FR-8.12 — or
+  the last attempt); `Failed` with `FinishedAt` null is retried by the sweep after
+  `Attempts × RetrySpacingMinutes` (10); `Could Not Run` with `FinishedAt` null means no model or prompt
+  (the boot sweep resets it, attempts back to zero); `Could Not Run` with `FinishedAt` set means the
+  application left review (nothing written). A finished run raises `Agent run completed` or
+  `Agent run failed` to the organization's staff (`NotificationLog`, key
+  `run:<runID>:<completed|failed>:<userID>`: one per outcome, so a run that could not run and later
+  completed raises both).
+- **Triggers.** Submission: the `ApplicationEvents` subscriber `ReviewRunQueue.Submission`, registered
+  by `RegisterCredentialingServices` (server) and by the integration-test barrel, enqueues one
+  `IsSubmissionRun` Review per application, ever (a version whose standards are all `Human Only` gets
+  none). `Re-run AI review` on the workspace: `Credentialing.RequestReviewRun`. The drain runs from the
+  nudge after each enqueue — enabled only where background work runs (`ReviewRunQueue.EnableNudge()`
+  in `reading/background.ts`; never in `mj test run`) — and from the app's 5-minute sweep (step
+  `ReviewRunQueue.Sweep`, after the reading queue). Measured: submission at 21:16:07.87Z, run claimed
+  21:16:08.28Z, complete 21:16:37.98Z (three standards and the summary on Gemini).
+- **Evaluation modes.** B1's guard refuses any mode change; `StandardEntityServer.MarkAsModeChange`
+  is the one sanctioned write (a saved standard whose only changed column is its mode; an interpretive
+  standard stays `Human Only`). The Trust screen (Task 16) builds on it; until then only the test
+  world uses it: `Sample Review Program` is `1.1` AI Assisted, `1.2` AI Automated, `2.1` AI Assisted,
+  `2.2` Human Only (`REVIEW_PROGRAM_MODES` in `load-world.ts`, written through the world writer's
+  `SetEvaluationMode`). `cred-operations.3` uses the same path instead of its former SQL `UPDATE`.
+- **Checks** (`CRD-22 - Review run`) register a fixture reviewer (`CredentialingServices.Register({
+  Reviewer })`) and drain only their own applications through `ReviewRunQueue.CreateWorker({ Seams: {
+  OnlyApplicationIDs } })`.
+- **IntegrationTests unit tests** need placeholder `DB_*` values (`packages/IntegrationTests/vitest.config.ts`):
+  the barrel imports `@mj-biz-apps/credentialing-server`, whose generated resolvers load
+  `@memberjunction/server`, which validates its database settings when loaded. No connection is opened.
+
+## Data bindings: saved queries and parameter validation (review-to-release Task 9)
+
+### Discovery: saved queries, fields, parameters and `RunQuery` in MJ v6.2.2
+
+- **Query metadata entities** (`mj/packages/MJCoreEntities/src/engines/QueryEngine.ts` and
+  `custom/MJQueryEntityExtended.ts`):
+  - `MJ: Query Categories` (`__mj.QueryCategory`): `ID`, `Name`, `ParentID`, `Description`.
+  - `MJ: Queries` (`__mj.Query`): `ID`, `Name`, `Description`, `CategoryID`, `SQL`, `UsesTemplate`,
+    `Status` (`Pending` | `Approved` | `Rejected` | `Expired`), `AuditQueryRuns`.
+  - `MJ: Query Fields` (`__mj.QueryField`): `QueryID`, `Name`, `Sequence`, `SQLBaseType`,
+    `SQLFullType`, `IsComputed`, `IsNullable`, `DetectionMethod`. On `MJQueryEntityServer.Save()`
+    (`mj/packages/MJCoreEntitiesServer/src/custom/MJQueryEntityServer.server.ts`), MJ describes the
+    rendered SQL via `DescribeStatement` and writes/syncs `MJ: Query Fields`.
+  - `MJ: Query Parameters` (`__mj.QueryParameter`): `QueryID`, `Name`, `Type` (`string` | `number` |
+    `date` | `boolean` | `array`), `IsRequired`, `DefaultValue`, `SampleValue`, `ValidationFilters`
+    (JSON array of `{ name, args? }`), `IsServerSet`, `DetectionMethod`. `MJQueryEntityServer.Save()`
+    extracts template parameters via MJ's lexer/parser while preserving authored `ValidationFilters`
+    and `IsRequired`.
+  - No credentialing role holds any permission on `MJ: Queries`, `MJ: Query Categories`,
+    `MJ: Query Fields` or `MJ: Query Parameters`.
+- **Running a saved query from server code:**
+  - The GraphQL query resolver (`RunQueryResolver` in
+    `mj/packages/MJServer/src/resolvers/QueryResolver.ts:217-232`) instantiates
+    `new RunQuery(provider as unknown as IRunQueryProvider)` (`@memberjunction/core`) and calls
+    `rq.RunQuery({ QueryID, Parameters, MaxRows, ... }, contextUser)`.
+  - On the server, `SQLServerDataProvider` inherits `GenericDatabaseProvider.InternalRunQuery`
+    (`mj/packages/GenericDatabaseProvider/src/GenericDatabaseProvider.ts:6505-6754`), which
+    resolves the query from `QueryEngine.Instance.Queries` (so callers outside MJServer startup call
+    `QueryEngine.Instance.Config(false, system, provider)`, or `Config(true, ...)` when the
+    query's fields/parameters/SQL changed), checks `UserCanRun(contextUser)`, and renders SQL
+    through `RenderPipeline.Run` → `QueryParameterProcessor.ProcessQueryTemplate` →
+    `QueryParameterProcessor.ValidateParameters` (`mj/packages/QueryProcessor/src/queryParameterProcessor.ts:363-489`).
+  - `QueryParameterProcessor.ValidateParameters` refuses reserved `Context` and `IsServerSet`
+    caller values, enforces `IsRequired`, coerces `Type`, and executes `ValidationFilters` in
+    order (for example `sqlsafe`, which rejects `'`, `"`, `;`, `\`, `--`, `/*`, `*/` with
+    `Parameter '<name>' failed validation filter 'sqlsafe': value contains SQL metacharacters`).
+    Note: `GenericDatabaseProvider.processQueryParameters` passes `QueryInfo` without
+    `ParameterDefinitions`, so `OuterRenderRequest` (`renderSteps.ts:30,39`) sets
+    `SkipUnknownParameterCheck = true`; `BindingRules.IsRunnable` and `BindingRules.ValidatePartyValue`
+    therefore enforce declared parameter membership and strict UUID syntax before `RunQuery` is
+    invoked.
+- **What an invalid parameter does:**
+  - When `BindingRules.ValidatePartyValue` rejects the subject's `PartyRecordID`, `HostQueryEvaluator`
+    returns `Failed` before calling `RunQuery`, so no SQL executes and no `MJ: Audit Logs` row is
+    written.
+  - When `QueryParameterProcessor.ValidateParameters` rejects a parameter, `RenderPipeline.Run`
+    throws and `GenericDatabaseProvider.InternalRunQuery` catches it (lines 6735–6753), returning
+    `{ Success: false, Results: [], RowCount: 0, TotalRowCount: 0, ExecutionTime: 0, ErrorMessage }`
+    without throwing, before SQL execution and before `auditQueryExecution` writes an `'MJ: Audit
+    Logs'` (`AuditLogType = 'Run Query'`) record.
+
+## Conversations, the release queue and notifications (review-to-release Task 11)
+
+### Where a notification lands (Step 0 discovery)
+
+Verified from MJ v6.2.2 source and then in the browser for `applicant-a`, `reviewer-a` and `staff-a`
+(each in its own browser context; magic link for the two external roles, dev token for staff):
+
+- **The bell.** `ShellComponent.showNotifications()` (`mj/packages/Angular/Explorer/explorer-core/src/lib/shell/shell.component.ts:4008-4030`)
+  opens the `NotificationsResource` tab; it is shown to magic-link users too (the shell chrome flag
+  `Shell.Notifications.Enabled`). A click runs `UserNotificationsComponent.NotificationClicked`
+  (`.../user-notifications/user-notifications.component.ts:668-690`): it marks the notification read
+  (`Unread = false` set synchronously, the save not awaited, `:571-605`), then tries, in order, agent
+  requests (`AI` app), conversations (`Chat` app), meet rooms, user routines, handoff offers and
+  meetings (each keyed on a `type` in `ResourceConfiguration` and opening a fixed MJ resource), and
+  finally `navigateToResource` (`:783-813`), which handles only the resource types `Records`
+  (`OpenEntityRecord(config.Entity, key)`), `User Views` and `Dashboards`. No branch opens an
+  arbitrary application's navigation item, and the special branches open other apps' resources, so
+  `Records` is the only route into a component this app controls.
+- **The record key is lost.** `ResourceRecordID` is a `uniqueidentifier`; `navigateToResource` parses
+  it with `CompositeKey.SimpleLoadFromURLSegment` (`mj/packages/MJCore/src/generic/compositeKey.ts:317-333`),
+  which ignores a segment without `|`, so the record form opens on an empty key (a new record).
+- **The mechanism chosen.** Every credentialing notification is sent (`EngineNotifier`, server) with
+  resource type `Records`, `ResourceRecordID` = the target's application (else credential), and
+  `ResourceConfiguration` = `{ Entity: 'MJ_BizApps_Credentialing: Applications', CredentialingTarget: { Screen, ApplicationID?, StandardID?, SectionID?, CredentialID? } }`.
+  Credentialing registers the Application record form (`ApplicationRecordRedirectFormComponent`,
+  priority 100). Opened on the empty key, it finds the notification just clicked in
+  `SharedService.UserNotifications` — the one still saving its read state (`Dirty`, not `Unread`),
+  else the credentialing notification read in the last two minutes (`PickClickedNotification`) —
+  reads its target, and opens that screen of Credentialing with its parameters as query parameters
+  for whatever audience the user has (`LandingFor`, over `AreaNav.ItemsFor`), then closes the record
+  tab. No entity permission was needed: the form never loads a record, and every credentialing role
+  already reads its own `MJ: User Notifications` (B2 discovery above).
+- **Verified clicks:** applicant-a: "New message on your application" → `Standards?applicationId=…&standardId=…`
+  (standard 1.1 shown with its conversation); reviewer-a: "The applicant wrote" → `Workspace?applicationId=…&standardId=…&sectionId=…`;
+  staff-a: "The applicant wrote" → `Pipeline?applicationId=…` with the detail panel open.
+- **Screens that do not exist yet.** `Decisions`, `Committee Docket` and `My Credentials` (Tasks
+  12–14) are not navigation items in this release, so `LandingFor` opens the user's default screen
+  for them; every notification body ends with `Open {screen} to see it.` A re-click of a notification
+  read long ago also opens the default screen rather than guessing.
+
+### The outbox and its delivery
+
+- `Notifications.Queue` (in the caller's transaction) inserts one `NotificationLog` row per recipient;
+  the catalogue (`packages/CoreEntitiesServer/src/notify/NotificationCatalogue.ts`) defines each
+  event's recipients, words, target and `EventKey` from the row that caused it. Notification types are
+  `Credentialing: {TypeName}` rows in `metadata/user-notification-types/`.
+- `Notifications.Deliver` claims each owed row under `AuthoringLock.ForNotification` after a re-read,
+  sends it through the registered `Notifier`, and stamps `DeliveredAt` (or `Attempts`/`LastError`) in
+  the same short transaction. It runs right after any transaction that queued rows commits
+  (`OutboxSignal`, from `OperationSupport.InTransaction` when `TransactionDepth` returns to 0; enabled
+  by `Notifications.EnableDelivery()` in the server's background start) and from the sweep step
+  `Notifications.Deliver`. Five failed attempts leave `LastError` and stop; the Pipeline lists such
+  rows of the organization's applications as notices.
+- **At least once, not exactly once (accepted).** A server stopping after the platform notification
+  was written and before the stamp commits leaves the row owed, so the next delivery sends it again:
+  one notification can arrive twice. A stop between the cause's commit and the delivery loses nothing.
+- The B2 submission notification now goes through the outbox (`Application submitted`, key
+  `submitted:{applicationID}:{userID}`) instead of calling the notifier after the commit.
+
+### Delivering a backlog
+
+On 2026-11-19 MJAPI died twice with `JavaScript heap out of memory` (4 GB heap) while the outbox was
+delivering a backlog of ~17,000 rows. Measured on this instance (MJ 6.2.2), not inferred:
+
+- **The trigger was not the delivery loop.** Both crashes came during probe **P22**: its control reader
+  listed every row ID of each sensitive platform entity with `IgnoreMaxRows`. Over GraphQL an ID-only
+  read costs MJAPI far more than the IDs: `MJ: Record Changes` 25,000 IDs +572 MB of heap, 50,000 IDs
+  +872 MB (peak, sampled every 100 ms); the whole table (385,757 rows) killed a fresh server from a
+  711 MB baseline. `MJ: User Notifications` is cache-eligible, so the server widens even an ID-only
+  read to every column (`GenericDatabaseProvider.RunViewsWithCacheCheck`, "widen Fields to ALL entity
+  fields"; the SQL Server plan cache showed the 15-column `SELECT`): 96,356 rows peaked +1,022 MB.
+  P22 now asks for one row (`MaxRows: 1`), the only one it uses, and so does P30's read of staff-a's
+  notifications.
+- **What delivery did keep.** On a database provider, MJ's `UserInfoEngine` loads every
+  `MJ: User Notifications` row of every user at startup (`UserInfoEngine.Config`: the user filter is
+  applied only on the client) and appends each new one it hears saved (`BaseEngine`
+  immediate mutation). Detaching that array in a running MJAPI and collecting freed 343 MB for 96,356
+  rows (3.6 KB a row); during delivery the heap after collection grew ~3.1 KB per notification sent.
+  No server code reads that cache (only Explorer's per-user engine reads notifications), so
+  `EngineNotifier.Release` removes the credentialing notifications from it in place; the outbox calls
+  it after every page and at the end of every pass, the first pass 10 s after boot included.
+- **Why the tables were that large.** Check bundles (`cred-replay`, `cred-trust`, `cred-studio-more`,
+  `cred-adversarial`) added a new scratch staff member to OrgA on every run and never removed it, so
+  OrgA had 126 members, and every staff-addressed event fanned out 126 ways: 92,523 outbox rows,
+  96,356 in-app notifications, 385,757 record changes. Those bundles now remove their memberships in
+  their teardown (`world/scratch-staff.ts`), the world loader removes any other member of OrgA/OrgB
+  (`RepairWorldMemberships`; the first load removed 125), and `cred-applicant-world.6` holds OrgA to
+  staff-a and OrgB to staff-b.
+- **The delivery itself is bounded now.** A pass reads owed IDs newest first, `PageSize` (50) at a
+  time on a released provider, tries at most `PassRowBudget` (2,000) rows and stops after
+  `PassTimeBudgetMs` (120 s); the rest waits for the next pass (a nudge or the five-minute sweep).
+  Rows a pass delivered leave the owed filter by themselves; only a row that failed is excluded by ID,
+  so the page read stays one query. Newest first means a fresh notification is never queued behind a
+  backlog (P23's gate applicant is notified within the probe's wait). A backlog drains at about 2,000
+  rows a sweep (24,000 an hour); the 17,000-row backlog of the crash takes about 45 minutes.
+- **Live, after the fix**: a 25,000-row backlog of a scratch user, delivered by MJAPI's sweeps from
+  08:44 to 09:18 (30-second samples, heap after a forced collection over the inspector): 732-747 MB
+  while the owed count fell from 25,000 to 9,018, and 747 MB to 747 MB across one profiled pass of 2,000 rows. What
+  remains of the creep is MJ's own bounded state: `TelemetryManager` keeps a pattern per distinct
+  RunView fingerprint for 30 minutes (`autoTrim.maxAgeMs` 1,800,000; 6,701 patterns at its plateau) and
+  at most 10,000 events; `LocalCacheManager._registry` gains about four entries a minute from the
+  platform's `MJ: Interaction Offers` job (a fresh timestamp in each filter). The process's RSS is not a
+  usable gauge on this machine: macOS compresses it under memory pressure (it swung between 125 and
+  958 MB in the same window while the heap held).
+- `cred-submission.16` delivers 2,500 rows through a fixture notifier (passes 2,000 / 500 / 0, 50 pages,
+  newest first, the heap after collection within 16 MB) and 100 through `EngineNotifier` with none of
+  them left in `UserInfoEngine`; with `Release` made a no-op it fails (`expected 0, got 100`).
+- Three rows sharing `credential-expiring:<cycle>:90:` are not a duplicate: they are the three contacts
+  of Sample Applicant One (applicant-a, applicant-two, reviewer-conflicted), one row each; no
+  `EventKey` occurs twice in the outbox.
+
+### Agent replies
+
+A mention of an agent starts a `Reply` run (`TriggerMessageID`, or `TriggerObservationID` in a
+finding's thread). `ReplyPacketBuilder` composes it only from rows of the addressed lane (in the
+applicant lane: the rows `MessageRules.VisibleTo(…, 'Applicant')` admits and the applicant's own
+answer); the `Credentialing: Conversation Reply` prompt answers; the reply row carries `ReviewRunID`
+and `AIPromptRunID` (new columns, migration `V202611181930__v0.2.x__Agent_Message_Provenance.sql`).
+Verified live on Gemini: an Internal-lane and an applicant-lane reply, both `Complete`.
+
+### Host queries run outside the caller's transaction
+
+A saved query with `AuditQueryRuns` writes its audit row fire-and-forget on the provider that ran it
+(`GenericDatabaseProvider.auditQueryExecution`, `mj/packages/GenericDatabaseProvider/src/GenericDatabaseProvider.ts:7424-7464`).
+Run inside a transaction, that write was enqueued behind the commit and failed (`The ambient
+transaction ended before this query ran…` / `Error saving audit log record` in the MJAPI log after
+every boot sweep). `HostQueryEvaluator` now runs the query on the global provider when the caller's
+provider is inside a transaction (`ProviderOutsideTransaction`); after the change the boot sweep
+logged neither error.
+
+## Decisions, recommendations and plain-text templates (review-to-release Task 13)
+
+### `@memberjunction/templates` at MJ v6.2.2 (DISCOVERY)
+
+Verified in `mj/packages/Templates/engine/src/{TemplateEngine.ts,TemplateVariableAnalysis.ts,NunjucksSandbox.ts,NunjucksCompileGuard.ts}` and exercised in `packages/Server/src/documents/__tests__/TextTemplates.test.ts`:
+
+- **Plain-text rendering (HTML escaping off).** `TemplateEngineServer.Instance.RenderTemplateSimple(templateText, data, { autoescape: false })` renders Nunjucks templates onto plain text without HTML-escaping (`&` renders as `&`, never `&amp;`). `RenderTemplateSimple` forwards `{ autoescape: false }` to `this._nunjucksEnv.renderString`, overriding the default Nunjucks environment setting (`autoescape: true`).
+- **Missing variables and syntax errors.** With Nunjucks defaults, referencing an unknown variable renders as `''` while returning `Success: true`, whereas syntax errors return `{ Success: false, Output: null, Message }`. `TextTemplates` therefore runs `GetReferencedVariables` first to inspect `Names`, `Complete`, and `ParseFailed`.
+- **Static placeholder analysis without DB startup.** `GetReferencedVariables(templateText)` (`mj/packages/Templates/engine/src/TemplateVariableAnalysis.ts`) compiles the AST in a sandboxed Nunjucks compiler without calling `TemplateEngineServer.Config()` (so it needs no database connection or entity metadata load) and reports `{ Names, Complete, ParseFailed, Reason }`. Checking `ParseFailed` and `Complete` before calling `RenderTemplateSimple` also rejects `{% include %}` / `{% extends %}` / `{% import %}` tags upfront before `TemplateEntityLoader.GetSource` can wait on an unconfigured DB loader.
+- **Standalone / lockfile parity.** Added `@memberjunction/templates` as `^6.2.1` in `peerDependencies` and `6.2.2` in `devDependencies` of `packages/Server/package.json`, checked with `node .github/scripts/check-dependency-model.mjs` and `pnpm install --lockfile-only --frozen-lockfile`.
+
+### `Decisions` nav item and deep links
+
+- `CredentialingDecisionsResource` (`Decisions` in `AreaNav` and `metadata/applications/.credentialing-application.json`) lists an organization's decisions paged at 50 with status tabs (`Draft`, `With Executive`, `Signed`), and opens Pipeline detail focused on `#cred-pipeline-decision-section` (`section=decision` / `credentialingDecisionFocus`).
+- `DecisionMoves.SendToExecutive` is registered through `CredentialingServices.SendToExecutive` at server load so both staff `SendToExecutive` and `CommitteeWindow.AdvanceDue` share the same locked `Committee` → `Executive Sign-Off` transition.
+
+## Signing, credentials, letters and certificates (review-to-release Task 14)
+
+### `pdfkit` as installed (DISCOVERY)
+
+- **Version and types.** `pdfkit@0.17.2` (the version `mj/packages/Actions/CoreActions` already uses) ships no
+  type declarations; `@types/pdfkit` resolved to `0.17.7`. `packages/Server/package.json` declares
+  `pdfkit: ^0.17.2` in `dependencies` and `@types/pdfkit: ^0.17.6` in `devDependencies`; this repo's
+  `pnpm-lock.yaml` was regenerated with `corepack pnpm install --lockfile-only` (that run also re-resolved
+  unrelated peer-variant snapshots), and a standalone copy (`git archive` plus the working changes, outside
+  the workspace) passes `pnpm install --frozen-lockfile`, `pnpm run build:packages` and `pnpm test`.
+- **Fonts.** First built on the 14 PDF standard fonts, whose WinAnsi encoding (`StandardFont.encodeText`,
+  `pdfkit/js/pdfkit.js`: Latin-1 plus the 27 code points of `WIN_ANSI_MAP`) cannot print a name such as
+  `Łukasz` or `Nguyễn`. Replaced by bundled Noto Sans: see "Unicode fonts in letters and certificates" below.
+- **Page model.** `size: 'LETTER'` is 612 × 792 pt (`LETTER: [612.0, 792.0]`); margins 72 pt; `doc.text`
+  wraps to the given width and adds pages past the bottom margin (a 40-paragraph letter renders on more
+  than one page, unit-tested). The certificate is landscape; its title (`CredentialRules.CertificateTitle`) and
+  first line print as headings; its status stamp is rotated text at 22%
+  fill opacity, and B2's text extractor (pdf-parse) still reads it (`SUSPENDED`/`REVOKED` asserted).
+- **Returning a PDF from a route.** The post-auth extension writes `response.status(200)`, the headers and
+  `response.end(Buffer)`: `Content-Type: application/pdf`, `Content-Length`, `Cache-Control: private,
+  no-store`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline` (or `attachment` with
+  `?download=1`, RFC 6266/5987 names as the evidence route). Without a token MJAPI's own middleware answers
+  401 `{"error":"Authentication required"}` before the route runs (probe `P22`).
+
+### How signing runs
+
+- `SignAndIssue.Run` (`Credentialing.SignDecision` as the system user with the signatory stamped;
+  `Credentialing.RecordDecision` as the staff member) decides standing before any lock, then takes subject →
+  application → credential (renewals) and, inside `CredentialNumbers.Next`, program sequence →
+  number stem. **The database reads with `READ_COMMITTED_SNAPSHOT` on** (`sys.databases`), so two
+  organizations' programs sharing a prefix would each read a stem as free; the stem lock
+  (`cred-credential-number:<PREFIX-label>`) serializes them (`cred-issue.9`).
+- Letters are stored under `credentialing-letters/` (`EvidenceStore.PutLetter`), recorded on the decision
+  only while `LetterFileID` and `LetterHash` are empty; the sweep step `SignAndIssue.CompleteLetters`
+  finishes letters ten minutes after signature and removes unreferenced letter files a day old. The
+  evidence orphan pass never lists that prefix and also counts every `Decision.LetterFileID` as referenced.
+- The check process (`mj test run`) reads `bizapps-credentialing/.env`, not `mj/.env`: the local `.env`
+  carries `CREDENTIALING_EVIDENCE_STORAGE_ACCOUNT` (same value as `mj/.env`) so `cred-issue` stores real
+  letters. Scratch programs of `cred-issue` decide through their own committees (`Issuance Check Committee
+  A`/`B`, created once through `CreateCommittee`), so no world committee member has standing on them; the
+  isolation probe reads its letter and certificate targets from them (run `CRD-28` before the probe).
+
+### The world's signing walk
+
+The review world adds `Sample Issuance Program` (OrgA, version `2026`, CommitteeA, executive approval on,
+one standard; prefix `SIS`) and one application of `Sample Applicant One` on it. The loader writes the
+application as the other world applications are written, writes its committee window already closed (the
+one direct system-user write), then carries it with staff-a's own operations — `SaveDecision`
+(Approved, effective `2026-12-01`), `SaveRecommendations`, `ComposeLetter`, `SaveDecision` with the letter,
+`SendToExecutive` — to `Executive Sign-Off` with a decision `With Executive`. A later load leaves a decision
+that is `With Executive` or `Signed` alone, with everything its signature issued (a decision a signatory
+returned is sent again). `CRD-15` asserts every world subject's exact applications and, once signed, the one
+credential of `Sample Applicant One`. The walk: signatory-a opens `Committee Docket`, selects `Sample
+Applicant One`, `Sign and issue — as Signatory A, Executive Director`; applicant-a's `My Credentials` lists
+`SIS-2026-00001` with `Download letter` and `Download certificate`; staff-a's Pipeline `Credentials` panel
+suspends and reinstates it. Screenshots are under `docs/verification/b-2026-11/t14-*.png`.
+
+### Unicode fonts in letters and certificates
+
+- **The font.** `packages/Server/fonts/NotoSans-Regular.ttf` and `NotoSans-Bold.ttf`: Noto Sans 2.015
+  (static, unhinted; Noto Project, `notofonts/latin-greek-cyrillic`), under the SIL Open Font License 1.1
+  (`fonts/OFL.txt` beside them, provenance in `fonts/README.md`). The package's `files` lists `/fonts`, so it
+  ships; `PdfRenderer` finds the folder two levels above its module, which is the same folder from
+  `src/documents/` and from the built `dist/documents/` (checked by running the built module). pdfkit embeds
+  each face as a subset, so a letter grows by a few KB, not by the 430 KB of the font file.
+- **What it covers** (fontkit `hasGlyphForCodePoint`, measured on the Regular face): Basic Latin and
+  Latin-1 (every printable character), Latin Extended-A and -B, IPA, Latin Extended Additional (all of
+  Vietnamese), Greek and Coptic and Greek Extended (every assigned letter), Cyrillic and Cyrillic
+  Supplement, general punctuation and the common currency signs. Unit tests render `Łukasz Żółć`,
+  `Nguyễn Thị Hồng` and `Ελένη` in a letter and a certificate and read them back intact with B2's extractor.
+- **What it does not cover:** CJK (`山田`), Hangul, Hiragana and Katakana, Arabic, Hebrew, Armenian,
+  Georgian, Devanagari and the other Indic scripts, Thai. Such scripts need another Noto family (Noto Sans
+  CJK alone is about 16 MB per weight) and are not bundled in v1.
+- **A character it lacks:** pdfkit (fontkit layout) maps it to glyph 0, `.notdef`, which Noto draws as an
+  empty rectangle ("tofu"): the character is neither replaced nor dropped from the line, it prints as a box,
+  and the PDF's text layer reads it as U+0000 (`EmbeddedFont`'s ToUnicode entry for glyph 0 is `[0]`). The
+  renderer logs every such character by name and code point (`PdfRenderer: the letter contains characters
+  the bundled fonts have no glyph for; each prints as an empty box: 山 (U+5C71), …`), unit-tested.
+- **Shaping.** Text is NFC-normalized and Noto's `ccmp` feature is turned off: `ccmp` decomposes `ị` into
+  `i` + `dotbelowcomb`, and pdfkit's text layer records only the first character each glyph was used for
+  (`this.unicode[gid] = glyph.codePoints` in `EmbeddedFont.encode`), so a plain `i` later on the page read
+  back as `ị` and the dot as `U+001B` (measured). With `ccmp` off the precomposed glyph (`uni1ECB`) is used;
+  `mark`, `kern` and `liga` still apply. `@types/pdfkit` types `features` as a list only, while fontkit also
+  takes an object of on/off overrides, so the object is merged into the text options with `Object.assign`.
+- **Letters signed before this change** keep their stored bytes (FR-12.5): the world letter of
+  `Sample Applicant One` was rendered in Helvetica and is never re-rendered.
+- **Wording.** A certificate is titled by the program type's noun (`CredentialRules.CertificateTitle`:
+  Certificate of Certification / Recognition / Accreditation, and `License`), through the `{{CertificateTitle}}`
+  placeholder; the default letter states the outcome with `{{DecisionSentence}}`
+  (`DecisionRules.DecisionSentence`: "has been approved. You are Recognized, effective …", "has been
+  deferred", "has been denied"), so the outcome word never stands where a noun belongs. Saved organization
+  templates that use `{{OutcomeWord}}` keep working; both new placeholders are allowed in them.
+
+## Renewal: cycles, the hourly sweep, carry-forward and expiry (review-to-release Task 15)
+
+### The hourly step and its claim
+
+- `RenewalSweep.Hourly` is a step of the app's existing sweep (`ReadingQueue`, every 5 minutes, registered
+  as `RenewalSweep.Hourly` in `LoadBizAppsCredentialingEntitiesServer`). It works only when this server
+  claims `SweepRun (StepName 'renewal', Slot = the UTC hour 'YYYY-MM-DDTHH')`. **Deviation from NFR-8.1**
+  ("scheduled jobs ship as metadata"), per the review plan's Decision 5: no MJ Scheduled Job is used, so a
+  host needs nothing enabled for renewals to run.
+- How the claim is decided: `SweepRun` has no role permission and the `OperationWrite`-only guard, so the
+  claim is an entity save as the system user inside `OperationWrite.Run`, in a transaction of its own,
+  under the slot's lock (`AuthoringLock.ForSweepSlot`, `cred-sweep-slot:<step>:<slot>`, outside the lock
+  order) after a re-read: no row → insert; a row with no `FinishedAt` older than 30 minutes and not yet
+  marked `Taken over after a claim that did not finish within 30 minutes.` → take it over once (new
+  `StartedAt`, that `Outcome`); anything else → the slot is held. The unique pair
+  `UQ_SweepRun_StepName_Slot` is the backstop: an insert it refuses throws and rolls back, and the claim
+  then re-reads; a row found means another server holds the slot (`Claimed: false`), no row means a real
+  failure (thrown). No raw SQL. When the pass ends the claim is stamped `FinishedAt` with the pass's counts
+  (`Opened n, created n, repaired n, carried n, expired n, reminded n.`) or `Failed: …`.
+- `RenewalSweep.Run(now)` is the pass itself, idempotent and callable without a claim (the world loader
+  and the checks call it). Checks limit it with `RenewalSweep.Seams.OnlyCredentialIDs` and claim under a
+  step name of their own (`renewal-check-<hex>`), so they never take a real slot.
+
+### One pass
+
+Each credential is its own unit (`DatabaseRenewalData.InUnit`): an isolated provider, one transaction,
+the subject lock then the credential lock (the signing order, subject → application → credential, so a
+sweep unit and a signature on the same credential serialize: `cred-renewal.6` holds each side's locks in
+turn while the other waits, 10 runs each), every row re-read under them, every write saved as the system
+user, its notification queued in the same transaction. In order:
+
+1. **Open** each `Pending` cycle of an `Active`/`Expired` credential whose `WindowOpensOn` (UTC day) has
+   arrived → `Open`, `OpenedAt`; `Cycle opened` to the contacts.
+2. **Create or repair**: each `Open` cycle with no (non-historical) application gets a Draft application on
+   the program's most recently activated `Active` version (`RenewalRules.CurrentActiveVersion`),
+   `IsRenewal`, `CycleID`, one `Empty` response per standard — through `ApplicationCreation.CreateDraft`,
+   the helper B2's invitation now uses too; `Renewal created` to staff. No Active version: nothing is
+   written and the Pipeline's `Renewals` filter says `No active version to renew on.` A cycle a stopped pass
+   opened is repaired on the next pass (counted `RenewalsRepaired`).
+3. **Carry forward**: prefill runs on each Draft renewal of an open cycle on a version with
+   `AutoCarryForwardOnRenewal` (subject lock, then application lock). No binding is written:
+   `DatabasePrefillData` adds an implicit `Prior Response` source (`CarryForwardSource`, ID
+   `renewal-carry-forward`, rank after every explicit Active source) for every standard of such a renewal.
+   `PrefillResolution.PickForIntake` applies a carried answer as a prefill whatever the standard's intake
+   mode (a Manual standard takes only the carried answer; an explicit source with a value outranks it).
+   Answers arrive `Prefilled`, `AuthorType` Agent, `SourceType` `Prior Response`, never `Confirmed`.
+   `PriorResponseEvaluator`, on a renewal only, marks a candidate `MarkStale` when the standard's statement
+   (whitespace-normalized) differs from the statement of the standard the prior answer was confirmed on,
+   or when that answer cites a document since superseded; `PrefillRunner` writes `IsStale` from it on a new
+   draft, marks an unchanged `Prefilled` answer stale when it becomes so, and never clears `IsStale` on an
+   unchanged one. **Deviation from FR-13.2's wording** "authoring the prior-response bindings the version
+   lacks": the effect is the same and no configuration is written by a background job.
+4. **Expire** each `Active` credential whose UTC expiry day is before today → `Expired`, status change with
+   no actor and reason `Reached its expiry date.`; `Credential status changed` to contacts and staff. Its
+   cycle and renewal are **left open** and an approval afterwards reinstates it (`Renewal approved.`).
+   **Deviation from FR-13.2's "close their applications"**: staff close or withdraw a lapsed renewal by
+   hand; the `Renewals` filter lists it `Expired, renewal open`.
+5. **Remind**: `CycleRules.ReminderToSend` with the lead days of the version the credential was last issued
+   on (`VersionLabel`) sends the nearest due, unsent lead only (a credential first seen at 20 days gets its
+   30-day reminder, not the 90-day one an hour before it), records `LastReminderLeadDays`, and queues
+   `Credential expiring` (key per cycle and lead).
+
+`Suspended` and `Revoked` credentials are never touched. A credential's notifications name an application
+(the outbox words every event from one): the cycle's renewal, else the issuing application, else the
+subject's newest application on the program; an imported credential with none is logged and not notified.
+
+### Cycles closing
+
+A cycle closes when its renewal reaches `Decided` (signing, Task 14), `Withdrawn` (`WithdrawApplication`)
+or `Closed` (`CloseApplication`); both operations take the credential lock after the subject and application
+locks and close the cycle as the system user (an applicant holds no permission on cycles).
+
+### Screens
+
+- A renewal reads `Renewal` in My Applications, the runner, the Pipeline, Assignments, the Committee Docket
+  and Decisions. My Applications and the runner carry `RenewalRules.Banner`: `This is a renewal. Answers were
+  carried forward from your {label} application. Review each one before you confirm it.` ({label}: the
+  credential's label while the renewal is open; the previous decided application's once decided; on a
+  version without carry-forward: `This is a renewal of your {label} credential. No answers were carried
+  forward; answer each standard.`). A carried answer's card reads `Carried forward from your previous
+  application. Review it before you confirm it.`
+- My Credentials: an open cycle past its window's close reads `This credential expired on {date} (UTC). Your
+  renewal is still open: completing it reinstates the credential.`
+- Pipeline: KPI `Renewal windows with no application`, and the `Renewals` ledger (expiring within 90 days,
+  open windows with no application, renewals in progress, `Expired, renewal open`), dates in UTC.
+
+### The renewal world
+
+`Sample Renewal Program` (`SRN`) and `Sample Lapsed Program` (`SXP`), OrgA, version `2026` Active (no
+executive approval, 36-month term, 180-day lead, reminders `90,30`, carry-forward on; `1.1` Manual, `1.2`
+Prefill). The world loader writes for `Sample Applicant One`, once, in one operation write as the system user
+(the one direct write: no operation issues a credential dated in the past), a Decided application with a
+confirmed answer per standard, its credential (`SRN-2026-00001` issued 34 months before the first load;
+`SXP-2026-00001` 37 months before) and its Pending cycle; then, on the server transport (`mj test run`, the
+process that writes the world), it calls `RenewalSweep.Run` once over those two credentials. The plan says
+"the client-transport world step": the client harness cannot load server code, so the call is made where the
+world is written. A later load finds both and the pass does nothing new. `CRD-15` asserts them
+(`cred-applicant-world.4` and `.5`).
+
+## Replay evaluation and the adversarial fixtures (review-to-release Task 17)
+
+- **Judge model.** `Credentialing: Replay Judge` lists `Gemini 3.7 Flash` (priority 10) then `Gemini 3.6
+  Flash` (5), `RequireSpecificModels`; the Standards Reviewer lists 3.8 and 3.5 Flash, so no model grades
+  its own findings (`PromptReplayJudge.test.ts` asserts the two lists share no model). Both 3.7 and 3.6
+  Flash are active `Google` inference rows with an API name on this instance; live judge runs were
+  served by 3.7 Flash.
+- **Configuration hash.** `PromptReviewer.Configuration` reads the reviewer prompt's highest-priority
+  active `MJ: Template Contents` row and its active prompt-model rows from `AIEngineBase`
+  (`<model>@<priority>`); `EvaluationConfigurationHash` is SHA-256 over those and the version ID. Like the
+  runner, it sees a pushed prompt change only after an MJAPI restart.
+- **Flow.** `StartEvaluation` refuses (program lock → version lock, after a re-read) while another
+  evaluation of the program is `Pending`/`Running` and when no historical application of the program
+  carries an imported human comment; otherwise it inserts the evaluation and one `Replay` run per corpus
+  application in the same transaction. `Replay` runs review every non-interpretive standard whatever its
+  mode, write only evaluation-lane rows (no automated result, no summary, no notification). The sweep
+  step `Replay.Advance` (every 5 minutes) records progress and, once every run has `FinishedAt`, judges
+  each pair (one transaction per match row under the version lock after a re-read, so a stop resumes
+  without a duplicate), then writes floors and the end in one transaction under program → version.
+  A judge failure a retry can cure leaves the evaluation `Running` for the next sweep; a judge that cannot
+  run ends it `Could Not Run`.
+- **BR-16 and Replay runs.** `ReviewRunEntityServer` does not apply the historical-application freeze to a
+  `Replay` run of an evaluation (its kind, application and subject stay immutable): the freeze refused the
+  claim save with `Record not found.` before.
+- **Checks.** `CRD-31 - Replay` uses a fixture reviewer and judge and drains only its own applications;
+  `CRD-32 - Adversarial` (tier `live-model`) runs the real prompts and needs the vendor key in the
+  process environment: load `AI_VENDOR_API_KEY__GeminiLLM` from `../mj/.env` into the shell's environment
+  (never print it) before `mj test run --name "CRD-32 - Adversarial"`. With no model the check fails.
+  MJAPI's own sweep is not scoped to a check's evaluations; a check that stops between its steps leaves
+  `Pending` Replay runs that the next MJAPI sweep would replay live, so a failed CRD-31 run is followed by
+  a passing one before MJAPI is restarted.
+- **World.** `Sample Replay Program` (OrgA, Active `2026`, `R.1`–`R.3`) with two historical `Decided`
+  applications (`Sample Historical Practice One`/`Two`, no contacts) carrying imported comments on `R.1`
+  (both) and `R.2` (one); written on the server transport by the world load.
+- **BizApps Common's server startup in `mj test run`.** `mj test run` loads only `testing.checkModules`
+  (this repo's IntegrationTests barrel), never MJAPI's `dynamicPackages`, so the `Common.LogActivity`
+  entity action that BizApps Common attaches to people, organizations and relationships had no class in
+  the test process (`Could not find a class for action Common.LogActivity.` after every person save). The
+  barrel now calls `LoadBizAppsCommonServer` from `@mj-biz-apps/common-server` — the same startup export
+  MJAPI runs (`mj/mj.config.cjs` `dynamicPackages.server`) — declared in
+  `packages/IntegrationTests/package.json` (peer `^5.66.0`, dev `5.66.0`). Measured: `CRD-18 - People`
+  11/11 with 0 such errors and 14 `Activity` rows written by the action during the run.
+- **Unreadable documents in the packet.** `ContextPacket.UnreadableDocuments` lists the applicant's
+  documents in scope for the standard with no usable text (name, requirement, the `TextNote` or a sentence
+  for the `TextStatus`); the reviewer template renders it as "Documents supplied that could not be read".
+
+## Program Studio additions: handbook import, standard usage, and change history (review-to-release Task 19)
+
+- **DISCOVERY — how `MJ: Record Changes` stores field changes and the acting user (`__mj.vwRecordChanges`, queried via `sqlcmd` against `MJ_6_2_2_CLEAN_credentialing` and verified in `mj/`):**
+  - `RecordID` is stored in canonical `CompositeKey.ToRecordID()` form (`ID|<GUID>`). `GetRecordHistory` matches `RecordID IN ('ID|<id>', '<id>')` (like `SQLServerDataProvider`) scoped by `EntityID`.
+  - For **`Update`** rows (`Type = 'Update'`), `ChangesJSON` is a JSON object keyed by column name: `{"<FieldName>":{"field":"<FieldName>","oldValue":<val>,"newValue":<val>}, ...}` (where values are JSON scalars or `null`).
+  - For **`Create`** rows (`Type = 'Create'`), `ChangesJSON` is an empty string (`LEN = 0`, `ChangesDescription = 'Record Created'`), and `FullRecordJSON` holds the newly created record's column values as a flat JSON object (`{"ID":"...","Status":"Draft",...}`).
+  - For **`Delete`** rows (`Type = 'Delete'`), `ChangesJSON` is `''` and `FullRecordJSON` holds the deleted record snapshot.
+  - The acting user is stored in `UserID` (`__mj.User.ID`) and exposed on the view as `User` (`u.Name`, e.g., `'staff.a@example.test'` or `'System'` for `SystemUser`).
+- **Handbook reader prompt (`Credentialing: Handbook Reader`).** Defined in `metadata/prompts/.credentialing-authoring-prompts.json` (`Gemini 3.8 Flash` priority 10, `Gemini 3.5 Flash` priority 5, `RequireSpecificModels: true`), composed from `metadata/prompts/sources/handbook-reader.md` and `partials/domain-framing.md` via `check-prompt-drift.mjs`. Base64 input is capped at `Math.ceil(EvidenceFileRules.MaxBytes / 3) * 4` chars before decoding; images and PDFs with no selectable text layer are refused with `Upload a handbook with selectable text.` without calling `TextRecognizer` or `HandbookReader`. `ApplyHandbookProposal` re-validates every section and standard field, refuses non-Draft versions, skips existing codes (listed in `Skipped`), and creates `Human Only` standards with fresh `LineageKey`s in one transaction under `AuthoringLock.ForVersion`.
+
+## The isolation gate (review-to-release Task 21)
+
+`pnpm run probe:isolation` is the gate before external accounts (`docs/isolation-read-paths.md`,
+"Review to release: the isolation gate"). Since Task 21 it **writes**: each run invites, through the
+product, a scratch applicant (a new subject on the world's `Sample Gate Program`), two scratch reviewers of
+Organization A and a scratch member of `Sample Gate Committee`, and carries that application from
+invitation to an issued credential as those people, staff-a and signatory-a (`scripts/dev/probe-gate.mjs`).
+The committee's passive window cannot pass on the day, so at that point the probe runs
+`corepack pnpm mj test run --name "CRD-15 - Applicant world"`: the world load closes the window of every
+gate application at `Committee` (`review-world.ts`, `closeGateWindows`). The probe runs that step as an
+asynchronous child process: run with `spawnSync`, it froze the probe's event loop for the whole row run
+and the requests right after it were reset by MJAPI (`ECONNRESET`), which ended a run at `61/63`
+(2026-11-19). Any transport failure now prints a `TRANSPORT FAILURE` line with its URL, operation and
+cause. The probe therefore needs the
+database reachable through this repository's `.env`, as the check rows do. A run takes about six minutes.
+
+- The world adds `Sample Gate Program` (Organization A, Active `2026`, executive approval on, prefix `SGT`)
+  and its committee `Sample Gate Committee`, which no world person sits on. No world subject applies to it.
+- Every run leaves one decided scratch application with its credential, and four scratch accounts
+  (`gate.*.<run>@example.test`); the scratch member is taken off the committee at the end.
+- P27 (generated mutations) needs a target row of every credentialing entity; it picks the gate
+  application's rows first. As the administrator it tries only a duplicate create of an organization and a
+  membership (the administrator edits and deletes those by design), so no world row is changed.
+

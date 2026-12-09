@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-29 - Renewal",
+    "Description": "Renewal (review plan Task 15), against the database with an injected clock: a cycle opens on the day its window opens and gets one Draft renewal on the program's most recently activated Active version, with the subject's confirmed answers carried forward as Prefilled (never Confirmed) with prior-response provenance and marked stale where the standard's statement changed, the renewal banner, and Cycle opened and Renewal created queued once; two servers' hourly sweeps in the same hour make one SweepRun claim and one renewal; a pass interrupted after opening a cycle is repaired by the next; signing the renewal keeps the credential number with new dates, closes the old cycle and inserts the next pending one; a credential past its expiry becomes Expired (no actor, Reached its expiry date.) with its renewal left open, is listed Expired, renewal open in the Pipeline, and is reinstated when the renewal is approved; expiry and a signature on the same credential started together complete in one order or the other with no deadlock (20 runs); revoked and suspended credentials are never touched; with no Active version the cycle stays open and the Pipeline names it, and a later activation repairs it; reminders at 90 and 30 days are queued once each; withdrawing or closing a renewal closes its cycle.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-renewal checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-renewal"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "F0C8CDF9-2557-4CB6-B9C2-FD6043273522"
+  }
+}

@@ -10,9 +10,9 @@ import type { IMetadataProvider } from '@memberjunction/core';
 import { MJGlobal } from '@memberjunction/global';
 import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Standing } from '../../application/area-nav';
+import type { StaffOrganization, Standing } from '../../application/area-nav';
 import { StandingService } from '../../shared/standing.service';
-import type { PipelineApplicationRow } from '../../staff/pipeline/pipeline-data';
+import { PIPELINE_APPLICATION_CONFIG_KEY } from '../../staff/pipeline/pipeline-data';
 import { PipelinePage } from '../../staff/pipeline/pipeline.page';
 import { CredentialingPipelineResource } from '../staff-pipeline.resource';
 
@@ -34,77 +34,6 @@ const STAFF_NO_ORG_STANDING: Standing = {
     SubjectCount: 0,
 };
 
-const SAMPLE_APPLICATIONS: readonly PipelineApplicationRow[] = [
-    {
-        ID: 'app-1',
-        SubjectID: 'sub-1',
-        SubjectName: 'Applicant A',
-        SubjectType: 'Person',
-        ProgramVersionID: 'ver-1',
-        ProgramID: 'prog-1',
-        ProgramName: 'Master Affineur',
-        VersionLabel: '2026',
-        OrganizationID: 'org-1',
-        Status: 'Draft',
-        IsHistorical: false,
-        SubmittedAt: null,
-        SubmissionDispatchNote: null,
-        CreatedAt: '2026-10-01T00:00:00.000Z',
-        Contacts: [],
-    },
-    {
-        ID: 'app-2',
-        SubjectID: 'sub-2',
-        SubjectName: 'Applicant B',
-        SubjectType: 'Person',
-        ProgramVersionID: 'ver-1',
-        ProgramID: 'prog-1',
-        ProgramName: 'Master Affineur',
-        VersionLabel: '2026',
-        OrganizationID: 'org-1',
-        Status: 'In Review',
-        IsHistorical: false,
-        SubmittedAt: '2026-10-05T00:00:00.000Z',
-        SubmissionDispatchNote: null,
-        CreatedAt: '2026-10-02T00:00:00.000Z',
-        Contacts: [],
-    },
-    {
-        ID: 'app-3',
-        SubjectID: 'sub-3',
-        SubjectName: 'Applicant C',
-        SubjectType: 'Person',
-        ProgramVersionID: 'ver-1',
-        ProgramID: 'prog-1',
-        ProgramName: 'Master Affineur',
-        VersionLabel: '2026',
-        OrganizationID: 'org-1',
-        Status: 'Committee',
-        IsHistorical: false,
-        SubmittedAt: '2026-10-06T00:00:00.000Z',
-        SubmissionDispatchNote: null,
-        CreatedAt: '2026-10-03T00:00:00.000Z',
-        Contacts: [],
-    },
-    {
-        ID: 'app-4',
-        SubjectID: 'sub-4',
-        SubjectName: 'Applicant D',
-        SubjectType: 'Person',
-        ProgramVersionID: 'ver-1',
-        ProgramID: 'prog-1',
-        ProgramName: 'Master Affineur',
-        VersionLabel: '2026',
-        OrganizationID: 'org-1',
-        Status: 'Decided',
-        IsHistorical: false,
-        SubmittedAt: '2026-10-07T00:00:00.000Z',
-        SubmissionDispatchNote: null,
-        CreatedAt: '2026-10-04T00:00:00.000Z',
-        Contacts: [],
-    },
-];
-
 @Component({
     standalone: true,
     selector: 'bizapps-cred-pipeline',
@@ -112,7 +41,10 @@ const SAMPLE_APPLICATIONS: readonly PipelineApplicationRow[] = [
 })
 class PipelineStubComponent {
     @Input() public Provider: IMetadataProvider | null = null;
+    @Input() public Organizations: readonly StaffOrganization[] = [];
     @Input() public SelectedApplicationID: string | null = null;
+    @Input() public FocusDecision = false;
+    @Input() public FocusAssign = false;
     @Input() public RefreshKey: number | null = null;
 }
 
@@ -202,11 +134,18 @@ describe('CredentialingPipelineResource', () => {
         expect(registration).toBeDefined();
     });
 
-    it('renders mj-card and mj-stat-tile with bare frameless page wrappers and accurate stage counts', async () => {
-        const { fixture, component, navStub } = configurePipeline(STAFF_STANDING);
+    it('renders bare frameless page wrappers and hands the organizations and requested focus to the Pipeline page', async () => {
+        const { fixture, component } = configurePipeline(STAFF_STANDING);
+        component.Data = {
+            Configuration: {
+                tabId: 'tab-pipeline-1',
+                queryParams: {},
+                [PIPELINE_APPLICATION_CONFIG_KEY]: 'app-7',
+                credentialingDecisionFocus: true,
+            },
+        } as CredentialingPipelineResource['Data'];
         const loadCompleteSpy = vi.fn();
         component.LoadCompleteEvent = loadCompleteSpy;
-        component.StageApplicationsOverride = SAMPLE_APPLICATIONS;
 
         fixture.detectChanges();
         await flushMicrotasks();
@@ -216,13 +155,6 @@ describe('CredentialingPipelineResource', () => {
         expect(loadCompleteSpy).toHaveBeenCalledTimes(1);
         expect(component.LoadComplete).toBe(true);
         expect(component.State).toBe('Open');
-        expect(component.StageSummary).toEqual({
-            Total: 4,
-            Draft: 1,
-            InReview: 1,
-            Committee: 1,
-            Decided: 1,
-        });
 
         const host = fixture.nativeElement as HTMLElement;
         expect(host.querySelector('mj-page-layout')).not.toBeNull();
@@ -234,20 +166,15 @@ describe('CredentialingPipelineResource', () => {
         expect(heroSurface?.classList.contains('mj-surface-frameless')).toBe(true);
         expect((heroSurface as HTMLElement | null)?.style.getPropertyValue('--_mj-surface-explicit-padding')).toBe('var(--mj-space-0)');
 
-        const kpiCard = host.querySelector('mj-card.cred-pipeline-kpis');
-        expect(kpiCard?.classList.contains('mj-card-bare')).toBe(true);
-        expect(kpiCard?.classList.contains('mj-card-frameless')).toBe(true);
-        expect((kpiCard as HTMLElement | null)?.style.getPropertyValue('--_mj-card-explicit-padding')).toBe('var(--mj-space-0)');
+        // The Pipeline page shows the organization-wide KPIs itself; the resource counts nothing from one page of rows.
+        expect(host.querySelectorAll('mj-stat-tile')).toHaveLength(0);
 
-        const tiles = Array.from(host.querySelectorAll('mj-stat-tile'));
-        expect(tiles).toHaveLength(4);
-        expect(host.querySelectorAll('mj-row')).toHaveLength(1);
-        expect(host.querySelectorAll('mj-badge').length).toBeGreaterThanOrEqual(4);
-        expect(host.querySelectorAll('mj-icon').length).toBeGreaterThanOrEqual(5);
-
-        const summaryRow = host.querySelector('mj-row') as HTMLElement | null;
-        summaryRow?.click();
-        expect(navStub.OpenNavItemByName).toHaveBeenCalledWith('Program Studio');
+        const pipeline = fixture.debugElement.query((el) => el.componentInstance instanceof PipelineStubComponent)
+            ?.componentInstance as PipelineStubComponent | undefined;
+        expect(pipeline?.Organizations).toEqual(STAFF_STANDING.StaffOrganizations);
+        expect(pipeline?.SelectedApplicationID).toBe('app-7');
+        expect(pipeline?.FocusDecision).toBe(true);
+        expect(pipeline?.FocusAssign).toBe(false);
     });
 
     it('renders empty organization notice with mj-card, mj-row, mj-icon, and mj-badge when staff has zero organizations', async () => {

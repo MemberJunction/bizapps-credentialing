@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import type { StagePlan } from '../StagePlanRules.js';
 import { VersionLifecycleRules, type VersionStatus } from '../VersionLifecycleRules.js';
 
 const ALL_STATUSES: readonly VersionStatus[] = ['Draft', 'Active', 'Retired'];
@@ -119,6 +120,80 @@ describe('VersionLifecycleRules', () => {
                 Allowed: false,
                 Reason: 'Choose the deciding committee before activating this version.',
             });
+        });
+
+        it('validates the stage plan and refuses Response to Report without Team Report', () => {
+            const invalidPlan: StagePlan = {
+                Enabled: new Set(['Response to Report']),
+                ResponseWindowDays: 14,
+                DecisionMode: 'Passive Window',
+                AIPreReviewOnSubmit: true,
+            };
+            expect(
+                VersionLifecycleRules.CanActivate({
+                    Status: 'Draft',
+                    SectionCount: 1,
+                    StandardCount: 1,
+                    EmptySectionNumbers: [],
+                    CommitteeID: '11111111-1111-1111-1111-111111111111',
+                    StagePlan: invalidPlan,
+                }),
+            ).toEqual({
+                Allowed: false,
+                Reason: 'Response to Report needs the Team Report stage.',
+            });
+
+            const validPlan: StagePlan = {
+                Enabled: new Set(['Team Report', 'Response to Report']),
+                ResponseWindowDays: 14,
+                DecisionMode: 'Passive Window',
+                AIPreReviewOnSubmit: true,
+            };
+            expect(
+                VersionLifecycleRules.CanActivate({
+                    Status: 'Draft',
+                    SectionCount: 1,
+                    StandardCount: 1,
+                    EmptySectionNumbers: [],
+                    CommitteeID: '11111111-1111-1111-1111-111111111111',
+                    StagePlan: validPlan,
+                }),
+            ).toEqual({ Allowed: true });
+        });
+
+        it('refuses activating a Panel Vote version without a registered provider and allows it when registered', () => {
+            const panelPlan: StagePlan = {
+                Enabled: new Set(),
+                ResponseWindowDays: null,
+                DecisionMode: 'Panel Vote',
+                AIPreReviewOnSubmit: true,
+            };
+            expect(
+                VersionLifecycleRules.CanActivate({
+                    Status: 'Draft',
+                    SectionCount: 1,
+                    StandardCount: 1,
+                    EmptySectionNumbers: [],
+                    CommitteeID: '11111111-1111-1111-1111-111111111111',
+                    StagePlan: panelPlan,
+                    HasPanelVoteProvider: false,
+                }),
+            ).toEqual({
+                Allowed: false,
+                Reason: 'Install the panel-vote add-on before activating a version that decides by panel vote.',
+            });
+
+            expect(
+                VersionLifecycleRules.CanActivate({
+                    Status: 'Draft',
+                    SectionCount: 1,
+                    StandardCount: 1,
+                    EmptySectionNumbers: [],
+                    CommitteeID: '11111111-1111-1111-1111-111111111111',
+                    StagePlan: panelPlan,
+                    HasPanelVoteProvider: true,
+                }),
+            ).toEqual({ Allowed: true });
         });
     });
 

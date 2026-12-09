@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-25 - Conversation",
+    "Description": "Lane-separated conversations, the staff release queue, mentions and notifications (review plan Task 11): each audience writes exactly the lanes and channels MessageRules allows at each stage; a held reviewer message is invisible to the applicant and waits in the release queue; released, rewritten and declined reach the applicant only as staff decided, attributed to Staff; messages are append-only for every role and the author is never an input; the applicant's whole output of every applicant-callable operation passes the anonymity scan; mentions notify fellow reviewers and refuse the author, a conflicted reviewer and any person an applicant names; an agent reply is composed only from rows of the addressed lane (fixture model echoing its input); the notification outbox queues per cause and recipient, never to the author, and delivers at least once with five attempts.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-conversation checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-conversation"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "6035ED11-9DE6-4E56-A7CA-CBC4E7148DCA"
+  }
+}

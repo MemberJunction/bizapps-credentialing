@@ -1143,5 +1143,454 @@
     "primaryKey": {
       "ID": "0870CFD0-3055-4D51-BC3A-CF859B9F88D2"
     }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Rubrics",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Staff",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Staff Published Rubrics"
+    },
+    "primaryKey": {
+      "ID": "F1F415D1-D0C4-4BE4-9654-F0E4B60D5D29"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Rubric Versions",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Staff",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Staff Published Rubric Versions"
+    },
+    "primaryKey": {
+      "ID": "80059FAC-3933-4E1A-AC1C-7E0E891B5FDE"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Rubrics",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Assigned Rubrics"
+    },
+    "primaryKey": {
+      "ID": "38D0BE04-9449-424C-9E4A-67827AC85AB7"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Rubric Versions",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Assigned Rubric Versions"
+    },
+    "primaryKey": {
+      "ID": "63818CAC-CD1A-4A7F-A302-3AEA2CA1506D"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Rubric Criteria",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Assigned Rubric Version Children"
+    },
+    "primaryKey": {
+      "ID": "C3F56B32-BC07-40F7-8605-2E0D55F48974"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Rubric Criterion Levels",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Assigned Rubric Criterion Levels"
+    },
+    "primaryKey": {
+      "ID": "53B36F89-6CF2-40EE-A1DE-42FA70196C62"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Rubric Scales",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Assigned Rubric Scales"
+    },
+    "primaryKey": {
+      "ID": "CBB95B5D-B3C1-4B77-B7AE-6B1F17E0F94E"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Rubric Scale Levels",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Assigned Rubric Scale Levels"
+    },
+    "primaryKey": {
+      "ID": "2C69CA96-7A61-425E-9D4F-EAE1F391DD81"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Rubric Bands",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Assigned Rubric Version Children"
+    },
+    "primaryKey": {
+      "ID": "B8D0BE5D-0610-42BC-AF69-6E591F5D8E34"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Rubric Evaluations",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Oral Board Evaluations",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Oral Board Evaluations",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Oral Board Evaluations"
+    },
+    "primaryKey": {
+      "ID": "334F05F1-CCF0-4512-9CBE-C1CD9105D094"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Rubric Evaluation Scores",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Oral Board Evaluation Scores",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Oral Board Evaluation Scores",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Oral Board Evaluation Scores"
+    },
+    "primaryKey": {
+      "ID": "0785BCA2-74E5-4685-B17B-1EF3D76D057E"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Search Scope Graphs",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Admin",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "A515C5BA-33CE-490A-B3AE-06BC556BC92B"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Search Scope Graphs",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Staff",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "82E86F79-9C53-40C6-9149-8DF6575E4855"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Search Scope Graphs",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Committee",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "8983A9F7-11C6-4AD4-915C-AF4A907A5BEA"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Search Scope Graphs",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "0711FE20-4E99-460A-A673-2B4A7E1B861F"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Search Scope Graphs",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "E139A7E9-3363-461F-8C71-67E084A047DC"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Conversation Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Admin",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "7F0F920A-A587-4F45-BEB1-87CA9DD43127"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Conversation Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Staff",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "312F75B3-38D5-4CB3-B876-84CC085469EF"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Conversation Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Committee",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "F47174DD-5776-4690-A8C8-0A137AB635F2"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Conversation Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "6147AA39-4A54-4954-814A-0AF687E3125A"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Conversation Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "C24AD731-5089-4146-B6AB-ACCA93231CF6"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Comment Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Admin",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "F9863B72-238D-4609-8FB9-1880367B1D76"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Comment Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Staff",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "BE69E9B8-D55A-4BA2-80CF-9AF1C42BF56F"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Comment Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Committee",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "845F87C2-CF5A-4835-A90B-CC2D9DC1786E"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Comment Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "2D6E474B-B717-4172-A8BE-1E03BFE66E85"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Comment Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "17131758-B801-4289-B6A5-769EFB8D3379"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Conversation Detail Source Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Admin",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "7B6A1EED-33FF-4CBD-8FB0-1FC7FE6FFBFE"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Conversation Detail Source Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Staff",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "8FDD6680-516D-4000-A3A6-ED0ABA551B0E"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Conversation Detail Source Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Committee",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "29D134BE-628E-423E-932A-F0CCD3091DA7"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Conversation Detail Source Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "39116DA9-A555-4673-A6AE-22BA836D2ED8"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Conversation Detail Source Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Applicant",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "4A7B89F8-38FD-459E-86C2-7CD547EFC2E8"
+    }
   }
 ]
