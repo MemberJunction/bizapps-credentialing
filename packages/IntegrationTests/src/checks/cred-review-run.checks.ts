@@ -35,13 +35,13 @@ import {
     ApplicationEvents,
     CREDENTIALING_TOPICS,
     CredentialingServices,
-    REVIEW_RUN_QUEUE_SWITCH,
     ReviewRunHandler,
     type ReviewRunMessage,
     EnqueueSubmissionReview,
     OperationWrite,
     RegisterReviewSubmissionSubscriber,
     ReviewRunQueue,
+    SAFETY_NET_GRACE_MINUTES,
     SystemUser,
     WorkspaceSeams,
     type ContextPacket,
@@ -950,44 +950,34 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-review-run.15',
-        Name: 'pre-switch pending ReviewRun rows are drained exactly once: the drain-only sweep runs a run from before the switch and leaves a later one to its message',
+        Name: 'the sweep is a safety net: it leaves a recent run to its message, runs one past the grace that no live message names exactly once, and the message then does nothing',
         RequiresMutation: true,
         Fn: async (ctx) => {
-            const markers = await FindRows<{ ID: string }>(ctx, CredentialingEntity.SweepRun, `StepName = N'${REVIEW_RUN_QUEUE_SWITCH.StepName}' AND Slot = N'${REVIEW_RUN_QUEUE_SWITCH.Slot}'`, ['ID'], SystemUser.Get('Reading the review-run switch marker'));
-            AssertEqual(markers.length, 1, 'the switch migration wrote one marker');
             const s = await scratch(ctx);
-            const before = await requestRun(ctx, s, s.Staff, s.SectionIDByNumber.get('1')!);
-            Assert(before.Success && before.Output != null, `the earlier run (${describe(before)})`);
-            const [earlier] = await FindRows<{ __mj_CreatedAt: Date }>(ctx, CredentialingEntity.ReviewRun, `ID = '${Quote(before.Output.ReviewRunID)}'`, ['__mj_CreatedAt']);
-            await new Promise((resolve) => setTimeout(resolve, 50));
-            const after = await requestRun(ctx, s, s.Staff, s.SectionIDByNumber.get('2')!);
-            Assert(after.Success && after.Output != null, `the later run (${describe(after)})`);
-            // The switch falls between the two: the earlier run is a row from before the migration (its message held
-            // back, as such a row has none); the later one is the queue's.
-            const switchedAt = new Date(new Date(earlier.__mj_CreatedAt).getTime() + 1);
-            const sweep = (): ReviewRunWorker => ReviewRunQueue.CreateWorker({ Seams: { OnlyApplicationIDs: [s.ApplicationID], RetrySpacingMinutes: 0, SwitchedAt: () => switchedAt } });
-            await sweep().Sweep(false);
-            await sweep().Sweep(true);
-            let all = await runs(ctx, s);
-            const old = all.find((r) => r.ID.toLowerCase() === before.Output!.ReviewRunID.toLowerCase())!;
-            const fresh = all.find((r) => r.ID.toLowerCase() === after.Output!.ReviewRunID.toLowerCase())!;
-            Assert(old.Status === 'Complete' && old.Attempts === 1, `the sweep ran the pre-switch run once (${JSON.stringify(old)})`);
-            Assert(fresh.Status === 'Pending' && fresh.Attempts === 0, `and left the later run to the queue (${JSON.stringify(fresh)})`);
-            AssertEqual(JSON.stringify(s.Fixture.Calls), JSON.stringify(['1.1', '1.2']), 'only the pre-switch run\'s standards were reviewed');
+            const asked = await requestRun(ctx, s, s.Staff, s.SectionIDByNumber.get('1')!);
+            Assert(asked.Success && asked.Output != null, `run requested (${describe(asked)})`);
+            // The real grace: the run was just written, so it is its message's.
+            const recent = (): ReviewRunWorker => ReviewRunQueue.CreateWorker({ Seams: { OnlyApplicationIDs: [s.ApplicationID], RetrySpacingMinutes: 0 } });
+            await recent().Sweep(false);
+            await recent().Sweep(true);
+            let [run] = await runs(ctx, s);
+            Assert(run.Status === 'Pending' && run.Attempts === 0, `inside the grace the sweep leaves the run to its message (${JSON.stringify(run)})`);
+            AssertEqual(s.Fixture.Calls.length, 0, 'and reviews nothing');
 
-            const messages = heldRunMessages(s).filter((m) => m.Payload?.ReviewRunID.toLowerCase() === after.Output!.ReviewRunID.toLowerCase());
-            Assert(messages.length >= 1, 'the later run has its message');
-            const queue = ReviewRunQueue.CreateWorker({ Seams: { OnlyApplicationIDs: [s.ApplicationID], SwitchedAt: () => switchedAt } });
-            const results: string[] = [];
-            for (const m of messages) {
-                results.push(JSON.stringify(await queue.Deliver({ ID: m.Payload!.ReviewRunID, ApplicationID: m.Payload!.ApplicationID }, { Attempt: 1, MaxAttempts: ReviewRunQueue.MaxAttempts })));
-            }
-            AssertEqual(results[0], JSON.stringify({ Kind: 'Done', Status: 'Complete' }), 'its message ran it');
-            Assert(results.slice(1).every((r) => r === JSON.stringify({ Kind: 'NoOp', Reason: 'Finished' })), `any further message for it did nothing (${results.join(' | ')})`);
-            await sweep().Sweep(false);
-            all = await runs(ctx, s);
-            Assert(all.every((r) => r.Status === 'Complete' && r.Attempts === 1), `each run ran exactly once (${JSON.stringify(all.map((r) => [r.Status, r.Attempts]))})`);
-            AssertEqual(JSON.stringify(s.Fixture.Calls), JSON.stringify(['1.1', '1.2', '2.1', '2.2']), 'every standard was reviewed once');
+            // Past the grace, with its message never delivered (held: queue-hold.ts), no live message names it.
+            const pastGrace = (): Date => new Date(Date.now() + (SAFETY_NET_GRACE_MINUTES + 1) * 60_000);
+            const late = (): ReviewRunWorker => ReviewRunQueue.CreateWorker({ Seams: { OnlyApplicationIDs: [s.ApplicationID], RetrySpacingMinutes: 0, Now: pastGrace } });
+            await late().Sweep(false);
+            await late().Sweep(false);
+            [run] = await runs(ctx, s);
+            Assert(run.Status === 'Complete' && run.Attempts === 1, `the safety net ran the run exactly once (${JSON.stringify(run)})`);
+            AssertEqual(JSON.stringify(s.Fixture.Calls), JSON.stringify(['1.1', '1.2']), 'each standard of the section was reviewed once');
+
+            const [message] = heldRunMessages(s);
+            Assert(message?.Payload != null, 'the request published the run\'s message in its transaction');
+            const delivered = await late().Deliver({ ID: message.Payload.ReviewRunID, ApplicationID: message.Payload.ApplicationID }, { Attempt: 1, MaxAttempts: ReviewRunQueue.MaxAttempts });
+            AssertEqual(JSON.stringify(delivered), JSON.stringify({ Kind: 'NoOp', Reason: 'Finished' }), 'its message, delivered after the safety net ran it, does nothing');
+            AssertEqual(JSON.stringify(s.Fixture.Calls), JSON.stringify(['1.1', '1.2']), 'and reviews nothing more');
         },
     },
     {

@@ -16,16 +16,21 @@ export class mjBizAppsCredentialingStandardFormComponent extends BaseFormCompone
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
+            { sectionKey: 'standardHierarchy', sectionName: 'Standard Hierarchy', isExpanded: true },
+            { sectionKey: 'standardInformation', sectionName: 'Standard Information', isExpanded: true },
+            { sectionKey: 'evaluationConfiguration', sectionName: 'Evaluation Configuration', isExpanded: true },
+            { sectionKey: 'standardConfiguration', sectionName: 'Standard Configuration', isExpanded: true },
+            { sectionKey: 'evidenceAndScoring', sectionName: 'Evidence and Scoring', isExpanded: true },
+            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingStandardResponses', sectionName: 'Standard Responses', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingExtractions', sectionName: 'Extractions', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingResponseSources', sectionName: 'Response Sources', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingReviewRunStandards', sectionName: 'Review Run Standards', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingReviewMessages', sectionName: 'Review Messages', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingModeChanges', sectionName: 'Mode Changes', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingReviewObservations', sectionName: 'Review Observations', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingAssessmentResults', sectionName: 'Assessment Results', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingApplicationStandardScopes', sectionName: 'Application Standard Scopes', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingAssessmentResults', sectionName: 'Assessment Results', isExpanded: false }
+            { sectionKey: 'mJBizAppsCredentialingReviewMessages', sectionName: 'Review Messages', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingReviewObservations', sectionName: 'Review Observations', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingModeChanges', sectionName: 'Mode Changes', isExpanded: false }
         ]);
     }
 }

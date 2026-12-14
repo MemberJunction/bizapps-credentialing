@@ -80,6 +80,7 @@ import { SPACE_PARTICIPANT_ROLE } from '@mj-biz-apps/credentialing-core-entities
 import { DatabaseVerificationDataReader, VerificationRoute } from '@mj-biz-apps/credentialing-server';
 import { FindRows, LoadUserInfo, Quote, RequireSave, View } from '../wire.js';
 import { GetApplicantWorldWriter } from '../world/applicant-world.js';
+import { ScratchTaskID } from '../scratch-task.js';
 import { ADMIN_ROLE, APPLICANT_ROLE, GetOrLoadWorld, STAFF_ROLE, UI_ROLE } from '../world/load-world.js';
 import type { ProgramTree } from '../world/program-tree.js';
 import type { CredentialingWorld, WorldOrganization } from '../world/world.js';
@@ -900,7 +901,7 @@ const checks: NamedCheck[] = [
                     const task = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingStaffTaskEntity>(CredentialingEntity.StaffTask, system);
                     task.NewRecord();
                     task.ApplicationID = world.Review.InReviewApplicationID;
-                    task.TaskGraphTaskID = randomUUID();
+                    task.TaskGraphTaskID = await ScratchTaskID(ctx.Provider, system, 'Isolation staff task');
                     task.Name = 'Isolation staff task';
                     await scope.Save(task);
 
@@ -2022,7 +2023,7 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-isolation.21',
-        Name: 'UI and program-scoped staff read Accredited Credentials; applicant, reviewer, committee, admin, automation and intake runner read nothing',
+        Name: 'program-scoped staff read Accredited Credentials; UI, applicant, reviewer, committee, admin, automation and intake runner read nothing',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
@@ -2052,8 +2053,6 @@ const checks: NamedCheck[] = [
                 ],
             );
 
-            const uiPerm = perms.find((p) => p.RoleName === UI_ROLE);
-            Assert(uiPerm != null && uiPerm.CanRead && !uiPerm.CanCreate && !uiPerm.CanUpdate && !uiPerm.CanDelete, 'UI holds Read-only on Accredited Credentials');
 
             const staffPerm = perms.find((p) => p.RoleName === STAFF_ROLE);
             Assert(
@@ -2067,6 +2066,7 @@ const checks: NamedCheck[] = [
             );
 
             const forbiddenRoles = new Set<string>([
+                UI_ROLE,
                 APPLICANT_ROLE,
                 REVIEWER_ROLE,
                 COMMITTEE_ROLE,
@@ -2140,8 +2140,7 @@ const checks: NamedCheck[] = [
                     const staffAOutcome = await readAs<{ ID: string }>(ctx, REGISTRY_ENTITY, rowFilter, ['ID'], world.StaffA);
                     Assert(staffAOutcome.Refusal == null && staffAOutcome.Rows.length === 1, 'StaffA reads OrgA registry row');
 
-                    const uiOutcome = await readAs<{ ID: string }>(ctx, REGISTRY_ENTITY, rowFilter, ['ID'], world.UIOnly);
-                    Assert(uiOutcome.Refusal == null && uiOutcome.Rows.length === 1, 'UIOnly (Referrals bridge role) reads registry row');
+                    await expectReadsNothing(ctx, world.UIOnly, [REGISTRY_ENTITY], true, 'UIOnly (Registry)');
 
                     const staffBOutcome = await readAs<{ ID: string }>(ctx, REGISTRY_ENTITY, rowFilter, ['ID'], world.StaffB);
                     Assert(staffBOutcome.Refusal == null && staffBOutcome.Rows.length === 0, 'StaffB reads 0 OrgA registry rows');

@@ -17,11 +17,11 @@ export class mjBizAppsCredentialingReviewTeamFormComponent extends BaseFormCompo
         await super.ngOnInit();
         this.initSections([
             { sectionKey: 'reviewTeamDetails', sectionName: 'Review Team Details', isExpanded: true },
-            { sectionKey: 'spaceDetails', sectionName: 'Space Details', isExpanded: true },
+            { sectionKey: 'spacesDetails', sectionName: 'Spaces Details', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingSiteVisits', sectionName: 'Site Visits', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingTeamReports', sectionName: 'Team Reports', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingReviewAssignments', sectionName: 'Review Assignments', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingSiteVisits', sectionName: 'Site Visits', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingOralBoardSessions', sectionName: 'Oral Board Sessions', isExpanded: false }
         ]);
     }

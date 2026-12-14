@@ -1430,7 +1430,9 @@ restored, it passed.
   process start 23:03:15Z, reader runs 23:04:06Z, attempt 1).
 - `mj test run` registers no nudge and no timer; checks call `ReadingQueue.DrainOnce` / `Sweep` with
   `ReadingQueue.Seams.OnlySubjectIDs` set to their own scratch subjects, so fixture answers never reach
-  another document.
+  another document. The check process holds back the `credentialing.reading` messages its uploads publish
+  (`packages/IntegrationTests/src/queue-hold.ts`), so no live message names those documents, and it sets
+  `ReadingQueue.Seams.SafetyNetGraceMinutes` so the sweep's safety net takes them without the 10-minute wait.
 
 ```sh
 corepack pnpm --filter @mj-biz-apps/credentialing-core-entities-server exec vitest run src/__tests__/ReadingQueue.test.ts   # 22 tests
@@ -1655,8 +1657,11 @@ row, two fields); `SELECT Name, AuditRecordAccess FROM __mj.Entity WHERE Name IN
   `2.2` Human Only (`REVIEW_PROGRAM_MODES` in `load-world.ts`, written through the world writer's
   `SetEvaluationMode`). `cred-operations.3` uses the same path instead of its former SQL `UPDATE`.
 - **Checks** (`CRD-22 - Review run`) register a fixture reviewer (`CredentialingServices.Register({
-  Reviewer })`) and drain only their own applications through `ReviewRunQueue.CreateWorker({ Seams: {
-  OnlyApplicationIDs } })`.
+  Reviewer })`) and work only their own applications through `ReviewRunQueue.CreateWorker({ Seams: {
+  OnlyApplicationIDs, ...IN_PROCESS_DRAIN } })`. The check process holds back the
+  `credentialing.review-runs` messages its runs publish (`packages/IntegrationTests/src/queue-hold.ts`), so
+  no live message names them, and `IN_PROCESS_DRAIN` sets `SafetyNetGraceMinutes` so the sweep's safety net
+  takes them without the 10-minute wait.
 - **IntegrationTests unit tests** need placeholder `DB_*` values (`packages/IntegrationTests/vitest.config.ts`):
   the barrel imports `@mj-biz-apps/credentialing-server`, whose generated resolvers load
   `@memberjunction/server`, which validates its database settings when loaded. No connection is opened.
@@ -1829,7 +1834,7 @@ A mention of an agent starts a `Reply` run (`TriggerMessageID`, or `TriggerObser
 finding's thread). `ReplyPacketBuilder` composes it only from rows of the addressed lane (in the
 applicant lane: the rows `MessageRules.VisibleTo(…, 'Applicant')` admits and the applicant's own
 answer); the `Credentialing: Conversation Reply` prompt answers; the reply row carries `ReviewRunID`
-and `AIPromptRunID` (new columns, migration `V202611181930__v0.2.x__Agent_Message_Provenance.sql`).
+and `AIPromptRunID` (new columns, section 2 of migration `V202612140900__v6.3.x__Review_To_Credential_And_Spaces.sql`).
 Verified live on Gemini: an Internal-lane and an applicant-lane reply, both `Complete`.
 
 ### Host queries run outside the caller's transaction

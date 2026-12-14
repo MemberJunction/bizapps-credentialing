@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RunViewParams } from '@memberjunction/core';
 import { EntitiesOnlyProvider } from '@memberjunction/unit-testing';
-import { DrainCutoff, DrainSelection, IsPreSwitch, LiveWork, PostSwitchIDs, SAFETY_NET_GRACE_MINUTES } from '../queue/LiveWork.js';
+import { LiveWork, SAFETY_NET_GRACE_MINUTES, SafetyNetCutoff, SafetyNetSelection } from '../queue/LiveWork.js';
 import { MakeEntityInfo, MakeUser, ViewRows } from './support/TestDoubles.js';
 
 const NOW = new Date('2026-11-24T12:00:00Z');
@@ -24,33 +24,23 @@ function viewProvider<T>(rows: T[]): { provider: EntitiesOnlyProvider; calls: Ru
     return { provider, calls };
 }
 
-describe('DrainCutoff', () => {
-    it('is null (every row) before the switch marker exists', () => {
-        expect(DrainCutoff(null, NOW)).toBeNull();
-    });
-
-    it('is the marker while the marker is younger than the grace, then the grace', () => {
-        expect(DrainCutoff(minutesAgo(2), NOW)).toEqual(minutesAgo(2));
-        expect(DrainCutoff(minutesAgo(120), NOW)).toEqual(minutesAgo(SAFETY_NET_GRACE_MINUTES));
+describe('SafetyNetCutoff', () => {
+    it('is the grace before now', () => {
+        expect(SafetyNetCutoff(NOW)).toEqual(minutesAgo(SAFETY_NET_GRACE_MINUTES));
+        expect(SafetyNetCutoff(NOW, 3)).toEqual(minutesAgo(3));
     });
 });
 
-describe('DrainSelection', () => {
-    const switchedAt = minutesAgo(60);
-    const rows = [
-        { ID: 'PRE', WrittenAt: minutesAgo(90) },
-        { ID: 'LIVE', WrittenAt: minutesAgo(30) },
-        { ID: 'STRANDED', WrittenAt: minutesAgo(30) },
-    ];
+describe('SafetyNetSelection', () => {
+    const rows = [{ ID: 'LIVE' }, { ID: 'Stranded' }];
 
-    it('takes every pre-switch row and each later row no live step or message names', () => {
-        expect(IsPreSwitch(rows[0].WrittenAt, switchedAt)).toBe(true);
-        expect(PostSwitchIDs(rows, switchedAt)).toEqual(['LIVE', 'STRANDED']);
-        expect(DrainSelection(rows, switchedAt, new Set(['live'])).map((r) => r.ID)).toEqual(['PRE', 'STRANDED']);
+    it('takes each row no live step or message names, whatever the case of its ID', () => {
+        expect(SafetyNetSelection(rows, new Set(['live'])).map((r) => r.ID)).toEqual(['Stranded']);
+        expect(SafetyNetSelection(rows, new Set(['live', 'stranded']))).toEqual([]);
     });
 
-    it('takes every row before the marker exists', () => {
-        expect(DrainSelection(rows, null, new Set(['live'])).map((r) => r.ID)).toEqual(['PRE', 'LIVE', 'STRANDED']);
+    it('takes every row when nothing is live', () => {
+        expect(SafetyNetSelection(rows, new Set<string>()).map((r) => r.ID)).toEqual(['LIVE', 'Stranded']);
     });
 });
 

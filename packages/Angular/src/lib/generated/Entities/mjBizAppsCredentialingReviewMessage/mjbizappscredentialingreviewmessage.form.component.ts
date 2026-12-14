@@ -16,13 +16,12 @@ export class mjBizAppsCredentialingReviewMessageFormComponent extends BaseFormCo
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'authorshipAndContext', sectionName: 'Authorship and Context', isExpanded: true },
-            { sectionKey: 'messageContentAndState', sectionName: 'Message Content and State', isExpanded: true },
-            { sectionKey: 'threadAndReleaseHierarchy', sectionName: 'Thread and Release Hierarchy', isExpanded: true },
+            { sectionKey: 'referencesAndContext', sectionName: 'References and Context', isExpanded: true },
+            { sectionKey: 'messageDetails', sectionName: 'Message Details', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingReviewRuns', sectionName: 'Review Runs', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingMessageReleases', sectionName: 'Message Releases', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingReviewMessages', sectionName: 'Review Messages', isExpanded: false }
+            { sectionKey: 'mJBizAppsCredentialingReviewMessages', sectionName: 'Review Messages', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingReviewRuns', sectionName: 'Review Runs', isExpanded: false }
         ]);
     }
 }

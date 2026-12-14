@@ -18,13 +18,11 @@ import { ContextPacketBuilder, type ContextPacket } from './ContextPacket.js';
 import { ObservationWriter, type DiscrepancyDraft } from './ObservationWriter.js';
 import { MESSAGE_BODY_LIMIT, MessageWriter } from '../conversation/MessageWriter.js';
 import { ReplyPacketBuilder } from '../conversation/ReplyPacket.js';
-import { REVIEW_RUN_QUEUE_SWITCH, SwitchMarkers } from '../queue/SwitchMarker.js';
 import { PublishReviewRuns } from './ReviewRunMessages.js';
 import { CREDENTIALING_TOPICS } from '../queue/CredentialingWorkQueue.js';
 import { LiveWork } from '../queue/LiveWork.js';
 import type {
     NewReviewRun,
-    DrainCandidate,
     ReviewRunData,
     ReviewRunPatch,
     ReviewRunRecord,
@@ -147,9 +145,9 @@ function applicationClause(applicationIDs: readonly string[] | null): string {
     return applicationIDs == null ? '' : applicationIDs.length === 0 ? ' AND 1 = 0' : ` AND ApplicationID IN (${uuidList(applicationIDs)})`;
 }
 
-/** Drain-only: the runs created before `DrainCutoff` (a server-made ISO time), or every run. */
-function createdBeforeClause(createdBefore: Date | null): string {
-    return createdBefore == null ? '' : ` AND __mj_CreatedAt < '${createdBefore.toISOString()}'`;
+/** The safety net's age filter: the runs created before `SafetyNetCutoff` (a server-made ISO time). */
+function createdBeforeClause(createdBefore: Date): string {
+    return ` AND __mj_CreatedAt < '${createdBefore.toISOString()}'`;
 }
 
 async function readRows<T extends object>(provider: IMetadataProvider, user: UserInfo, params: RunViewParams): Promise<T[]> {
@@ -403,7 +401,7 @@ export class LockedRunScope implements RunLockScope {
  * `OperationWrite` under the subject's and the application's locks after a re-read — no raw DML.
  */
 export class DatabaseReviewRunData implements ReviewRunData {
-    public FindCandidates(staleBefore: Date, applicationIDs: readonly string[] | null, createdBefore: Date | null): Promise<DrainCandidate[]> {
+    public FindCandidates(staleBefore: Date, applicationIDs: readonly string[] | null, createdBefore: Date): Promise<RunCandidate[]> {
         const filter =
             `(Status = 'Pending' OR (Status = 'Running' AND (ClaimedAt IS NULL OR ClaimedAt < '${staleBefore.toISOString()}')))` +
             applicationClause(applicationIDs) +
@@ -411,16 +409,12 @@ export class DatabaseReviewRunData implements ReviewRunData {
         return DatabaseReviewRunData.candidates(filter);
     }
 
-    public FindRequeueable(query: RunRequeueQuery, applicationIDs: readonly string[] | null): Promise<DrainCandidate[]> {
+    public FindRequeueable(query: RunRequeueQuery, applicationIDs: readonly string[] | null): Promise<RunCandidate[]> {
         return DatabaseReviewRunData.candidates(RunRequeueFilter(query) + applicationClause(applicationIDs) + createdBeforeClause(query.CreatedBefore));
     }
 
     public LiveMessages(runIDs: readonly string[]): Promise<Set<string>> {
         return CredentialingServices.InBackground((provider) => LiveWork.Messages(CREDENTIALING_TOPICS.ReviewRuns, 'ReviewRunID', runIDs, provider, SystemUser.Get(PURPOSE)));
-    }
-
-    public SwitchedAt(): Promise<Date | null> {
-        return SwitchMarkers.Read(REVIEW_RUN_QUEUE_SWITCH);
     }
 
     public UnderApplicationLock<T>(applicationID: string, work: (scope: RunLockScope) => Promise<T>): Promise<T> {
@@ -539,15 +533,15 @@ export class DatabaseReviewRunData implements ReviewRunData {
         return readRows<RunCheckpoint>(provider, system, { EntityName: CredentialingEntity.ReviewRunStandard, ExtraFilter: `ReviewRunID = '${QuoteSql(runID)}'`, Fields: ['StandardID', 'Outcome'] });
     }
 
-    private static candidates(filter: string): Promise<DrainCandidate[]> {
+    private static candidates(filter: string): Promise<RunCandidate[]> {
         return CredentialingServices.InBackground(async (provider) => {
-            const rows = await readRows<RunCandidate & { __mj_CreatedAt: Date | string }>(provider, SystemUser.Get(PURPOSE), {
+            const rows = await readRows<RunCandidate>(provider, SystemUser.Get(PURPOSE), {
                 EntityName: CredentialingEntity.ReviewRun,
                 ExtraFilter: filter,
-                Fields: ['ID', 'ApplicationID', '__mj_CreatedAt'],
+                Fields: ['ID', 'ApplicationID'],
                 OrderBy: '__mj_CreatedAt ASC',
             });
-            return rows.map((r) => ({ ID: r.ID, ApplicationID: r.ApplicationID, CreatedAt: new Date(r.__mj_CreatedAt) }));
+            return rows.map((r) => ({ ID: r.ID, ApplicationID: r.ApplicationID }));
         });
     }
 }

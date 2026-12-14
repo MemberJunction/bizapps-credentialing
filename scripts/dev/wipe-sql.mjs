@@ -67,41 +67,6 @@ function quoteStringLiteral(value) {
 }
 
 /**
- * Rows of a Credentialing table that its migrations wrote (a release's data, which no reseed writes again), kept by
- * the wipe: the table is deleted only where `column` holds none of `values`.
- * @typedef {{ table: string; column: string; values: readonly string[] }} KeptRows
- */
-
-/**
- * The WHERE clause (with its leading space) deleting the rows of `table` that `keepRows` does not keep, or '' when it
- * keeps none of them.
- * @param {string} tableSql the quoted `[schema].[table]`
- * @param {ReadonlyArray<KeptRows>} keepRows
- * @returns {string}
- */
-function keptRowsWhere(tableSql, keepRows) {
-  const kept = keepRows.filter((k) => quoteTableRef(k.table) === tableSql);
-  if (kept.length === 0) {
-    return '';
-  }
-  return ` WHERE ${kept.map((k) => `${quoteIdentifier(k.column)} NOT IN (${k.values.map(quoteStringLiteral).join(', ')})`).join(' AND ')}`;
-}
-
-/**
- * Throws when a kept-rows entry names a table the wipe does not delete (a typo would otherwise keep nothing).
- * @param {readonly string[]} credentialingTablesInDeleteOrder
- * @param {ReadonlyArray<KeptRows>} keepRows
- */
-function assertKeptTablesListed(credentialingTablesInDeleteOrder, keepRows) {
-  const listed = new Set(credentialingTablesInDeleteOrder.map((t) => quoteTableRef(t)));
-  for (const k of keepRows) {
-    if (!listed.has(quoteTableRef(k.table))) {
-      throw new Error(`Kept rows name ${k.table}, which the wipe does not delete.`);
-    }
-  }
-}
-
-/**
  * Builds the WHERE clause scoping a Collaboration child table delete to `#TargetSpaces`.
  * @param {{ table: string; column: string; via?: { table: string; column: string } }} child
  * @returns {{ tableSql: string; whereSql: string; label: string }}
@@ -162,7 +127,7 @@ function targetSpacesCteLines(spaceTypeCodes) {
  * @param {readonly string[]} spaceTypeCodes
  * @param {readonly string[]} credentialingTablesInDeleteOrder
  * @param {ReadonlyArray<{ table: string; column: string; via?: { table: string; column: string } }>} collaborationChildren
- * @param {{ cycleBreakUpdates?: ReadonlyArray<{ table: string; columns: readonly string[] }>; keepRows?: ReadonlyArray<KeptRows> }} [options]
+ * @param {{ cycleBreakUpdates?: ReadonlyArray<{ table: string; columns: readonly string[] }> }} [options]
  * @returns {string}
  */
 export function BuildWipeSql(
@@ -176,8 +141,6 @@ export function BuildWipeSql(
   }
 
   const cycleBreakUpdates = options.cycleBreakUpdates ?? [];
-  const keepRows = options.keepRows ?? [];
-  assertKeptTablesListed(credentialingTablesInDeleteOrder, keepRows);
   const lines = [
     'SET XACT_ABORT ON;',
     'BEGIN TRAN;',
@@ -198,8 +161,7 @@ export function BuildWipeSql(
   }
 
   for (const table of credentialingTablesInDeleteOrder) {
-    const tableSql = quoteTableRef(table);
-    lines.push(`DELETE FROM ${tableSql}${keptRowsWhere(tableSql, keepRows)};`);
+    lines.push(`DELETE FROM ${quoteTableRef(table)};`);
   }
 
   lines.push(
@@ -219,17 +181,13 @@ export function BuildWipeSql(
  * @param {readonly string[]} spaceTypeCodes
  * @param {readonly string[]} credentialingTablesInDeleteOrder
  * @param {ReadonlyArray<{ table: string; column: string; via?: { table: string; column: string } }>} collaborationChildren
- * @param {{ keepRows?: ReadonlyArray<KeptRows> }} [options]
  * @returns {string}
  */
 export function BuildDryRunSql(
   spaceTypeCodes,
   credentialingTablesInDeleteOrder,
   collaborationChildren,
-  options = {},
 ) {
-  const keepRows = options.keepRows ?? [];
-  assertKeptTablesListed(credentialingTablesInDeleteOrder, keepRows);
   if (spaceTypeCodes.length === 0) {
     return [
       'SELECT 0 AS TargetSpaceCount;',
@@ -251,7 +209,7 @@ export function BuildDryRunSql(
   for (const table of credentialingTablesInDeleteOrder) {
     const tableSql = quoteTableRef(table);
     countSelects.push(
-      `SELECT ${order++} AS StatementOrder, ${quoteStringLiteral(tableSql)} AS StatementLabel, COUNT(*) AS [RowCount] FROM ${tableSql}${keptRowsWhere(tableSql, keepRows)}`,
+      `SELECT ${order++} AS StatementOrder, ${quoteStringLiteral(tableSql)} AS StatementLabel, COUNT(*) AS [RowCount] FROM ${tableSql}`,
     );
   }
 

@@ -114,6 +114,7 @@ import { EndHookRunServerOperation } from './operations/EndHookRunServerOperatio
 import { OverrideCheckServerOperation } from './operations/OverrideCheckServerOperation.js';
 import { CompleteStaffTaskServerOperation } from './operations/CompleteStaffTaskServerOperation.js';
 import { CredentialingHumanTaskProvider } from './hooks/CredentialingHumanTaskProvider.js';
+import { ApplicationSpaceSeats } from './collaboration/ApplicationSpaceSeats.js';
 import { CredentialingSpaceServerDriver } from './collaboration/CredentialingSpaceServerDriver.js';
 import { GetMySubjectsServerOperation } from './operations/GetMySubjectsServerOperation.js';
 import { GetApplicationWorkspaceServerOperation } from './operations/GetApplicationWorkspaceServerOperation.js';
@@ -516,7 +517,6 @@ export {
     LETTER_COMPLETION_DELAY_MINUTES,
     LETTER_ORPHAN_AGE_MINUTES,
     COMPLETE_LETTER_ACTION,
-    LETTER_COMPLETION_SWITCH,
     REQUIRES_EXECUTIVE_REASON,
     ALREADY_CREDENTIALED_REASON,
     RENEWAL_APPROVED_REASON,
@@ -593,13 +593,11 @@ export { AssignSeams, type AssignOperationSeams } from './operations/AssignSeams
 export { WorkspaceSeams, type WorkspaceOperationSeams } from './operations/WorkspaceSeams.js';
 export { NotificationDeliveryHandler, NOTIFICATION_DELIVERY_HANDLER, type NotificationDeliveryMessage, CredentialingWorkQueue, CREDENTIALING_TOPICS, type CredentialingTopic, type CredentialingWorkQueueSeams };
 export { ReviewRunHandler, REVIEW_RUN_HANDLER, ReadingHandler, READING_HANDLER, QueueHandlerGate, GATED_WORK_HANDLERS, type GatedWorkHandler };
-export { SwitchMarkers, REVIEW_RUN_QUEUE_SWITCH, READING_QUEUE_SWITCH, type SwitchMarker } from './queue/SwitchMarker.js';
 export { PublishReviewRuns, ReviewRunMessageKey, type ReviewRunMessage } from './review/ReviewRunMessages.js';
 export { PublishReading, ReadingMessageKey, type ReadingMessage } from './reading/ReadingMessages.js';
 export {
     ApplicationEvents,
     DISPATCH_SUBMISSION_ACTION,
-    SUBMISSION_DISPATCH_SWITCH,
     type ApplicationEventsSeams,
     type ApplicationSubmittedEvent,
     type ApplicationSubmittedHandler,
@@ -640,9 +638,8 @@ export {
     type ReadingDeliveryResult,
 } from './reading/ReadingWorker.js';
 export { DatabaseReadingData } from './reading/DatabaseReadingData.js';
-export { LiveWork, DrainCutoff, DrainSelection, IsPreSwitch, PostSwitchIDs, SAFETY_NET_GRACE_MINUTES } from './queue/LiveWork.js';
+export { LiveWork, SafetyNetCutoff, SafetyNetSelection, SAFETY_NET_GRACE_MINUTES } from './queue/LiveWork.js';
 export type {
-    DocumentCandidate,
     DocumentLockScope,
     DocumentReadingStatus,
     DocumentTextStatus,
@@ -695,6 +692,7 @@ export * from './hooks/HookGraphs.js';
 export * from './hooks/HookRuns.js';
 export * from './hooks/HookTriggers.js';
 export * from './collaboration/CollaborationSync.js';
+export { ApplicationSpaceSeats, DatabaseUnseatedSpaces, type UnseatedSpaces } from './collaboration/ApplicationSpaceSeats.js';
 export { DatabaseCollaborationSyncData } from './collaboration/DatabaseCollaborationSyncData.js';
 export { SPACE_PARTICIPANT_ROLE } from './collaboration/CollaborationCodes.js';
 export * from './hooks/StageGates.js';
@@ -716,7 +714,6 @@ export {
     type ReviewRunStandardOutcome,
     type ReviewRunStatus,
     type RunApplicationState,
-    type DrainCandidate,
     type RunCandidate,
     type RunCheckpoint,
     type RunLockScope,
@@ -997,6 +994,16 @@ export function LoadBizAppsCredentialingEntitiesServer(): void {
         Run: async () => {
             if (CredentialingServices.IsRegistered('Store') && CredentialingServices.IsRegistered('Documents')) {
                 await SignAndIssue.CompleteLetters();
+            }
+        },
+    });
+    // Applications that existed before applications became Collaboration spaces have a backfilled Space and no seats.
+    CredentialingServices.AddSweepStep({
+        Name: 'ApplicationSpaceSeats.SeatUnseated',
+        Phase: 'AfterQueue',
+        Run: async (atBoot) => {
+            if (atBoot) {
+                await ApplicationSpaceSeats.SeatUnseated();
             }
         },
     });

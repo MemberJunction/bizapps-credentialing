@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MintVerificationToken } from '../decisions/CredentialSupport.js';
 import { afterEach } from 'vitest';
-import { LETTER_COMPLETION_DELAY_MINUTES, LETTER_STEP_RETRY_COUNT, SignAndIssue, type LetterOutcome, type LetterSteps, type LetterSweepData, type PendingLetter } from '../decisions/SignAndIssue.js';
+import { LETTER_COMPLETION_DELAY_MINUTES, LETTER_STEP_RETRY_COUNT, SignAndIssue, type LetterOutcome, type LetterSteps, type LetterSweepData } from '../decisions/SignAndIssue.js';
 import { UUIDsEqual } from '@memberjunction/global';
 
 /** An in-memory decision and store: what the letter steps do to them. */
@@ -126,16 +126,12 @@ describe('MintVerificationToken', () => {
 
 /** An in-memory letter sweep: decisions owed a letter, the live letter steps, and what the sweep stored. */
 class LetterSweepWorld implements LetterSweepData {
-    public Switched: Date | null = null;
-    public Owed: PendingLetter[] = [];
+    public Owed: { ID: string; SignedAt: Date }[] = [];
     public readonly Live = new Set<string>();
     public readonly StoredFor: string[] = [];
 
-    public async SwitchedAt(): Promise<Date | null> {
-        return this.Switched;
-    }
-    public async Pending(signedBefore: Date): Promise<PendingLetter[]> {
-        return this.Owed.filter((d) => d.SignedAt.getTime() < signedBefore.getTime());
+    public async Pending(signedBefore: Date): Promise<string[]> {
+        return this.Owed.filter((d) => d.SignedAt.getTime() < signedBefore.getTime()).map((d) => d.ID);
     }
     public async LiveSteps(decisionIDs: readonly string[]): Promise<Set<string>> {
         return new Set(decisionIDs.map((id) => id.toLowerCase()).filter((id) => this.Live.has(id)));
@@ -148,7 +144,7 @@ class LetterSweepWorld implements LetterSweepData {
     public async RemoveOrphans(): Promise<void> {}
 }
 
-describe('SignAndIssue.CompleteLettersWith (the drain and its safety net)', () => {
+describe('SignAndIssue.CompleteLettersWith (the safety net)', () => {
     const now = new Date('2026-11-24T12:00:00Z');
     const minutesAgo = (m: number): Date => new Date(now.getTime() - m * 60_000);
 
@@ -156,39 +152,28 @@ describe('SignAndIssue.CompleteLettersWith (the drain and its safety net)', () =
         delete SignAndIssue.Seams.Now;
     });
 
-    it('stores the letter of a post-switch decision whose letter step ended without one, once past the delay', async () => {
+    it('stores the letter of a decision whose letter step ended without one, once past the delay', async () => {
         SignAndIssue.Seams.Now = () => now;
         const world = new LetterSweepWorld();
-        world.Switched = minutesAgo(120);
         world.Owed = [
             { ID: 'FAILED-STEP', SignedAt: minutesAgo(LETTER_COMPLETION_DELAY_MINUTES + 5) },
             { ID: 'FRESH', SignedAt: minutesAgo(1) },
         ];
         expect(await SignAndIssue.CompleteLettersWith(world)).toBe(1);
         expect(world.StoredFor).toEqual(['FAILED-STEP']);
+        expect(await SignAndIssue.CompleteLettersWith(world)).toBe(0);
     });
 
-    it('leaves a post-switch decision whose letter step is still live', async () => {
+    it('leaves a decision past the delay whose letter step is still live, and takes it once the step ended', async () => {
         SignAndIssue.Seams.Now = () => now;
         const world = new LetterSweepWorld();
-        world.Switched = minutesAgo(120);
         world.Owed = [{ ID: 'RETRYING', SignedAt: minutesAgo(30) }];
         world.Live.add('retrying');
         expect(await SignAndIssue.CompleteLettersWith(world)).toBe(0);
         expect(world.StoredFor).toEqual([]);
-    });
-
-    it('still drains a pre-switch decision, and takes a post-marker one an old server signed with no step', async () => {
-        SignAndIssue.Seams.Now = () => now;
-        const world = new LetterSweepWorld();
-        world.Switched = minutesAgo(60);
-        world.Owed = [
-            { ID: 'PRE', SignedAt: minutesAgo(90) },
-            { ID: 'STRANDED', SignedAt: minutesAgo(45) },
-        ];
-        expect(await SignAndIssue.CompleteLettersWith(world)).toBe(2);
-        expect(world.StoredFor.sort()).toEqual(['PRE', 'STRANDED']);
-        expect(await SignAndIssue.CompleteLettersWith(world)).toBe(0);
+        world.Live.clear();
+        expect(await SignAndIssue.CompleteLettersWith(world)).toBe(1);
+        expect(world.StoredFor).toEqual(['RETRYING']);
     });
 
     it('gives the letter step more than the default two retries', () => {

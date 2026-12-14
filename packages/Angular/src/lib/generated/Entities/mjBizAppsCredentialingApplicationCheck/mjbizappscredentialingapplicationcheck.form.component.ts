@@ -15,10 +15,9 @@ export class mjBizAppsCredentialingApplicationCheckFormComponent extends BaseFor
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'applicationReferences', sectionName: 'Application & References', isExpanded: true },
-            { sectionKey: 'checkDetailsResults', sectionName: 'Check Details & Results', isExpanded: true },
-            { sectionKey: 'timelineStatus', sectionName: 'Timeline & Status', isExpanded: true },
-            { sectionKey: 'overrideInformation', sectionName: 'Override Information', isExpanded: true },
+            { sectionKey: 'applicationContext', sectionName: 'Application Context', isExpanded: true },
+            { sectionKey: 'checkResults', sectionName: 'Check Results', isExpanded: true },
+            { sectionKey: 'staffOverride', sectionName: 'Staff Override', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }

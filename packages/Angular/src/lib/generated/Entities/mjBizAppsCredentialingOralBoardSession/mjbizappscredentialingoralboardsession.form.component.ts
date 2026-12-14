@@ -15,7 +15,11 @@ export class mjBizAppsCredentialingOralBoardSessionFormComponent extends BaseFor
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true }
+            { sectionKey: 'sessionDetails', sectionName: 'Session Details', isExpanded: true },
+            { sectionKey: 'scheduleAndTiming', sectionName: 'Schedule and Timing', isExpanded: true },
+            { sectionKey: 'logisticsAndLocation', sectionName: 'Logistics and Location', isExpanded: true },
+            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
+            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }
 }

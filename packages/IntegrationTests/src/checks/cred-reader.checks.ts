@@ -23,15 +23,14 @@ import {
     DatabaseReadingData,
     READING_FAILED_FINAL_NOTE,
     READING_FAILED_RETRY_NOTE,
-    READING_QUEUE_SWITCH,
     ReadingHandler,
     type ReadingMessage,
     EvidenceIntake,
     OperationWrite,
     ReadingQueue,
     ReadingWorker,
+    SAFETY_NET_GRACE_MINUTES,
     SystemUser,
-    type DocumentCandidate,
     type DocumentLockScope,
     type ReadingCommitScope,
     type ReadingData,
@@ -41,7 +40,7 @@ import {
 import type { mjBizAppsCredentialingEvidenceDocumentEntity } from '@mj-biz-apps/credentialing-entities';
 import { WithActors } from '../actors.js';
 import type { WorkContext, WorkMessage, WorkOutcome } from '@memberjunction/work-queue-core';
-import { AfterEveryCheckRow, HeldQueueWork, LetQueueWork } from '../queue-hold.js';
+import { HeldQueueWork, LetQueueWork, NO_SAFETY_NET_GRACE_MINUTES } from '../queue-hold.js';
 import { FindRows, LoadEntity, LoadUserInfo, Quote } from '../wire.js';
 import { EnsureWorldSubject } from '../world/applicant-world.js';
 import { FixtureEvidenceStore, FixtureFound, FixtureReader, FixtureRecognizer, FixtureTextExtractor } from '../world/FixtureReading.js';
@@ -195,19 +194,15 @@ class OneDocumentData implements ReadingData {
 
     public constructor(private readonly documentID: string, private readonly failCommit: boolean) {}
 
-    public async FindCandidates(staleBefore: Date, subjectIDs: readonly string[] | null, createdBefore: Date | null): Promise<DocumentCandidate[]> {
-        return (await this.inner.FindCandidates(staleBefore, subjectIDs, createdBefore)).filter((c) => UUIDsEqual(c.ID, this.documentID));
+    public async FindCandidates(staleBefore: Date, subjectIDs: readonly string[] | null, createdBefore: Date): Promise<string[]> {
+        return (await this.inner.FindCandidates(staleBefore, subjectIDs, createdBefore)).filter((id) => UUIDsEqual(id, this.documentID));
     }
 
     public LiveMessages(documentIDs: readonly string[]): Promise<Set<string>> {
         return this.inner.LiveMessages(documentIDs);
     }
 
-    public SwitchedAt(): Promise<Date | null> {
-        return this.inner.SwitchedAt();
-    }
-
-    public async FindRequeueable(): Promise<DocumentCandidate[]> {
+    public async FindRequeueable(): Promise<string[]> {
         return [];
     }
 
@@ -243,8 +238,8 @@ function workerFor(fixtures: Fixtures, documentID: string, failCommit: boolean):
         Bytes: (fileID) => fixtures.Store.Get(fileID),
         ContextUser: system,
         NewClaimID: () => randomUUID().toUpperCase(),
-        // This check's documents published no message (queue-hold.ts): to this worker they are pre-switch rows.
-        Seams: { SwitchedAt: AfterEveryCheckRow },
+        // This check's documents published no message (queue-hold.ts): with no grace to wait out, the safety net takes them.
+        Seams: { SafetyNetGraceMinutes: NO_SAFETY_NET_GRACE_MINUTES },
         Limits: { StaleAfterMinutes: ReadingQueue.StaleAfterMinutes, MaxAttempts: ReadingQueue.MaxAttempts, PrefillLookBackMinutes: ReadingQueue.PrefillLookBackMinutes, RetrySpacingMinutes: 0 },  // no wait between retries in checks; the spacing itself is unit-tested
         Committed: async () => undefined,
         SweepSteps: () => [],
@@ -668,40 +663,36 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-reader.15',
-        Name: 'pre-switch pending ReadingQueue rows are drained exactly once: the drain-only sweep reads a document from before the switch and leaves a later one to its message',
+        Name: 'the sweep is a safety net: it leaves a recent document to its message, reads one past the grace that no live message names exactly once, and the message then does nothing',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
-            const markers = await FindRows<{ ID: string }>(ctx, CredentialingEntity.SweepRun, `StepName = N'${READING_QUEUE_SWITCH.StepName}' AND Slot = N'${READING_QUEUE_SWITCH.Slot}'`, ['ID'], system());
-            AssertEqual(markers.length, 1, 'the switch migration wrote one marker');
             const { Fixtures: fixtures, Scratch: scratch } = await setUp(ctx);
             await withQueueOn([scratch.SubjectID], async () => {
                 try {
-                    const earlierID = await upload(fixtures, ctx.Provider, scratch, scratch.Bound, POLICY_TEXT, 'before-switch');
-                    const [earlier] = await FindRows<{ __mj_CreatedAt: Date }>(ctx, CredentialingEntity.EvidenceDocument, `ID = '${Quote(earlierID)}'`, ['__mj_CreatedAt'], system());
-                    await new Promise((resolve) => setTimeout(resolve, 50));
-                    const laterID = await upload(fixtures, ctx.Provider, scratch, null, POLICY_TEXT, 'after-switch');
-                    // The switch falls between the two uploads: the earlier one is a row from before the migration.
-                    const switchedAt = new Date(new Date(earlier.__mj_CreatedAt).getTime() + 1);
-                    ReadingQueue.Seams.SwitchedAt = () => switchedAt;
+                    const documentID = await upload(fixtures, ctx.Provider, scratch, scratch.Bound, POLICY_TEXT, 'safety-net');
+                    // The real grace: the document was just written, so it is its message's.
+                    ReadingQueue.Seams.SafetyNetGraceMinutes = undefined;
                     await ReadingQueue.Sweep();
                     await ReadingQueue.Sweep({ AtBoot: true });
-                    const old = await documentRow(ctx, earlierID);
-                    Assert(old.ReadingStatus === 'Complete' && old.ReadingAttempts === 1, `the sweep read the pre-switch document once (${old.ReadingStatus}, ${old.ReadingAttempts})`);
-                    const fresh = await documentRow(ctx, laterID);
-                    Assert(fresh.ReadingStatus === 'Pending' && fresh.ReadingAttempts === 0, `and left the later one to the queue (${fresh.ReadingStatus}, ${fresh.ReadingAttempts})`);
-                    AssertEqual(fixtures.Reader.Calls.length, 2, 'only the pre-switch document was read');
+                    const recent = await documentRow(ctx, documentID);
+                    Assert(recent.ReadingStatus === 'Pending' && recent.ReadingAttempts === 0, `inside the grace the sweep leaves the document to its message (${recent.ReadingStatus}, ${recent.ReadingAttempts})`);
+                    AssertEqual(fixtures.Reader.Calls.length, 0, 'and reads nothing');
 
-                    const [message] = heldReadingMessages(scratch, laterID);
-                    Assert(message != null, 'the later document has its message');
-                    AssertEqual((await new ReadingHandler().Handle(message, deliveryContext(1, ReadingQueue.MaxAttempts))).Kind, 'Complete', 'its message read it');
-                    AssertEqual((await new ReadingHandler().Handle(message, deliveryContext(2, ReadingQueue.MaxAttempts))).Kind, 'Complete', 'a redelivery completes too');
+                    // Past the grace, with its message never delivered (held: queue-hold.ts), no live message names it.
+                    ReadingQueue.Seams.Now = () => new Date(Date.now() + (SAFETY_NET_GRACE_MINUTES + 1) * 60_000);
                     await ReadingQueue.Sweep();
-                    const read = await documentRow(ctx, laterID);
-                    Assert(read.ReadingStatus === 'Complete' && read.ReadingAttempts === 1, `the later document was read exactly once (${read.ReadingStatus}, ${read.ReadingAttempts})`);
-                    AssertEqual((await documentRow(ctx, earlierID)).ReadingAttempts, 1, 'the earlier one is still read once');
-                    AssertEqual(fixtures.Reader.Calls.length, 2, 'the later document (no bound requirement) needed no read');
+                    await ReadingQueue.Sweep();
+                    const read = await documentRow(ctx, documentID);
+                    Assert(read.ReadingStatus === 'Complete' && read.ReadingAttempts === 1, `the safety net read the document exactly once (${read.ReadingStatus}, ${read.ReadingAttempts})`);
+                    AssertEqual(fixtures.Reader.Calls.length, 2, 'one read per bound standard');
+
+                    const [message] = heldReadingMessages(scratch, documentID);
+                    Assert(message != null, 'the upload published the document\'s message in its transaction');
+                    AssertEqual((await new ReadingHandler().Handle(message, deliveryContext(1, ReadingQueue.MaxAttempts))).Kind, 'Complete', 'its message, delivered after the safety net read it, completes');
+                    AssertEqual((await documentRow(ctx, documentID)).ReadingAttempts, 1, 'without a second attempt');
+                    AssertEqual(fixtures.Reader.Calls.length, 2, 'and without a second read');
                 } finally {
-                    ReadingQueue.Seams.SwitchedAt = AfterEveryCheckRow;
+                    ReadingQueue.Seams.SafetyNetGraceMinutes = NO_SAFETY_NET_GRACE_MINUTES;
                 }
             });
         },

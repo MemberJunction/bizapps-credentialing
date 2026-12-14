@@ -15,8 +15,8 @@ export class mjBizAppsCredentialingApplicationStageChangeFormComponent extends B
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'workflowTransition', sectionName: 'Workflow Transition', isExpanded: true },
-            { sectionKey: 'transitionDetails', sectionName: 'Transition Details', isExpanded: true },
+            { sectionKey: 'stageTransitionDetails', sectionName: 'Stage Transition Details', isExpanded: true },
+            { sectionKey: 'transitionAudit', sectionName: 'Transition Audit', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }

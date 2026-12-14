@@ -15,9 +15,9 @@ export class mjBizAppsCredentialingEvaluationMatchFormComponent extends BaseForm
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'evaluationInformation', sectionName: 'Evaluation Information', isExpanded: true },
-            { sectionKey: 'observationsComparison', sectionName: 'Observations Comparison', isExpanded: true },
-            { sectionKey: 'judgeResults', sectionName: 'Judge Results', isExpanded: true },
+            { sectionKey: 'evaluationDetails', sectionName: 'Evaluation Details', isExpanded: true },
+            { sectionKey: 'observationReferences', sectionName: 'Observation References', isExpanded: true },
+            { sectionKey: 'evaluationResults', sectionName: 'Evaluation Results', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }

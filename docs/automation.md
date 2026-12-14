@@ -129,16 +129,16 @@ The MemberJunction task-graph limits that shaped Credentialing's automation in P
 |---|---|---|---|
 | Lifecycle hooks (`On Enter`, `Gate`, `On Signed`, `On Issued`, `On Cycle Opened`) | Durable task graph | `HookTriggers.Enqueue` in the operation's transaction | — |
 | Team-space reconciliation | Durable step (`Credentialing: Reconcile Team Spaces` / `… Organization Team Spaces`); nightly Record Process `Credentialing: Repair Team Spaces` | `DurableSteps.Enqueue` in the operation's transaction | — |
-| Submission dispatch | Durable step `Credentialing: Dispatch Submission` | `ApplicationEvents.EnqueueDispatch` in `SubmitApplication`'s transaction | `ApplicationEvents.Redispatch` sweep (drain-only for applications submitted before its switch marker) |
-| Signed-decision letters | Durable step `Credentialing: Complete Letter` (the signing's own post-commit attempt stays the fast path) | Enqueued in the signing transaction | `SignAndIssue.CompleteLetters` sweep (drain-only for decisions signed before its marker; still removes orphaned letter files) |
+| Submission dispatch | Durable step `Credentialing: Dispatch Submission` | `ApplicationEvents.EnqueueDispatch` in `SubmitApplication`'s transaction | `ApplicationEvents.Redispatch` sweep (kept as the step's safety net, below) |
+| Signed-decision letters | Durable step `Credentialing: Complete Letter` (the signing's own post-commit attempt stays the fast path) | Enqueued in the signing transaction | `SignAndIssue.CompleteLetters` sweep (kept as the step's safety net, below; still removes orphaned letter files) |
 | Committee window | Record Process `Credentialing: Advance Committee Windows`, every 5 minutes | Applications at `Committee` whose window closed | `CommitteeWindow.AdvanceDue` sweep step (unregistered) |
 | Renewals | Record Process `Credentialing: Advance Renewals`, hourly | `Active` / `Expired` credentials | `RenewalSweep.Hourly` sweep step (unregistered) |
 | Agreement statistics | Record Process `Credentialing: Recompute Agreement`, hourly | Programs | `AgreementStatistics.Hourly` sweep step (unregistered) |
-| Notifications | Work queue: topic `credentialing.notifications`, subscription `credentialing.notifications.deliver` | One message per `NotificationLog` row, published in the operation's transaction, deduplicated by `EventKey` | `Notifications.Deliver` sweep (drain-only for rows created before its marker) |
-| AI review runs | Work queue: topic `credentialing.review-runs`, subscription `credentialing.review-runs.run` (`Exclusive` by application, `MaxAttempts` 3) | One message per inserted `ReviewRun` (`LockedRunScope.InsertRun`: `RequestReviewRun`, the submission subscriber, conversation replies, evaluation replays), published in that transaction; a run that stops wakes the runs of its application that waited on it | `ReviewRunQueue.Sweep` (drain-only for runs created before its marker) |
-| Evidence reading | Work queue: topic `credentialing.reading`, subscription `credentialing.reading.read` (`Exclusive` by subject, `MaxAttempts` 3) | One message per document an upload leaves `Pending`, and per "Read again", published in that transaction | The reading sweep's requeue and drain (drain-only for documents created before its marker; orphan removal, contributed steps and the prefill-hook recovery still run there) |
+| Notifications | Work queue: topic `credentialing.notifications`, subscription `credentialing.notifications.deliver` | One message per `NotificationLog` row, published in the operation's transaction, deduplicated by `EventKey` | `Notifications.Deliver` sweep (kept as the queue's safety net, below) |
+| AI review runs | Work queue: topic `credentialing.review-runs`, subscription `credentialing.review-runs.run` (`Exclusive` by application, `MaxAttempts` 3) | One message per inserted `ReviewRun` (`LockedRunScope.InsertRun`: `RequestReviewRun`, the submission subscriber, conversation replies, evaluation replays), published in that transaction; a run that stops wakes the runs of its application that waited on it | `ReviewRunQueue.Sweep` (kept as the queue's safety net, below) |
+| Evidence reading | Work queue: topic `credentialing.reading`, subscription `credentialing.reading.read` (`Exclusive` by subject, `MaxAttempts` 3) | One message per document an upload leaves `Pending`, and per "Read again", published in that transaction | The reading sweep's requeue and drain (kept as the queue's safety net, below; orphan removal, contributed steps and the prefill-hook recovery still run there) |
 
-A switch marker is a `SweepRun` row (`Slot = 'SwitchedAt'`) its migration writes at apply time; a drain-only sweep handles only rows from before it, so no row is processed by both paths. The drain-only steps and the `SweepClaims` slot claims are removed in the release after the switch, once `sqlcmd` shows no pre-switch row pending.
+**The five sweeps that stay are safety nets.** The tables, the durable steps and the queues arrive in the same release, so every row is its step's or its message's from the moment it is written; there is no earlier work to drain. A sweep takes a row only when the row is more than `SAFETY_NET_GRACE_MINUTES` (10) old, is still owed, and nothing live is working it (`queue/LiveWork.ts`): no durable graph of it that has not ended (`MJ: Tasks`), and no work-queue message naming it with a delivery still `Pending` or `InFlight`. That covers a step whose fast retries all failed within seconds and a message that was dead-lettered with its row still owed, and it means no row is worked by both paths. A younger row, or one with live work, is left alone.
 
 **How the review-run and reading queues retry.** The queue owns the retry; the claim on the row stays the idempotency
 guard. A delivery claims the run (or document) under its lock: a `Pending` row, or a `Failed` one that has not finished
@@ -146,12 +146,15 @@ when the message is redelivered. A failed attempt leaves the row `Failed` with t
 the handler answers `Retry` with `RetrySpacingMinutes` × attempts (10, then 20 minutes); on the subscription's last
 attempt, or the row's last, the failure is final (`Failed` with the final note, as before) and the message completes.
 `Could Not Run`, a finished run, a finished reading or a missing row complete the message without work, so a
-redelivered message does nothing. A first delivery that finds a live claim (a drain still running a pre-switch row)
+redelivered message does nothing. A first delivery that finds a live claim (another worker still running the row)
 retries once the claim would be stale; a redelivery takes the claim over, because the queue's lease says its holder is
 gone and the `Exclusive` partition says no other message of that application or subject is running. A `Review` run held
 back by its application's `Verify` (or a running production run) ends its message, and the run that held it publishes
-a new message for it when it stops. Post-switch rows are no longer reset by the boot sweep (a `Could Not Run` run or
-document is asked for again by staff, "Read again" or a new request).
+a new message for it when it stops. The sweep's requeue rules follow the safety net: they touch only a row past the
+grace that no live message names. Between boots that is a `Failed` row with attempts left whose message is gone; at
+boot it is also an unfinished `Could Not Run` run or document, which goes back to `Pending` with its attempts at zero.
+Inside the grace, or while its message is live, such a row is asked for again only by staff ("Read again" or a new
+request).
 
 
 ## Optional add-ons

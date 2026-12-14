@@ -17,7 +17,7 @@ export class mjBizAppsCredentialingReviewAssignmentFormComponent extends BaseFor
         await super.ngOnInit();
         this.initSections([
             { sectionKey: 'reviewAssignment', sectionName: 'Review Assignment', isExpanded: true },
-            { sectionKey: 'reviewTimelineActivity', sectionName: 'Review Timeline & Activity', isExpanded: true },
+            { sectionKey: 'reviewTimeline', sectionName: 'Review Timeline', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingReviewAssignmentSections', sectionName: 'Review Assignment Sections', isExpanded: false }
         ]);

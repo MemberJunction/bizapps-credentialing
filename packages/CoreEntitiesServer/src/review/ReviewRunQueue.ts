@@ -35,8 +35,9 @@ export interface ReviewRunWorkerOverrides {
  *   `credentialing.review-runs` message is published in that transaction (`LockedRunScope.InsertRun`).
  * - {@link Deliver}: one delivery of a run's message (`ReviewRunHandler`, the
  *   `credentialing.review-runs.run` subscription, partitioned `Exclusive` by application).
- * - {@link DrainOnce} / {@link Sweep}: drain-only, for runs created before the switch marker
- *   (`SweepRun` 'ReviewRunQueue.Sweep' / 'SwitchedAt'), which have no message — a step of the app's sweep.
+ * - {@link DrainOnce} / {@link Sweep}: the safety net behind the messages, a step of the app's sweep: they take
+ *   a run only when it was created more than `SAFETY_NET_GRACE_MINUTES` ago, is still owed, and no live message
+ *   names it.
  *
  * The logic lives in `ReviewRunWorker`, which the unit tests run over in-memory data.
  */
@@ -69,12 +70,12 @@ export class ReviewRunQueue {
         return ReviewRunQueue.worker().Deliver(candidate, delivery);
     }
 
-    /** Claims and runs every pre-switch candidate run (drain-only). */
+    /** The safety net: claims and runs every candidate run past the grace that no live message names. */
     public static DrainOnce(): Promise<RunDrainCounts> {
         return ReviewRunQueue.worker().DrainOnce();
     }
 
-    /** The requeue rules, then the drain; `atBoot` also resets unfinished `Failed` and `Could Not Run` runs. */
+    /** The safety net's requeue rules, then {@link DrainOnce}; `atBoot` also resets unfinished `Failed` and `Could Not Run` runs. */
     public static Sweep(atBoot: boolean): Promise<void> {
         if (!CredentialingServices.IsRegistered('Reviewer')) {
             return Promise.resolve();

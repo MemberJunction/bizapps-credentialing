@@ -15,8 +15,9 @@ export class mjBizAppsCredentialingApplicationClockPauseFormComponent extends Ba
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
+            { sectionKey: 'applicationInformation', sectionName: 'Application Information', isExpanded: true },
             { sectionKey: 'pauseDetails', sectionName: 'Pause Details', isExpanded: true },
-            { sectionKey: 'timelineAndPersonnel', sectionName: 'Timeline and Personnel', isExpanded: true },
+            { sectionKey: 'resumeDetails', sectionName: 'Resume Details', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }

@@ -37,7 +37,7 @@ import {
     ApplicationEvents,
     DISPATCH_SUBMISSION_ACTION,
     NotificationDeliveryHandler,
-    SUBMISSION_DISPATCH_SWITCH,
+    SAFETY_NET_GRACE_MINUTES,
     type DispatchResult,
     type NotificationDeliveryMessage,
     type OperationWriteScope,
@@ -502,16 +502,9 @@ async function submitScratch(ctx: IntegrationCheckContext, scratch: SubmissionSc
     );
 }
 
-/** When submission dispatch switched to the durable step (the marker its migration wrote). */
-async function dispatchSwitchedAt(ctx: IntegrationCheckContext): Promise<Date> {
-    const rows = await FindRows<{ StartedAt: string }>(
-        ctx,
-        CredentialingEntity.SweepRun,
-        `StepName = '${SUBMISSION_DISPATCH_SWITCH.StepName}' AND Slot = '${SUBMISSION_DISPATCH_SWITCH.Slot}'`,
-        ['StartedAt'],
-    );
-    AssertEqual(rows.length, 1, 'the dispatch switch marker exists');
-    return new Date(rows[0].StartedAt);
+/** A clock past the safety net's grace: a sweep reading it takes rows written now that nothing live is working. */
+function pastTheGrace(): Date {
+    return new Date(Date.now() + (SAFETY_NET_GRACE_MINUTES + 1) * 60_000);
 }
 
 const checks: NamedCheck[] = [
@@ -999,7 +992,7 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-submission.11',
-        Name: 'a handler throwing on the first attempt fails the step and leaves SubmissionDispatchedAt NULL; the step retry dispatches; a further attempt does nothing; the drain leaves a post-switch submission to its step',
+        Name: 'a handler throwing on the first attempt fails the step and leaves SubmissionDispatchedAt NULL; the step retry dispatches; a further attempt does nothing; the sweep leaves a submission inside the grace to its step',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const scratch = await readyScratchApplication(ctx);
@@ -1019,7 +1012,7 @@ const checks: NamedCheck[] = [
                 const afterFirst = await readApplication(ctx, scratch.ApplicationID);
                 AssertEqual(afterFirst.SubmissionDispatchedAt, null, 'SubmissionDispatchedAt stayed NULL');
                 AssertEqual(afterFirst.SubmissionDispatchClaimID, null, 'the failed attempt cleared its claim');
-                AssertEqual(await ApplicationEvents.Redispatch(), 0, 'the drain leaves a post-switch submission to its step');
+                AssertEqual(await ApplicationEvents.Redispatch(), 0, 'the sweep leaves a submission inside the grace to its step');
 
                 AssertEqual(await runDispatchStep(step), 'Dispatched', 'the step retry dispatched');
                 AssertEqual(calls, 2, 'handler called a second time');
@@ -1060,7 +1053,7 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-submission.13',
-        Name: 'while the step holds its claim inside the handlers, another dispatch and the drain return Busy / 0, and the handler runs once',
+        Name: 'while the step holds its claim inside the handlers, another dispatch and the sweep return Busy / 0, and the handler runs once',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const scratch = await readyScratchApplication(ctx);
@@ -1090,7 +1083,7 @@ const checks: NamedCheck[] = [
                 await entered;
                 ApplicationEvents.Seams.InHandler = undefined;
                 AssertEqual(await ApplicationEvents.Dispatch(scratch.ApplicationID, randomUUID().toUpperCase()), 'Busy', 'another dispatch returns Busy');
-                AssertEqual(await ApplicationEvents.Redispatch(), 0, 'the drain returns 0 while the claim is live');
+                AssertEqual(await ApplicationEvents.Redispatch(), 0, 'the sweep returns 0 while the claim is live');
 
                 releaseResolve();
                 AssertEqual(await holding, 'Dispatched', 'the held step finished');
@@ -1127,7 +1120,7 @@ const checks: NamedCheck[] = [
                 AssertEqual(afterFive.SubmissionDispatchedAt, null, 'SubmissionDispatchedAt still NULL');
                 AssertEqual(afterFive.SubmissionDispatchNote, SUBMISSION_DISPATCH_GAVE_UP_NOTE, 'SubmissionDispatchNote set');
                 AssertEqual(await runDispatchStep(step), 'GaveUp', 'a further attempt returns GaveUp');
-                AssertEqual(await ApplicationEvents.Redispatch(), 0, 'the drain selects nothing');
+                AssertEqual(await ApplicationEvents.Redispatch(), 0, 'the sweep selects nothing');
             } finally {
                 capture.Restore();
                 ApplicationEvents.OffSubmitted(subName);
@@ -1189,9 +1182,9 @@ const checks: NamedCheck[] = [
             const pagesByPass: number[][] = [];
             Notifications.Seams.OnlyUserIDs = [recipient.ID];
             Notifications.Seams.OnPage = (rows) => pagesByPass[pagesByPass.length - 1].push(rows);
-            // Rows written straight to the outbox publish no message: they are the drain's, as rows from before the
-            // switch to the work queue are.
-            Notifications.Seams.SwitchedAt = () => new Date(Date.now() + 60 * 60_000);
+            // Rows written straight to the outbox publish no message, so no live message names them; with the
+            // outbox's clock past the grace, the sweep's safety net takes them.
+            Notifications.Seams.Now = pastTheGrace;
             const passes: number[] = [];
             let heapBefore = 0;
             let heapAfter = 0;
@@ -1205,7 +1198,7 @@ const checks: NamedCheck[] = [
             } finally {
                 Notifications.Seams.OnlyUserIDs = undefined;
                 Notifications.Seams.OnPage = undefined;
-                Notifications.Seams.SwitchedAt = undefined;
+                Notifications.Seams.Now = undefined;
             }
             const pages = pagesByPass.flat();
             const tried = pagesByPass.map((p) => p.reduce((a, b) => a + b, 0));
@@ -1257,13 +1250,13 @@ const checks: NamedCheck[] = [
             const engineKeys = await queueScratchBacklog(ctx, recipient.ID, `outbox-engine:${hex}`, OUTBOX_ENGINE_ROWS);
             CredentialingServices.Register({ Notifier: new EngineNotifier() });
             Notifications.Seams.OnlyUserIDs = [recipient.ID];
-            Notifications.Seams.SwitchedAt = () => new Date(Date.now() + 60 * 60_000);
+            Notifications.Seams.Now = pastTheGrace;
             let engineDelivered = 0;
             try {
                 engineDelivered = (await Notifications.Deliver()).Delivered;
             } finally {
                 Notifications.Seams.OnlyUserIDs = undefined;
-                Notifications.Seams.SwitchedAt = undefined;
+                Notifications.Seams.Now = undefined;
             }
             const created = await FindRows<{ ID: string; Title: string }>(ctx, 'MJ: User Notifications', `UserID = '${Quote(recipient.ID)}' AND Title LIKE 'outbox-engine:${Quote(hex)}:%'`, ['ID', 'Title'], system());
             AssertEqual(created.length, OUTBOX_ENGINE_ROWS, 'one in-app notification per row');
@@ -1304,11 +1297,10 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-submission.18',
-        Name: 'a pre-switch application with SubmissionDispatchedAt NULL is dispatched once by the drain and never again by the durable step',
+        Name: 'a submitted application whose dispatch step ended without dispatching is left alone inside the grace, dispatched once by the sweep past it, and never again by the durable step',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const scratch = await readyScratchApplication(ctx);
-            const switchedAt = await dispatchSwitchedAt(ctx);
             let runs = 0;
             const subName = `cred-sub-18-${runHex()}`;
             ApplicationEvents.OnSubmitted(subName, async (e) => {
@@ -1319,15 +1311,18 @@ const checks: NamedCheck[] = [
             try {
                 await submitScratch(ctx, scratch, 'submit');
                 const step = capture.Only(scratch.ApplicationID);
-                // As if submitted before the switch: its submission enqueued no step the server would run.
+                // The step the submission enqueued is held back here, so MJ: Tasks holds no graph of it: as after a
+                // step that used its retries and failed, nothing live is working the application.
+                AssertEqual(await ApplicationEvents.Redispatch(), 0, 'inside the grace the sweep leaves the application to its step');
+                AssertEqual(runs, 0, 'and no subscriber ran');
                 await OperationWrite.Run(ctx.Provider, async (scope) => {
                     const app = await LoadEntity<mjBizAppsCredentialingApplicationEntity>(ctx, CredentialingEntity.Application, scratch.ApplicationID, system());
-                    app.SubmittedAt = new Date(switchedAt.getTime() - 60_000);
+                    app.SubmittedAt = new Date(Date.now() - (SAFETY_NET_GRACE_MINUTES + 1) * 60_000);
                     await scope.Save(app);
                 });
-                AssertEqual(await ApplicationEvents.Redispatch(), 1, 'the drain dispatches the pre-switch application');
+                AssertEqual(await ApplicationEvents.Redispatch(), 1, 'past the grace the sweep dispatches it');
                 AssertEqual(runs, 1, 'the subscribers ran once');
-                AssertEqual(await ApplicationEvents.Redispatch(), 0, 'a further drain selects nothing');
+                AssertEqual(await ApplicationEvents.Redispatch(), 0, 'a further sweep selects nothing');
                 AssertEqual(await runDispatchStep(step), 'Busy', 'a durable step for it finds it dispatched');
                 AssertEqual(runs, 1, 'and the subscribers did not run again');
             } finally {

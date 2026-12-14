@@ -8,9 +8,8 @@ import type {
     SweepStep,
     TextRecognizer,
 } from '../services/CredentialingServices.js';
-import { DrainCutoff, DrainSelection, PostSwitchIDs } from '../queue/LiveWork.js';
+import { SafetyNetCutoff, SafetyNetSelection } from '../queue/LiveWork.js';
 import type {
-    DocumentCandidate,
     DocumentLockScope,
     DocumentReadingStatus,
     NewExtraction,
@@ -43,7 +42,7 @@ export function CompleteReadingNote(found: number, standards: number, discarded:
         : `${note} ${discarded} passages the assistant quoted were not in the document and were discarded.`;
 }
 
-/** What one drain pass (or one `DrainOnce`, summed over its passes) did. */
+/** What one sweep pass (or one `DrainOnce`, summed over its passes) did. */
 export interface DrainCounts {
     Claimed: number;
     Completed: number;
@@ -62,10 +61,11 @@ export interface ReadingQueueSeams {
     /** Overrides `ReadingLimits.RetrySpacingMinutes` (a check sets 0 so it need not wait out the spacing, which is unit-tested). */
     RetrySpacingMinutes?: number;
     /**
-     * Stands in for the switch marker (checks only): documents created before it are the drain-only sweep's.
-     * A check that drains its own documents in-process (their messages held back) sets it after them.
+     * Overrides `SAFETY_NET_GRACE_MINUTES` (the grace is unit-tested). A check that reads its own documents
+     * in-process, their messages held back, sets a negative grace: the sweep's cutoff then lies after every
+     * document it writes.
      */
-    SwitchedAt?: () => Date;
+    SafetyNetGraceMinutes?: number;
 }
 
 /** What the work queue says about one delivery of a document's message (`WorkContext`). */
@@ -187,9 +187,10 @@ function errorText(err: unknown): string {
  * - {@link Deliver}: the `credentialing.reading` handler's, one document per message. The queue owns the
  *   retry: a failed attempt leaves the document `Failed` (claimable by the next delivery) and answers
  *   `Retry` with `RetrySpacingMinutes` × attempts; the last attempt's failure is final, as before.
- * - {@link DrainOnce} / {@link Sweep}: drain-only for documents created before the switch marker (they
- *   have no message), with the old requeue rules; each single-flight. The sweep still runs the contributed
- *   steps, orphan removal and the reading-committed hook's recovery.
+ * - {@link DrainOnce} / {@link Sweep}: the safety net behind the messages, each single-flight. They take a
+ *   document only when it was created more than `SAFETY_NET_GRACE_MINUTES` ago, is still owed, and no live
+ *   message names it (its message ended with the reading still owed). The sweep also runs the requeue rules
+ *   over those documents, the contributed steps, orphan removal and the reading-committed hook's recovery.
  */
 export class ReadingWorker {
     private running: Promise<DrainCounts> | null = null;
@@ -231,8 +232,9 @@ export class ReadingWorker {
     }
 
     /**
-     * Claims and reads every candidate. A call that arrives while a drain runs sets a "run again"
-     * flag and returns the running drain's promise; the drain loops while the flag is set.
+     * Claims and reads every candidate past the safety net's grace that no live message names. A call that
+     * arrives while one runs sets a "run again" flag and returns the running one's promise; it loops while
+     * the flag is set.
      */
     public DrainOnce(): Promise<DrainCounts> {
         if (this.running != null) {
@@ -276,16 +278,15 @@ export class ReadingWorker {
             }
         } catch (err: unknown) {
             this.running = null;
-            LogError(`ReadingQueue: the drain stopped: ${errorText(err)}`);
+            LogError(`ReadingQueue: the safety-net pass stopped: ${errorText(err)}`);
             return total;
         }
     }
 
     private async drainPass(): Promise<DrainCounts> {
         const counts = zeroCounts();
-        const switchedAt = await this.switchedAt();
-        const found = await this.options.Data.FindCandidates(this.staleBefore(), this.options.Seams.OnlySubjectIDs ?? null, DrainCutoff(switchedAt, this.now()));
-        for (const documentID of await this.drainable(found, switchedAt)) {
+        const found = await this.options.Data.FindCandidates(this.staleBefore(), this.options.Seams.OnlySubjectIDs ?? null, this.safetyNetCutoff());
+        for (const documentID of await this.unworked(found)) {
             await this.processCandidate(documentID, counts);
         }
         return counts;
@@ -359,22 +360,19 @@ export class ReadingWorker {
         return this.options.Seams.RetrySpacingMinutes ?? this.options.Limits.RetrySpacingMinutes;
     }
 
-    /** The switch to the work queue (the seam's, else the marker's); null before the marker's migration. */
-    /**
-     * Of `found` (already limited to `DrainCutoff`), the IDs the drain-only sweep works: every document created
-     * before the switch, and a later one only when no live message names it (its message ended with the reading
-     * still owed, or a server still on the code before the switch created it with no message).
-     */
-    private async drainable(found: readonly DocumentCandidate[], switchedAt: Date | null): Promise<string[]> {
-        const rows = found.map((c) => ({ ID: c.ID, WrittenAt: c.CreatedAt }));
-        const later = PostSwitchIDs(rows, switchedAt);
-        const live = later.length === 0 ? new Set<string>() : await this.options.Data.LiveMessages(later);
-        return DrainSelection(rows, switchedAt, live).map((row) => row.ID);
+    /** The time before which the sweep looks for documents: the safety net's grace (or the seam's) before now. */
+    private safetyNetCutoff(): Date {
+        return SafetyNetCutoff(this.now(), this.options.Seams.SafetyNetGraceMinutes);
     }
 
-    private async switchedAt(): Promise<Date | null> {
-        const seam = this.options.Seams.SwitchedAt;
-        return seam != null ? seam() : this.options.Data.SwitchedAt();
+    /**
+     * Of `found` (document IDs already limited to `SafetyNetCutoff`), the ones the sweep works: those no live
+     * message names (their message ended with the reading still owed).
+     */
+    private async unworked(found: readonly string[]): Promise<string[]> {
+        const rows = found.map((id) => ({ ID: id }));
+        const live = rows.length === 0 ? new Set<string>() : await this.options.Data.LiveMessages(found);
+        return SafetyNetSelection(rows, live).map((row) => row.ID);
     }
 
     /**
@@ -692,8 +690,8 @@ export class ReadingWorker {
     }
 
     /**
-     * Drain-only: documents created before the switch marker, and later ones only past the safety net's grace
-     * with no live message (`drainable`; the queue retries the others itself).
+     * The safety net's requeue: only documents past the safety net's grace that no live message names
+     * (`unworked`; the queue retries the others itself).
      * Sets back to `Pending` each `Failed` document with attempts left whose retry wait has passed
      * (`ReadingLimits.RetrySpacingMinutes`). At boot only, it also resets, with attempts back to zero,
      * each `Could Not Run` document (a model may have been configured since) and each `Failed` document
@@ -702,12 +700,11 @@ export class ReadingWorker {
      */
     private async requeue(atBoot: boolean): Promise<void> {
         const limits = this.options.Limits;
-        const switchedAt = await this.switchedAt();
         const found = await this.options.Data.FindRequeueable(
-            { MaxAttempts: limits.MaxAttempts, AtBoot: atBoot, Now: this.now(), RetrySpacingMinutes: this.retrySpacingMinutes(), CreatedBefore: DrainCutoff(switchedAt, this.now()) },
+            { MaxAttempts: limits.MaxAttempts, AtBoot: atBoot, Now: this.now(), RetrySpacingMinutes: this.retrySpacingMinutes(), CreatedBefore: this.safetyNetCutoff() },
             this.options.Seams.OnlySubjectIDs ?? null,
         );
-        for (const documentID of await this.drainable(found, switchedAt)) {
+        for (const documentID of await this.unworked(found)) {
             await this.options.Data.UnderDocumentLock(documentID, async (scope) => {
                 const current = await scope.Read();
                 if (current?.ReadingStatus === 'Failed' && current.ReadingAttempts < limits.MaxAttempts) {

@@ -132,35 +132,3 @@ describe('BuildDryRunSql', () => {
     }
   });
 });
-
-describe('rows the migrations wrote', () => {
-  const TABLES = [...SAMPLE_CRED_TABLES, '[__mj_BizAppsCredentialing].[SweepRun]'];
-  const KEEP = [{ table: '[__mj_BizAppsCredentialing].[SweepRun]', column: 'Slot', values: ['SwitchedAt'] }];
-
-  it('the wipe keeps them: the table is deleted only where the column holds none of the kept values', () => {
-    const sql = BuildWipeSql(SAMPLE_TYPES, TABLES, SAMPLE_COLLAB_CHILDREN, { keepRows: KEEP });
-    assert.ok(
-      sql.includes("DELETE FROM [__mj_BizAppsCredentialing].[SweepRun] WHERE [Slot] NOT IN (N'SwitchedAt');"),
-      'SweepRun delete keeps the switch markers',
-    );
-    assert.ok(!sql.includes('DELETE FROM [__mj_BizAppsCredentialing].[SweepRun];'), 'no unscoped SweepRun delete');
-    for (const table of SAMPLE_CRED_TABLES) {
-      assert.ok(sql.includes(`DELETE FROM ${table};`), `other tables are still emptied: ${table}`);
-    }
-  });
-
-  it('the dry run counts only the rows the wipe deletes', () => {
-    const sql = BuildDryRunSql(SAMPLE_TYPES, TABLES, SAMPLE_COLLAB_CHILDREN, { keepRows: KEEP });
-    assert.ok(
-      sql.includes("COUNT(*) AS [RowCount] FROM [__mj_BizAppsCredentialing].[SweepRun] WHERE [Slot] NOT IN (N'SwitchedAt')"),
-      'dry-run SweepRun count excludes the switch markers',
-    );
-  });
-
-  it('a kept-rows entry for a table the wipe does not delete is refused', () => {
-    assert.throws(
-      () => BuildWipeSql(SAMPLE_TYPES, SAMPLE_CRED_TABLES, SAMPLE_COLLAB_CHILDREN, { keepRows: KEEP }),
-      /SweepRun/,
-    );
-  });
-});

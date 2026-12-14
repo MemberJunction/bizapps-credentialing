@@ -19,8 +19,8 @@ export class mjBizAppsCredentialingCycleFormComponent extends BaseFormComponent 
             { sectionKey: 'renewalDetails', sectionName: 'Renewal Details', isExpanded: true },
             { sectionKey: 'renewalTimeline', sectionName: 'Renewal Timeline', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingApplications', sectionName: 'Applications', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingHookRuns', sectionName: 'Hook Runs', isExpanded: false }
+            { sectionKey: 'mJBizAppsCredentialingHookRuns', sectionName: 'Hook Runs', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingApplications', sectionName: 'Applications', isExpanded: false }
         ]);
     }
 }

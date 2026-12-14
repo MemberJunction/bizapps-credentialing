@@ -16,7 +16,10 @@ export class mjBizAppsCredentialingProgramVersionHookFormComponent extends BaseF
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
+            { sectionKey: 'hookConfiguration', sectionName: 'Hook Configuration', isExpanded: true },
+            { sectionKey: 'lifecycleAndExecution', sectionName: 'Lifecycle and Execution', isExpanded: true },
+            { sectionKey: 'targetConfiguration', sectionName: 'Target Configuration', isExpanded: true },
+            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingHookRuns', sectionName: 'Hook Runs', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingApplicationChecks', sectionName: 'Application Checks', isExpanded: false }
         ]);

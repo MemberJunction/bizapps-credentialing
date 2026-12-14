@@ -13,11 +13,9 @@ import { OperationWrite, type OperationWriteScope } from '../guards/OperationWri
 import { SystemUser } from '../guards/SystemUser.js';
 import { OperationSupport } from '../operations/OperationSupport.js';
 import { CredentialingServices } from '../services/CredentialingServices.js';
-import { READING_QUEUE_SWITCH, SwitchMarkers } from '../queue/SwitchMarker.js';
 import { CREDENTIALING_TOPICS } from '../queue/CredentialingWorkQueue.js';
 import { LiveWork } from '../queue/LiveWork.js';
 import type {
-    DocumentCandidate,
     DocumentLockScope,
     NewExtraction,
     ReadingCommitScope,
@@ -56,9 +54,9 @@ function subjectClause(subjectIDs: readonly string[] | null): string {
     return subjectIDs == null ? '' : subjectIDs.length === 0 ? ' AND 1 = 0' : ` AND SubjectID IN (${uuidList(subjectIDs)})`;
 }
 
-/** Drain-only: the documents created before `DrainCutoff` (a server-made ISO time), or every document. */
-function createdBeforeClause(createdBefore: Date | null): string {
-    return createdBefore == null ? '' : ` AND __mj_CreatedAt < '${createdBefore.toISOString()}'`;
+/** The safety net's age filter: the documents created before `SafetyNetCutoff` (a server-made ISO time). */
+function createdBeforeClause(createdBefore: Date): string {
+    return ` AND __mj_CreatedAt < '${createdBefore.toISOString()}'`;
 }
 
 /** Runs one simple view as `user` on `provider`; throws with the view's error when it fails. */
@@ -144,7 +142,7 @@ class LockedDocument {
  * raw DML.
  */
 export class DatabaseReadingData implements ReadingData {
-    public FindCandidates(staleBefore: Date, subjectIDs: readonly string[] | null, createdBefore: Date | null): Promise<DocumentCandidate[]> {
+    public FindCandidates(staleBefore: Date, subjectIDs: readonly string[] | null, createdBefore: Date): Promise<string[]> {
         const stale = staleBefore.toISOString();
         const filter =
             `(ReadingStatus = 'Pending' OR (ReadingStatus = 'Running' AND (ReadingClaimedAt IS NULL OR ReadingClaimedAt < '${stale}')))` +
@@ -153,16 +151,12 @@ export class DatabaseReadingData implements ReadingData {
         return DatabaseReadingData.documentIDs(filter);
     }
 
-    public FindRequeueable(query: RequeueQuery, subjectIDs: readonly string[] | null): Promise<DocumentCandidate[]> {
+    public FindRequeueable(query: RequeueQuery, subjectIDs: readonly string[] | null): Promise<string[]> {
         return DatabaseReadingData.documentIDs(RequeueFilter(query) + subjectClause(subjectIDs) + createdBeforeClause(query.CreatedBefore));
     }
 
     public LiveMessages(documentIDs: readonly string[]): Promise<Set<string>> {
         return CredentialingServices.InBackground((provider) => LiveWork.Messages(CREDENTIALING_TOPICS.Reading, 'EvidenceDocumentID', documentIDs, provider, SystemUser.Get(PURPOSE)));
-    }
-
-    public SwitchedAt(): Promise<Date | null> {
-        return SwitchMarkers.Read(READING_QUEUE_SWITCH);
     }
 
     public FindRecentlyReadSubjects(since: Date, subjectIDs: readonly string[] | null): Promise<string[]> {
@@ -250,15 +244,15 @@ export class DatabaseReadingData implements ReadingData {
         });
     }
 
-    private static documentIDs(filter: string): Promise<DocumentCandidate[]> {
+    private static documentIDs(filter: string): Promise<string[]> {
         return CredentialingServices.InBackground(async (provider) => {
-            const rows = await readRows<{ ID: string; __mj_CreatedAt: Date | string }>(provider, SystemUser.Get(PURPOSE), {
+            const rows = await readRows<{ ID: string }>(provider, SystemUser.Get(PURPOSE), {
                 EntityName: CredentialingEntity.EvidenceDocument,
                 ExtraFilter: filter,
-                Fields: ['ID', '__mj_CreatedAt'],
+                Fields: ['ID'],
                 OrderBy: 'UploadedAt',
             });
-            return rows.map((r) => ({ ID: r.ID, CreatedAt: new Date(r.__mj_CreatedAt) }));
+            return rows.map((r) => r.ID);
         });
     }
 

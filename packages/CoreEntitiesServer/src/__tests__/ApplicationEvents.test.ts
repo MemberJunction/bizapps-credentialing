@@ -7,7 +7,6 @@ import {
     type ApplicationSubmittedHandler,
     type DispatchApplicationPatch,
     type DispatchApplicationRecord,
-    type RedispatchCandidate,
 } from '../events/ApplicationEvents.js';
 import { DurableSteps } from '../hooks/HookTriggers.js';
 import type { TaskGraphSubmitRequest } from '@memberjunction/ai-core-plus';
@@ -24,8 +23,6 @@ function gate(): { Promise: Promise<void>; Open: () => void } {
 
 class MemoryEventsData implements ApplicationEventsData {
     public readonly Apps = new Map<string, DispatchApplicationRecord>();
-    /** When dispatch switched to the durable step; null keeps the sweep in full mode. */
-    public Switched: Date | null = null;
     /** Lower-cased IDs whose dispatch step graph is still live. */
     public readonly LiveSteps = new Set<string>();
     private lockChain: Promise<void> = Promise.resolve();
@@ -35,7 +32,8 @@ class MemoryEventsData implements ApplicationEventsData {
             ID: id,
             SubjectID: 'SUB-1',
             ProgramVersionID: 'VER-1',
-            SubmittedAt: new Date('2026-11-17T12:00:00Z'),
+            // An hour before the tests' clock: past the safety net's grace, so the sweep may take it.
+            SubmittedAt: new Date('2026-11-17T11:00:00Z'),
             SubmissionDispatchedAt: null,
             SubmissionDispatchClaimID: null,
             SubmissionDispatchClaimedAt: null,
@@ -81,23 +79,19 @@ class MemoryEventsData implements ApplicationEventsData {
         staleBefore: Date,
         maxAttempts: number,
         onlyApplicationIDs: readonly string[] | null,
-        submittedBefore: Date | null,
-    ): Promise<RedispatchCandidate[]> {
-        const rows: RedispatchCandidate[] = [];
+        submittedBefore: Date,
+    ): Promise<string[]> {
+        const ids: string[] = [];
         for (const app of this.Apps.values()) {
             if (onlyApplicationIDs != null && !onlyApplicationIDs.includes(app.ID)) continue;
-            if (submittedBefore != null && (app.SubmittedAt == null || app.SubmittedAt.getTime() >= submittedBefore.getTime())) continue;
-            if (app.SubmittedAt != null && IsRedispatchCandidate(app, staleBefore, maxAttempts)) rows.push({ ID: app.ID, SubmittedAt: app.SubmittedAt });
+            if (app.SubmittedAt == null || app.SubmittedAt.getTime() >= submittedBefore.getTime()) continue;
+            if (IsRedispatchCandidate(app, staleBefore, maxAttempts)) ids.push(app.ID);
         }
-        return rows;
+        return ids;
     }
 
     public async LiveDispatchSteps(applicationIDs: readonly string[]): Promise<Set<string>> {
         return new Set(applicationIDs.map((id) => id.toLowerCase()).filter((id) => this.LiveSteps.has(id)));
-    }
-
-    public async SwitchedAt(): Promise<Date | null> {
-        return this.Switched;
     }
 }
 
@@ -245,7 +239,7 @@ describe('ApplicationEventsWorker', () => {
         expect(stored.SubmissionDispatchNote).toBe('Follow-up work for this submission could not be started. Tell your administrator.');
         expect(stored.SubmissionDispatchClaimID).toBeNull();
         expect(stored.SubmissionDispatchedAt).toBeNull();
-        expect(await data.FindPendingRedispatch(new Date(clockNow.getTime() - 15 * 60_000), ApplicationEvents.MaxAttempts, null, null)).toEqual([]);
+        expect(await data.FindPendingRedispatch(new Date(clockNow.getTime() - 15 * 60_000), ApplicationEvents.MaxAttempts, null, clockNow)).toEqual([]);
         expect(await worker.Redispatch()).toBe(0);
     });
 
@@ -279,22 +273,6 @@ describe('ApplicationEventsWorker', () => {
         expect(runs).toBe(1);
     });
 
-    it('after the switch, the sweep drains only applications submitted before it', async () => {
-        data.Switched = new Date('2026-11-17T12:30:00Z');
-        data.AddSubmitted('PRE', { SubmittedAt: new Date('2026-11-17T12:00:00Z') });
-        data.AddSubmitted('POST', { SubmittedAt: new Date('2026-11-17T13:00:00Z') });
-        const received: string[] = [];
-        subscribers.push({ Name: 'record', Handler: async (e) => { received.push(e.ApplicationID); } });
-
-        await worker.Redispatch();
-        expect(received).toEqual(['PRE']);
-        expect(data.Apps.get('POST')!.SubmissionDispatchedAt).toBeNull();
-
-        // Drained once: a second sweep finds nothing to do.
-        await worker.Redispatch();
-        expect(received).toEqual(['PRE']);
-    });
-
     it('two executions of one dispatch step with the same dispatch ID run the subscribers once and count one attempt', async () => {
         data.AddSubmitted('APP-1');
         const entered = gate();
@@ -321,10 +299,9 @@ describe('ApplicationEventsWorker', () => {
         expect(data.Apps.get('APP-1')!.SubmissionDispatchAttempts).toBe(1);
     });
 
-    it('after the switch, the safety net dispatches a later application whose step ended with attempts left, once it is past the grace', async () => {
-        data.Switched = new Date('2026-11-17T11:00:00Z');
+    it('the safety net dispatches an application whose step ended with attempts left, once it is past the grace', async () => {
         // The step used its fast retries within seconds and failed; attempts are left and no step graph is live.
-        data.AddSubmitted('POST', { SubmittedAt: new Date('2026-11-17T11:55:00Z'), SubmissionDispatchAttempts: ApplicationEvents.StepRetryCount + 1 });
+        data.AddSubmitted('APP-1', { SubmittedAt: new Date('2026-11-17T11:55:00Z'), SubmissionDispatchAttempts: ApplicationEvents.StepRetryCount + 1 });
         const received: string[] = [];
         subscribers.push({ Name: 'record', Handler: async (e) => { received.push(e.ApplicationID); } });
 
@@ -332,15 +309,14 @@ describe('ApplicationEventsWorker', () => {
         expect(await worker.Redispatch()).toBe(0);
         clockNow = new Date('2026-11-17T12:10:00Z');
         expect(await worker.Redispatch()).toBe(1);
-        expect(received).toEqual(['POST']);
-        expect(data.Apps.get('POST')!.SubmissionDispatchedAt).not.toBeNull();
+        expect(received).toEqual(['APP-1']);
+        expect(data.Apps.get('APP-1')!.SubmissionDispatchedAt).not.toBeNull();
         expect(await worker.Redispatch()).toBe(0);
     });
 
-    it('after the switch, the safety net leaves an application whose dispatch step is still live', async () => {
-        data.Switched = new Date('2026-11-17T11:00:00Z');
-        data.AddSubmitted('POST', { SubmittedAt: new Date('2026-11-17T11:30:00Z') });
-        data.LiveSteps.add('post');
+    it('the safety net leaves an application past the grace whose dispatch step is still live', async () => {
+        data.AddSubmitted('APP-1', { SubmittedAt: new Date('2026-11-17T11:30:00Z') });
+        data.LiveSteps.add('app-1');
         let runs = 0;
         subscribers.push({ Name: 'count', Handler: async () => { runs++; } });
 
@@ -349,17 +325,6 @@ describe('ApplicationEventsWorker', () => {
         data.LiveSteps.clear();
         expect(await worker.Redispatch()).toBe(1);
         expect(runs).toBe(1);
-    });
-
-    it('after the switch, the safety net takes an application a pre-switch server submitted with no step', async () => {
-        data.Switched = new Date('2026-11-17T11:00:00Z');
-        // Written after the marker by a server still on the old code: no step, no attempt.
-        data.AddSubmitted('STRANDED', { SubmittedAt: new Date('2026-11-17T11:20:00Z') });
-        const received: string[] = [];
-        subscribers.push({ Name: 'record', Handler: async (e) => { received.push(e.ApplicationID); } });
-
-        await worker.Redispatch();
-        expect(received).toEqual(['STRANDED']);
     });
 });
 

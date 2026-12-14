@@ -16,7 +16,8 @@ export class mjBizAppsCredentialingObservationReactionFormComponent extends Base
         await super.ngOnInit();
         this.initSections([
             { sectionKey: 'observationDetails', sectionName: 'Observation Details', isExpanded: true },
-            { sectionKey: 'reactionDetails', sectionName: 'Reaction Details', isExpanded: true },
+            { sectionKey: 'reviewerInformation', sectionName: 'Reviewer Information', isExpanded: true },
+            { sectionKey: 'calibrationReaction', sectionName: 'Calibration Reaction', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }

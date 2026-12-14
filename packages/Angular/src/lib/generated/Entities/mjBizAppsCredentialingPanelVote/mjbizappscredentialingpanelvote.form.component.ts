@@ -15,9 +15,8 @@ export class mjBizAppsCredentialingPanelVoteFormComponent extends BaseFormCompon
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'panelVoteDetails', sectionName: 'Panel Vote Details', isExpanded: true },
-            { sectionKey: 'providerConfiguration', sectionName: 'Provider Configuration', isExpanded: true },
-            { sectionKey: 'panelVoteStatus', sectionName: 'Panel Vote Status', isExpanded: true },
+            { sectionKey: 'voteInformation', sectionName: 'Vote Information', isExpanded: true },
+            { sectionKey: 'applicationSubject', sectionName: 'Application & Subject', isExpanded: true },
             { sectionKey: 'timeline', sectionName: 'Timeline', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);

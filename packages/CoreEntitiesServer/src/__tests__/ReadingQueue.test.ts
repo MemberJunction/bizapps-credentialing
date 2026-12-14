@@ -10,7 +10,6 @@ import type {
     ReadingStateChange,
     RecognizedTextChange,
     RequeueQuery,
-    DocumentCandidate,
     StandardToRead,
 } from '../reading/ReadingData.js';
 import { RequeueFilter } from '../reading/DatabaseReadingData.js';
@@ -93,17 +92,17 @@ class MemoryData implements ReadingData {
     public Clock: { Now: Date } = { Now: new Date() };
     /** When each document was created (the database's `__mj_CreatedAt`). */
     public readonly CreatedAt = new Map<string, Date>();
-    /** The switch to the work queue; documents created before it are the drain-only sweep's. */
-    public Switched: Date | null = null;
+    /** How long before the clock `AddDocument` dates a new document (past the safety net's grace when above it). */
+    public CreatedMinutesAgo = 0;
     private readonly locks = new Locks();
     private nextExtraction = 1;
 
-    public async FindCandidates(staleBefore: Date, _subjectIDs: readonly string[] | null, createdBefore: Date | null): Promise<DocumentCandidate[]> {
+    public async FindCandidates(staleBefore: Date, _subjectIDs: readonly string[] | null, createdBefore: Date): Promise<string[]> {
         this.FindCandidateCalls++;
         return [...this.Documents.values()]
             .filter((d) => this.before(d, createdBefore))
             .filter((d) => d.ReadingStatus === 'Pending' || (d.ReadingStatus === 'Running' && (d.ReadingClaimedAt == null || d.ReadingClaimedAt < staleBefore)))
-            .map((d) => this.candidate(d));
+            .map((d) => d.ID);
     }
 
     /** Lower-cased IDs a live message still names; null: every document has one (its message is on the queue). */
@@ -114,15 +113,7 @@ class MemoryData implements ReadingData {
         return new Set(documentIDs.map((id) => id.toLowerCase()).filter((id) => live == null || live.has(id)));
     }
 
-    private candidate(d: ReadingDocument): DocumentCandidate {
-        return { ID: d.ID, CreatedAt: this.CreatedAt.get(d.ID) ?? new Date(0) };
-    }
-
-    public async SwitchedAt(): Promise<Date | null> {
-        return this.Switched;
-    }
-
-    public async FindRequeueable(query: RequeueQuery): Promise<DocumentCandidate[]> {
+    public async FindRequeueable(query: RequeueQuery): Promise<string[]> {
         if (this.FailRequeue) {
             throw new Error('requeue read failed');
         }
@@ -135,7 +126,7 @@ class MemoryData implements ReadingData {
                     ? d.ReadingStatus === 'Failed' || d.ReadingStatus === 'Could Not Run'
                     : d.ReadingStatus === 'Failed' && d.ReadingAttempts < query.MaxAttempts && due(d),
             )
-            .map((d) => this.candidate(d));
+            .map((d) => d.ID);
     }
 
     public async FindRecentlyReadSubjects(since: Date): Promise<string[]> {
@@ -208,7 +199,7 @@ class MemoryData implements ReadingData {
             ...overrides,
         };
         this.Documents.set(document.ID, document);
-        this.CreatedAt.set(document.ID, this.Clock.Now);
+        this.CreatedAt.set(document.ID, new Date(this.Clock.Now.getTime() - this.CreatedMinutesAgo * 60_000));
         return document;
     }
 
@@ -222,8 +213,8 @@ class MemoryData implements ReadingData {
         return this.Extractions.filter((e) => UUIDsEqual(e.EvidenceDocumentID, documentID) && !e.IsSuperseded);
     }
 
-    private before(document: ReadingDocument, createdBefore: Date | null): boolean {
-        return createdBefore == null || (this.CreatedAt.get(document.ID)?.getTime() ?? 0) < createdBefore.getTime();
+    private before(document: ReadingDocument, createdBefore: Date): boolean {
+        return (this.CreatedAt.get(document.ID)?.getTime() ?? 0) < createdBefore.getTime();
     }
 
     private copy(documentID: string): ReadingDocument | null {
@@ -329,7 +320,7 @@ class Process {
     }
 }
 
-describe('ReadingQueue drain-only sweep (documents from before the switch)', () => {
+describe('ReadingQueue safety-net sweep (documents past the grace that no live message names)', () => {
     let data: MemoryData;
     let clock: { Now: Date };
     let reader: TableReader;
@@ -346,8 +337,9 @@ describe('ReadingQueue drain-only sweep (documents from before the switch)', () 
         data.Standards = [standard('R.1'), standard('R.2')];
         clock = { Now: new Date('2026-11-17T10:00:00Z') };
         data.Clock = clock;
-        // Every document these tests add is from before the switch: the sweep's to drain.
-        data.Switched = new Date('2026-11-18T10:00:00Z');
+        // Every document these tests add is past the safety net's grace with no live message: the sweep's to take.
+        data.CreatedMinutesAgo = 60;
+        data.Live = new Set();
         reader = new TableReader({ 'R.1': found(EXCERPT_ONE), 'R.2': found(EXCERPT_TWO) });
         recognizer = new FixedRecognizer({ Kind: 'Recognized', Text: TEXT, PageCount: 1, Truncated: false, PromptRunID: 'P-1' });
         one = new Process(data, clock, reader, recognizer, '1');
@@ -474,15 +466,15 @@ describe('ReadingQueue drain-only sweep (documents from before the switch)', () 
     describe('RequeueFilter', () => {
         const now = new Date('2026-11-17T10:00:00.000Z');
         it('between boots selects Failed with attempts left whose wait has passed', () => {
-            expect(RequeueFilter({ MaxAttempts: 3, AtBoot: false, Now: now, RetrySpacingMinutes: 10, CreatedBefore: null })).toBe(
+            expect(RequeueFilter({ MaxAttempts: 3, AtBoot: false, Now: now, RetrySpacingMinutes: 10, CreatedBefore: now })).toBe(
                 "(ReadingStatus = 'Failed' AND ReadingAttempts < 3 AND DATEADD(minute, ReadingAttempts * 10, __mj_UpdatedAt) <= '2026-11-17T10:00:00.000Z')",
             );
         });
         it('with no spacing leaves the date out', () => {
-            expect(RequeueFilter({ MaxAttempts: 3, AtBoot: false, Now: now, RetrySpacingMinutes: 0, CreatedBefore: null })).toBe("(ReadingStatus = 'Failed' AND ReadingAttempts < 3)");
+            expect(RequeueFilter({ MaxAttempts: 3, AtBoot: false, Now: now, RetrySpacingMinutes: 0, CreatedBefore: now })).toBe("(ReadingStatus = 'Failed' AND ReadingAttempts < 3)");
         });
         it('at boot selects every Failed and Could Not Run document', () => {
-            expect(RequeueFilter({ MaxAttempts: 3, AtBoot: true, Now: now, RetrySpacingMinutes: 10, CreatedBefore: null })).toBe("(ReadingStatus IN ('Failed', 'Could Not Run'))");
+            expect(RequeueFilter({ MaxAttempts: 3, AtBoot: true, Now: now, RetrySpacingMinutes: 10, CreatedBefore: now })).toBe("(ReadingStatus IN ('Failed', 'Could Not Run'))");
         });
     });
 
@@ -841,7 +833,7 @@ describe('ReadingQueue drain-only sweep (documents from before the switch)', () 
     });
 });
 
-describe('ReadingQueue on the work queue (documents from after the switch)', () => {
+describe('ReadingQueue on the work queue (each document has its message)', () => {
     let data: MemoryData;
     let clock: { Now: Date };
     let reader: TableReader;
@@ -870,7 +862,6 @@ describe('ReadingQueue on the work queue (documents from after the switch)', () 
         data.Standards = [standard('R.1'), standard('R.2')];
         clock = { Now: new Date('2026-11-17T10:00:00Z') };
         data.Clock = clock;
-        data.Switched = new Date('2026-11-17T09:00:00Z');
         reader = new TableReader({ 'R.1': found(EXCERPT_ONE), 'R.2': found(EXCERPT_TWO) });
         recognizer = new FixedRecognizer({ Kind: 'Recognized', Text: TEXT, PageCount: 1, Truncated: false, PromptRunID: 'P-1' });
         one = new Process(data, clock, reader, recognizer, '1');
@@ -893,8 +884,9 @@ describe('ReadingQueue on the work queue (documents from after the switch)', () 
         expect(await one.Worker.Deliver('D0000000-0000-4000-8000-00000000FFFF', { Attempt: 1, MaxAttempts: MAX })).toEqual({ Kind: 'NoOp', Reason: 'Missing' });
     });
 
-    it('the drain-only sweep leaves a post-switch document to the queue', async () => {
+    it('the sweep leaves a document inside the grace to its message, even one no live message names', async () => {
         data.AddDocument();
+        data.Live = new Set();
         expect((await one.Worker.DrainOnce()).Claimed).toBe(0);
         await one.Worker.Sweep(true);
         expect(data.Doc().ReadingStatus).toBe('Pending');
@@ -958,12 +950,20 @@ describe('ReadingQueue on the work queue (documents from after the switch)', () 
         expect(data.Doc()).toMatchObject({ ReadingStatus: 'Failed', ReadingNote: READING_FAILED_RETRY_NOTE, ReadingAttempts: 1 });
     });
 
-    it('the safety net: the sweep reads a post-switch document past the grace that no live message names, and leaves one a message still works', async () => {
+    it('the safety net: the sweep reads a document past the grace that no live message names, and leaves one a message still works', async () => {
         data.AddDocument();
-        data.Switched = new Date(clock.Now.getTime() - 60_000);
         minutes(11);
         await one.Worker.DrainOnce();
         expect(data.Doc().ReadingStatus).toBe('Pending');
+        data.Live = new Set();
+        await one.Worker.DrainOnce();
+        expect(data.Doc()).toMatchObject({ ReadingStatus: 'Complete', ReadingAttempts: 1 });
+    });
+
+    it('the SafetyNetGraceMinutes seam replaces the grace: the sweep still leaves a document a live message names', async () => {
+        data.AddDocument();
+        one.Seams.SafetyNetGraceMinutes = -1;
+        expect((await one.Worker.DrainOnce()).Claimed).toBe(0);
         data.Live = new Set();
         await one.Worker.DrainOnce();
         expect(data.Doc()).toMatchObject({ ReadingStatus: 'Complete', ReadingAttempts: 1 });

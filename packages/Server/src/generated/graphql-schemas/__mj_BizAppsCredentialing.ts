@@ -17,27 +17,27 @@ import { MaxLength } from 'class-validator';
 import * as mj_core_schema_server_object_types from '@memberjunction/server'
 
 
-import { mjBizAppsCredentialingvwActiveCredentialRegistryEntity, mjBizAppsCredentialingAccreditingOrganizationEntity, mjBizAppsCredentialingAgreementStatisticEntity, mjBizAppsCredentialingApplicationCheckEntity, mjBizAppsCredentialingApplicationClockPauseEntity, mjBizAppsCredentialingApplicationDocumentEntity, mjBizAppsCredentialingApplicationStageChangeEntity, mjBizAppsCredentialingApplicationStandardScopeEntity, mjBizAppsCredentialingApplicationEntity, mjBizAppsCredentialingAssessmentResultEntity, mjBizAppsCredentialingCommitteeObjectionEntity, mjBizAppsCredentialingCredentialScopeEntity, mjBizAppsCredentialingCredentialStatusChangeEntity, mjBizAppsCredentialingCredentialEntity, mjBizAppsCredentialingCycleEntity, mjBizAppsCredentialingDecisionConditionStandardEntity, mjBizAppsCredentialingDecisionConditionEntity, mjBizAppsCredentialingDecisionScopeEntity, mjBizAppsCredentialingDecisionEntity, mjBizAppsCredentialingDocumentAttestationEntity, mjBizAppsCredentialingDocumentRequirementEntity, mjBizAppsCredentialingEvaluationMatchEntity, mjBizAppsCredentialingEvaluationRunEntity, mjBizAppsCredentialingEvidenceDocumentEntity, mjBizAppsCredentialingExtractionEntity, mjBizAppsCredentialingHookRunEntity, mjBizAppsCredentialingImportBatchEntity, mjBizAppsCredentialingMessageReleaseEntity, mjBizAppsCredentialingModeChangeEntity, mjBizAppsCredentialingNotificationLogEntity, mjBizAppsCredentialingObservationReactionEntity, mjBizAppsCredentialingOralBoardSessionEntity, mjBizAppsCredentialingOrganizationMembershipEntity, mjBizAppsCredentialingOrganizationReviewerEntity, mjBizAppsCredentialingOrganizationSignatoryEntity, mjBizAppsCredentialingOrganizationTemplateEntity, mjBizAppsCredentialingPanelVoteEntity, mjBizAppsCredentialingProgramOutcomeEntity, mjBizAppsCredentialingProgramVersionHookEntity, mjBizAppsCredentialingProgramVersionStageEntity, mjBizAppsCredentialingProgramVersionEntity, mjBizAppsCredentialingProgramEntity, mjBizAppsCredentialingRecommendationEntity, mjBizAppsCredentialingReportResponseEntity, mjBizAppsCredentialingResponseCitationEntity, mjBizAppsCredentialingResponseSourceEntity, mjBizAppsCredentialingReviewAssignmentSectionEntity, mjBizAppsCredentialingReviewAssignmentEntity, mjBizAppsCredentialingReviewMessageEntity, mjBizAppsCredentialingReviewObservationEntity, mjBizAppsCredentialingReviewRunStandardEntity, mjBizAppsCredentialingReviewRunEntity, mjBizAppsCredentialingReviewTeamEntity, mjBizAppsCredentialingSectionEntity, mjBizAppsCredentialingSiteVisitEntity, mjBizAppsCredentialingStaffTaskEntity, mjBizAppsCredentialingStandardResponseEntity, mjBizAppsCredentialingStandardEntity, mjBizAppsCredentialingSubjectContactEntity, mjBizAppsCredentialingSubjectEntity, mjBizAppsCredentialingSweepRunEntity, mjBizAppsCredentialingTeamReportFindingEntity, mjBizAppsCredentialingTeamReportEntity } from '@mj-biz-apps/credentialing-entities';
+import { mjBizAppsCredentialingvwCredentialRegistryEntity, mjBizAppsCredentialingAccreditingOrganizationEntity, mjBizAppsCredentialingAgreementStatisticEntity, mjBizAppsCredentialingApplicationCheckEntity, mjBizAppsCredentialingApplicationClockPauseEntity, mjBizAppsCredentialingApplicationDocumentEntity, mjBizAppsCredentialingApplicationStageChangeEntity, mjBizAppsCredentialingApplicationStandardScopeEntity, mjBizAppsCredentialingApplicationEntity, mjBizAppsCredentialingAssessmentResultEntity, mjBizAppsCredentialingCommitteeObjectionEntity, mjBizAppsCredentialingCredentialScopeEntity, mjBizAppsCredentialingCredentialStatusChangeEntity, mjBizAppsCredentialingCredentialEntity, mjBizAppsCredentialingCycleEntity, mjBizAppsCredentialingDecisionConditionStandardEntity, mjBizAppsCredentialingDecisionConditionEntity, mjBizAppsCredentialingDecisionScopeEntity, mjBizAppsCredentialingDecisionEntity, mjBizAppsCredentialingDocumentAttestationEntity, mjBizAppsCredentialingDocumentRequirementEntity, mjBizAppsCredentialingEvaluationMatchEntity, mjBizAppsCredentialingEvaluationRunEntity, mjBizAppsCredentialingEvidenceDocumentEntity, mjBizAppsCredentialingExtractionEntity, mjBizAppsCredentialingHookRunEntity, mjBizAppsCredentialingImportBatchEntity, mjBizAppsCredentialingMessageReleaseEntity, mjBizAppsCredentialingModeChangeEntity, mjBizAppsCredentialingNotificationLogEntity, mjBizAppsCredentialingObservationReactionEntity, mjBizAppsCredentialingOralBoardSessionEntity, mjBizAppsCredentialingOrganizationMembershipEntity, mjBizAppsCredentialingOrganizationReviewerEntity, mjBizAppsCredentialingOrganizationSignatoryEntity, mjBizAppsCredentialingOrganizationTemplateEntity, mjBizAppsCredentialingPanelVoteEntity, mjBizAppsCredentialingProgramOutcomeEntity, mjBizAppsCredentialingProgramVersionHookEntity, mjBizAppsCredentialingProgramVersionStageEntity, mjBizAppsCredentialingProgramVersionEntity, mjBizAppsCredentialingProgramEntity, mjBizAppsCredentialingRecommendationEntity, mjBizAppsCredentialingReportResponseEntity, mjBizAppsCredentialingResponseCitationEntity, mjBizAppsCredentialingResponseSourceEntity, mjBizAppsCredentialingReviewAssignmentSectionEntity, mjBizAppsCredentialingReviewAssignmentEntity, mjBizAppsCredentialingReviewMessageEntity, mjBizAppsCredentialingReviewObservationEntity, mjBizAppsCredentialingReviewRunStandardEntity, mjBizAppsCredentialingReviewRunEntity, mjBizAppsCredentialingReviewTeamEntity, mjBizAppsCredentialingSectionEntity, mjBizAppsCredentialingSiteVisitEntity, mjBizAppsCredentialingStaffTaskEntity, mjBizAppsCredentialingStandardResponseEntity, mjBizAppsCredentialingStandardEntity, mjBizAppsCredentialingSubjectContactEntity, mjBizAppsCredentialingSubjectEntity, mjBizAppsCredentialingSweepRunEntity, mjBizAppsCredentialingTeamReportFindingEntity, mjBizAppsCredentialingTeamReportEntity } from '@mj-biz-apps/credentialing-entities';
     
 
 //****************************************************************************
 // ENTITY CLASS for MJ_BizApps_Credentialing: Accredited Credentials
 //****************************************************************************
-@ObjectType({ description: "Public registry view of person-subject credentials for cross-app verification (FR-12.6)." })
-export class mjBizAppsCredentialingvwActiveCredentialRegistry_ {
-    @Field({description: "Unique identifier of the credential."}) 
+@ObjectType({ description: "Registry of the credentials held by person subjects, in every status, for verification by other apps." })
+export class mjBizAppsCredentialingvwCredentialRegistry_ {
+    @Field({description: "Unique identifier of the credential record."}) 
     @MaxLength(36)
     ID: string;
         
-    @Field({nullable: true, description: "Unique identifier of the person holding the credential."}) 
+    @Field({nullable: true, description: "Unique identifier of the person holding this credential."}) 
     @MaxLength(36)
     PersonID?: string;
         
-    @Field({nullable: true, description: "The program under which this credential was issued."}) 
+    @Field({nullable: true, description: "Unique identifier of the credentialing program under which this credential was issued."}) 
     @MaxLength(36)
     ProgramID?: string;
         
-    @Field({nullable: true, description: "Prefix code of the credentialing program."}) 
+    @Field({nullable: true, description: "Prefix code of the credential issued by the program."}) 
     @MaxLength(20)
     CredentialCode?: string;
         
@@ -45,23 +45,19 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistry_ {
     @MaxLength(255)
     CredentialName?: string;
         
-    @Field({nullable: true, description: "Name of the external issuer or accrediting organization."}) 
+    @Field({nullable: true, description: "Name of the external issuing body or the accrediting organization."}) 
     @MaxLength(255)
     IssuerName?: string;
         
-    @Field({nullable: true, description: "Current lifecycle status of the credential, with Suspended mapped to Pending."}) 
+    @Field({nullable: true, description: "Current lifecycle status of the credential."}) 
     @MaxLength(20)
     Status?: string;
         
-    @Field({nullable: true, description: "Effective issue or latest renewal date."}) 
+    @Field({nullable: true, description: "Effective issue or latest renewal date of the credential."}) 
     IssuedAt?: Date;
         
     @Field({nullable: true, description: "Date on which the current credential term expires."}) 
     ExpiresAt?: Date;
-        
-    @Field({nullable: true, description: "Relative URL path for public credential verification."}) 
-    @MaxLength(86)
-    EvidenceURL?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -71,9 +67,9 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistry_ {
 // RESOLVER for MJ_BizApps_Credentialing: Accredited Credentials
 //****************************************************************************
 @ObjectType()
-export class RunmjBizAppsCredentialingvwActiveCredentialRegistryViewResult {
-    @Field(() => [mjBizAppsCredentialingvwActiveCredentialRegistry_])
-    Results: mjBizAppsCredentialingvwActiveCredentialRegistry_[];
+export class RunmjBizAppsCredentialingvwCredentialRegistryViewResult {
+    @Field(() => [mjBizAppsCredentialingvwCredentialRegistry_])
+    Results: mjBizAppsCredentialingvwCredentialRegistry_[];
 
     @Field(() => String, {nullable: true})
     UserViewRunID?: string;
@@ -94,31 +90,31 @@ export class RunmjBizAppsCredentialingvwActiveCredentialRegistryViewResult {
     Success: boolean;
 }
 
-@Resolver(mjBizAppsCredentialingvwActiveCredentialRegistry_)
-export class mjBizAppsCredentialingvwActiveCredentialRegistryResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingvwActiveCredentialRegistryViewResult)
-    async RunmjBizAppsCredentialingvwActiveCredentialRegistryViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
+@Resolver(mjBizAppsCredentialingvwCredentialRegistry_)
+export class mjBizAppsCredentialingvwCredentialRegistryResolver extends ResolverBase {
+    @Query(() => RunmjBizAppsCredentialingvwCredentialRegistryViewResult)
+    async RunmjBizAppsCredentialingvwCredentialRegistryViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
     }
 
-    @Query(() => RunmjBizAppsCredentialingvwActiveCredentialRegistryViewResult)
-    async RunmjBizAppsCredentialingvwActiveCredentialRegistryViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
+    @Query(() => RunmjBizAppsCredentialingvwCredentialRegistryViewResult)
+    async RunmjBizAppsCredentialingvwCredentialRegistryViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
     }
 
-    @Query(() => RunmjBizAppsCredentialingvwActiveCredentialRegistryViewResult)
-    async RunmjBizAppsCredentialingvwActiveCredentialRegistryDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
+    @Query(() => RunmjBizAppsCredentialingvwCredentialRegistryViewResult)
+    async RunmjBizAppsCredentialingvwCredentialRegistryDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         input.EntityName = 'MJ_BizApps_Credentialing: Accredited Credentials';
         return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
     }
-    @Query(() => mjBizAppsCredentialingvwActiveCredentialRegistry_, { nullable: true })
-    async mjBizAppsCredentialingvwActiveCredentialRegistry(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingvwActiveCredentialRegistry_ | null> {
+    @Query(() => mjBizAppsCredentialingvwCredentialRegistry_, { nullable: true })
+    async mjBizAppsCredentialingvwCredentialRegistry(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingvwCredentialRegistry_ | null> {
         this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Accredited Credentials', userPayload);
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwActiveCredentialRegistry')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Accredited Credentials', userPayload, EntityPermissionType.Read, 'AND');
+        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwCredentialRegistry')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Accredited Credentials', userPayload, EntityPermissionType.Read, 'AND');
         const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
         const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Accredited Credentials', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
         return result;
@@ -606,11 +602,19 @@ export class mjBizAppsCredentialingApplicationCheck_ {
         
     @Field({nullable: true}) 
     @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
     ProgramVersionHook?: string;
         
     @Field({nullable: true}) 
     @MaxLength(200)
     HookRun?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    EvidenceDocument?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -864,6 +868,10 @@ export class mjBizAppsCredentialingApplicationClockPause_ {
     Application?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(100)
     PausedByUser?: string;
         
@@ -1074,6 +1082,14 @@ export class mjBizAppsCredentialingApplicationDocument_ {
     @MaxLength(200)
     Application?: string;
         
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    EvidenceDocument?: string;
+        
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
         
@@ -1275,6 +1291,10 @@ export class mjBizAppsCredentialingApplicationStageChange_ {
     Application?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(100)
     ChangedByUser?: string;
         
@@ -1469,6 +1489,14 @@ export class mjBizAppsCredentialingApplicationStandardScope_ {
     @Field({nullable: true}) 
     @MaxLength(200)
     Application?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    Standard?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -1796,6 +1824,14 @@ export class mjBizAppsCredentialingApplication_ {
     OrganizationID?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    ProgramVersion?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(100)
     SubmittedByUser?: string;
         
@@ -1810,6 +1846,10 @@ export class mjBizAppsCredentialingApplication_ {
     @Field({nullable: true}) 
     @MaxLength(100)
     ClosedByUser?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    ImportBatch?: string;
         
     @Field({nullable: true}) 
     @MaxLength(255)
@@ -2292,6 +2332,14 @@ export class mjBizAppsCredentialingAssessmentResult_ {
     Application?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    Standard?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(100)
     RecordedByUser?: string;
         
@@ -2539,6 +2587,10 @@ export class mjBizAppsCredentialingCommitteeObjection_ {
     Application?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(100)
     RaisedByUser?: string;
         
@@ -2753,6 +2805,10 @@ export class mjBizAppsCredentialingCredentialScope_ {
         
     @Field({nullable: true}) 
     @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
     Organization?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
@@ -2939,19 +2995,23 @@ export class mjBizAppsCredentialingCredentialStatusChange_ {
     @Field({nullable: true, description: "Timestamp when the status change occurred."}) 
     ChangedAt?: Date;
         
+    @Field({nullable: true, description: "Whether this audit entry records a lifecycle Status change or a Standing change."}) 
+    @MaxLength(20)
+    ChangeKind?: string;
+        
     @Field() 
     _mj__CreatedAt: Date;
         
     @Field() 
     _mj__UpdatedAt: Date;
         
-    @Field({nullable: true, description: "Whether this audit entry records a lifecycle Status change or a Standing change."}) 
-    @MaxLength(20)
-    ChangeKind?: string;
-        
     @Field({nullable: true}) 
     @MaxLength(100)
     Credential?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -3178,12 +3238,6 @@ export class mjBizAppsCredentialingCredential_ {
     @MaxLength(200)
     ImportKey?: string;
         
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
     @Field({nullable: true, description: "Current accreditation standing of the credential: Full, Conditional, or Probation."}) 
     @MaxLength(20)
     Standing?: string;
@@ -3200,6 +3254,16 @@ export class mjBizAppsCredentialingCredential_ {
     @MaxLength(255)
     ExternalReference?: string;
         
+    @Field() 
+    _mj__CreatedAt: Date;
+        
+    @Field() 
+    _mj__UpdatedAt: Date;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
     @Field({nullable: true}) 
     @MaxLength(255)
     Program?: string;
@@ -3207,6 +3271,10 @@ export class mjBizAppsCredentialingCredential_ {
     @Field({nullable: true}) 
     @MaxLength(200)
     IssuingApplication?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    ImportBatch?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -3469,6 +3537,10 @@ export class mjBizAppsCredentialingCycle_ {
     @MaxLength(100)
     Credential?: string;
         
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
         
@@ -3663,6 +3735,10 @@ export class mjBizAppsCredentialingDecisionConditionStandard_ {
     @Field() 
     _mj__UpdatedAt: Date;
         
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
         
@@ -3853,6 +3929,10 @@ export class mjBizAppsCredentialingDecisionCondition_ {
     @Field({nullable: true}) 
     @MaxLength(20)
     Decision?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
         
     @Field({nullable: true}) 
     @MaxLength(200)
@@ -4078,6 +4158,10 @@ export class mjBizAppsCredentialingDecisionScope_ {
         
     @Field({nullable: true}) 
     @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
     Organization?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
@@ -4293,19 +4377,23 @@ export class mjBizAppsCredentialingDecision_ {
     @MaxLength(36)
     SupersedesDecisionID?: string;
         
+    @Field({nullable: true, description: "Program outcome chosen for this decision, supplying its wording and credential standing."}) 
+    @MaxLength(36)
+    ProgramOutcomeID?: string;
+        
     @Field() 
     _mj__CreatedAt: Date;
         
     @Field() 
     _mj__UpdatedAt: Date;
         
-    @Field({nullable: true, description: "Program outcome chosen for this decision, supplying its wording and credential standing."}) 
-    @MaxLength(36)
-    ProgramOutcomeID?: string;
-        
     @Field({nullable: true}) 
     @MaxLength(200)
     Application?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
         
     @Field({nullable: true}) 
     @MaxLength(500)
@@ -4320,20 +4408,8 @@ export class mjBizAppsCredentialingDecision_ {
     SupersedesDecision?: string;
         
     @Field({nullable: true}) 
-    @MaxLength(36)
-    RootSupersedesDecisionID?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    SupersedesDecisionIDDepth?: number;
-        
-    @Field({nullable: true}) 
-    SupersedesDecisionIDPath?: string;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    SupersedesDecisionIDIsLeaf?: boolean;
-        
-    @Field(() => Int, {nullable: true}) 
-    SupersedesDecisionIDChildCount?: number;
+    @MaxLength(100)
+    ProgramOutcome?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -4600,6 +4676,10 @@ export class mjBizAppsCredentialingDocumentAttestation_ {
         
     @Field({nullable: true}) 
     @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
     DocumentRequirement?: string;
         
     @Field({nullable: true}) 
@@ -4797,6 +4877,10 @@ export class mjBizAppsCredentialingDocumentRequirement_ {
     @Field() 
     _mj__UpdatedAt: Date;
         
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    ProgramVersion?: string;
+        
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
         
@@ -4990,6 +5074,10 @@ export class mjBizAppsCredentialingEvaluationMatch_ {
         
     @Field() 
     _mj__UpdatedAt: Date;
+        
+    @Field({nullable: true}) 
+    @MaxLength(64)
+    EvaluationRun?: string;
         
     @Field({nullable: true}) 
     @MaxLength(20)
@@ -5210,6 +5298,10 @@ export class mjBizAppsCredentialingEvaluationRun_ {
         
     @Field() 
     _mj__UpdatedAt: Date;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    ProgramVersion?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -5494,11 +5586,19 @@ export class mjBizAppsCredentialingEvidenceDocument_ {
         
     @Field({nullable: true}) 
     @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
     DocumentRequirement?: string;
         
     @Field({nullable: true}) 
     @MaxLength(500)
     File?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    SupersedesDocument?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -5815,6 +5915,18 @@ export class mjBizAppsCredentialingExtraction_ {
         
     @Field({nullable: true}) 
     @MaxLength(255)
+    EvidenceDocument?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    Standard?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
     AIPromptRun?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
@@ -6082,12 +6194,20 @@ export class mjBizAppsCredentialingHookRun_ {
     ProgramVersionHook?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(200)
     Application?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
     Credential?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    ParentTask?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -6541,6 +6661,10 @@ export class mjBizAppsCredentialingMessageRelease_ {
     _mj__UpdatedAt: Date;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(100)
     DecidedByUser?: string;
         
@@ -6739,6 +6863,14 @@ export class mjBizAppsCredentialingModeChange_ {
         
     @Field() 
     _mj__UpdatedAt: Date;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    Standard?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    ProgramVersion?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -7171,6 +7303,10 @@ export class mjBizAppsCredentialingObservationReaction_ {
     ReviewObservation?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(100)
     ReviewerUser?: string;
         
@@ -7386,8 +7522,18 @@ export class mjBizAppsCredentialingOralBoardSession_ {
     Application?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(200)
     ReviewTeam?: string;
+        
+    @Field(() => Float, {nullable: true}) 
+    _mj__Latitude?: number;
+        
+    @Field(() => Float, {nullable: true}) 
+    _mj__Longitude?: number;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -8308,6 +8454,10 @@ export class mjBizAppsCredentialingPanelVote_ {
     @MaxLength(200)
     Application?: string;
         
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
         
@@ -8741,6 +8891,10 @@ export class mjBizAppsCredentialingProgramVersionHook_ {
     _mj__UpdatedAt: Date;
         
     @Field({nullable: true}) 
+    @MaxLength(50)
+    ProgramVersion?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(425)
     Action?: string;
         
@@ -8958,6 +9112,10 @@ export class mjBizAppsCredentialingProgramVersionStage_ {
         
     @Field() 
     _mj__UpdatedAt: Date;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    ProgramVersion?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -9208,6 +9366,10 @@ export class mjBizAppsCredentialingProgramVersion_ {
     @Field({nullable: true}) 
     @MaxLength(255)
     Program?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    ClonedFromVersion?: string;
         
     @Field({nullable: true}) 
     @MaxLength(200)
@@ -9776,6 +9938,10 @@ export class mjBizAppsCredentialingRecommendation_ {
     Decision?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(20)
     SourceObservation?: string;
         
@@ -9974,6 +10140,10 @@ export class mjBizAppsCredentialingReportResponse_ {
     @Field({nullable: true}) 
     @MaxLength(200)
     Application?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -10181,6 +10351,14 @@ export class mjBizAppsCredentialingResponseCitation_ {
         
     @Field() 
     _mj__UpdatedAt: Date;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    EvidenceDocument?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -10424,6 +10602,14 @@ export class mjBizAppsCredentialingResponseSource_ {
     LastDryRunNote?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(50)
+    Standard?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    ProgramVersion?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(255)
     DocumentRequirement?: string;
         
@@ -10665,6 +10851,10 @@ export class mjBizAppsCredentialingReviewAssignmentSection_ {
     @MaxLength(255)
     Section?: string;
         
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
         
@@ -10843,12 +11033,6 @@ export class mjBizAppsCredentialingReviewAssignment_ {
     @Field(() => Int, {nullable: true, description: "Per-application sequential reviewer label number (e.g., Reviewer 2)."}) 
     ReviewerNumber?: number;
         
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
     @Field({nullable: true, description: "Optional review team this assignment belongs to."}) 
     @MaxLength(36)
     ReviewTeamID?: string;
@@ -10857,9 +11041,19 @@ export class mjBizAppsCredentialingReviewAssignment_ {
     @MaxLength(20)
     Role?: string;
         
+    @Field() 
+    _mj__CreatedAt: Date;
+        
+    @Field() 
+    _mj__UpdatedAt: Date;
+        
     @Field({nullable: true}) 
     @MaxLength(200)
     Application?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -11113,12 +11307,6 @@ export class mjBizAppsCredentialingReviewMessage_ {
     @Field(() => Boolean, {nullable: true, description: "Whether this message was imported as historical data."}) 
     IsImported?: boolean;
         
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
     @Field({nullable: true, description: "The Reply review run that wrote this agent message; null for a message a person wrote."}) 
     @MaxLength(36)
     ReviewRunID?: string;
@@ -11127,33 +11315,35 @@ export class mjBizAppsCredentialingReviewMessage_ {
     @MaxLength(36)
     AIPromptRunID?: string;
         
+    @Field() 
+    _mj__CreatedAt: Date;
+        
+    @Field() 
+    _mj__UpdatedAt: Date;
+        
     @Field({nullable: true}) 
     @MaxLength(200)
     Application?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    Standard?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
     AuthorUser?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(20)
+    ReviewRun?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(255)
     AIPromptRun?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    RootReleasesMessageID?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    ReleasesMessageIDDepth?: number;
-        
-    @Field({nullable: true}) 
-    ReleasesMessageIDPath?: string;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    ReleasesMessageIDIsLeaf?: boolean;
-        
-    @Field(() => Int, {nullable: true}) 
-    ReleasesMessageIDChildCount?: number;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -11485,6 +11675,14 @@ export class mjBizAppsCredentialingReviewObservation_ {
     Application?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    Standard?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(100)
     AuthorUser?: string;
         
@@ -11497,24 +11695,20 @@ export class mjBizAppsCredentialingReviewObservation_ {
     ParentObservation?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(20)
+    ReviewRun?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(255)
     AIPromptRun?: string;
         
     @Field({nullable: true}) 
-    @MaxLength(36)
-    RootParentObservationID?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    ParentObservationIDDepth?: number;
+    @MaxLength(64)
+    EvaluationRun?: string;
         
     @Field({nullable: true}) 
-    ParentObservationIDPath?: string;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    ParentObservationIDIsLeaf?: boolean;
-        
-    @Field(() => Int, {nullable: true}) 
-    ParentObservationIDChildCount?: number;
+    @MaxLength(255)
+    EvidenceDocument?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -11846,6 +12040,18 @@ export class mjBizAppsCredentialingReviewRunStandard_ {
     @Field() 
     _mj__UpdatedAt: Date;
         
+    @Field({nullable: true}) 
+    @MaxLength(20)
+    ReviewRun?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    Standard?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
         
@@ -12081,11 +12287,19 @@ export class mjBizAppsCredentialingReviewRun_ {
         
     @Field({nullable: true}) 
     @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
     Section?: string;
         
     @Field({nullable: true}) 
     @MaxLength(20)
     TriggerObservation?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(64)
+    EvaluationRun?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -12429,6 +12643,10 @@ export class mjBizAppsCredentialingReviewTeam_ {
     @MaxLength(200)
     Application?: string;
         
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
         
@@ -12713,6 +12931,10 @@ export class mjBizAppsCredentialingSection_ {
     @Field() 
     _mj__UpdatedAt: Date;
         
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    ProgramVersion?: string;
+        
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
         
@@ -12918,8 +13140,18 @@ export class mjBizAppsCredentialingSiteVisit_ {
     Application?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(200)
     ReviewTeam?: string;
+        
+    @Field(() => Float, {nullable: true}) 
+    _mj__Latitude?: number;
+        
+    @Field(() => Float, {nullable: true}) 
+    _mj__Longitude?: number;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -13154,6 +13386,14 @@ export class mjBizAppsCredentialingStaffTask_ {
     @Field({nullable: true}) 
     @MaxLength(200)
     Application?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    TaskGraphTask?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -13418,6 +13658,14 @@ export class mjBizAppsCredentialingStandardResponse_ {
     @Field({nullable: true}) 
     @MaxLength(200)
     Application?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    Standard?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -13728,6 +13976,10 @@ export class mjBizAppsCredentialingStandard_ {
     Section?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(50)
+    ProgramVersion?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(255)
     Rubric?: string;
         
@@ -13987,6 +14239,10 @@ export class mjBizAppsCredentialingSubjectContact_ {
     _mj__UpdatedAt: Date;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(100)
     User?: string;
         
@@ -14201,6 +14457,10 @@ export class mjBizAppsCredentialingSubject_ {
     @Field({nullable: true}) 
     @MaxLength(255)
     PartyEntity?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    ImportBatch?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -14598,6 +14858,10 @@ export class mjBizAppsCredentialingTeamReportFinding_ {
     _mj__UpdatedAt: Date;
         
     @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(20)
     ReviewObservation?: string;
         
@@ -14795,6 +15059,10 @@ export class mjBizAppsCredentialingTeamReport_ {
     @Field({nullable: true}) 
     @MaxLength(200)
     Application?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
         
     @Field({nullable: true}) 
     @MaxLength(200)

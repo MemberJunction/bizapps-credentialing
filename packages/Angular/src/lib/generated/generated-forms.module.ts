@@ -77,7 +77,7 @@ import { mjBizAppsCredentialingSubjectFormComponent } from "./Entities/mjBizApps
 import { mjBizAppsCredentialingSweepRunFormComponent } from "./Entities/mjBizAppsCredentialingSweepRun/mjbizappscredentialingsweeprun.form.component";
 import { mjBizAppsCredentialingTeamReportFindingFormComponent } from "./Entities/mjBizAppsCredentialingTeamReportFinding/mjbizappscredentialingteamreportfinding.form.component";
 import { mjBizAppsCredentialingTeamReportFormComponent } from "./Entities/mjBizAppsCredentialingTeamReport/mjbizappscredentialingteamreport.form.component";
-import { mjBizAppsCredentialingvwActiveCredentialRegistryFormComponent } from "./Entities/mjBizAppsCredentialingvwActiveCredentialRegistry/mjbizappscredentialingvwactivecredentialregistry.form.component";
+import { mjBizAppsCredentialingvwCredentialRegistryFormComponent } from "./Entities/mjBizAppsCredentialingvwCredentialRegistry/mjbizappscredentialingvwcredentialregistry.form.component";
    
 
 @NgModule({
@@ -279,8 +279,7 @@ export class GeneratedForms_SubModule_9 { }
 declarations: [
     mjBizAppsCredentialingEvaluationMatchFormComponent,
     mjBizAppsCredentialingModeChangeFormComponent,
-    mjBizAppsCredentialingProgramVersionHookFormComponent,
-    mjBizAppsCredentialingvwActiveCredentialRegistryFormComponent
+    mjBizAppsCredentialingProgramVersionHookFormComponent
 ],
 imports: [
     CommonModule,
@@ -491,7 +490,8 @@ export class GeneratedForms_SubModule_23 { }
 declarations: [
     mjBizAppsCredentialingApplicationStandardScopeFormComponent,
     mjBizAppsCredentialingExtractionFormComponent,
-    mjBizAppsCredentialingOrganizationSignatoryFormComponent
+    mjBizAppsCredentialingOrganizationSignatoryFormComponent,
+    mjBizAppsCredentialingvwCredentialRegistryFormComponent
 ],
 imports: [
     CommonModule,

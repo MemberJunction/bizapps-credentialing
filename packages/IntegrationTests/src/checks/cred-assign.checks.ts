@@ -822,7 +822,7 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-assign.8',
-        Name: 'GetMyAssignments exposes nothing of another reviewer, computes section progress/unread messages/cycle count in one batch, and GetPipeline returns null medians when unmeasured',
+        Name: 'GetMyAssignments exposes nothing of another reviewer, computes section progress/unread messages/cycle count in one batch after the two narrow reads of the conflict rule, and GetPipeline returns null medians when unmeasured',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
@@ -927,22 +927,24 @@ const checks: NamedCheck[] = [
                 await scope.Save(msgSelf);
             });
 
-            // Count RunViews round trips on GetMyAssignments.
+            // Count round trips on GetMyAssignments: the list is one RunViews batch. Before it, the relationship-conflict
+            // rule makes its own narrow reads (the reviewer's subjects, then those subjects' parties), each needing the last.
             const provider = ctx.Provider;
             if (!(provider instanceof GenericDatabaseProvider)) {
                 throw new Error('server transport provider is not GenericDatabaseProvider');
             }
             const origRunView = provider.RunView;
             const origRunViews = provider.RunViews;
-            let roundTrips = 0;
+            let batches = 0;
+            const singleReads: string[] = [];
             const calls: string[] = [];
             provider.RunView = ((...args: Parameters<GenericDatabaseProvider['RunView']>) => {
-                roundTrips++;
+                singleReads.push(args[0].EntityName ?? args[0].ViewName ?? args[0].ViewID ?? '?');
                 calls.push(`RunView ${args[0].EntityName ?? args[0].ViewName ?? args[0].ViewID ?? '?'}`);
                 return origRunView.apply(provider, args);
             }) as GenericDatabaseProvider['RunView'];
             provider.RunViews = ((...args: Parameters<GenericDatabaseProvider['RunViews']>) => {
-                roundTrips++;
+                batches++;
                 calls.push(`RunViews [${args[0].map((p) => p.EntityName ?? p.ViewName ?? '?').join(', ')}]`);
                 return origRunViews.apply(provider, args);
             }) as GenericDatabaseProvider['RunViews'];
@@ -955,7 +957,13 @@ const checks: NamedCheck[] = [
                 provider.RunViews = origRunViews;
             }
             Assert(myOut.Success && myOut.Output != null, `GetMyAssignments succeeded (${describe(myOut)})`);
-            Assert(roundTrips <= 1, `GetMyAssignments ran in ${roundTrips} batch(es) (limit 1): ${calls.join('; ')}`);
+            Assert(batches <= 1, `GetMyAssignments ran in ${batches} batch(es) (limit 1): ${calls.join('; ')}`);
+            const conflictRuleReads: readonly string[] = [CredentialingEntity.ReviewAssignment, CredentialingEntity.Subject];
+            const otherReads = singleReads.filter((name) => !conflictRuleReads.includes(name));
+            Assert(
+                singleReads.length <= conflictRuleReads.length && otherReads.length === 0,
+                `GetMyAssignments made single reads beyond the conflict rule's two: ${calls.join('; ')}`,
+            );
 
             const card = myOut.Output.Assignments.find((a) => UUIDsEqual(a.ReviewAssignmentID, assign1.Output!.ReviewAssignmentID));
             Assert(card != null, 'rev1 sees own assignment');

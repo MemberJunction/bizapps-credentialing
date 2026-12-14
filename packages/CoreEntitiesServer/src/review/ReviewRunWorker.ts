@@ -10,10 +10,9 @@ import {
     StandardsCapNote,
 } from '@mj-biz-apps/credentialing-core';
 import type { ConversationReplier, EquivalenceJudge, ReviewerAnswer, StandardsReviewer } from '../services/CredentialingServices.js';
-import { DrainCutoff, DrainSelection, PostSwitchIDs } from '../queue/LiveWork.js';
+import { SafetyNetCutoff, SafetyNetSelection } from '../queue/LiveWork.js';
 import {
     ReviewRunPlanning,
-    type DrainCandidate,
     type ReviewRunData,
     type ReviewRunPatch,
     type ReviewRunRecord,
@@ -45,10 +44,10 @@ export interface ReviewRunQueueSeams {
     /** Overrides `ReviewRunLimits.RetrySpacingMinutes` (a check sets 0; the spacing is unit-tested). */
     RetrySpacingMinutes?: number;
     /**
-     * Stands in for the switch marker (checks only): runs created before it are the drain-only sweep's. A check
-     * that drains its own runs in-process (their messages held back) sets it to a time after them.
+     * Overrides `SAFETY_NET_GRACE_MINUTES` (the grace is unit-tested). A check that works its own runs in-process,
+     * their messages held back, sets a negative grace: the sweep's cutoff then lies after every run it writes.
      */
-    SwitchedAt?: () => Date;
+    SafetyNetGraceMinutes?: number;
 }
 
 /** What the work queue says about one delivery of a run's message (`WorkContext`). */
@@ -106,8 +105,6 @@ interface Claim {
     Reviewable: boolean;
     /** This attempt is the run's last: a failure ends it `Failed` instead of leaving it to be tried again. */
     Final: boolean;
-    /** The switch to the work queue, or null: runs created at or after it are woken by message. */
-    SwitchedAt: Date | null;
 }
 
 type ClaimOutcome = { Kind: 'Claimed'; Claim: Claim } | { Kind: 'GaveUp' } | { Kind: 'Skipped' };
@@ -154,8 +151,9 @@ function limitNote(note: string | null): string | null {
  * - {@link Deliver}: the `credentialing.review-runs` handler's, one run per message. The queue owns the
  *   retry: a failed attempt leaves the run `Failed` and unfinished (claimable by the next delivery) and
  *   answers `Retry` with `RetrySpacingMinutes` × attempts; the last attempt ends it `Failed` as before.
- * - {@link DrainOnce} / {@link Sweep}: drain-only, for runs created before the switch marker (they have no
- *   message), with the old requeue rules; single-flight.
+ * - {@link DrainOnce} / {@link Sweep}: the safety net behind the messages, single-flight. They take a run only
+ *   when it was created more than `SAFETY_NET_GRACE_MINUTES` ago, is still owed, and no live message names it
+ *   (its message ended with the run still owed); the sweep also runs the requeue rules over those runs.
  */
 export class ReviewRunWorker {
     private running: Promise<RunDrainCounts> | null = null;
@@ -170,9 +168,10 @@ export class ReviewRunWorker {
     }
 
     /**
-     * Claims and runs every candidate. A call that arrives while a drain runs sets a "run again" flag and
-     * returns the running drain's promise; the drain loops while the flag is set or a pass claimed a run
-     * (a run enqueued behind a running one becomes claimable when that one ends).
+     * Claims and runs every candidate past the safety net's grace that no live message names. A call that
+     * arrives while one runs sets a "run again" flag and returns the running one's promise; it loops while the
+     * flag is set or a pass claimed a run (a run enqueued behind a running one becomes claimable when that one
+     * ends).
      */
     public DrainOnce(): Promise<RunDrainCounts> {
         if (this.running != null) {
@@ -193,8 +192,7 @@ export class ReviewRunWorker {
      * sweep's safety net works it once no live message names it.
      */
     public async Deliver(candidate: RunCandidate, delivery: RunDelivery): Promise<RunDeliveryResult> {
-        const switchedAt = await this.switchedAt();
-        const claimed = await this.claimDelivered(candidate, delivery, switchedAt);
+        const claimed = await this.claimDelivered(candidate, delivery);
         if (claimed.Kind === 'NoOp') {
             return { Kind: 'NoOp', Reason: claimed.Reason };
         }
@@ -250,7 +248,7 @@ export class ReviewRunWorker {
                 }
             }
         } catch (err: unknown) {
-            LogError(`ReviewRunQueue: the drain stopped: ${errorText(err)}`);
+            LogError(`ReviewRunQueue: the safety-net pass stopped: ${errorText(err)}`);
             return total;
         } finally {
             this.running = null;
@@ -259,19 +257,17 @@ export class ReviewRunWorker {
 
     private async drainPass(): Promise<RunDrainCounts> {
         const counts = zeroCounts();
-        const switchedAt = await this.switchedAt();
-        const found = await this.options.Data.FindCandidates(this.staleBefore(), this.options.Seams.OnlyApplicationIDs ?? null, DrainCutoff(switchedAt, this.now()));
-        const candidates = await this.drainable(found, switchedAt);
-        for (const candidate of candidates) {
-            await this.processCandidate(candidate, counts, switchedAt);
+        const found = await this.options.Data.FindCandidates(this.staleBefore(), this.options.Seams.OnlyApplicationIDs ?? null, this.safetyNetCutoff());
+        for (const candidate of await this.unworked(found)) {
+            await this.processCandidate(candidate, counts);
         }
         return counts;
     }
 
-    private async processCandidate(candidate: RunCandidate, counts: RunDrainCounts, switchedAt: Date | null): Promise<void> {
+    private async processCandidate(candidate: RunCandidate, counts: RunDrainCounts): Promise<void> {
         let claimed: ClaimOutcome;
         try {
-            claimed = await this.claim(candidate, switchedAt);
+            claimed = await this.claim(candidate);
         } catch (err: unknown) {
             LogError(`ReviewRunQueue: claiming run ${candidate.ID} failed: ${errorText(err)}`);
             return;
@@ -318,22 +314,18 @@ export class ReviewRunWorker {
         return this.options.Seams.RetrySpacingMinutes ?? this.options.Limits.RetrySpacingMinutes;
     }
 
-    /**
-     * Of `found` (already limited to `DrainCutoff`), the runs the drain-only sweep works: every run created before
-     * the switch, and a later one only when no live message names it (its message ended with the run still owed,
-     * or a server still on the code before the switch created it with no message).
-     */
-    private async drainable(found: readonly DrainCandidate[], switchedAt: Date | null): Promise<DrainCandidate[]> {
-        const rows = found.map((c) => ({ ...c, WrittenAt: c.CreatedAt }));
-        const later = PostSwitchIDs(rows, switchedAt);
-        const live = later.length === 0 ? new Set<string>() : await this.options.Data.LiveMessages(later);
-        return DrainSelection(rows, switchedAt, live);
+    /** The time before which the sweep looks for runs: the safety net's grace (or the seam's) before now. */
+    private safetyNetCutoff(): Date {
+        return SafetyNetCutoff(this.now(), this.options.Seams.SafetyNetGraceMinutes);
     }
 
-    /** The switch to the work queue (the seam's, else the marker's); null before the marker's migration. */
-    private async switchedAt(): Promise<Date | null> {
-        const seam = this.options.Seams.SwitchedAt;
-        return seam != null ? seam() : this.options.Data.SwitchedAt();
+    /**
+     * Of `found` (already limited to `SafetyNetCutoff`), the runs the sweep works: those no live message names
+     * (their message ended with the run still owed).
+     */
+    private async unworked(found: readonly RunCandidate[]): Promise<RunCandidate[]> {
+        const live = found.length === 0 ? new Set<string>() : await this.options.Data.LiveMessages(found.map((c) => c.ID));
+        return SafetyNetSelection(found, live);
     }
 
     /**
@@ -341,7 +333,7 @@ export class ReviewRunWorker {
      * admits the run, takes it. A stale `Running` run that has used every attempt is finished `Failed`
      * in the same transaction instead.
      */
-    private claim(candidate: RunCandidate, switchedAt: Date | null): Promise<ClaimOutcome> {
+    private claim(candidate: RunCandidate): Promise<ClaimOutcome> {
         return this.options.Data.UnderApplicationLock(candidate.ApplicationID, async (scope): Promise<ClaimOutcome> => {
             const runs = await scope.Runs();
             const current = runs.find((r) => UUIDsEqual(r.ID, candidate.ID));
@@ -349,10 +341,10 @@ export class ReviewRunWorker {
                 return { Kind: 'Skipped' };
             }
             if (current.Status === 'Running' && current.Attempts >= this.options.Limits.MaxAttempts) {
-                await this.finishUnder(scope, current, { Status: 'Failed', Note: RUN_FAILED_FINAL_NOTE }, switchedAt);
+                await this.finishUnder(scope, current, { Status: 'Failed', Note: RUN_FAILED_FINAL_NOTE });
                 return { Kind: 'GaveUp' };
             }
-            return { Kind: 'Claimed', Claim: await this.take(scope, current, switchedAt) };
+            return { Kind: 'Claimed', Claim: await this.take(scope, current) };
         });
     }
 
@@ -360,7 +352,7 @@ export class ReviewRunWorker {
      * A delivery's claim, under the application's lock (see {@link Deliver}). A `Failed` run that has not
      * finished is claimable on a redelivery: it is the queue's retry of that run.
      */
-    private claimDelivered(candidate: RunCandidate, delivery: RunDelivery, switchedAt: Date | null): Promise<DeliveredClaim> {
+    private claimDelivered(candidate: RunCandidate, delivery: RunDelivery): Promise<DeliveredClaim> {
         return this.options.Data.UnderApplicationLock(candidate.ApplicationID, async (scope): Promise<DeliveredClaim> => {
             const runs = await scope.Runs();
             const current = runs.find((r) => UUIDsEqual(r.ID, candidate.ID));
@@ -377,7 +369,7 @@ export class ReviewRunWorker {
                     return { Kind: 'Held', DelaySeconds: Math.max(1, seconds) };
                 }
                 if (current.Attempts >= this.options.Limits.MaxAttempts) {
-                    await this.finishUnder(scope, current, { Status: 'Failed', Note: RUN_FAILED_FINAL_NOTE }, switchedAt);
+                    await this.finishUnder(scope, current, { Status: 'Failed', Note: RUN_FAILED_FINAL_NOTE });
                     return { Kind: 'GaveUp' };
                 }
             } else if (current.Status === 'Pending' || current.Status === 'Failed') {
@@ -386,15 +378,15 @@ export class ReviewRunWorker {
                     return { Kind: 'NoOp', Reason: 'Waiting' };
                 }
             } else {
-                // `Could Not Run` (no model, unfinished) ends its message, as it ends a drain's attempt.
+                // `Could Not Run` (no model, unfinished) ends its message, as it ends a sweep's attempt.
                 return { Kind: 'NoOp', Reason: 'Finished' };
             }
-            return { Kind: 'Claimed', Claim: await this.take(scope, current, switchedAt) };
+            return { Kind: 'Claimed', Claim: await this.take(scope, current) };
         });
     }
 
     /** Takes the claim on `current` under the scope's locks. */
-    private async take(scope: RunLockScope, current: ReviewRunRecord, switchedAt: Date | null): Promise<Claim> {
+    private async take(scope: RunLockScope, current: ReviewRunRecord): Promise<Claim> {
         const application = await scope.Application();
         const claimID = this.options.NewClaimID();
         const now = this.now();
@@ -407,7 +399,6 @@ export class ReviewRunWorker {
             Run: { ...current, ...patch },
             Reviewable: reviewable,
             Final: attempts >= this.options.Limits.MaxAttempts,
-            SwitchedAt: switchedAt,
         };
     }
 
@@ -438,7 +429,7 @@ export class ReviewRunWorker {
             }
             const application = await scope.Application();
             if (application == null || !ReviewRunPlanning.IsReviewable(application, current.EvaluationRunID)) {
-                await this.finishUnder(scope, current, { Status: 'Could Not Run', Note: RUN_APPLICATION_NOT_IN_REVIEW_NOTE }, claim.SwitchedAt, false);
+                await this.finishUnder(scope, current, { Status: 'Could Not Run', Note: RUN_APPLICATION_NOT_IN_REVIEW_NOTE }, false);
                 return 'Could Not Run' as const;
             }
             if (evaluation.Updates.length > 0 && scope.CommitVerify != null) {
@@ -449,17 +440,17 @@ export class ReviewRunWorker {
                 const note = limitNote(evaluation.Note);
                 if (evaluation.FailureKind === 'Failed') {
                     if (claim.Final) {
-                        await this.finishUnder(scope, current, { ...countsPatch, Status: 'Failed', Note: note }, claim.SwitchedAt);
+                        await this.finishUnder(scope, current, { ...countsPatch, Status: 'Failed', Note: note });
                         return 'Failed' as const;
                     }
-                    await this.releaseUnder(scope, current, { ...countsPatch, Status: 'Failed', Note: note ?? RUN_FAILED_RETRY_NOTE }, claim.SwitchedAt);
+                    await this.releaseUnder(scope, current, { ...countsPatch, Status: 'Failed', Note: note ?? RUN_FAILED_RETRY_NOTE });
                     return 'Retrying' as const;
                 }
-                await this.releaseUnder(scope, current, { ...countsPatch, Status: 'Could Not Run', Note: note }, claim.SwitchedAt);
+                await this.releaseUnder(scope, current, { ...countsPatch, Status: 'Could Not Run', Note: note });
                 await scope.Notify(current, 'Agent run failed', note);
                 return 'Could Not Run' as const;
             }
-            await this.finishUnder(scope, current, { ...countsPatch, Status: 'Complete', Note: null, Summary: null }, claim.SwitchedAt);
+            await this.finishUnder(scope, current, { ...countsPatch, Status: 'Complete', Note: null, Summary: null });
             return 'Complete' as const;
         });
     }
@@ -500,11 +491,11 @@ export class ReviewRunWorker {
             }
             const application = await scope.Application();
             if (application == null || !ReviewRunPlanning.IsReviewable(application, current.EvaluationRunID, current.Kind) || scope.WriteReply == null) {
-                await this.finishUnder(scope, current, { Status: 'Could Not Run', Note: RUN_APPLICATION_NOT_IN_REVIEW_NOTE }, claim.SwitchedAt, false);
+                await this.finishUnder(scope, current, { Status: 'Could Not Run', Note: RUN_APPLICATION_NOT_IN_REVIEW_NOTE }, false);
                 return 'Could Not Run' as const;
             }
             const written = await scope.WriteReply(current, text, answer.PromptRunID);
-            await this.finishUnder(scope, current, { Status: written ? 'Complete' : 'Could Not Run', StandardsRead: 0, RowsWritten: written ? 1 : 0, RowsRefused: 0, Note: written ? null : RUN_APPLICATION_NOT_IN_REVIEW_NOTE, Summary: null }, claim.SwitchedAt);
+            await this.finishUnder(scope, current, { Status: written ? 'Complete' : 'Could Not Run', StandardsRead: 0, RowsWritten: written ? 1 : 0, RowsRefused: 0, Note: written ? null : RUN_APPLICATION_NOT_IN_REVIEW_NOTE, Summary: null });
             return written ? ('Complete' as const) : ('Could Not Run' as const);
         });
     }
@@ -600,15 +591,15 @@ export class ReviewRunWorker {
             };
             const notes = [refused > 0 ? RefusedFindingsNote(refused) : null, end.CapNote].filter((n): n is string => n != null);
             const status = refused > 0 ? ('Failed' as const) : ('Complete' as const);
-            await this.finishUnder(scope, current, { ...counts, Status: status, Note: notes.length > 0 ? notes.join(' ') : null, Summary: summary }, claim.SwitchedAt);
+            await this.finishUnder(scope, current, { ...counts, Status: status, Note: notes.length > 0 ? notes.join(' ') : null, Summary: summary });
             return status;
         });
     }
 
     /**
      * Ends a run that stopped before its last standard, only while the claim is still this worker's:
-     * a failure a retry can cure stays unfinished (`Failed`: the queue delivers it again, or the drain-only
-     * sweep requeues a pre-switch run) until its last attempt; no model leaves it unfinished `Could Not Run`;
+     * a failure a retry can cure stays unfinished (`Failed`: the queue delivers it again, or the sweep's safety
+     * net requeues it once no live message names it) until its last attempt; no model leaves it unfinished `Could Not Run`;
      * an application no longer in review finishes it `Could Not Run`.
      */
     private async release(claim: Claim, end: Exclude<WorkEnd, { Kind: 'Done' } | { Kind: 'Lost' }>): Promise<RunEnd> {
@@ -619,21 +610,21 @@ export class ReviewRunWorker {
                     return 'Lost' as const;
                 }
                 if (end.Kind === 'NotInReview') {
-                    await this.finishUnder(scope, current, { Status: 'Could Not Run', Note: RUN_APPLICATION_NOT_IN_REVIEW_NOTE }, claim.SwitchedAt, false);
+                    await this.finishUnder(scope, current, { Status: 'Could Not Run', Note: RUN_APPLICATION_NOT_IN_REVIEW_NOTE }, false);
                     return 'Could Not Run' as const;
                 }
                 if (end.Kind === 'CouldNotRun') {
-                    await this.releaseUnder(scope, current, { Status: 'Could Not Run', Note: limitNote(end.Reason) }, claim.SwitchedAt);
+                    await this.releaseUnder(scope, current, { Status: 'Could Not Run', Note: limitNote(end.Reason) });
                     if (current.Kind !== 'Replay') {
                         await scope.Notify(current, 'Agent run failed', limitNote(end.Reason));
                     }
                     return 'Could Not Run' as const;
                 }
                 if (claim.Final) {
-                    await this.finishUnder(scope, current, { Status: 'Failed', Note: RUN_FAILED_FINAL_NOTE }, claim.SwitchedAt);
+                    await this.finishUnder(scope, current, { Status: 'Failed', Note: RUN_FAILED_FINAL_NOTE });
                     return 'Failed' as const;
                 }
-                await this.releaseUnder(scope, current, { Status: 'Failed', Note: RUN_FAILED_RETRY_NOTE }, claim.SwitchedAt);
+                await this.releaseUnder(scope, current, { Status: 'Failed', Note: RUN_FAILED_RETRY_NOTE });
                 return 'Retrying' as const;
             });
         } catch (err: unknown) {
@@ -648,33 +639,27 @@ export class ReviewRunWorker {
      * staff notification. A `Replay` run raises none: an evaluation reports on the Trust screen and
      * never writes to a production surface.
      */
-    private async finishUnder(scope: RunLockScope, run: ReviewRunRecord, patch: ReviewRunPatch, switchedAt: Date | null, notify = true): Promise<void> {
+    private async finishUnder(scope: RunLockScope, run: ReviewRunRecord, patch: ReviewRunPatch, notify = true): Promise<void> {
         const note = limitNote(patch.Note ?? null);
         await scope.SaveRun(run.ID, { ...patch, Note: note, ClaimID: null, ClaimedAt: null, FinishedAt: this.now() });
         if (notify && run.Kind !== 'Replay') {
             await scope.Notify(run, patch.Status === 'Complete' ? 'Agent run completed' : 'Agent run failed', note);
         }
-        await this.wakeWaiting(scope, run, switchedAt);
+        await this.wakeWaiting(scope, run);
     }
 
     /** Releases a run's claim without finishing it (a failure to try again, or no model), and wakes what waited on it. */
-    private async releaseUnder(scope: RunLockScope, run: ReviewRunRecord, patch: ReviewRunPatch, switchedAt: Date | null): Promise<void> {
+    private async releaseUnder(scope: RunLockScope, run: ReviewRunRecord, patch: ReviewRunPatch): Promise<void> {
         await scope.SaveRun(run.ID, { ...patch, ClaimID: null, ClaimedAt: null });
-        await this.wakeWaiting(scope, run, switchedAt);
+        await this.wakeWaiting(scope, run);
     }
 
     /**
      * Once `run` stops running, publishes a message (in this transaction) for every other `Pending` run of the
-     * application that came after the switch: one of them may have found `run` in its way and ended its own
-     * message (`NoOp` `Waiting`). A pre-switch run has no message; the drain-only sweep takes it.
+     * application: one of them may have found `run` in its way and ended its own message (`NoOp` `Waiting`).
      */
-    private async wakeWaiting(scope: RunLockScope, run: ReviewRunRecord, switchedAt: Date | null): Promise<void> {
-        if (switchedAt == null) {
-            return;
-        }
-        const waiting = (await scope.Runs()).filter(
-            (r) => !UUIDsEqual(r.ID, run.ID) && r.Status === 'Pending' && r.Kind !== 'Reply' && r.CreatedAt.getTime() >= switchedAt.getTime(),
-        );
+    private async wakeWaiting(scope: RunLockScope, run: ReviewRunRecord): Promise<void> {
+        const waiting = (await scope.Runs()).filter((r) => !UUIDsEqual(r.ID, run.ID) && r.Status === 'Pending' && r.Kind !== 'Reply');
         if (waiting.length > 0) {
             await scope.Wake(waiting);
         }
@@ -703,8 +688,8 @@ export class ReviewRunWorker {
     // ─── Requeue ───────────────────────────────────────────────────────────────
 
     /**
-     * Drain-only: runs created before the switch marker, and later runs only past the safety net's grace with no
-     * live message (`drainable`; the queue retries the others itself).
+     * The safety net's requeue: only runs past the safety net's grace that no live message names (`unworked`;
+     * the queue retries the others itself).
      * Sets back to `Pending` each unfinished `Failed` run with attempts left whose retry wait has passed.
      * At boot it also resets, with attempts back to zero, every unfinished `Failed` and `Could Not Run`
      * run (a model may have been configured, an outage may be over). Each is a save under the
@@ -712,13 +697,11 @@ export class ReviewRunWorker {
      */
     private async requeue(atBoot: boolean): Promise<void> {
         const limits = this.options.Limits;
-        const switchedAt = await this.switchedAt();
         const found = await this.options.Data.FindRequeueable(
-            { MaxAttempts: limits.MaxAttempts, AtBoot: atBoot, Now: this.now(), RetrySpacingMinutes: this.retrySpacingMinutes(), CreatedBefore: DrainCutoff(switchedAt, this.now()) },
+            { MaxAttempts: limits.MaxAttempts, AtBoot: atBoot, Now: this.now(), RetrySpacingMinutes: this.retrySpacingMinutes(), CreatedBefore: this.safetyNetCutoff() },
             this.options.Seams.OnlyApplicationIDs ?? null,
         );
-        const ids = await this.drainable(found, switchedAt);
-        for (const candidate of ids) {
+        for (const candidate of await this.unworked(found)) {
             await this.options.Data.UnderApplicationLock(candidate.ApplicationID, async (scope) => {
                 const current = (await scope.Runs()).find((r) => UUIDsEqual(r.ID, candidate.ID));
                 if (current == null || current.FinishedAt != null) {

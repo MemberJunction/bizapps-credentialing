@@ -34,9 +34,10 @@ export async function StartBackgroundReading(): Promise<void> {
         LogStatus('Credentialing: this server does not run background work (serverRole); documents are read by a worker server.');
         return;
     }
-    // Reading and AI review runs are worked by this server's work-queue host (credentialing.reading and
-    // credentialing.review-runs); the sweep below only drains rows from before their switch markers.
-    // The notification outbox delivers right after each commit that queued rows, and again from the sweep.
+    // Reading, AI review runs and notification deliveries are worked by this server's work-queue host
+    // (credentialing.reading, credentialing.review-runs and credentialing.notifications); the sweep below is
+    // their safety net: it takes a row only when it is past the grace, still owed, and no live message names it.
+    // The outbox's post-commit nudge runs that same safety-net pass over the notifications.
     Notifications.EnableDelivery();
     bootTimer = setTimeout(() => sweep(true), BOOT_SWEEP_DELAY_MS);
     bootTimer.unref();

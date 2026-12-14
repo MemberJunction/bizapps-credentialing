@@ -16,7 +16,7 @@ export class mjBizAppsCredentialingCredentialStatusChangeFormComponent extends B
         await super.ngOnInit();
         this.initSections([
             { sectionKey: 'statusChangeDetails', sectionName: 'Status Change Details', isExpanded: true },
-            { sectionKey: 'auditTimeline', sectionName: 'Audit & Timeline', isExpanded: true },
+            { sectionKey: 'auditAndTimeline', sectionName: 'Audit and Timeline', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }

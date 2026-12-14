@@ -15,7 +15,7 @@ export class mjBizAppsCredentialingApplicationStandardScopeFormComponent extends
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'applicationScope', sectionName: 'Application Scope', isExpanded: true },
+            { sectionKey: 'scopeDetails', sectionName: 'Scope Details', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }

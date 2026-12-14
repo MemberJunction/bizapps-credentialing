@@ -8,7 +8,7 @@ import { OperationWrite } from '../guards/OperationWrite.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { CredentialingServices } from '../services/CredentialingServices.js';
 import { DurableSteps, type DurableEnqueueScope } from '../hooks/HookTriggers.js';
-import { DrainCutoff, DrainSelection, LiveWork, PostSwitchIDs } from '../queue/LiveWork.js';
+import { LiveWork, SafetyNetCutoff, SafetyNetSelection } from '../queue/LiveWork.js';
 
 type ApplicationEntity = mjBizAppsCredentialingApplicationEntity;
 
@@ -74,30 +74,22 @@ export interface DispatchLockScope {
     Save(patch: DispatchApplicationPatch): Promise<void>;
 }
 
-/** An application the sweep may dispatch, with when it was submitted. */
-export interface RedispatchCandidate {
-    ID: string;
-    SubmittedAt: Date;
-}
-
 /** Data adapter separating locking/persistence from the dispatch state machine for unit tests. */
 export interface ApplicationEventsData {
     UnderApplicationLock<T>(applicationID: string, work: (scope: DispatchLockScope) => Promise<T>): Promise<T>;
     /**
-     * `submittedBefore`, when set, limits the result to applications submitted before it (`DrainCutoff`): after
-     * the switch to the durable `Credentialing: Dispatch Submission` step, the sweep takes what was submitted
-     * before the switch, and later applications only once they are older than the safety net's grace.
+     * The IDs of the applications still owed a dispatch that were submitted before `submittedBefore`
+     * (`SafetyNetCutoff`), oldest first: a younger one is left to its durable `Credentialing: Dispatch Submission`
+     * step.
      */
     FindPendingRedispatch(
         staleBefore: Date,
         maxAttempts: number,
         onlyApplicationIDs: readonly string[] | null,
-        submittedBefore: Date | null,
-    ): Promise<RedispatchCandidate[]>;
+        submittedBefore: Date,
+    ): Promise<string[]>;
     /** The lower-cased IDs among `applicationIDs` whose dispatch step still has a graph that has not ended. */
     LiveDispatchSteps(applicationIDs: readonly string[]): Promise<Set<string>>;
-    /** When submission dispatch switched to the durable step (the `SweepRun` marker its migration wrote), or null before. */
-    SwitchedAt(): Promise<Date | null>;
 }
 
 /**
@@ -172,25 +164,22 @@ export class ApplicationEventsWorker {
     }
 
     /**
-     * The sweep. Once dispatch has switched to the durable step it is drain-only, with a safety net: it
-     * dispatches applications submitted before the switch (whose submissions enqueued no step), and a later one
+     * The sweep, a safety net behind the durable step every submission enqueues: it dispatches an application
      * only when it was submitted more than `SAFETY_NET_GRACE_MINUTES` ago, is still owed, and no dispatch step
-     * graph of it is still live — its step used its fast retries and failed, or a server still on the code before
-     * the switch submitted it with no step. One attempt per pass, so the attempts the step left are spread out.
+     * graph of it is still live (its step used its fast retries and failed). One attempt per pass, so the
+     * attempts the step left are spread out.
      */
     public async Redispatch(): Promise<number> {
-        const switchedAt = await this.data.SwitchedAt();
-        const candidates = await this.data.FindPendingRedispatch(
+        const ids = await this.data.FindPendingRedispatch(
             this.staleBefore(),
             this.limits.MaxAttempts,
             this.seams.OnlyApplicationIDs ?? null,
-            DrainCutoff(switchedAt, this.now()),
+            SafetyNetCutoff(this.now()),
         );
-        const rows = candidates.map((c) => ({ ID: c.ID, WrittenAt: c.SubmittedAt }));
-        const later = PostSwitchIDs(rows, switchedAt);
-        const live = later.length === 0 ? new Set<string>() : await this.data.LiveDispatchSteps(later);
+        const rows = ids.map((id) => ({ ID: id }));
+        const live = rows.length === 0 ? new Set<string>() : await this.data.LiveDispatchSteps(ids);
         let processed = 0;
-        for (const { ID: id } of DrainSelection(rows, switchedAt, live)) {
+        for (const { ID: id } of SafetyNetSelection(rows, live)) {
             const res = await this.Dispatch(id);
             if (res !== 'Busy') {
                 processed++;
@@ -367,33 +356,12 @@ class DatabaseEventsData implements ApplicationEventsData {
         );
     }
 
-    public SwitchedAt(): Promise<Date | null> {
-        return CredentialingServices.InBackground(async (provider) => {
-            const res = await RunView.FromMetadataProvider(provider).RunView<{ StartedAt: Date | string }>(
-                {
-                    EntityName: CredentialingEntity.SweepRun,
-                    ExtraFilter: `StepName = N'${SUBMISSION_DISPATCH_SWITCH.StepName}' AND Slot = N'${SUBMISSION_DISPATCH_SWITCH.Slot}'`,
-                    Fields: ['StartedAt'],
-                    MaxRows: 1,
-                    ResultType: 'simple',
-                    BypassCache: true,
-                },
-                SystemUser.Get(PURPOSE),
-            );
-            if (!res.Success) {
-                throw new Error(`Reading the submission dispatch switch failed: ${res.ErrorMessage ?? 'unknown error'}`);
-            }
-            const row = res.Results?.[0];
-            return row == null ? null : new Date(row.StartedAt);
-        });
-    }
-
     public FindPendingRedispatch(
         staleBefore: Date,
         maxAttempts: number,
         onlyApplicationIDs: readonly string[] | null,
-        submittedBefore: Date | null,
-    ): Promise<RedispatchCandidate[]> {
+        submittedBefore: Date,
+    ): Promise<string[]> {
         return CredentialingServices.InBackground(async (provider) => {
             const staleIso = staleBefore.toISOString();
             let idFilter = '';
@@ -411,13 +379,13 @@ class DatabaseEventsData implements ApplicationEventsData {
                 ` AND (SubmissionDispatchClaimID IS NULL OR SubmissionDispatchClaimedAt IS NULL OR SubmissionDispatchClaimedAt < '${staleIso}')` +
                 ` AND (SubmissionDispatchAttempts < ${Math.trunc(maxAttempts)} OR SubmissionDispatchClaimID IS NOT NULL` +
                 ` OR SubmissionDispatchNote IS NULL OR SubmissionDispatchNote <> N'${gaveUpNote}')` +
-                (submittedBefore != null ? ` AND SubmittedAt < '${submittedBefore.toISOString()}'` : '') +
+                ` AND SubmittedAt < '${submittedBefore.toISOString()}'` +
                 idFilter;
-            const res = await RunView.FromMetadataProvider(provider).RunView<{ ID: string; SubmittedAt: Date | string }>(
+            const res = await RunView.FromMetadataProvider(provider).RunView<{ ID: string }>(
                 {
                     EntityName: CredentialingEntity.Application,
                     ExtraFilter: filter,
-                    Fields: ['ID', 'SubmittedAt'],
+                    Fields: ['ID'],
                     OrderBy: 'SubmittedAt ASC',
                     ResultType: 'simple',
                     IgnoreMaxRows: true,
@@ -428,7 +396,7 @@ class DatabaseEventsData implements ApplicationEventsData {
             if (!res.Success) {
                 throw new Error(`Finding applications to redispatch failed: ${res.ErrorMessage ?? 'unknown error'}`);
             }
-            return (res.Results ?? []).map((r) => ({ ID: r.ID, SubmittedAt: new Date(r.SubmittedAt) }));
+            return (res.Results ?? []).map((r) => r.ID);
         });
     }
 
@@ -448,9 +416,6 @@ export function DispatchWorkflowName(applicationID: string): string {
 
 /** The durable step a submission enqueues. */
 export const DISPATCH_SUBMISSION_ACTION = 'Credentialing: Dispatch Submission';
-
-/** The `SweepRun` row whose `StartedAt` is when submission dispatch switched to the durable step. */
-export const SUBMISSION_DISPATCH_SWITCH = { StepName: 'ApplicationEvents.Redispatch', Slot: 'SwitchedAt' } as const;
 
 /**
  * Durable post-submission event dispatcher (plan Task 11, Decision 11).

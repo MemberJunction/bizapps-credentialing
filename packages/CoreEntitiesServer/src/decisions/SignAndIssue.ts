@@ -33,7 +33,7 @@ import { OperationWrite, type OperationWriteScope } from '../guards/OperationWri
 import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { DurableSteps, HookTriggers } from '../hooks/HookTriggers.js';
-import { DrainSelection, LiveWork, PostSwitchIDs } from '../queue/LiveWork.js';
+import { LiveWork, SafetyNetSelection } from '../queue/LiveWork.js';
 import { StageGates } from '../hooks/StageGates.js';
 import { Notifications } from '../notify/Notifications.js';
 import { OperationSupport } from '../operations/OperationSupport.js';
@@ -59,8 +59,6 @@ export const LETTER_COMPLETION_DELAY_MINUTES = 10;
 /** The durable step a signing enqueues to make sure its letter is stored. */
 export const COMPLETE_LETTER_ACTION = 'Credentialing: Complete Letter';
 
-/** The `SweepRun` row whose `StartedAt` is when letter completion switched to the durable step. */
-export const LETTER_COMPLETION_SWITCH = { StepName: 'SignAndIssue.CompleteLetters', Slot: 'SwitchedAt' } as const;
 /**
  * How many times the dispatcher retries the letter step after a failure. MJ's backoff is about a second doubling,
  * so these cover a store or renderer that is down for seconds; a longer outage is left to the sweep's safety net.
@@ -108,8 +106,6 @@ export interface SignAndIssueSeams {
     AfterCommitBeforeLetter?: () => Promise<void>;
     /** After a letter file was stored, before it is recorded on the decision. */
     AfterPutLetter?: (fileID: string) => Promise<void>;
-    /** Stands in for the letter-completion switch marker (checks only): decisions signed before it are the drain's. */
-    LetterSwitchedAt?: () => Date;
     /** Limits `CompleteLetters` to these decisions (checks only). */
     OnlyDecisionIDs?: readonly string[];
     /**
@@ -142,18 +138,10 @@ export interface LetterSteps {
 /** How one letter completion ended. */
 export type LetterOutcome = 'Recorded' | 'AlreadyRecorded';
 
-/** A decision awaiting its letter, with when it was signed. */
-export interface PendingLetter {
-    ID: string;
-    SignedAt: Date;
-}
-
 /** What the letter sweep reads and does; the database implements it, the unit tests fake it. */
 export interface LetterSweepData {
-    /** The letter-completion switch marker's time, or null before its migration. */
-    SwitchedAt(): Promise<Date | null>;
-    /** Signed, not imported decisions with no letter, signed before `signedBefore`. */
-    Pending(signedBefore: Date): Promise<PendingLetter[]>;
+    /** The IDs of the signed, not imported decisions with no letter, signed before `signedBefore`. */
+    Pending(signedBefore: Date): Promise<string[]>;
     /** The lower-cased IDs among `decisionIDs` whose letter step still has a graph that has not ended. */
     LiveSteps(decisionIDs: readonly string[]): Promise<Set<string>>;
     /** One letter completion (`StoreLetter`). */
@@ -276,12 +264,10 @@ export class SignAndIssue {
     }
 
     /**
-     * The sweep, drain-only once letter completion switched to the durable step, with a safety net: stores the
-     * letter of every decision signed more than {@link LETTER_COMPLETION_DELAY_MINUTES} ago that still has none
-     * and was either signed before the switch (its signing enqueued no step) or has no letter step graph still
-     * live — its step used its retries and failed, or a server still on the code before the switch signed it with
-     * no step. Then removes letter files older than {@link LETTER_ORPHAN_AGE_MINUTES} that no decision names.
-     * Returns how many letters it recorded.
+     * The sweep, a safety net behind the durable step every signing enqueues: stores the letter of every decision
+     * signed more than {@link LETTER_COMPLETION_DELAY_MINUTES} ago that still has none and has no letter step graph
+     * still live (its step used its retries and failed). Then removes letter files older than
+     * {@link LETTER_ORPHAN_AGE_MINUTES} that no decision names. Returns how many letters it recorded.
      */
     public static CompleteLetters(): Promise<number> {
         return SignAndIssue.CompleteLettersWith(SignAndIssue.databaseLetterSweep());
@@ -291,12 +277,11 @@ export class SignAndIssue {
     public static async CompleteLettersWith(data: LetterSweepData): Promise<number> {
         const now = SignAndIssue.Now();
         const delayed = new Date(now.getTime() - LETTER_COMPLETION_DELAY_MINUTES * 60_000);
-        const switchedAt = await data.SwitchedAt();
-        const rows = (await data.Pending(delayed)).map((p) => ({ ID: p.ID, WrittenAt: p.SignedAt }));
-        const later = PostSwitchIDs(rows, switchedAt);
-        const live = later.length === 0 ? new Set<string>() : await data.LiveSteps(later);
+        const ids = await data.Pending(delayed);
+        const rows = ids.map((id) => ({ ID: id }));
+        const live = rows.length === 0 ? new Set<string>() : await data.LiveSteps(ids);
         let recorded = 0;
-        for (const { ID: decisionID } of DrainSelection(rows, switchedAt, live)) {
+        for (const { ID: decisionID } of SafetyNetSelection(rows, live)) {
             try {
                 if ((await data.Store(decisionID)) === 'Recorded') {
                     recorded++;
@@ -910,7 +895,6 @@ export class SignAndIssue {
     /** The letter sweep against the database and the registered store. */
     private static databaseLetterSweep(): LetterSweepData {
         return {
-            SwitchedAt: () => SignAndIssue.letterSwitchedAt(),
             Pending: (signedBefore) => SignAndIssue.pendingLetterDecisions(signedBefore),
             LiveSteps: (decisionIDs) =>
                 SignAndIssue.Seams.LiveLetterSteps?.(decisionIDs) ??
@@ -926,35 +910,18 @@ export class SignAndIssue {
         };
     }
 
-    /** When letter completion switched to the durable step (the `SweepRun` marker its migration wrote), or null before. */
-    private static letterSwitchedAt(): Promise<Date | null> {
-        const seam = SignAndIssue.Seams.LetterSwitchedAt;
-        if (seam != null) {
-            return Promise.resolve(seam());
-        }
-        return CredentialingServices.InBackground(async (provider) => {
-            const rows = await SignAndIssue.read<{ StartedAt: Date | string }>(
-                provider,
-                CredentialingEntity.SweepRun,
-                `StepName = N'${LETTER_COMPLETION_SWITCH.StepName}' AND Slot = N'${LETTER_COMPLETION_SWITCH.Slot}'`,
-                ['StartedAt'],
-            );
-            return rows.length === 0 ? null : new Date(rows[0].StartedAt);
-        });
-    }
-
-    /** Signed decisions with no letter, signed before `signedBefore`, read as the system user. */
-    private static pendingLetterDecisions(signedBefore: Date): Promise<PendingLetter[]> {
+    /** The IDs of signed decisions with no letter, signed before `signedBefore`, read as the system user. */
+    private static pendingLetterDecisions(signedBefore: Date): Promise<string[]> {
         const only = SignAndIssue.Seams.OnlyDecisionIDs;
         const scoped = only != null ? ` AND ID IN (${only.filter((id) => IsValidUUID(id)).map((id) => `'${id}'`).join(', ') || 'NULL'})` : '';
         return CredentialingServices.InBackground(async (provider) => {
-            const rows = await SignAndIssue.read<{ ID: string; SignedAt: Date | string }>(
+            const rows = await SignAndIssue.read<{ ID: string }>(
                 provider,
                 CredentialingEntity.Decision,
                 `Status = 'Signed' AND IsImported = 0 AND LetterFileID IS NULL AND SignedAt < '${signedBefore.toISOString()}'${scoped}`,
-                ['ID', 'SignedAt'],
+                ['ID'],
             );
-            return rows.map((r) => ({ ID: r.ID, SignedAt: new Date(r.SignedAt) }));
+            return rows.map((r) => r.ID);
         });
     }
 

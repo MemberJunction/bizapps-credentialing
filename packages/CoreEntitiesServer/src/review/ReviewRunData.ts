@@ -160,19 +160,14 @@ export interface RunCandidate {
     ApplicationID: string;
 }
 
-/** A run the sweep found, with when it was created (the safety net tells pre-switch runs from later ones by it). */
-export interface DrainCandidate extends RunCandidate {
-    CreatedAt: Date;
-}
-
 /** What {@link ReviewRunData.FindRequeueable} selects by. */
 export interface RunRequeueQuery {
     MaxAttempts: number;
     AtBoot: boolean;
     Now: Date;
     RetrySpacingMinutes: number;
-    /** Only runs created before this (`DrainCutoff`: the switch, or the safety net's grace); null for every run. */
-    CreatedBefore: Date | null;
+    /** Only runs created before this (`SafetyNetCutoff`): a younger one is left to its message. */
+    CreatedBefore: Date;
 }
 
 /**
@@ -183,23 +178,18 @@ export interface RunRequeueQuery {
  */
 export interface ReviewRunData {
     /**
-     * Runs the drain may take: `Pending`, or `Running` with a claim taken before `staleBefore` (or none), created
-     * before `createdBefore` (`DrainCutoff`; null for every run), oldest first.
+     * Runs the sweep may take: `Pending`, or `Running` with a claim taken before `staleBefore` (or none), created
+     * before `createdBefore` (`SafetyNetCutoff`: a younger run is left to its message), oldest first.
      */
-    FindCandidates(staleBefore: Date, applicationIDs: readonly string[] | null, createdBefore: Date | null): Promise<DrainCandidate[]>;
+    FindCandidates(staleBefore: Date, applicationIDs: readonly string[] | null, createdBefore: Date): Promise<RunCandidate[]>;
     /**
-     * Runs the sweep may set back to `Pending`: between boots, `Failed` and unfinished (`FinishedAt`
+     * Runs the sweep may set back to `Pending`, created before `CreatedBefore`: between boots, `Failed` and unfinished (`FinishedAt`
      * null) with attempts left whose last write is at least `Attempts * RetrySpacingMinutes` minutes old;
      * at boot, every unfinished `Failed` or `Could Not Run` run.
      */
-    FindRequeueable(query: RunRequeueQuery, applicationIDs: readonly string[] | null): Promise<DrainCandidate[]>;
+    FindRequeueable(query: RunRequeueQuery, applicationIDs: readonly string[] | null): Promise<RunCandidate[]>;
     /** The lower-cased IDs among `runIDs` that a `credentialing.review-runs` message still Pending or InFlight names. */
     LiveMessages(runIDs: readonly string[]): Promise<Set<string>>;
-    /**
-     * When the queue switched to MJ's work queue (the `SweepRun` marker), or null before that migration: runs
-     * created before it are the drain-only sweep's, later ones the work queue's.
-     */
-    SwitchedAt(): Promise<Date | null>;
     /** Runs `work` in one short transaction holding the subject's lock, then the application's. */
     UnderApplicationLock<T>(applicationID: string, work: (scope: RunLockScope) => Promise<T>): Promise<T>;
     /** The run as stored now, outside any lock (a cheap ownership check before a model call). */

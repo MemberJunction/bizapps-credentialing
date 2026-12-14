@@ -26,6 +26,7 @@ import {
     OperationWrite,
     type OperationWriteScope,
 } from '@mj-biz-apps/credentialing-core-entities-server';
+import { ScratchTaskID } from '../scratch-task.js';
 import { FindRows, Quote } from '../wire.js';
 import { GetOrLoadWorld } from '../world/load-world.js';
 
@@ -501,7 +502,7 @@ const checks: NamedCheck[] = [
                 await save(check1, 'mark first check non-current');
                 await save(await makeCheck(true, hook.ID), 'second current check after superseding first');
 
-                const tgTaskID = randomUUID();
+                const tgTaskID = await ScratchTaskID(ctx.Provider, ctx.User, 'Schema staff task');
                 const makeTask = async (): Promise<StaffTaskEntity> => {
                     const task = await ctx.Provider.GetEntityObject<StaffTaskEntity>(CredentialingEntity.StaffTask, ctx.User);
                     task.NewRecord();

@@ -16,15 +16,15 @@ export class mjBizAppsCredentialingDecisionFormComponent extends BaseFormCompone
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
+            { sectionKey: 'applicationAndReferences', sectionName: 'Application and References', isExpanded: true },
             { sectionKey: 'decisionDetails', sectionName: 'Decision Details', isExpanded: true },
-            { sectionKey: 'decisionLetter', sectionName: 'Decision Letter', isExpanded: true },
-            { sectionKey: 'workflowAndSignOff', sectionName: 'Workflow and Sign-off', isExpanded: true },
-            { sectionKey: 'decisionHistoryAndLineage', sectionName: 'Decision History and Lineage', isExpanded: true },
+            { sectionKey: 'letterAndDocumentation', sectionName: 'Letter and Documentation', isExpanded: true },
+            { sectionKey: 'signatureAndAuthorization', sectionName: 'Signature and Authorization', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingDecisions', sectionName: 'Decisions', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingRecommendations', sectionName: 'Recommendations', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingDecisionScopes', sectionName: 'Decision Scopes', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingDecisionConditions', sectionName: 'Decision Conditions', isExpanded: false }
+            { sectionKey: 'mJBizAppsCredentialingDecisionConditions', sectionName: 'Decision Conditions', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingDecisions', sectionName: 'Decisions', isExpanded: false }
         ]);
     }
 }

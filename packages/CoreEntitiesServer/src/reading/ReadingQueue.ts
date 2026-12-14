@@ -28,11 +28,12 @@ class ReadingQueueStore extends BaseSingleton<ReadingQueueStore> {
  * `credentialing.reading.read` subscription (partitioned `Exclusive` by subject) calls {@link Deliver}.
  *
  * - {@link Deliver}: one delivery of a document's message; the queue owns the retry.
- * - {@link DrainOnce}: drain-only — claim and read every candidate created before the switch marker
- *   (`SweepRun` 'ReadingQueue.Sweep' / 'SwitchedAt'), which has no message; single-flight per process.
- * - {@link Sweep}: at boot and every {@link SweepEveryMinutes}: contributed steps, the requeue rules (pre-switch
- *   documents only), orphan removal, the drain, and the re-run of a reading-committed hook that failed (at
- *   boot, of every reading finished within {@link PrefillLookBackMinutes}).
+ * - {@link DrainOnce}: the safety net behind the messages: claim and read every candidate created more than
+ *   `SAFETY_NET_GRACE_MINUTES` ago that no live message names (its message ended with the reading still
+ *   owed); single-flight per process.
+ * - {@link Sweep}: at boot and every {@link SweepEveryMinutes}: contributed steps, the requeue rules (over the
+ *   same documents as `DrainOnce`), orphan removal, `DrainOnce`, and the re-run of a reading-committed hook
+ *   that failed (at boot, of every reading finished within {@link PrefillLookBackMinutes}).
  *
  * Every database write is an entity save under an application lock after a re-read, made as the
  * system user on a fresh isolated provider per unit of work (`DatabaseReadingData`); the model calls
@@ -65,7 +66,7 @@ export class ReadingQueue {
         return ReadingQueue.worker().Deliver(documentID, delivery);
     }
 
-    /** Claims and reads every pre-switch candidate document (drain-only); see {@link ReadingWorker.DrainOnce}. */
+    /** The safety net: claims and reads every candidate document past the grace that no live message names; see {@link ReadingWorker.DrainOnce}. */
     public static DrainOnce(): Promise<DrainCounts> {
         return ReadingQueue.worker().DrainOnce();
     }

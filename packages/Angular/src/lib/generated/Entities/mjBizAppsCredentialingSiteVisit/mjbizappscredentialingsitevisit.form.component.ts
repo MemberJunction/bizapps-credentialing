@@ -15,9 +15,10 @@ export class mjBizAppsCredentialingSiteVisitFormComponent extends BaseFormCompon
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'siteVisitDetails', sectionName: 'Site Visit Details', isExpanded: true },
-            { sectionKey: 'scheduleAndTimeline', sectionName: 'Schedule and Timeline', isExpanded: true },
-            { sectionKey: 'locationAndLogistics', sectionName: 'Location and Logistics', isExpanded: true },
+            { sectionKey: 'relatedRecords', sectionName: 'Related Records', isExpanded: true },
+            { sectionKey: 'scheduleTimeline', sectionName: 'Schedule & Timeline', isExpanded: true },
+            { sectionKey: 'visitInformation', sectionName: 'Visit Information', isExpanded: true },
+            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }

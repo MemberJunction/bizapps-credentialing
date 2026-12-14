@@ -16,9 +16,11 @@ export class mjBizAppsCredentialingImportBatchFormComponent extends BaseFormComp
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
-            { sectionKey: 'mJBizAppsCredentialingCredentials', sectionName: 'Credentials', isExpanded: false },
+            { sectionKey: 'importDetails', sectionName: 'Import Details', isExpanded: true },
+            { sectionKey: 'executionStatus', sectionName: 'Execution Status', isExpanded: true },
+            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingApplications', sectionName: 'Applications', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingCredentials', sectionName: 'Credentials', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingSubjects', sectionName: 'Subjects', isExpanded: false }
         ]);
     }

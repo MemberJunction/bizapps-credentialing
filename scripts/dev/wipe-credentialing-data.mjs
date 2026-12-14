@@ -54,14 +54,6 @@ export const CREDENTIALING_CYCLE_BREAK_UPDATES = [
   { table: '[__mj_BizAppsCredentialing].[ReviewRun]', columns: ['TriggerMessageID', 'TriggerObservationID'] },
 ];
 
-// Rows the Credentialing migrations wrote (a release's data, which no reseed writes again), kept by the wipe:
-// the five work-queue switch markers V202612090900 … V202612101100 insert into SweepRun (Slot 'SwitchedAt').
-// Without its marker a drain-only sweep treats every row as its own (queue/SwitchMarker.ts) and works rows the
-// queue also works. Check before adding a migration that inserts into a Credentialing table.
-export const CREDENTIALING_MIGRATION_ROWS = [
-  { table: '[__mj_BizAppsCredentialing].[SweepRun]', column: 'Slot', values: ['SwitchedAt'] },
-];
-
 // Reverse topological order computed from sys.foreign_keys on 2026-12-04 (children before parents).
 export const CREDENTIALING_TABLES_IN_DELETE_ORDER = [
   '[__mj_BizAppsCredentialingCaliber].[InterviewInvite]',
@@ -222,7 +214,6 @@ async function main() {
         CREDENTIALING_SPACE_TYPE_CODES,
         CREDENTIALING_TABLES_IN_DELETE_ORDER,
         COLLABORATION_CHILDREN,
-        { keepRows: CREDENTIALING_MIGRATION_ROWS },
       );
       const result = await pool.request().query(dryRunSql);
       const targetCount = result.recordsets[0]?.[0]?.TargetSpaceCount ?? 0;
@@ -250,7 +241,7 @@ async function main() {
       CREDENTIALING_SPACE_TYPE_CODES,
       CREDENTIALING_TABLES_IN_DELETE_ORDER,
       COLLABORATION_CHILDREN,
-      { cycleBreakUpdates: CREDENTIALING_CYCLE_BREAK_UPDATES, keepRows: CREDENTIALING_MIGRATION_ROWS },
+      { cycleBreakUpdates: CREDENTIALING_CYCLE_BREAK_UPDATES },
     );
     await pool.request().query(wipeSql);
     console.log(`Wiped Credentialing test data and target Collaboration spaces on ${dbDatabase}@${dbHost}.`);

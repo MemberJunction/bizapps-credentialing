@@ -16,9 +16,8 @@ export class mjBizAppsCredentialingReportResponseFormComponent extends BaseFormC
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'reportAndApplicationDetails', sectionName: 'Report and Application Details', isExpanded: true },
-            { sectionKey: 'responseContent', sectionName: 'Response Content', isExpanded: true },
-            { sectionKey: 'submissionDetails', sectionName: 'Submission Details', isExpanded: true },
+            { sectionKey: 'responseDetails', sectionName: 'Response Details', isExpanded: true },
+            { sectionKey: 'submissionInformation', sectionName: 'Submission Information', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingApplicationDocuments', sectionName: 'Application Documents', isExpanded: false }
         ]);

@@ -4,47 +4,27 @@ import { IsValidUUID } from '@memberjunction/global';
 import type { CredentialingTopic } from './CredentialingWorkQueue.js';
 
 /**
- * How long after a row was written the drain-only sweeps also take it when nothing else is working it. A row
- * written after its switch marker is the durable step's or the work queue's; it becomes the sweep's only when it
- * is older than this, still owed, and has no live step or message: its step or message ended without finishing
- * the work (every attempt failed within seconds), or a server still on the code before the switch wrote it with
- * no step or message at all (between the migration and that server's restart).
+ * How long a row is left to its durable step or work-queue message before a sweep may take it. Every row is its
+ * step's or message's from the moment it is written; a sweep takes one only as a safety net: when the row is older
+ * than this, still owed, and no live step or message is working it (its step or message ended without finishing the
+ * work, for example because every attempt failed within seconds).
  */
 export const SAFETY_NET_GRACE_MINUTES = 10;
 
 /** Most IDs or names one live-work query names in its `IN` list. */
 const QUERY_CHUNK = 200;
 
-/**
- * The time before which a drain-only sweep selects rows: every row when its switch marker is not written yet
- * (`null`), otherwise the later of the marker and {@link SAFETY_NET_GRACE_MINUTES} ago. Rows before the marker are
- * the drain's outright; later ones only once the caller has seen that no step or message is working them.
- */
-export function DrainCutoff(switchedAt: Date | null, now: Date, graceMinutes: number = SAFETY_NET_GRACE_MINUTES): Date | null {
-    if (switchedAt == null) {
-        return null;
-    }
-    const grace = now.getTime() - graceMinutes * 60_000;
-    return new Date(Math.max(switchedAt.getTime(), grace));
-}
-
-/** Whether a row written at `writtenAt` predates the switch marker (its operation enqueued no step or message). */
-export function IsPreSwitch(writtenAt: Date, switchedAt: Date | null): boolean {
-    return switchedAt == null || writtenAt.getTime() < switchedAt.getTime();
+/** The time before which a safety-net sweep selects rows: {@link SAFETY_NET_GRACE_MINUTES} before `now`. */
+export function SafetyNetCutoff(now: Date, graceMinutes: number = SAFETY_NET_GRACE_MINUTES): Date {
+    return new Date(now.getTime() - graceMinutes * 60_000);
 }
 
 /**
- * Of `rows`, the IDs a drain-only sweep works: every pre-switch row, and each later row only when `live` (the
- * lower-cased IDs a step or message is still working) does not name it. `rows` are already limited to
- * {@link DrainCutoff}.
+ * Of `rows`, the ones a safety-net sweep works: those `live` (the lower-cased IDs a step or message is still
+ * working) does not name. `rows` are already limited to {@link SafetyNetCutoff}.
  */
-export function DrainSelection<T extends { ID: string; WrittenAt: Date }>(rows: readonly T[], switchedAt: Date | null, live: ReadonlySet<string>): T[] {
-    return rows.filter((row) => IsPreSwitch(row.WrittenAt, switchedAt) || !live.has(row.ID.toLowerCase()));
-}
-
-/** The rows of `rows` written after the switch marker: the ones whose live step or message the sweep must look up. */
-export function PostSwitchIDs<T extends { ID: string; WrittenAt: Date }>(rows: readonly T[], switchedAt: Date | null): string[] {
-    return rows.filter((row) => !IsPreSwitch(row.WrittenAt, switchedAt)).map((row) => row.ID);
+export function SafetyNetSelection<T extends { ID: string }>(rows: readonly T[], live: ReadonlySet<string>): T[] {
+    return rows.filter((row) => !live.has(row.ID.toLowerCase()));
 }
 
 function chunks<T>(items: readonly T[]): T[][] {
@@ -68,7 +48,7 @@ function view(provider: IMetadataProvider, entityName: string): string {
 }
 
 /**
- * What is still working a row after its switch: a durable task graph not yet ended (MJ: Tasks), or a
+ * What is still working a row: a durable task graph not yet ended (MJ: Tasks), or a
  * work-queue message with a delivery still Pending or InFlight (Database transport, where Credentialing's
  * topics live). Read as `user` on `provider`.
  */

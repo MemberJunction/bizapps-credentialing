@@ -17,7 +17,7 @@ import {
 } from './NotificationCatalogue.js';
 import { OutboxSignal } from './OutboxSignal.js';
 import { CREDENTIALING_TOPICS, CredentialingWorkQueue } from '../queue/CredentialingWorkQueue.js';
-import { DrainCutoff, DrainSelection, LiveWork, PostSwitchIDs } from '../queue/LiveWork.js';
+import { LiveWork, SafetyNetCutoff, SafetyNetSelection } from '../queue/LiveWork.js';
 
 export type { NotificationEvent, NotificationContext, RecipientAudience } from './NotificationCatalogue.js';
 
@@ -74,16 +74,9 @@ interface ContextVersionRow {
 /** An outbox row awaiting delivery. */
 interface PendingRow {
     ID: string;
-    __mj_CreatedAt: Date | string;
 }
 
-/** An owed row of a page, with when it was written. */
-export interface OwedNotification {
-    ID: string;
-    WrittenAt: Date;
-}
-
-/** What a drain pass does with one page: the rows it delivers, and the rows a live message still works. */
+/** What a sweep pass does with one page: the rows it delivers, and the rows a live message still works. */
 export interface NotificationPagePlan {
     Deliver: string[];
     /** Left out of this pass's later pages (their message delivers them). */
@@ -91,15 +84,7 @@ export interface NotificationPagePlan {
 }
 
 /** Every row shape the reads of this class return. */
-/** The delivery switch marker's time. */
-interface SwitchRow {
-    StartedAt: Date | string;
-}
-
-type NotificationReadRow = UserRow | LinkedUserRow | ExistingKeyRow | ContextApplicationRow | ContextSubjectRow | ContextVersionRow | PendingRow | SwitchRow;
-
-/** The `SweepRun` row whose `StartedAt` is when notification delivery switched to the work queue. */
-export const NOTIFICATION_DELIVERY_SWITCH = { StepName: 'Notifications.Deliver', Slot: 'SwitchedAt' } as const;
+type NotificationReadRow = UserRow | LinkedUserRow | ExistingKeyRow | ContextApplicationRow | ContextSubjectRow | ContextVersionRow | PendingRow;
 
 /** What a delivery seam may tell the outbox to do with the row it is about to send. */
 export type DeliverySeamAnswer = 'Send' | 'Stop';
@@ -122,8 +107,6 @@ export interface NotificationSeams {
     PassRowBudget?: number;
     /** Called with each page's row count after the page is read and before it is sent (a check counts the pages). */
     OnPage?: (rows: number) => void;
-    /** Stands in for the delivery switch marker (checks only): rows created before it are the sweep's. */
-    SwitchedAt?: () => Date;
 }
 
 /** What one delivery pass did. */
@@ -163,20 +146,24 @@ class DeliveryStore extends BaseSingleton<DeliveryStore> {
  * - {@link Queue}: inside the transaction of the write that caused the event, one outbox row per
  *   recipient and `EventKey` (the catalogue, `NotificationCatalogue.ts`, decides the recipients, the
  *   words, the target and the key). An existing key inserts nothing; the author is never a recipient.
- *   A notification is therefore owed exactly when its cause commits.
- * - {@link Deliver}: rows with `DeliveredAt` null and attempts left, newest first, read a page of
- *   {@link PageSize} IDs at a time; each row is claimed under a lock on its row after a re-read, sent
- *   through the registered `Notifier`, then stamped — in one short transaction per row. A failure
- *   stamps `Attempts` and `LastError`; after {@link MaxAttempts} the row stays undelivered and staff
- *   see it among the Pipeline's notices. One pass tries at most {@link PassRowBudget} rows and runs at
- *   most {@link PassTimeBudgetMs}; what is left waits for the next pass (a nudge or the sweep), so a
- *   backlog of any size is delivered in bounded memory and a fresh notification is never queued
- *   behind it (`docs/dev-instance.md`, "Delivering a backlog").
+ *   Each new row gets one delivery message on the `credentialing.notifications` topic in the same
+ *   transaction. A notification is therefore owed, and its delivery queued, exactly when its cause commits.
+ * - {@link DeliverOne}: the topic handler's work for one message. The row is claimed under a lock on its
+ *   row after a re-read, sent through the registered `Notifier`, then stamped, in one short transaction.
+ *   A failure stamps `Attempts` and `LastError`; after {@link MaxAttempts} the row stays undelivered and
+ *   staff see it among the Pipeline's notices.
+ * - {@link Deliver}: the sweep, a safety net behind the messages. It takes rows with `DeliveredAt` null
+ *   and attempts left that were written more than `SAFETY_NET_GRACE_MINUTES` ago and that no live message
+ *   names, newest first, a page of {@link PageSize} IDs at a time, and delivers each as `DeliverOne` does.
+ *   One pass tries at most {@link PassRowBudget} rows and runs at most {@link PassTimeBudgetMs}; what is
+ *   left waits for the next pass, so a backlog of any size is delivered in bounded memory
+ *   (`docs/dev-instance.md`, "Delivering a backlog").
  *
- * `Deliver` runs right after a commit that queued rows (when enabled by the server's background work,
- * {@link EnableDelivery}) and again from the app's sweep, so a stop between commit and delivery loses
- * nothing. A stop between sending and stamping can deliver one notification twice; that is accepted
- * (at least once, `docs/dev-instance.md`). Delivery never fails or blocks the write that caused it.
+ * A younger row, or one a live message names, is left to its message. `Deliver` runs from the app's sweep
+ * (and from the post-commit nudge when {@link EnableDelivery} turned it on), so a message that ended with
+ * its row still owed loses nothing. A stop between sending and stamping can deliver one notification
+ * twice; that is accepted (at least once, `docs/dev-instance.md`). Delivery never fails or blocks the
+ * write that caused it.
  */
 export class Notifications {
     /** A row is tried this many times; then its `LastError` stays and it is not tried again. */
@@ -272,7 +259,8 @@ export class Notifications {
     }
 
     /**
-     * Delivers owed rows, newest first, one bounded pass at a time (see the class comment). Single-flight
+     * The safety-net sweep: delivers owed rows past the grace that no live message names, newest first, one
+     * bounded pass at a time (see the class comment). Single-flight
      * per process: a call that arrives while a pass runs asks for one more pass and gets the running
      * one's promise.
      */
@@ -443,7 +431,7 @@ export class Notifications {
     }
 
     /**
-     * One pass over the owed rows, newest first, a page at a time: each page reads at most
+     * One pass over the owed rows past the safety net's grace, newest first, a page at a time: each page reads at most
      * {@link PageSize} IDs on a provider of its own (released before the page is sent). A row this
      * pass delivered, or found delivered or out of attempts, leaves the owed filter by itself; only a
      * row that failed or threw is left out of the next pages by ID, so it waits for the next pass and
@@ -463,8 +451,7 @@ export class Notifications {
         /** Rows tried this pass that are still owed (failed or threw), and rows a live message still works. */
         const stillOwed: string[] = [];
         let tried = 0;
-        const switchedAt = await Notifications.switchedAt();
-        const cutoff = DrainCutoff(switchedAt, Notifications.now());
+        const cutoff = SafetyNetCutoff(Notifications.now());
         try {
             while (tried < budget) {
                 if (Date.now() >= deadline) {
@@ -475,8 +462,7 @@ export class Notifications {
                     return { Counts: counts, End: 'Drained' };
                 }
                 seams.OnPage?.(owed.length);
-                const later = PostSwitchIDs(owed, switchedAt);
-                const plan = Notifications.PlanPage(owed, switchedAt, later.length === 0 ? new Set<string>() : await Notifications.liveMessages(later));
+                const plan = Notifications.PlanPage(owed, await Notifications.liveMessages(owed));
                 stillOwed.push(...plan.Skip);
                 for (const id of plan.Deliver) {
                     tried++;
@@ -505,21 +491,14 @@ export class Notifications {
     }
 
     /**
-     * Drain-only after the switch to the work queue, with a safety net: a page's rows written before the switch
-     * marker (`SweepRun` 'Notifications.Deliver' / 'SwitchedAt'; their operations published no message) are
-     * delivered, and so is a later row (the page holds only rows past the safety net's grace) that no live message
-     * names: its message ended with the row still owed, or a server still on the code before the switch wrote it
-     * with no message. A row a live message names is skipped for the rest of the pass.
+     * The safety net over one page of owed rows (`owed`, their IDs; the page holds only rows past the safety net's
+     * grace): a row no live message names is delivered, because its message ended with the row still owed. A row a
+     * live message names is skipped for the rest of the pass.
      */
-    public static PlanPage(owed: readonly OwedNotification[], switchedAt: Date | null, live: ReadonlySet<string>): NotificationPagePlan {
-        const deliver = DrainSelection(owed, switchedAt, live).map((row) => row.ID);
+    public static PlanPage(owed: readonly string[], live: ReadonlySet<string>): NotificationPagePlan {
+        const deliver = SafetyNetSelection(owed.map((id) => ({ ID: id })), live).map((row) => row.ID);
         const kept = new Set(deliver);
-        return { Deliver: deliver, Skip: owed.map((row) => row.ID).filter((id) => !kept.has(id)) };
-    }
-
-    private static switchedAt(): Promise<Date | null> {
-        const seam = Notifications.Seams.SwitchedAt;
-        return seam != null ? Promise.resolve(seam()) : CredentialingServices.InBackground((provider) => Notifications.readSwitchedAt(provider));
+        return { Deliver: deliver, Skip: owed.filter((id) => !kept.has(id)) };
     }
 
     private static liveMessages(ids: readonly string[]): Promise<Set<string>> {
@@ -528,25 +507,16 @@ export class Notifications {
         );
     }
 
-    private static async readSwitchedAt(provider: IMetadataProvider): Promise<Date | null> {
-        const rows = await Notifications.read<SwitchRow>(
-            provider,
-            SystemUser.Get('Reading the notification delivery switch'),
-            Notifications.simple(CredentialingEntity.SweepRun, `StepName = N'${NOTIFICATION_DELIVERY_SWITCH.StepName}' AND Slot = N'${NOTIFICATION_DELIVERY_SWITCH.Slot}'`, ['StartedAt']),
-        );
-        return rows.length === 0 ? null : new Date(rows[0].StartedAt);
-    }
-
-    /** At most `size` owed rows written before `cutoff` (`DrainCutoff`), newest first, leaving out `exclude`; read on a provider of its own. */
-    private static readPage(size: number, exclude: readonly string[], cutoff: Date | null): Promise<OwedNotification[]> {
+    /** The IDs of at most `size` owed rows written before `cutoff` (`SafetyNetCutoff`), newest first, leaving out `exclude`; read on a provider of its own. */
+    private static readPage(size: number, exclude: readonly string[], cutoff: Date): Promise<string[]> {
         const notIn = exclude.length === 0 ? '' : ` AND ID NOT IN (${exclude.map((id) => `'${id}'`).join(', ')})`;
-        const before = cutoff == null ? '' : ` AND __mj_CreatedAt < '${cutoff.toISOString()}'`;
+        const before = ` AND __mj_CreatedAt < '${cutoff.toISOString()}'`;
         return CredentialingServices.InBackground(async (provider) => {
             const result = await RunView.FromMetadataProvider(provider).RunView<PendingRow>(
                 {
                     EntityName: CredentialingEntity.NotificationLog,
                     ExtraFilter: `DeliveredAt IS NULL AND Attempts < ${Notifications.MaxAttempts}${Notifications.userClause()}${before}${notIn}`,
-                    Fields: ['ID', '__mj_CreatedAt'],
+                    Fields: ['ID'],
                     OrderBy: '__mj_CreatedAt DESC, ID',
                     MaxRows: size,
                     ResultType: 'simple',
@@ -557,7 +527,7 @@ export class Notifications {
             if (!result.Success) {
                 throw new Error(`Reading owed notifications failed: ${result.ErrorMessage ?? 'unknown error'}`);
             }
-            return (result.Results ?? []).map((r) => ({ ID: r.ID, WrittenAt: new Date(r.__mj_CreatedAt) }));
+            return (result.Results ?? []).map((r) => r.ID);
         });
     }
 

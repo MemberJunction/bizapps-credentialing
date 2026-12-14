@@ -16,9 +16,9 @@ export class mjBizAppsCredentialingDecisionConditionFormComponent extends BaseFo
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'decisionInformation', sectionName: 'Decision Information', isExpanded: true },
             { sectionKey: 'conditionDetails', sectionName: 'Condition Details', isExpanded: true },
-            { sectionKey: 'monitoringAndResolution', sectionName: 'Monitoring and Resolution', isExpanded: true },
+            { sectionKey: 'timelineAndStatus', sectionName: 'Timeline and Status', isExpanded: true },
+            { sectionKey: 'resolutionAndMonitoring', sectionName: 'Resolution and Monitoring', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingDecisionConditionStandards', sectionName: 'Decision Condition Standards', isExpanded: false }
         ]);

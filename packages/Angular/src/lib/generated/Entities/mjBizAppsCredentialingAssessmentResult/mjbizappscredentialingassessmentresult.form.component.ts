@@ -15,9 +15,10 @@ export class mjBizAppsCredentialingAssessmentResultFormComponent extends BaseFor
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'relationships', sectionName: 'Relationships', isExpanded: true },
+            { sectionKey: 'assessmentContext', sectionName: 'Assessment Context', isExpanded: true },
             { sectionKey: 'assessmentDetails', sectionName: 'Assessment Details', isExpanded: true },
-            { sectionKey: 'auditInformation', sectionName: 'Audit Information', isExpanded: true },
+            { sectionKey: 'scoresAndOutcome', sectionName: 'Scores and Outcome', isExpanded: true },
+            { sectionKey: 'trackingAndAudit', sectionName: 'Tracking and Audit', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }

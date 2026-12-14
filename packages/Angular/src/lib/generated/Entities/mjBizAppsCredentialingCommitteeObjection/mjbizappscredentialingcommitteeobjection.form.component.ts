@@ -16,7 +16,7 @@ export class mjBizAppsCredentialingCommitteeObjectionFormComponent extends BaseF
         await super.ngOnInit();
         this.initSections([
             { sectionKey: 'objectionDetails', sectionName: 'Objection Details', isExpanded: true },
-            { sectionKey: 'resolutionStatus', sectionName: 'Resolution Status', isExpanded: true },
+            { sectionKey: 'resolutionDetails', sectionName: 'Resolution Details', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }

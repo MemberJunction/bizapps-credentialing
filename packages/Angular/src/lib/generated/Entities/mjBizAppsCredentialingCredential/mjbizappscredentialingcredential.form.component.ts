@@ -16,17 +16,15 @@ export class mjBizAppsCredentialingCredentialFormComponent extends BaseFormCompo
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
+            { sectionKey: 'relationshipsAndIssuance', sectionName: 'Relationships and Issuance', isExpanded: true },
             { sectionKey: 'credentialInformation', sectionName: 'Credential Information', isExpanded: true },
-            { sectionKey: 'issuingDetails', sectionName: 'Issuing Details', isExpanded: true },
-            { sectionKey: 'statusAndStanding', sectionName: 'Status and Standing', isExpanded: true },
-            { sectionKey: 'datesAndTimeline', sectionName: 'Dates and Timeline', isExpanded: true },
-            { sectionKey: 'importInformation', sectionName: 'Import Information', isExpanded: true },
-            { sectionKey: 'verificationAndSecurity', sectionName: 'Verification and Security', isExpanded: true },
+            { sectionKey: 'validityAndTimeline', sectionName: 'Validity and Timeline', isExpanded: true },
+            { sectionKey: 'importAndExternalData', sectionName: 'Import and External Data', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingCycles', sectionName: 'Cycles', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingCredentialStatusChanges', sectionName: 'Credential Status Changes', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingHookRuns', sectionName: 'Hook Runs', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingCredentialScopes', sectionName: 'Credential Scopes', isExpanded: false }
+            { sectionKey: 'mJBizAppsCredentialingCycles', sectionName: 'Cycles', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingCredentialScopes', sectionName: 'Credential Scopes', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingCredentialStatusChanges', sectionName: 'Credential Status Changes', isExpanded: false }
         ]);
     }
 }

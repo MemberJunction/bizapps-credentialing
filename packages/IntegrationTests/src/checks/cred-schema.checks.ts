@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseProviderBase, type BaseEntity } from '@memberjunction/core';
-import { OrdinalCompare, UUIDsEqual } from '@memberjunction/global';
+import { UUIDsEqual } from '@memberjunction/global';
 import {
     Assert,
     AssertEqual,
@@ -8,7 +8,7 @@ import {
     type IntegrationCheckContext,
     type NamedCheck,
 } from '@memberjunction/testing-integration/registry';
-import { CREDENTIALING_SPACE_TYPES, CredentialingEntity, DecisionRules, NOT_FOUND_REASON, OPERATION_ONLY_REASON, ProgramRules, PublicVerificationRules, type ProgramType } from '@mj-biz-apps/credentialing-core';
+import { CREDENTIALING_SPACE_TYPES, CredentialingEntity, DecisionRules, NOT_FOUND_REASON, OPERATION_ONLY_REASON, ProgramRules, type ProgramType } from '@mj-biz-apps/credentialing-core';
 import { FormAuthoringEngine } from '@mj-biz-apps/forms-core-entities-server';
 import type { mjBizAppsFormsFormResponseEntity } from '@mj-biz-apps/forms-entities';
 import type {
@@ -174,6 +174,14 @@ async function expectRefusedSave(entity: BaseEntity, label: string, expectedFrag
 }
 
 /**
+ * True where this process can open an operation's write scope (the server transport, `mj test run`). The client
+ * harness has no writer: over the wire a hook is never saved, so its checks assert the refusal a client gets.
+ */
+function canSaveHooks(): boolean {
+    return GetApplicantWorldWriter() != null;
+}
+
+/**
  * Saves `hook` inside an operation's write scope, the only place a hook is written
  * (ProgramVersionHookEntityServer); throws the hook's refusal.
  */
@@ -183,13 +191,21 @@ async function saveHook(ctx: IntegrationCheckContext, hook: VersionHookEntity): 
     await writer.Run(ctx.Provider, (scope) => scope.Save(hook));
 }
 
-/** {@link expectRefusedSave} for a hook: the save runs inside an operation's write scope, so the hook's own rules answer. */
+/**
+ * {@link expectRefusedSave} for a hook. On the server transport the save runs inside an operation's write scope, so
+ * the hook's own rules answer. On the client transport there is no write scope: the generated validator answers
+ * first, and a hook that passes it is refused by the server as operation-only.
+ */
 async function expectRefusedHookSave(
     ctx: IntegrationCheckContext,
     hook: VersionHookEntity,
     label: string,
     expectedFragments?: string | readonly string[],
 ): Promise<void> {
+    if (!canSaveHooks()) {
+        await expectRefusedSave(hook, label, clientHookRefusals(expectedFragments));
+        return;
+    }
     let message: string | null = null;
     try {
         await saveHook(ctx, hook);
@@ -197,6 +213,15 @@ async function expectRefusedHookSave(
         message = err instanceof Error ? err.message : String(err);
     }
     assertRefusal(message, label, expectedFragments);
+}
+
+/** A hook's stage outside the stages a hook may sit on: the generated value-list validator, or the CHECK constraint behind it. */
+const HOOK_STAGE_REFUSALS: readonly string[] = ['Stage Code must be one of', 'CK_ProgramVersionHook_StageCode'];
+
+/** The refusals a client accepts for a hook save: the rule's own, or the server's operation-only refusal. */
+function clientHookRefusals(expectedFragments?: string | readonly string[]): readonly string[] {
+    const own: readonly string[] = expectedFragments == null ? [] : typeof expectedFragments === 'string' ? [expectedFragments] : expectedFragments;
+    return [...own, OPERATION_ONLY_REASON];
 }
 
 /** Asserts a save was refused (`message` is its refusal) and, with `expectedFragments`, that the refusal contains one of them. */
@@ -260,31 +285,31 @@ const checks: NamedCheck[] = [
                     ctx,
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'Gate', StageCode: null, TimeoutHours: 24, ActionID: actionID }),
                     'Gate hook with NULL StageCode is refused',
-                    ['CK_ProgramVersionHook_StageRequired', "Stage Code is required when Hook Point is 'Gate' or 'On Enter'."],
+                    ['CK_ProgramVersionHook_StageRequired', 'StageCode is required when HookPoint is Gate or On Enter.'],
                 );
                 await expectRefusedHookSave(
                     ctx,
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'On Enter', StageCode: 'In Review', IsBlocking: true, ActionID: actionID }),
                     'IsBlocking=1 on On Enter is refused',
-                    ['CK_ProgramVersionHook_BlockingGate', "Only hooks with a Hook Point of 'Gate' can be configured as blocking."],
+                    ['CK_ProgramVersionHook_BlockingGate', "Blocking is only allowed when HookPoint is set to 'Gate'."],
                 );
                 await expectRefusedHookSave(
                     ctx,
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'On Signed', StageCode: 'Committee', ActionID: actionID }),
                     'On Signed hook with StageCode is refused',
-                    ['CK_ProgramVersionHook_StageRequired', "Stage Code must be empty when Hook Point is not 'Gate' or 'On Enter'."],
+                    ['CK_ProgramVersionHook_StageRequired', 'StageCode must be empty unless HookPoint is Gate or On Enter.'],
                 );
                 await expectRefusedHookSave(
                     ctx,
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'On Enter', StageCode: 'In Review', TargetKind: 'Action', ActionID: null }),
                     'Action hook without ActionID is refused',
-                    ['CK_ProgramVersionHook_Target', "When TargetKind is 'Action', Action must be specified and Agent must be empty."],
+                    ['CK_ProgramVersionHook_Target', "ActionID is required when TargetKind is 'Action'."],
                 );
 
                 await expectRefusedSave(
                     await newStage(ctx, scratch.Version.ID, 'Screening', 0),
                     'ProgramVersionStage with WindowDays=0 is refused',
-                    ['CK_ProgramVersionStage_WindowDays', 'Window days must be greater than or equal to 1.'],
+                    ['CK_ProgramVersionStage_WindowDays', 'Window days must be at least 1.'],
                 );
                 const stage = await newStage(ctx, scratch.Version.ID, 'Screening', null);
                 await RequireSave(stage, 'valid ProgramVersionStage');
@@ -314,7 +339,7 @@ const checks: NamedCheck[] = [
                         StageCode: forbidden as VersionHookEntity['StageCode'],
                         ActionID: actionID,
                     });
-                    await expectRefusedHookSave(ctx, hook, `hook on ${forbidden} is refused`);
+                    await expectRefusedHookSave(ctx, hook, `hook on ${forbidden} is refused`, HOOK_STAGE_REFUSALS);
                 }
             } finally {
                 await cleanupScratch(scratch);
@@ -334,11 +359,15 @@ const checks: NamedCheck[] = [
                     ctx,
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'Gate', StageCode: 'In Review', TimeoutHours: null, IsBlocking: true, ActionID: actionID }),
                     'Gate hook without TimeoutHours is refused',
-                    ['CK_ProgramVersionHook_GateTimeout', "Timeout hours must be specified when HookPoint is set to 'Gate'."],
+                    ['CK_ProgramVersionHook_GateTimeout', "TimeoutHours is required when HookPoint is set to 'Gate'."],
                 );
                 const validGate = await newHook(ctx, scratch.Version.ID, { HookPoint: 'Gate', StageCode: 'In Review', TimeoutHours: 24, IsBlocking: true, ActionID: actionID });
                 // Not added to `created`: deleting the scratch version removes its hooks.
-                await saveHook(ctx, validGate);
+                if (canSaveHooks()) {
+                    await saveHook(ctx, validGate);
+                } else {
+                    await expectRefusedSave(validGate, 'a valid Gate hook saved over the wire is refused', OPERATION_ONLY_REASON);
+                }
             } finally {
                 await cleanupScratch(scratch, created);
             }
@@ -389,8 +418,10 @@ const checks: NamedCheck[] = [
                 await RequireSave(stage, 'stage row on scratch Draft');
                 const hook = await newHook(ctx, scratch.Version.ID, { HookPoint: 'On Enter', StageCode: 'In Review', ActionID: actionID });
                 AssertEqual(await hook.Save(), false, 'a hook saved outside an operation is refused');
-                AssertEqual(hook.LatestResult?.CompleteMessage ?? '', OPERATION_ONLY_REASON, 'hook direct-save refusal');
-                await saveHook(ctx, hook);
+                Assert((hook.LatestResult?.CompleteMessage ?? '').includes(OPERATION_ONLY_REASON), `hook direct-save refusal: got "${hook.LatestResult?.CompleteMessage ?? ''}"`);
+                if (canSaveHooks()) {
+                    await saveHook(ctx, hook);
+                }
 
                 await RequireDelete(scratch.Version, 'delete Draft version with stage and hook rows');
                 const versionFilter = `ProgramVersionID = '${Quote(scratch.Version.ID)}'`;
@@ -401,9 +432,8 @@ const checks: NamedCheck[] = [
                 AssertEqual(remainingHooks.length, 0, 'hook rows deleted with Draft version');
                 AssertEqual(remainingVersions.length, 0, 'Draft version deleted');
             } finally {
-                if (scratch.Program.IsSaved) {
-                    await RequireDelete(scratch.Program, 'cleanup scratch program');
-                }
+                // The version goes first when a failed assertion left it in place, so the program delete cannot hide that failure.
+                await cleanupScratch(scratch);
             }
         },
     },
@@ -553,7 +583,7 @@ const checks: NamedCheck[] = [
                 badDeferred.Label = 'Bad Deferred';
                 badDeferred.Disposition = 'Deferred';
                 badDeferred.Standing = 'Full';
-                await expectScopeRefused(scope, badDeferred, 'Deferred with Standing', ['CK_ProgramOutcome_StandingApproved', "Standing can only be assigned when Disposition is 'Approved'."]);
+                await expectScopeRefused(scope, badDeferred, 'Deferred with Standing', ['CK_ProgramOutcome_StandingApproved', 'Standing can only be set when Disposition is Approved.']);
 
                 const badDenied = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingProgramOutcomeEntity>(
                     CredentialingEntity.ProgramOutcome,
@@ -565,7 +595,7 @@ const checks: NamedCheck[] = [
                 badDenied.Label = 'Bad Denied';
                 badDenied.Disposition = 'Denied';
                 badDenied.Standing = 'Probation';
-                await expectScopeRefused(scope, badDenied, 'Denied with Standing', ['CK_ProgramOutcome_StandingApproved', "Standing can only be assigned when Disposition is 'Approved'."]);
+                await expectScopeRefused(scope, badDenied, 'Denied with Standing', ['CK_ProgramOutcome_StandingApproved', 'Standing can only be set when Disposition is Approved.']);
 
                 const good = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingProgramOutcomeEntity>(
                     CredentialingEntity.ProgramOutcome,
@@ -869,7 +899,7 @@ const checks: NamedCheck[] = [
                 badVisit.StartsAt = new Date('2027-02-02T10:00:00Z');
                 badVisit.EndsAt = new Date('2027-02-01T10:00:00Z');
                 badVisit.Format = 'On Site';
-                await expectScopeRefused(scope, badVisit, 'SiteVisit EndsAt before StartsAt', ['CK_SiteVisit_EndsAfterStarts', 'The end time must be on or after the start time.']);
+                await expectScopeRefused(scope, badVisit, 'SiteVisit EndsAt before StartsAt', ['CK_SiteVisit_EndsAfterStarts', 'End date and time must be on or after the start date and time.']);
 
                 const visit = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingSiteVisitEntity>(CredentialingEntity.SiteVisit, system);
                 visit.NewRecord();
@@ -1285,37 +1315,14 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-schema.13',
-        Name: 'registry view sorts first among MJ_BizApps_Credentialing entities, exposes FR-12.6 fields without OrganizationID, maps Suspended to Pending, excludes org subjects, and enforces external issuer constraint',
+        Name: 'registry view exposes credential fields without OrganizationID or a verification link, reports every status as it is, excludes org subjects, and enforces external issuer constraint',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const credInfo = ctx.Provider.EntityByName(CredentialingEntity.Credential);
             Assert(credInfo?.Fields.some((f) => f.Name === 'ExternalIssuerName') === true, 'Credential.ExternalIssuerName exists');
             Assert(credInfo?.Fields.some((f) => f.Name === 'ExternalReference') === true, 'Credential.ExternalReference exists');
 
-            // (a) First among all MJ_BizApps_Credentialing entities by the exact ordinal comparison providerBase uses
-            // (mj/packages/MJCore/src/generic/providerBase.ts:7377).
-            const credEntities = [...ctx.Provider.Entities]
-                .filter((e) => e.Name.startsWith('MJ_BizApps_Credentialing:'))
-                .sort((a, b) => OrdinalCompare(a.Name, b.Name) || OrdinalCompare(a.ID, b.ID));
-            AssertEqual(
-                credEntities[0]?.Name,
-                CredentialingEntity.AccreditedCredential,
-                'registry entity is first MJ_BizApps_Credentialing entity by ordinalCompare',
-            );
-
-            // (b) First entity passing the exact Referrals bridge predicate
-            // (bizapps-referrals/packages/Core/src/CredentialVerification.ts:856-860) on providerBase-ordered Entities.
-            const referralsMatch = ctx.Provider.Entities.find(
-                (e) =>
-                    e.Name.startsWith('MJ_BizApps_Credentialing:') &&
-                    (e.Name.includes('Credential') || e.Name.includes('License')),
-            );
-            AssertEqual(
-                referralsMatch?.Name,
-                CredentialingEntity.AccreditedCredential,
-                'first entity matching Referrals bridge predicate',
-            );
-
+            // BizApps Referrals reads the registry by this exact entity name (CREDENTIALING_REGISTRY_ENTITY in its CredentialVerification.ts).
             const registryInfo = ctx.Provider.EntityByName(CredentialingEntity.AccreditedCredential);
             Assert(registryInfo != null, 'AccreditedCredential entity is registered');
             AssertEqual(registryInfo.VirtualEntity, true, 'registry entity is a virtual entity');
@@ -1324,10 +1331,11 @@ const checks: NamedCheck[] = [
             AssertEqual(registryInfo.AllowDeleteAPI, false, 'registry entity disallows delete API');
 
             const fieldNames = new Set(registryInfo.Fields.map((f) => f.Name));
-            for (const required of ['ID', 'PersonID', 'ProgramID', 'CredentialCode', 'CredentialName', 'IssuerName', 'Status', 'IssuedAt', 'ExpiresAt', 'EvidenceURL']) {
+            for (const required of ['ID', 'PersonID', 'ProgramID', 'CredentialCode', 'CredentialName', 'IssuerName', 'Status', 'IssuedAt', 'ExpiresAt']) {
                 Assert(fieldNames.has(required), `registry entity has ${required}`);
             }
             Assert(!fieldNames.has('OrganizationID'), 'registry entity has no OrganizationID column');
+            Assert(!fieldNames.has('EvidenceURL'), 'registry entity carries no verification link');
 
             if (GetApplicantWorldWriter() == null) {
                 return;
@@ -1416,7 +1424,7 @@ const checks: NamedCheck[] = [
                 badExternal.ExpiresOn = new Date('2029-01-01T00:00:00Z');
                 badExternal.IssuingSource = 'External Issuer' as mjBizAppsCredentialingCredentialEntity['IssuingSource'];
                 badExternal.ExternalIssuerName = null;
-                await expectScopeRefused(scope, badExternal, 'External Issuer without ExternalIssuerName', ['CK_Credential_ExternalIssuerName', 'External Issuer Name is required when Issuing Source is "External Issuer".']);
+                await expectScopeRefused(scope, badExternal, 'External Issuer without ExternalIssuerName', ['CK_Credential_ExternalIssuerName', 'External issuer name is required when the issuing source is External Issuer.']);
 
                 const suspendedCred = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingCredentialEntity>(CredentialingEntity.Credential, system);
                 suspendedCred.NewRecord();
@@ -1482,14 +1490,13 @@ const checks: NamedCheck[] = [
                     Status: string;
                     IssuedAt: Date | string;
                     ExpiresAt: Date | string;
-                    EvidenceURL: string | null;
                 }
 
                 const suspRows = await FindRows<RegistryRow>(
                     ctx,
                     CredentialingEntity.AccreditedCredential,
                     `ID = '${Quote(suspendedCred.ID)}'`,
-                    ['ID', 'PersonID', 'ProgramID', 'CredentialCode', 'CredentialName', 'IssuerName', 'Status', 'IssuedAt', 'ExpiresAt', 'EvidenceURL'],
+                    ['ID', 'PersonID', 'ProgramID', 'CredentialCode', 'CredentialName', 'IssuerName', 'Status', 'IssuedAt', 'ExpiresAt'],
                     system,
                 );
                 AssertEqual(suspRows.length, 1, 'suspended person credential appears in registry view');
@@ -1498,12 +1505,8 @@ const checks: NamedCheck[] = [
                 AssertEqual(suspRows[0].CredentialCode, personProgram.CredentialPrefix, 'CredentialCode matches Program.CredentialPrefix');
                 AssertEqual(suspRows[0].CredentialName, personProgram.Name, 'CredentialName matches Program.Name');
                 AssertEqual(suspRows[0].IssuerName, orgs[0].Name, 'IssuerName matches AccreditingOrganization.Name');
-                AssertEqual(suspRows[0].Status, 'Pending', 'Suspended credential reads Pending in registry view');
-                AssertEqual(
-                    suspRows[0].EvidenceURL,
-                    PublicVerificationRules.VerificationPath(suspendedCred.VerificationToken!),
-                    'EvidenceURL matches VerificationRoute path',
-                );
+                AssertEqual(suspRows[0].Status, 'Suspended', 'Suspended credential reads Suspended in registry view');
+                Assert(!('EvidenceURL' in suspRows[0]), 'row has no EvidenceURL property');
                 Assert(!('OrganizationID' in suspRows[0]), 'row has no OrganizationID property');
 
                 const extRows = await FindRows<RegistryRow>(

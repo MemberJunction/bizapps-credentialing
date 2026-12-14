@@ -44,6 +44,7 @@ import {
     Notifications,
     OperationWrite,
     ReviewRunQueue,
+    SAFETY_NET_GRACE_MINUTES,
     SystemUser,
     type ConversationReplier,
     type ExternalCredentialingRole,
@@ -315,17 +316,17 @@ function forbiddenFor(world: CredentialingWorld, s: Scratch, extra: readonly Use
 
 /**
  * These checks exercise the outbox sweep (retries, a stop, the attempt cap, the platform notifier), so their rows
- * must be the sweep's: the operations publish no work-queue message (the server would deliver it first), and the
- * rows count as written before the switch to the queue.
+ * must be the sweep's: the operations publish no work-queue message (the server would deliver it first), so no
+ * live message names a row, and the outbox's clock is past the safety net's grace.
  */
 function holdNotificationsForTheSweep(): void {
     CredentialingWorkQueue.Seams.Publish = async () => undefined;
-    Notifications.Seams.SwitchedAt = () => new Date(Date.now() + 60 * 60_000);
+    Notifications.Seams.Now = () => new Date(Date.now() + (SAFETY_NET_GRACE_MINUTES + 1) * 60_000);
 }
 
 function releaseNotificationsHold(): void {
     CredentialingWorkQueue.Seams.Publish = undefined;
-    Notifications.Seams.SwitchedAt = undefined;
+    Notifications.Seams.Now = undefined;
 }
 
 const checks: NamedCheck[] = [

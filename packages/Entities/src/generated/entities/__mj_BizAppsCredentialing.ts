@@ -2,7 +2,7 @@ import { BaseEntity, EntitySaveOptions, EntityDeleteOptions, CompositeKey, Valid
 import { RegisterClass } from "@memberjunction/global";
 export * from '../schemas/__mj_BizAppsCredentialing.js';
 import type {
-  mjBizAppsCredentialingvwActiveCredentialRegistryEntityType,
+  mjBizAppsCredentialingvwCredentialRegistryEntityType,
   mjBizAppsCredentialingAccreditingOrganizationEntityType,
   mjBizAppsCredentialingAgreementStatisticEntityType,
   mjBizAppsCredentialingApplicationCheckEntityType,
@@ -70,16 +70,16 @@ import type {
 /**
  * MJ_BizApps_Credentialing: Accredited Credentials - strongly typed entity sub-class
  * * Schema: __mj_BizAppsCredentialing
- * * Base Table: vwActiveCredentialRegistry
- * * Base View: vwActiveCredentialRegistry
- * * @description Public registry view of person-subject credentials for cross-app verification (FR-12.6).
+ * * Base Table: vwCredentialRegistry
+ * * Base View: vwCredentialRegistry
+ * * @description Registry of the credentials held by person subjects, in every status, for verification by other apps.
  * * Primary Key: ID
  * @extends {BaseEntity}
  * @class
  * @public
  */
 @RegisterClass(BaseEntity, 'MJ_BizApps_Credentialing: Accredited Credentials')
-export class mjBizAppsCredentialingvwActiveCredentialRegistryEntity extends BaseEntity<mjBizAppsCredentialingvwActiveCredentialRegistryEntityType> {
+export class mjBizAppsCredentialingvwCredentialRegistryEntity extends BaseEntity<mjBizAppsCredentialingvwCredentialRegistryEntityType> {
     /**
     * Loads the MJ_BizApps_Credentialing: Accredited Credentials record from the database
     * @param ID: string - primary key value to load the MJ_BizApps_Credentialing: Accredited Credentials record.
@@ -87,7 +87,7 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistryEntity extends Base
     * @returns {Promise<boolean>} - true if successful, false otherwise
     * @public
     * @async
-    * @memberof mjBizAppsCredentialingvwActiveCredentialRegistryEntity
+    * @memberof mjBizAppsCredentialingvwCredentialRegistryEntity
     * @method
     * @override
     */
@@ -102,7 +102,7 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistryEntity extends Base
     * @public
     * @method
     * @override
-    * @memberof mjBizAppsCredentialingvwActiveCredentialRegistryEntity
+    * @memberof mjBizAppsCredentialingvwCredentialRegistryEntity
     * @throws {Error} - Save is not allowed for MJ_BizApps_Credentialing: Accredited Credentials, to enable it set AllowCreateAPI and/or AllowUpdateAPI to 1 in the database.
     */
     public override async Save(options?: EntitySaveOptions) : Promise<boolean> {
@@ -114,7 +114,7 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistryEntity extends Base
     * @public
     * @method
     * @override
-    * @memberof mjBizAppsCredentialingvwActiveCredentialRegistryEntity
+    * @memberof mjBizAppsCredentialingvwCredentialRegistryEntity
     * @throws {Error} - Delete is not allowed for MJ_BizApps_Credentialing: Accredited Credentials, to enable it set AllowDeleteAPI to 1 in the database.
     */
     public override async Delete(): Promise<boolean> {
@@ -124,7 +124,7 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistryEntity extends Base
     /**
     * * Field Name: ID
     * * SQL Data Type: uniqueidentifier
-    * * Description: Unique identifier of the credential.
+    * * Description: Unique identifier of the credential record.
     */
     get ID(): string {
         return this.Get('ID');
@@ -135,9 +135,9 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistryEntity extends Base
 
     /**
     * * Field Name: PersonID
-    * * Display Name: Person ID
+    * * Display Name: Person
     * * SQL Data Type: uniqueidentifier
-    * * Description: Unique identifier of the person holding the credential.
+    * * Description: Unique identifier of the person holding this credential.
     */
     get PersonID(): string | null {
         return this.Get('PersonID');
@@ -148,9 +148,9 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistryEntity extends Base
 
     /**
     * * Field Name: ProgramID
-    * * Display Name: Program ID
+    * * Display Name: Program
     * * SQL Data Type: uniqueidentifier
-    * * Description: The program under which this credential was issued.
+    * * Description: Unique identifier of the credentialing program under which this credential was issued.
     */
     get ProgramID(): string {
         return this.Get('ProgramID');
@@ -163,7 +163,7 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistryEntity extends Base
     * * Field Name: CredentialCode
     * * Display Name: Credential Code
     * * SQL Data Type: nvarchar(20)
-    * * Description: Prefix code of the credentialing program.
+    * * Description: Prefix code of the credential issued by the program.
     */
     get CredentialCode(): string {
         return this.Get('CredentialCode');
@@ -189,7 +189,7 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistryEntity extends Base
     * * Field Name: IssuerName
     * * Display Name: Issuer Name
     * * SQL Data Type: nvarchar(255)
-    * * Description: Name of the external issuer or accrediting organization.
+    * * Description: Name of the external issuing body or the accrediting organization.
     */
     get IssuerName(): string | null {
         return this.Get('IssuerName');
@@ -202,7 +202,7 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistryEntity extends Base
     * * Field Name: Status
     * * Display Name: Status
     * * SQL Data Type: nvarchar(20)
-    * * Description: Current lifecycle status of the credential, with Suspended mapped to Pending.
+    * * Description: Current lifecycle status of the credential.
     */
     get Status(): string {
         return this.Get('Status');
@@ -215,7 +215,7 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistryEntity extends Base
     * * Field Name: IssuedAt
     * * Display Name: Issued At
     * * SQL Data Type: date
-    * * Description: Effective issue or latest renewal date.
+    * * Description: Effective issue or latest renewal date of the credential.
     */
     get IssuedAt(): Date {
         return this.Get('IssuedAt');
@@ -235,19 +235,6 @@ export class mjBizAppsCredentialingvwActiveCredentialRegistryEntity extends Base
     }
     set ExpiresAt(value: Date) {
         this.Set('ExpiresAt', value);
-    }
-
-    /**
-    * * Field Name: EvidenceURL
-    * * Display Name: Evidence URL
-    * * SQL Data Type: nvarchar(86)
-    * * Description: Relative URL path for public credential verification.
-    */
-    get EvidenceURL(): string | null {
-        return this.Get('EvidenceURL');
-    }
-    set EvidenceURL(value: string | null) {
-        this.Set('EvidenceURL', value);
     }
 }
 
@@ -416,8 +403,8 @@ export class mjBizAppsCredentialingAgreementStatisticEntity extends BaseEntity<m
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Agreement Statistics entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * AgreeRate: Agreement rate must be between 0 and 1 (inclusive) to represent a valid percentage ratio.
-    * * ReplayFloor: Replay floor must be a value between 0 and 1 (inclusive).
+    * * AgreeRate: Agree rate must be between 0 and 1 when specified
+    * * ReplayFloor: Replay floor must be between 0 and 1
     * @public
     * @method
     * @override
@@ -432,7 +419,7 @@ export class mjBizAppsCredentialingAgreementStatisticEntity extends BaseEntity<m
     }
 
     /**
-    * Agreement rate must be between 0 and 1 (inclusive) to represent a valid percentage ratio.
+    * Agree rate must be between 0 and 1 when specified
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
@@ -449,7 +436,7 @@ export class mjBizAppsCredentialingAgreementStatisticEntity extends BaseEntity<m
     }
 
     /**
-    * Replay floor must be a value between 0 and 1 (inclusive).
+    * Replay floor must be between 0 and 1
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
@@ -480,7 +467,7 @@ export class mjBizAppsCredentialingAgreementStatisticEntity extends BaseEntity<m
 
     /**
     * * Field Name: ProgramID
-    * * Display Name: Program ID
+    * * Display Name: Program
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Programs (vwPrograms.ID)
     * * Description: The program this statistic summarizes.
@@ -631,7 +618,7 @@ export class mjBizAppsCredentialingAgreementStatisticEntity extends BaseEntity<m
 
     /**
     * * Field Name: Program
-    * * Display Name: Program
+    * * Display Name: Program Name
     * * SQL Data Type: nvarchar(255)
     */
     get Program(): string | null {
@@ -686,7 +673,7 @@ export class mjBizAppsCredentialingApplicationCheckEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: ApplicationID
-    * * Display Name: Application ID
+    * * Display Name: Application
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
     * * Description: The application this check applies to.
@@ -700,7 +687,7 @@ export class mjBizAppsCredentialingApplicationCheckEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -714,7 +701,7 @@ export class mjBizAppsCredentialingApplicationCheckEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: ProgramVersionHookID
-    * * Display Name: Program Version Hook ID
+    * * Display Name: Program Version Hook
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Program Version Hooks (vwProgramVersionHooks.ID)
     * * Description: The version hook that produced this check, or NULL for non-hook checks.
@@ -728,7 +715,7 @@ export class mjBizAppsCredentialingApplicationCheckEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: HookRunID
-    * * Display Name: Hook Run ID
+    * * Display Name: Hook Run
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Hook Runs (vwHookRuns.ID)
     * * Description: The hook run that recorded this check, or NULL.
@@ -799,7 +786,7 @@ export class mjBizAppsCredentialingApplicationCheckEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: EvidenceDocumentID
-    * * Display Name: Evidence Document ID
+    * * Display Name: Evidence Document
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Evidence Documents (vwEvidenceDocuments.ID)
     * * Description: Optional evidence document supporting this check result.
@@ -841,7 +828,7 @@ export class mjBizAppsCredentialingApplicationCheckEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: OverriddenByUserID
-    * * Display Name: Overridden By User ID
+    * * Display Name: Overridden By User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: Staff user who overrode this check, or NULL if not overridden.
@@ -909,8 +896,17 @@ export class mjBizAppsCredentialingApplicationCheckEntity extends BaseEntity<mjB
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: ProgramVersionHook
-    * * Display Name: Program Version Hook
+    * * Display Name: Program Version Hook Name
     * * SQL Data Type: nvarchar(255)
     */
     get ProgramVersionHook(): string | null {
@@ -927,8 +923,17 @@ export class mjBizAppsCredentialingApplicationCheckEntity extends BaseEntity<mjB
     }
 
     /**
+    * * Field Name: EvidenceDocument
+    * * Display Name: Evidence Document
+    * * SQL Data Type: nvarchar(255)
+    */
+    get EvidenceDocument(): string | null {
+        return this.Get('EvidenceDocument');
+    }
+
+    /**
     * * Field Name: OverriddenByUser
-    * * Display Name: Overridden By User
+    * * Display Name: Overridden By User Name
     * * SQL Data Type: nvarchar(100)
     */
     get OverriddenByUser(): string | null {
@@ -1105,6 +1110,15 @@ export class mjBizAppsCredentialingApplicationClockPauseEntity extends BaseEntit
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: PausedByUser
     * * Display Name: Paused By User
     * * SQL Data Type: nvarchar(100)
@@ -1156,33 +1170,32 @@ export class mjBizAppsCredentialingApplicationDocumentEntity extends BaseEntity<
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Application Documents entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * Table-Level: Each record must have either an Evidence Document or a Document Attestation, but not both or neither.
+    * * Table-Level: Either an evidence document or a document attestation must be specified, but not both.
     * @public
     * @method
     * @override
     */
     public override Validate(): ValidationResult {
         const result = super.Validate();
-        this.ValidateEvidenceDocumentOrDocumentAttestationExclusivity(result);
+        this.ValidateEvidenceDocumentOrAttestation(result);
         result.Success = result.Success && (result.Errors.length === 0);
 
         return result;
     }
 
     /**
-    * Each record must have either an Evidence Document or a Document Attestation, but not both or neither.
+    * Either an evidence document or a document attestation must be specified, but not both.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateEvidenceDocumentOrDocumentAttestationExclusivity(result: ValidationResult) {
+    public ValidateEvidenceDocumentOrAttestation(result: ValidationResult) {
     	const hasEvidenceDocument = this.EvidenceDocumentID != null;
     	const hasDocumentAttestation = this.DocumentAttestationID != null;
-    
-    	if ((hasEvidenceDocument && hasDocumentAttestation) || (!hasEvidenceDocument && !hasDocumentAttestation)) {
+    	if (hasEvidenceDocument === hasDocumentAttestation) {
     		result.Errors.push(new ValidationErrorInfo(
     			"EvidenceDocumentID",
-    			"Exactly one of Evidence Document or Document Attestation must be specified.",
+    			"Either an Evidence Document or a Document Attestation must be provided, but not both.",
     			this.EvidenceDocumentID,
     			ValidationErrorType.Failure
     		));
@@ -1293,7 +1306,7 @@ export class mjBizAppsCredentialingApplicationDocumentEntity extends BaseEntity<
 
     /**
     * * Field Name: ReportResponseID
-    * * Display Name: Report Response ID
+    * * Display Name: Report Response
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Report Responses (vwReportResponses.ID)
     * * Description: The report response that froze this document link, or NULL when frozen at initial submission.
@@ -1307,11 +1320,29 @@ export class mjBizAppsCredentialingApplicationDocumentEntity extends BaseEntity<
 
     /**
     * * Field Name: Application
-    * * Display Name: Application Details
+    * * Display Name: Application Detail
     * * SQL Data Type: nvarchar(200)
     */
     get Application(): string | null {
         return this.Get('Application');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
+    * * Field Name: EvidenceDocument
+    * * Display Name: Evidence Document
+    * * SQL Data Type: nvarchar(255)
+    */
+    get EvidenceDocument(): string | null {
+        return this.Get('EvidenceDocument');
     }
 }
 
@@ -1483,6 +1514,15 @@ export class mjBizAppsCredentialingApplicationStageChangeEntity extends BaseEnti
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: ChangedByUser
     * * Display Name: Changed By User
     * * SQL Data Type: nvarchar(100)
@@ -1539,7 +1579,7 @@ export class mjBizAppsCredentialingApplicationStandardScopeEntity extends BaseEn
 
     /**
     * * Field Name: ApplicationID
-    * * Display Name: Application ID
+    * * Display Name: Application
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
     * * Description: The follow-up application whose scope includes this standard.
@@ -1553,7 +1593,7 @@ export class mjBizAppsCredentialingApplicationStandardScopeEntity extends BaseEn
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -1567,7 +1607,7 @@ export class mjBizAppsCredentialingApplicationStandardScopeEntity extends BaseEn
 
     /**
     * * Field Name: StandardID
-    * * Display Name: Standard ID
+    * * Display Name: Standard
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Standards (vwStandards.ID)
     * * Description: The version standard included in this follow-up application.
@@ -1606,6 +1646,24 @@ export class mjBizAppsCredentialingApplicationStandardScopeEntity extends BaseEn
     */
     get Application(): string | null {
         return this.Get('Application');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
+    * * Field Name: Standard
+    * * Display Name: Standard
+    * * SQL Data Type: nvarchar(50)
+    */
+    get Standard(): string | null {
+        return this.Get('Standard');
     }
 }
 
@@ -1972,7 +2030,7 @@ export class mjBizAppsCredentialingApplicationEntity extends BaseEntity<mjBizApp
 
     /**
     * * Field Name: CycleID
-    * * Display Name: Cycle ID
+    * * Display Name: Cycle
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Cycles (vwCycles.ID)
     * * Description: The renewal cycle this application serves, or NULL for an initial application.
@@ -2101,7 +2159,7 @@ export class mjBizAppsCredentialingApplicationEntity extends BaseEntity<mjBizApp
 
     /**
     * * Field Name: IntakeFormResponseID
-    * * Display Name: Intake Form Response ID
+    * * Display Name: Intake Form Response
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Forms: Form Responses (vwFormResponses.ID)
     * * Description: Optional BizApps Forms response from which this application was created; unique when present.
@@ -2115,7 +2173,7 @@ export class mjBizAppsCredentialingApplicationEntity extends BaseEntity<mjBizApp
 
     /**
     * * Field Name: SpaceTypeID
-    * * Display Name: Space Type ID
+    * * Display Name: Space Type
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Space Types (vwSpaceTypes.ID)
     * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
@@ -2129,7 +2187,7 @@ export class mjBizAppsCredentialingApplicationEntity extends BaseEntity<mjBizApp
 
     /**
     * * Field Name: ParentID
-    * * Display Name: Parent ID
+    * * Display Name: Parent
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Spaces (vwSpaces.ID)
     * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
@@ -2169,7 +2227,7 @@ export class mjBizAppsCredentialingApplicationEntity extends BaseEntity<mjBizApp
 
     /**
     * * Field Name: OwnerID
-    * * Display Name: Owner ID
+    * * Display Name: Owner
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
@@ -2340,7 +2398,7 @@ export class mjBizAppsCredentialingApplicationEntity extends BaseEntity<mjBizApp
 
     /**
     * * Field Name: OrganizationID
-    * * Display Name: Organization ID
+    * * Display Name: Organization
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)
     * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
@@ -2350,6 +2408,24 @@ export class mjBizAppsCredentialingApplicationEntity extends BaseEntity<mjBizApp
     }
     set OrganizationID(value: string | null) {
         this.Set('OrganizationID', value);
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
+    * * Field Name: ProgramVersion
+    * * Display Name: Program Version
+    * * SQL Data Type: nvarchar(50)
+    */
+    get ProgramVersion(): string | null {
+        return this.Get('ProgramVersion');
     }
 
     /**
@@ -2381,7 +2457,7 @@ export class mjBizAppsCredentialingApplicationEntity extends BaseEntity<mjBizApp
 
     /**
     * * Field Name: ClosedByUser
-    * * Display Name: Closed By User
+    * * Display Name: Closed By
     * * SQL Data Type: nvarchar(100)
     */
     get ClosedByUser(): string | null {
@@ -2389,8 +2465,17 @@ export class mjBizAppsCredentialingApplicationEntity extends BaseEntity<mjBizApp
     }
 
     /**
+    * * Field Name: ImportBatch
+    * * Display Name: Import Batch
+    * * SQL Data Type: nvarchar(255)
+    */
+    get ImportBatch(): string | null {
+        return this.Get('ImportBatch');
+    }
+
+    /**
     * * Field Name: IntakeFormResponse
-    * * Display Name: Intake Form Response
+    * * Display Name: Intake Form Response Details
     * * SQL Data Type: nvarchar(255)
     */
     get IntakeFormResponse(): string | null {
@@ -2445,7 +2530,7 @@ export class mjBizAppsCredentialingAssessmentResultEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: ApplicationID
-    * * Display Name: Application ID
+    * * Display Name: Application
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
     * * Description: The application this assessment result belongs to.
@@ -2459,7 +2544,7 @@ export class mjBizAppsCredentialingAssessmentResultEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The credentialing subject of the application, server-set.
@@ -2473,7 +2558,7 @@ export class mjBizAppsCredentialingAssessmentResultEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: StandardID
-    * * Display Name: Standard ID
+    * * Display Name: Standard
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Standards (vwStandards.ID)
     * * Description: The Assessment standard that this result satisfies or fails.
@@ -2513,7 +2598,7 @@ export class mjBizAppsCredentialingAssessmentResultEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: RubricEvaluationID
-    * * Display Name: Rubric Evaluation ID
+    * * Display Name: Rubric Evaluation
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Rubric Evaluations (vwRubricEvaluations.ID)
     * * Description: Optional MemberJunction RubricEvaluation backing a rubric-scored assessment result.
@@ -2542,6 +2627,7 @@ export class mjBizAppsCredentialingAssessmentResultEntity extends BaseEntity<mjB
     * * Field Name: Passed
     * * Display Name: Passed
     * * SQL Data Type: bit
+    * * Default Value: 0
     * * Description: Whether the assessment result passed.
     */
     get Passed(): boolean {
@@ -2567,7 +2653,7 @@ export class mjBizAppsCredentialingAssessmentResultEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: RecordedByUserID
-    * * Display Name: Recorded By User ID
+    * * Display Name: Recorded By User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: User who recorded the assessment result manually, or NULL when recorded by automation or an add-on.
@@ -2581,7 +2667,7 @@ export class mjBizAppsCredentialingAssessmentResultEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: HookRunID
-    * * Display Name: Hook Run ID
+    * * Display Name: Hook Run
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Hook Runs (vwHookRuns.ID)
     * * Description: Optional HookRun that recorded this assessment result, or NULL.
@@ -2629,7 +2715,7 @@ export class mjBizAppsCredentialingAssessmentResultEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: Application
-    * * Display Name: Application Details
+    * * Display Name: Application Name
     * * SQL Data Type: nvarchar(200)
     */
     get Application(): string | null {
@@ -2637,8 +2723,26 @@ export class mjBizAppsCredentialingAssessmentResultEntity extends BaseEntity<mjB
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
+    * * Field Name: Standard
+    * * Display Name: Standard
+    * * SQL Data Type: nvarchar(50)
+    */
+    get Standard(): string | null {
+        return this.Get('Standard');
+    }
+
+    /**
     * * Field Name: RecordedByUser
-    * * Display Name: Recorded By User
+    * * Display Name: Recorded By User Name
     * * SQL Data Type: nvarchar(100)
     */
     get RecordedByUser(): string | null {
@@ -2834,11 +2938,20 @@ export class mjBizAppsCredentialingCommitteeObjectionEntity extends BaseEntity<m
 
     /**
     * * Field Name: Application
-    * * Display Name: Application Name
+    * * Display Name: Application
     * * SQL Data Type: nvarchar(200)
     */
     get Application(): string | null {
         return this.Get('Application');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 
     /**
@@ -2907,7 +3020,7 @@ export class mjBizAppsCredentialingCredentialScopeEntity extends BaseEntity<mjBi
 
     /**
     * * Field Name: CredentialID
-    * * Display Name: Credential ID
+    * * Display Name: Credential
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Credentials (vwCredentials.ID)
     * * Description: The credential covering this organization site.
@@ -2921,7 +3034,7 @@ export class mjBizAppsCredentialingCredentialScopeEntity extends BaseEntity<mjBi
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject holding the credential, server-set.
@@ -2995,11 +3108,20 @@ export class mjBizAppsCredentialingCredentialScopeEntity extends BaseEntity<mjBi
 
     /**
     * * Field Name: Credential
-    * * Display Name: Credential Text
+    * * Display Name: Credential
     * * SQL Data Type: nvarchar(100)
     */
     get Credential(): string | null {
         return this.Get('Credential');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 
     /**
@@ -3058,7 +3180,7 @@ export class mjBizAppsCredentialingCredentialStatusChangeEntity extends BaseEnti
 
     /**
     * * Field Name: CredentialID
-    * * Display Name: Credential ID
+    * * Display Name: Credential
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Credentials (vwCredentials.ID)
     * * Description: The credential whose status changed.
@@ -3072,7 +3194,7 @@ export class mjBizAppsCredentialingCredentialStatusChangeEntity extends BaseEnti
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject holding the credential, server-set.
@@ -3151,6 +3273,24 @@ export class mjBizAppsCredentialingCredentialStatusChangeEntity extends BaseEnti
     }
 
     /**
+    * * Field Name: ChangeKind
+    * * Display Name: Change Kind
+    * * SQL Data Type: nvarchar(20)
+    * * Default Value: Status
+    * * Value List Type: List
+    * * Possible Values 
+    *   * Standing
+    *   * Status
+    * * Description: Whether this audit entry records a lifecycle Status change or a Standing change.
+    */
+    get ChangeKind(): 'Standing' | 'Status' {
+        return this.Get('ChangeKind');
+    }
+    set ChangeKind(value: 'Standing' | 'Status') {
+        this.Set('ChangeKind', value);
+    }
+
+    /**
     * * Field Name: __mj_CreatedAt
     * * Display Name: Created At
     * * SQL Data Type: datetimeoffset
@@ -3171,30 +3311,21 @@ export class mjBizAppsCredentialingCredentialStatusChangeEntity extends BaseEnti
     }
 
     /**
-    * * Field Name: ChangeKind
-    * * Display Name: Change Kind
-    * * SQL Data Type: nvarchar(20)
-    * * Default Value: Status
-    * * Value List Type: List
-    * * Possible Values 
-    *   * Standing
-    *   * Status
-    * * Description: Whether this audit entry records a lifecycle Status change or a Standing change.
-    */
-    get ChangeKind(): 'Standing' | 'Status' {
-        return this.Get('ChangeKind');
-    }
-    set ChangeKind(value: 'Standing' | 'Status') {
-        this.Set('ChangeKind', value);
-    }
-
-    /**
     * * Field Name: Credential
-    * * Display Name: Credential Name
+    * * Display Name: Credential
     * * SQL Data Type: nvarchar(100)
     */
     get Credential(): string | null {
         return this.Get('Credential');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 
     /**
@@ -3240,30 +3371,30 @@ export class mjBizAppsCredentialingCredentialEntity extends BaseEntity<mjBizApps
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Credentials entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * Table-Level: External issuer name is required whenever the issuing source is specified as 'External Issuer'.
+    * * Table-Level: When the issuing source is External Issuer, an external issuer name must be provided to identify who issued the credential.
     * @public
     * @method
     * @override
     */
     public override Validate(): ValidationResult {
         const result = super.Validate();
-        this.ValidateExternalIssuerNameForExternalIssuingSource(result);
+        this.ValidateExternalIssuerNameRequiredForExternalIssuer(result);
         result.Success = result.Success && (result.Errors.length === 0);
 
         return result;
     }
 
     /**
-    * External issuer name is required whenever the issuing source is specified as 'External Issuer'.
+    * When the issuing source is External Issuer, an external issuer name must be provided to identify who issued the credential.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateExternalIssuerNameForExternalIssuingSource(result: ValidationResult): void {
-    	if (this.IssuingSource === 'External Issuer' && (this.ExternalIssuerName == null || this.ExternalIssuerName.trim() === '')) {
+    public ValidateExternalIssuerNameRequiredForExternalIssuer(result: ValidationResult) {
+    	if (this.IssuingSource === 'External Issuer' && this.ExternalIssuerName == null) {
     		result.Errors.push(new ValidationErrorInfo(
-    			'ExternalIssuerName',
-    			'External Issuer Name is required when Issuing Source is "External Issuer".',
+    			"ExternalIssuerName",
+    			"External issuer name is required when the issuing source is External Issuer.",
     			this.ExternalIssuerName,
     			ValidationErrorType.Failure
     		));
@@ -3285,7 +3416,7 @@ export class mjBizAppsCredentialingCredentialEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject holding this credential.
@@ -3299,7 +3430,7 @@ export class mjBizAppsCredentialingCredentialEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: ProgramID
-    * * Display Name: Program ID
+    * * Display Name: Program
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Programs (vwPrograms.ID)
     * * Description: The program under which this credential was issued.
@@ -3313,7 +3444,7 @@ export class mjBizAppsCredentialingCredentialEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: IssuingApplicationID
-    * * Display Name: Issuing Application ID
+    * * Display Name: Issuing Application
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
     * * Description: The application whose approval initially issued this credential, or NULL for imported credentials.
@@ -3431,7 +3562,7 @@ export class mjBizAppsCredentialingCredentialEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: ImportBatchID
-    * * Display Name: Import Batch ID
+    * * Display Name: Import Batch
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Import Batches (vwImportBatches.ID)
     * * Description: Import batch that created this credential, when imported.
@@ -3454,26 +3585,6 @@ export class mjBizAppsCredentialingCredentialEntity extends BaseEntity<mjBizApps
     }
     set ImportKey(value: string | null) {
         this.Set('ImportKey', value);
-    }
-
-    /**
-    * * Field Name: __mj_CreatedAt
-    * * Display Name: Created At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_CreatedAt(): Date {
-        return this.Get('__mj_CreatedAt');
-    }
-
-    /**
-    * * Field Name: __mj_UpdatedAt
-    * * Display Name: Updated At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_UpdatedAt(): Date {
-        return this.Get('__mj_UpdatedAt');
     }
 
     /**
@@ -3535,8 +3646,37 @@ export class mjBizAppsCredentialingCredentialEntity extends BaseEntity<mjBizApps
     }
 
     /**
+    * * Field Name: __mj_CreatedAt
+    * * Display Name: Created At
+    * * SQL Data Type: datetimeoffset
+    * * Default Value: getutcdate()
+    */
+    get __mj_CreatedAt(): Date {
+        return this.Get('__mj_CreatedAt');
+    }
+
+    /**
+    * * Field Name: __mj_UpdatedAt
+    * * Display Name: Updated At
+    * * SQL Data Type: datetimeoffset
+    * * Default Value: getutcdate()
+    */
+    get __mj_UpdatedAt(): Date {
+        return this.Get('__mj_UpdatedAt');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: Program
-    * * Display Name: Program
+    * * Display Name: Program Name
     * * SQL Data Type: nvarchar(255)
     */
     get Program(): string | null {
@@ -3550,6 +3690,15 @@ export class mjBizAppsCredentialingCredentialEntity extends BaseEntity<mjBizApps
     */
     get IssuingApplication(): string | null {
         return this.Get('IssuingApplication');
+    }
+
+    /**
+    * * Field Name: ImportBatch
+    * * Display Name: Import Batch
+    * * SQL Data Type: nvarchar(255)
+    */
+    get ImportBatch(): string | null {
+        return this.Get('ImportBatch');
     }
 }
 
@@ -3599,7 +3748,7 @@ export class mjBizAppsCredentialingCycleEntity extends BaseEntity<mjBizAppsCrede
 
     /**
     * * Field Name: CredentialID
-    * * Display Name: Credential ID
+    * * Display Name: Credential
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Credentials (vwCredentials.ID)
     * * Description: The credential this renewal cycle belongs to.
@@ -3613,7 +3762,7 @@ export class mjBizAppsCredentialingCycleEntity extends BaseEntity<mjBizAppsCrede
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject holding the credential, server-set.
@@ -3737,6 +3886,15 @@ export class mjBizAppsCredentialingCycleEntity extends BaseEntity<mjBizAppsCrede
     get Credential(): string | null {
         return this.Get('Credential');
     }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
 }
 
 
@@ -3786,7 +3944,7 @@ export class mjBizAppsCredentialingDecisionConditionStandardEntity extends BaseE
 
     /**
     * * Field Name: DecisionConditionID
-    * * Display Name: Decision Condition ID
+    * * Display Name: Decision Condition
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Decision Conditions (vwDecisionConditions.ID)
     * * Description: The decision condition that references this standard lineage.
@@ -3800,7 +3958,7 @@ export class mjBizAppsCredentialingDecisionConditionStandardEntity extends BaseE
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the decision condition, server-set.
@@ -3843,6 +4001,15 @@ export class mjBizAppsCredentialingDecisionConditionStandardEntity extends BaseE
     */
     get __mj_UpdatedAt(): Date {
         return this.Get('__mj_UpdatedAt');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 }
 
@@ -3893,7 +4060,7 @@ export class mjBizAppsCredentialingDecisionConditionEntity extends BaseEntity<mj
 
     /**
     * * Field Name: DecisionID
-    * * Display Name: Decision ID
+    * * Display Name: Decision
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Decisions (vwDecisions.ID)
     * * Description: The decision this condition belongs to.
@@ -3907,7 +4074,7 @@ export class mjBizAppsCredentialingDecisionConditionEntity extends BaseEntity<mj
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the decision, server-set.
@@ -4064,8 +4231,17 @@ export class mjBizAppsCredentialingDecisionConditionEntity extends BaseEntity<mj
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: MonitoringApplication
-    * * Display Name: Monitoring Application Name
+    * * Display Name: Monitoring Application
     * * SQL Data Type: nvarchar(200)
     */
     get MonitoringApplication(): string | null {
@@ -4129,7 +4305,7 @@ export class mjBizAppsCredentialingDecisionScopeEntity extends BaseEntity<mjBizA
 
     /**
     * * Field Name: DecisionID
-    * * Display Name: Decision ID
+    * * Display Name: Decision
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Decisions (vwDecisions.ID)
     * * Description: The decision that covers this organization site.
@@ -4143,7 +4319,7 @@ export class mjBizAppsCredentialingDecisionScopeEntity extends BaseEntity<mjBizA
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the decision, server-set.
@@ -4212,6 +4388,15 @@ export class mjBizAppsCredentialingDecisionScopeEntity extends BaseEntity<mjBizA
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: Organization
     * * Display Name: Organization
     * * SQL Data Type: nvarchar(255)
@@ -4267,7 +4452,7 @@ export class mjBizAppsCredentialingDecisionEntity extends BaseEntity<mjBizAppsCr
 
     /**
     * * Field Name: ApplicationID
-    * * Display Name: Application ID
+    * * Display Name: Application
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
     * * Description: The single application this decision belongs to.
@@ -4281,7 +4466,7 @@ export class mjBizAppsCredentialingDecisionEntity extends BaseEntity<mjBizAppsCr
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -4352,7 +4537,7 @@ export class mjBizAppsCredentialingDecisionEntity extends BaseEntity<mjBizAppsCr
 
     /**
     * * Field Name: LetterFileID
-    * * Display Name: Letter File ID
+    * * Display Name: Letter File
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Files (vwFiles.ID)
     * * Description: The MemberJunction File record holding the signed decision letter PDF.
@@ -4398,7 +4583,7 @@ export class mjBizAppsCredentialingDecisionEntity extends BaseEntity<mjBizAppsCr
 
     /**
     * * Field Name: SignedByUserID
-    * * Display Name: Signed By User ID
+    * * Display Name: Signed By User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: The user who signed or recorded this decision.
@@ -4491,7 +4676,7 @@ export class mjBizAppsCredentialingDecisionEntity extends BaseEntity<mjBizAppsCr
 
     /**
     * * Field Name: SupersedesDecisionID
-    * * Display Name: Supersedes Decision ID
+    * * Display Name: Supersedes Decision
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Decisions (vwDecisions.ID)
     * * Description: Earlier decision superseded by this decision, if any.
@@ -4501,6 +4686,20 @@ export class mjBizAppsCredentialingDecisionEntity extends BaseEntity<mjBizAppsCr
     }
     set SupersedesDecisionID(value: string | null) {
         this.Set('SupersedesDecisionID', value);
+    }
+
+    /**
+    * * Field Name: ProgramOutcomeID
+    * * Display Name: Program Outcome
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Program Outcomes (vwProgramOutcomes.ID)
+    * * Description: Program outcome chosen for this decision, supplying its wording and credential standing.
+    */
+    get ProgramOutcomeID(): string | null {
+        return this.Get('ProgramOutcomeID');
+    }
+    set ProgramOutcomeID(value: string | null) {
+        this.Set('ProgramOutcomeID', value);
     }
 
     /**
@@ -4524,22 +4723,8 @@ export class mjBizAppsCredentialingDecisionEntity extends BaseEntity<mjBizAppsCr
     }
 
     /**
-    * * Field Name: ProgramOutcomeID
-    * * Display Name: Program Outcome ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Program Outcomes (vwProgramOutcomes.ID)
-    * * Description: Program outcome chosen for this decision, supplying its wording and credential standing.
-    */
-    get ProgramOutcomeID(): string | null {
-        return this.Get('ProgramOutcomeID');
-    }
-    set ProgramOutcomeID(value: string | null) {
-        this.Set('ProgramOutcomeID', value);
-    }
-
-    /**
     * * Field Name: Application
-    * * Display Name: Application Text
+    * * Display Name: Application Name
     * * SQL Data Type: nvarchar(200)
     */
     get Application(): string | null {
@@ -4547,8 +4732,17 @@ export class mjBizAppsCredentialingDecisionEntity extends BaseEntity<mjBizAppsCr
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: LetterFile
-    * * Display Name: Letter File
+    * * Display Name: Letter File Name
     * * SQL Data Type: nvarchar(500)
     */
     get LetterFile(): string | null {
@@ -4557,7 +4751,7 @@ export class mjBizAppsCredentialingDecisionEntity extends BaseEntity<mjBizAppsCr
 
     /**
     * * Field Name: SignedByUser
-    * * Display Name: Signed By User
+    * * Display Name: Signed By User Name
     * * SQL Data Type: nvarchar(100)
     */
     get SignedByUser(): string | null {
@@ -4574,48 +4768,12 @@ export class mjBizAppsCredentialingDecisionEntity extends BaseEntity<mjBizAppsCr
     }
 
     /**
-    * * Field Name: RootSupersedesDecisionID
-    * * Display Name: Root Supersedes Decision
-    * * SQL Data Type: uniqueidentifier
+    * * Field Name: ProgramOutcome
+    * * Display Name: Program Outcome
+    * * SQL Data Type: nvarchar(100)
     */
-    get RootSupersedesDecisionID(): string | null {
-        return this.Get('RootSupersedesDecisionID');
-    }
-
-    /**
-    * * Field Name: SupersedesDecisionIDDepth
-    * * Display Name: Supersedes Decision Depth
-    * * SQL Data Type: int
-    */
-    get SupersedesDecisionIDDepth(): number | null {
-        return this.Get('SupersedesDecisionIDDepth');
-    }
-
-    /**
-    * * Field Name: SupersedesDecisionIDPath
-    * * Display Name: Supersedes Decision Path
-    * * SQL Data Type: nvarchar(MAX)
-    */
-    get SupersedesDecisionIDPath(): string | null {
-        return this.Get('SupersedesDecisionIDPath');
-    }
-
-    /**
-    * * Field Name: SupersedesDecisionIDIsLeaf
-    * * Display Name: Is Leaf Decision
-    * * SQL Data Type: bit
-    */
-    get SupersedesDecisionIDIsLeaf(): boolean | null {
-        return this.Get('SupersedesDecisionIDIsLeaf');
-    }
-
-    /**
-    * * Field Name: SupersedesDecisionIDChildCount
-    * * Display Name: Supersedes Decision Child Count
-    * * SQL Data Type: int
-    */
-    get SupersedesDecisionIDChildCount(): number | null {
-        return this.Get('SupersedesDecisionIDChildCount');
+    get ProgramOutcome(): string | null {
+        return this.Get('ProgramOutcome');
     }
 }
 
@@ -4763,6 +4921,15 @@ export class mjBizAppsCredentialingDocumentAttestationEntity extends BaseEntity<
     */
     get __mj_UpdatedAt(): Date {
         return this.Get('__mj_UpdatedAt');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject Name
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 
     /**
@@ -4933,6 +5100,15 @@ export class mjBizAppsCredentialingDocumentRequirementEntity extends BaseEntity<
     get __mj_UpdatedAt(): Date {
         return this.Get('__mj_UpdatedAt');
     }
+
+    /**
+    * * Field Name: ProgramVersion
+    * * Display Name: Program Version Name
+    * * SQL Data Type: nvarchar(50)
+    */
+    get ProgramVersion(): string | null {
+        return this.Get('ProgramVersion');
+    }
 }
 
 
@@ -4981,7 +5157,7 @@ export class mjBizAppsCredentialingEvaluationMatchEntity extends BaseEntity<mjBi
 
     /**
     * * Field Name: EvaluationRunID
-    * * Display Name: Evaluation Run ID
+    * * Display Name: Evaluation Run
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Evaluation Runs (vwEvaluationRuns.ID)
     * * Description: The evaluation run this comparison belongs to.
@@ -5008,7 +5184,7 @@ export class mjBizAppsCredentialingEvaluationMatchEntity extends BaseEntity<mjBi
 
     /**
     * * Field Name: AgentObservationID
-    * * Display Name: Agent Observation ID
+    * * Display Name: Agent Observation
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Observations (vwReviewObservations.ID)
     * * Description: The replay-lane agent observation compared, or NULL when unmatched.
@@ -5022,7 +5198,7 @@ export class mjBizAppsCredentialingEvaluationMatchEntity extends BaseEntity<mjBi
 
     /**
     * * Field Name: HumanObservationID
-    * * Display Name: Human Observation ID
+    * * Display Name: Human Observation
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Observations (vwReviewObservations.ID)
     * * Description: The imported human observation compared, or NULL when unmatched.
@@ -5087,6 +5263,15 @@ export class mjBizAppsCredentialingEvaluationMatchEntity extends BaseEntity<mjBi
     }
 
     /**
+    * * Field Name: EvaluationRun
+    * * Display Name: Evaluation Run
+    * * SQL Data Type: char(64)
+    */
+    get EvaluationRun(): string | null {
+        return this.Get('EvaluationRun');
+    }
+
+    /**
     * * Field Name: AgentObservation
     * * Display Name: Agent Observation
     * * SQL Data Type: nvarchar(20)
@@ -5147,7 +5332,7 @@ export class mjBizAppsCredentialingEvaluationRunEntity extends BaseEntity<mjBizA
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Evaluation Runs entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * Agreement: Agreement score must be between 0 and 1 (inclusive).
+    * * Agreement: Agreement must be between 0 and 1, inclusive, when provided
     * @public
     * @method
     * @override
@@ -5161,7 +5346,7 @@ export class mjBizAppsCredentialingEvaluationRunEntity extends BaseEntity<mjBizA
     }
 
     /**
-    * Agreement score must be between 0 and 1 (inclusive).
+    * Agreement must be between 0 and 1, inclusive, when provided
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
@@ -5170,7 +5355,7 @@ export class mjBizAppsCredentialingEvaluationRunEntity extends BaseEntity<mjBizA
     	if (this.Agreement != null && (this.Agreement < 0 || this.Agreement > 1)) {
     		result.Errors.push(new ValidationErrorInfo(
     			"Agreement",
-    			"Agreement must be a value between 0 and 1.",
+    			"Agreement must be between 0 and 1.",
     			this.Agreement,
     			ValidationErrorType.Failure
     		));
@@ -5192,7 +5377,7 @@ export class mjBizAppsCredentialingEvaluationRunEntity extends BaseEntity<mjBizA
 
     /**
     * * Field Name: ProgramVersionID
-    * * Display Name: Program Version ID
+    * * Display Name: Program Version
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Program Versions (vwProgramVersions.ID)
     * * Description: The program version evaluated in this replay run.
@@ -5364,6 +5549,15 @@ export class mjBizAppsCredentialingEvaluationRunEntity extends BaseEntity<mjBizA
     */
     get __mj_UpdatedAt(): Date {
         return this.Get('__mj_UpdatedAt');
+    }
+
+    /**
+    * * Field Name: ProgramVersion
+    * * Display Name: Program Version
+    * * SQL Data Type: nvarchar(50)
+    */
+    get ProgramVersion(): string | null {
+        return this.Get('ProgramVersion');
     }
 
     /**
@@ -5743,6 +5937,15 @@ export class mjBizAppsCredentialingEvidenceDocumentEntity extends BaseEntity<mjB
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: DocumentRequirement
     * * Display Name: Document Requirement
     * * SQL Data Type: nvarchar(255)
@@ -5758,6 +5961,15 @@ export class mjBizAppsCredentialingEvidenceDocumentEntity extends BaseEntity<mjB
     */
     get File(): string | null {
         return this.Get('File');
+    }
+
+    /**
+    * * Field Name: SupersedesDocument
+    * * Display Name: Supersedes Document
+    * * SQL Data Type: nvarchar(255)
+    */
+    get SupersedesDocument(): string | null {
+        return this.Get('SupersedesDocument');
     }
 
     /**
@@ -5803,8 +6015,8 @@ export class mjBizAppsCredentialingExtractionEntity extends BaseEntity<mjBizApps
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Extractions entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * Confidence: Confidence score must be between 0 and 1 inclusive.
-    * * Table-Level: The end offset position must be greater than the start offset position to ensure valid text range boundaries.
+    * * Confidence: Confidence score must be between 0 and 1, inclusive
+    * * Table-Level: End offset must be greater than start offset to ensure a valid text range
     * @public
     * @method
     * @override
@@ -5819,16 +6031,16 @@ export class mjBizAppsCredentialingExtractionEntity extends BaseEntity<mjBizApps
     }
 
     /**
-    * Confidence score must be between 0 and 1 inclusive.
+    * Confidence score must be between 0 and 1, inclusive
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
     public ValidateConfidenceRange(result: ValidationResult) {
-    	if (this.Confidence != null && (this.Confidence < 0 || this.Confidence > 1)) {
+    	if (this.Confidence < 0 || this.Confidence > 1) {
     		result.Errors.push(new ValidationErrorInfo(
     			"Confidence",
-    			"Confidence score must be between 0 and 1.",
+    			"Confidence must be between 0 and 1.",
     			this.Confidence,
     			ValidationErrorType.Failure
     		));
@@ -5836,13 +6048,13 @@ export class mjBizAppsCredentialingExtractionEntity extends BaseEntity<mjBizApps
     }
 
     /**
-    * The end offset position must be greater than the start offset position to ensure valid text range boundaries.
+    * End offset must be greater than start offset to ensure a valid text range
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
     public ValidateEndOffsetGreaterThanStartOffset(result: ValidationResult) {
-    	if (this.StartOffset != null && this.EndOffset != null && this.EndOffset <= this.StartOffset) {
+    	if (this.EndOffset <= this.StartOffset) {
     		result.Errors.push(new ValidationErrorInfo(
     			"EndOffset",
     			"End offset must be greater than start offset.",
@@ -6079,6 +6291,33 @@ export class mjBizAppsCredentialingExtractionEntity extends BaseEntity<mjBizApps
     }
 
     /**
+    * * Field Name: EvidenceDocument
+    * * Display Name: Evidence Document Details
+    * * SQL Data Type: nvarchar(255)
+    */
+    get EvidenceDocument(): string | null {
+        return this.Get('EvidenceDocument');
+    }
+
+    /**
+    * * Field Name: Standard
+    * * Display Name: Standard Details
+    * * SQL Data Type: nvarchar(50)
+    */
+    get Standard(): string | null {
+        return this.Get('Standard');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject Details
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: AIPromptRun
     * * Display Name: AI Prompt Run
     * * SQL Data Type: nvarchar(255)
@@ -6135,7 +6374,7 @@ export class mjBizAppsCredentialingHookRunEntity extends BaseEntity<mjBizAppsCre
 
     /**
     * * Field Name: ProgramVersionHookID
-    * * Display Name: Program Version Hook ID
+    * * Display Name: Program Version Hook
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Program Version Hooks (vwProgramVersionHooks.ID)
     * * Description: The version hook definition that was triggered.
@@ -6149,7 +6388,7 @@ export class mjBizAppsCredentialingHookRunEntity extends BaseEntity<mjBizAppsCre
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The credentialing subject this hook run concerns, server-set.
@@ -6163,7 +6402,7 @@ export class mjBizAppsCredentialingHookRunEntity extends BaseEntity<mjBizAppsCre
 
     /**
     * * Field Name: ApplicationID
-    * * Display Name: Application ID
+    * * Display Name: Application
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
     * * Description: The application that triggered this run, or NULL for credential/cycle-only triggers.
@@ -6177,7 +6416,7 @@ export class mjBizAppsCredentialingHookRunEntity extends BaseEntity<mjBizAppsCre
 
     /**
     * * Field Name: CredentialID
-    * * Display Name: Credential ID
+    * * Display Name: Credential
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Credentials (vwCredentials.ID)
     * * Description: The credential that triggered this run for On Issued hooks, or NULL.
@@ -6191,7 +6430,7 @@ export class mjBizAppsCredentialingHookRunEntity extends BaseEntity<mjBizAppsCre
 
     /**
     * * Field Name: CycleID
-    * * Display Name: Cycle ID
+    * * Display Name: Cycle
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Cycles (vwCycles.ID)
     * * Description: The renewal cycle that triggered this run for On Cycle Opened hooks, or NULL.
@@ -6267,6 +6506,7 @@ export class mjBizAppsCredentialingHookRunEntity extends BaseEntity<mjBizAppsCre
     * * Field Name: ParentTaskID
     * * Display Name: Parent Task ID
     * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ: Tasks (vwTasks.ID)
     * * Description: Parent MJ Task ID of the submitted task graph, or NULL before submission.
     */
     get ParentTaskID(): string | null {
@@ -6311,11 +6551,20 @@ export class mjBizAppsCredentialingHookRunEntity extends BaseEntity<mjBizAppsCre
 
     /**
     * * Field Name: ProgramVersionHook
-    * * Display Name: Program Version Hook
+    * * Display Name: Program Version Hook Name
     * * SQL Data Type: nvarchar(255)
     */
     get ProgramVersionHook(): string | null {
         return this.Get('ProgramVersionHook');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 
     /**
@@ -6334,6 +6583,15 @@ export class mjBizAppsCredentialingHookRunEntity extends BaseEntity<mjBizAppsCre
     */
     get Credential(): string | null {
         return this.Get('Credential');
+    }
+
+    /**
+    * * Field Name: ParentTask
+    * * Display Name: Parent Task Name
+    * * SQL Data Type: nvarchar(255)
+    */
+    get ParentTask(): string | null {
+        return this.Get('ParentTask');
     }
 }
 
@@ -6383,7 +6641,7 @@ export class mjBizAppsCredentialingImportBatchEntity extends BaseEntity<mjBizApp
 
     /**
     * * Field Name: AccreditingOrganizationID
-    * * Display Name: Accrediting Organization ID
+    * * Display Name: Accrediting Organization
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Accrediting Organizations (vwAccreditingOrganizations.ID)
     * * Description: The accrediting organization into which the historical bundle is imported.
@@ -6454,7 +6712,7 @@ export class mjBizAppsCredentialingImportBatchEntity extends BaseEntity<mjBizApp
 
     /**
     * * Field Name: ImportedByUserID
-    * * Display Name: Imported By User ID
+    * * Display Name: Imported By User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: The user who executed the import.
@@ -6527,7 +6785,7 @@ export class mjBizAppsCredentialingImportBatchEntity extends BaseEntity<mjBizApp
 
     /**
     * * Field Name: AccreditingOrganization
-    * * Display Name: Accrediting Organization
+    * * Display Name: Accrediting Organization Name
     * * SQL Data Type: nvarchar(255)
     */
     get AccreditingOrganization(): string | null {
@@ -6536,7 +6794,7 @@ export class mjBizAppsCredentialingImportBatchEntity extends BaseEntity<mjBizApp
 
     /**
     * * Field Name: ImportedByUser
-    * * Display Name: Imported By User
+    * * Display Name: Imported By User Name
     * * SQL Data Type: nvarchar(100)
     */
     get ImportedByUser(): string | null {
@@ -6590,7 +6848,7 @@ export class mjBizAppsCredentialingMessageReleaseEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: ReviewMessageID
-    * * Display Name: Review Message ID
+    * * Display Name: Held Message
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Messages (vwReviewMessages.ID)
     * * Description: The held message this decision acts upon.
@@ -6604,7 +6862,7 @@ export class mjBizAppsCredentialingMessageReleaseEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -6636,7 +6894,7 @@ export class mjBizAppsCredentialingMessageReleaseEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: DecidedByUserID
-    * * Display Name: Decided By User ID
+    * * Display Name: Decided By User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: The staff user who decided the release.
@@ -6695,8 +6953,17 @@ export class mjBizAppsCredentialingMessageReleaseEntity extends BaseEntity<mjBiz
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: DecidedByUser
-    * * Display Name: Decided By User
+    * * Display Name: Decided By User Name
     * * SQL Data Type: nvarchar(100)
     */
     get DecidedByUser(): string | null {
@@ -6750,7 +7017,7 @@ export class mjBizAppsCredentialingModeChangeEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: StandardID
-    * * Display Name: Standard ID
+    * * Display Name: Standard
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Standards (vwStandards.ID)
     * * Description: The standard whose evaluation mode changed.
@@ -6764,7 +7031,7 @@ export class mjBizAppsCredentialingModeChangeEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: ProgramVersionID
-    * * Display Name: Program Version ID
+    * * Display Name: Program Version
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Program Versions (vwProgramVersions.ID)
     * * Description: The program version containing the standard.
@@ -6804,7 +7071,7 @@ export class mjBizAppsCredentialingModeChangeEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: ChangedByUserID
-    * * Display Name: Changed By User ID
+    * * Display Name: Changed By User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: The staff user who performed the mode change.
@@ -6831,7 +7098,7 @@ export class mjBizAppsCredentialingModeChangeEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: Evidence
-    * * Display Name: Evidence
+    * * Display Name: Evidence Snapshot
     * * SQL Data Type: nvarchar(MAX)
     * * Description: JSON snapshot of the program version thresholds and measured statistics at the moment of change.
     */
@@ -6863,8 +7130,26 @@ export class mjBizAppsCredentialingModeChangeEntity extends BaseEntity<mjBizApps
     }
 
     /**
+    * * Field Name: Standard
+    * * Display Name: Standard
+    * * SQL Data Type: nvarchar(50)
+    */
+    get Standard(): string | null {
+        return this.Get('Standard');
+    }
+
+    /**
+    * * Field Name: ProgramVersion
+    * * Display Name: Program Version
+    * * SQL Data Type: nvarchar(50)
+    */
+    get ProgramVersion(): string | null {
+        return this.Get('ProgramVersion');
+    }
+
+    /**
     * * Field Name: ChangedByUser
-    * * Display Name: Changed By User
+    * * Display Name: Changed By User Name
     * * SQL Data Type: nvarchar(100)
     */
     get ChangedByUser(): string | null {
@@ -6931,7 +7216,7 @@ export class mjBizAppsCredentialingNotificationLogEntity extends BaseEntity<mjBi
 
     /**
     * * Field Name: UserID
-    * * Display Name: User ID
+    * * Display Name: User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: The recipient user account.
@@ -7057,7 +7342,7 @@ export class mjBizAppsCredentialingNotificationLogEntity extends BaseEntity<mjBi
 
     /**
     * * Field Name: User
-    * * Display Name: User
+    * * Display Name: User Name
     * * SQL Data Type: nvarchar(100)
     */
     get User(): string | null {
@@ -7111,7 +7396,7 @@ export class mjBizAppsCredentialingObservationReactionEntity extends BaseEntity<
 
     /**
     * * Field Name: ReviewObservationID
-    * * Display Name: Review Observation ID
+    * * Display Name: Review Observation
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Observations (vwReviewObservations.ID)
     * * Description: The observation being reacted to.
@@ -7125,7 +7410,7 @@ export class mjBizAppsCredentialingObservationReactionEntity extends BaseEntity<
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -7226,6 +7511,15 @@ export class mjBizAppsCredentialingObservationReactionEntity extends BaseEntity<
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: ReviewerUser
     * * Display Name: Reviewer User
     * * SQL Data Type: nvarchar(100)
@@ -7268,7 +7562,7 @@ export class mjBizAppsCredentialingOralBoardSessionEntity extends BaseEntity<mjB
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Oral Board Sessions entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * Table-Level: End date and time must be on or after the start date and time
+    * * Table-Level: The end time must be on or after the start time.
     * @public
     * @method
     * @override
@@ -7282,7 +7576,7 @@ export class mjBizAppsCredentialingOralBoardSessionEntity extends BaseEntity<mjB
     }
 
     /**
-    * End date and time must be on or after the start date and time
+    * The end time must be on or after the start time.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
@@ -7291,7 +7585,7 @@ export class mjBizAppsCredentialingOralBoardSessionEntity extends BaseEntity<mjB
     	if (this.EndsAt != null && this.StartsAt != null && this.EndsAt < this.StartsAt) {
     		result.Errors.push(new ValidationErrorInfo(
     			"EndsAt",
-    			"End date and time must be on or after the start date and time.",
+    			"End time must be on or after the start time.",
     			this.EndsAt,
     			ValidationErrorType.Failure
     		));
@@ -7313,7 +7607,7 @@ export class mjBizAppsCredentialingOralBoardSessionEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: ApplicationID
-    * * Display Name: Application ID
+    * * Display Name: Application
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
     * * Description: The application the oral board examines.
@@ -7327,7 +7621,7 @@ export class mjBizAppsCredentialingOralBoardSessionEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -7341,7 +7635,7 @@ export class mjBizAppsCredentialingOralBoardSessionEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: ReviewTeamID
-    * * Display Name: Review Team ID
+    * * Display Name: Review Team
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Teams (vwReviewTeams.ID)
     * * Description: The Oral Board review team that sits this session.
@@ -7477,7 +7771,7 @@ export class mjBizAppsCredentialingOralBoardSessionEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: Application
-    * * Display Name: Application
+    * * Display Name: Application Name
     * * SQL Data Type: nvarchar(200)
     */
     get Application(): string | null {
@@ -7485,12 +7779,39 @@ export class mjBizAppsCredentialingOralBoardSessionEntity extends BaseEntity<mjB
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: ReviewTeam
-    * * Display Name: Review Team
+    * * Display Name: Review Team Details
     * * SQL Data Type: nvarchar(200)
     */
     get ReviewTeam(): string | null {
         return this.Get('ReviewTeam');
+    }
+
+    /**
+    * * Field Name: __mj_Latitude
+    * * Display Name: Mj Latitude
+    * * SQL Data Type: decimal(10, 6)
+    */
+    get __mj_Latitude(): number | null {
+        return this.Get('__mj_Latitude');
+    }
+
+    /**
+    * * Field Name: __mj_Longitude
+    * * Display Name: Mj Longitude
+    * * SQL Data Type: decimal(10, 6)
+    */
+    get __mj_Longitude(): number | null {
+        return this.Get('__mj_Longitude');
     }
 }
 
@@ -7651,7 +7972,7 @@ export class mjBizAppsCredentialingOrganizationReviewerEntity extends BaseEntity
 
     /**
     * * Field Name: AccreditingOrganizationID
-    * * Display Name: Accrediting Organization ID
+    * * Display Name: Accrediting Organization
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Accrediting Organizations (vwAccreditingOrganizations.ID)
     * * Description: The accrediting organization this reviewer may be assigned for.
@@ -7665,7 +7986,7 @@ export class mjBizAppsCredentialingOrganizationReviewerEntity extends BaseEntity
 
     /**
     * * Field Name: UserID
-    * * Display Name: User ID
+    * * Display Name: User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: The MemberJunction user account of the reviewer.
@@ -7679,7 +8000,7 @@ export class mjBizAppsCredentialingOrganizationReviewerEntity extends BaseEntity
 
     /**
     * * Field Name: IsActive
-    * * Display Name: Is Active
+    * * Display Name: Active
     * * SQL Data Type: bit
     * * Default Value: 1
     * * Description: Whether this reviewer is active and eligible for new assignments.
@@ -7693,7 +8014,7 @@ export class mjBizAppsCredentialingOrganizationReviewerEntity extends BaseEntity
 
     /**
     * * Field Name: InvitedByUserID
-    * * Display Name: Invited By User ID
+    * * Display Name: Invited By User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: The staff user who invited or registered this reviewer.
@@ -7727,7 +8048,7 @@ export class mjBizAppsCredentialingOrganizationReviewerEntity extends BaseEntity
 
     /**
     * * Field Name: AccreditingOrganization
-    * * Display Name: Accrediting Organization
+    * * Display Name: Accrediting Organization Name
     * * SQL Data Type: nvarchar(255)
     */
     get AccreditingOrganization(): string | null {
@@ -7736,7 +8057,7 @@ export class mjBizAppsCredentialingOrganizationReviewerEntity extends BaseEntity
 
     /**
     * * Field Name: User
-    * * Display Name: User
+    * * Display Name: User Name
     * * SQL Data Type: nvarchar(100)
     */
     get User(): string | null {
@@ -7745,7 +8066,7 @@ export class mjBizAppsCredentialingOrganizationReviewerEntity extends BaseEntity
 
     /**
     * * Field Name: InvitedByUser
-    * * Display Name: Invited By User
+    * * Display Name: Invited By User Name
     * * SQL Data Type: nvarchar(100)
     */
     get InvitedByUser(): string | null {
@@ -7799,7 +8120,7 @@ export class mjBizAppsCredentialingOrganizationSignatoryEntity extends BaseEntit
 
     /**
     * * Field Name: AccreditingOrganizationID
-    * * Display Name: Accrediting Organization ID
+    * * Display Name: Accrediting Organization
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Accrediting Organizations (vwAccreditingOrganizations.ID)
     * * Description: The accrediting organization this signatory signs decisions for.
@@ -7813,7 +8134,7 @@ export class mjBizAppsCredentialingOrganizationSignatoryEntity extends BaseEntit
 
     /**
     * * Field Name: UserID
-    * * Display Name: User ID
+    * * Display Name: User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: The MemberJunction user account authorized to sign.
@@ -7840,7 +8161,7 @@ export class mjBizAppsCredentialingOrganizationSignatoryEntity extends BaseEntit
 
     /**
     * * Field Name: IsActive
-    * * Display Name: Is Active
+    * * Display Name: Active
     * * SQL Data Type: bit
     * * Default Value: 1
     * * Description: Whether this signatory is currently active and permitted to sign decisions.
@@ -7874,7 +8195,7 @@ export class mjBizAppsCredentialingOrganizationSignatoryEntity extends BaseEntit
 
     /**
     * * Field Name: AccreditingOrganization
-    * * Display Name: Accrediting Organization
+    * * Display Name: Accrediting Organization Name
     * * SQL Data Type: nvarchar(255)
     */
     get AccreditingOrganization(): string | null {
@@ -7883,7 +8204,7 @@ export class mjBizAppsCredentialingOrganizationSignatoryEntity extends BaseEntit
 
     /**
     * * Field Name: User
-    * * Display Name: User
+    * * Display Name: User Name
     * * SQL Data Type: nvarchar(100)
     */
     get User(): string | null {
@@ -7937,7 +8258,7 @@ export class mjBizAppsCredentialingOrganizationTemplateEntity extends BaseEntity
 
     /**
     * * Field Name: AccreditingOrganizationID
-    * * Display Name: Accrediting Organization ID
+    * * Display Name: Accrediting Organization
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Accrediting Organizations (vwAccreditingOrganizations.ID)
     * * Description: The accrediting organization that owns this template.
@@ -7968,7 +8289,7 @@ export class mjBizAppsCredentialingOrganizationTemplateEntity extends BaseEntity
 
     /**
     * * Field Name: Body
-    * * Display Name: Body
+    * * Display Name: Template Body
     * * SQL Data Type: nvarchar(MAX)
     * * Description: Plain-text template body with named placeholders.
     */
@@ -8001,7 +8322,7 @@ export class mjBizAppsCredentialingOrganizationTemplateEntity extends BaseEntity
 
     /**
     * * Field Name: AccreditingOrganization
-    * * Display Name: Accrediting Organization
+    * * Display Name: Accrediting Organization Name
     * * SQL Data Type: nvarchar(255)
     */
     get AccreditingOrganization(): string | null {
@@ -8178,11 +8499,20 @@ export class mjBizAppsCredentialingPanelVoteEntity extends BaseEntity<mjBizAppsC
 
     /**
     * * Field Name: Application
-    * * Display Name: Application Details
+    * * Display Name: Application
     * * SQL Data Type: nvarchar(200)
     */
     get Application(): string | null {
         return this.Get('Application');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 }
 
@@ -8219,7 +8549,7 @@ export class mjBizAppsCredentialingProgramOutcomeEntity extends BaseEntity<mjBiz
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Program Outcomes entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * Table-Level: A standing can only be specified if the disposition is set to Approved.
+    * * Table-Level: Standing can only be set when the disposition is Approved
     * @public
     * @method
     * @override
@@ -8233,16 +8563,16 @@ export class mjBizAppsCredentialingProgramOutcomeEntity extends BaseEntity<mjBiz
     }
 
     /**
-    * A standing can only be specified if the disposition is set to Approved.
+    * Standing can only be set when the disposition is Approved
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
     public ValidateStandingRequiresApprovedDisposition(result: ValidationResult) {
-    	if (this.Standing != null && this.Disposition !== 'Approved') {
+    	if (this.Standing != null && this.Disposition !== "Approved") {
     		result.Errors.push(new ValidationErrorInfo(
     			"Standing",
-    			"Standing can only be assigned when Disposition is 'Approved'.",
+    			"Standing can only be set when Disposition is Approved.",
     			this.Standing,
     			ValidationErrorType.Failure
     		));
@@ -8265,7 +8595,7 @@ export class mjBizAppsCredentialingProgramOutcomeEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: ProgramID
-    * * Display Name: Program ID
+    * * Display Name: Program
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Programs (vwPrograms.ID)
     * * Description: The program that defines this outcome option.
@@ -8369,7 +8699,7 @@ export class mjBizAppsCredentialingProgramOutcomeEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: IsActive
-    * * Display Name: Is Active
+    * * Display Name: Active
     * * SQL Data Type: bit
     * * Default Value: 1
     * * Description: Whether this outcome option is active for new decisions.
@@ -8403,7 +8733,7 @@ export class mjBizAppsCredentialingProgramOutcomeEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: Program
-    * * Display Name: Program
+    * * Display Name: Program Name
     * * SQL Data Type: nvarchar(255)
     */
     get Program(): string | null {
@@ -8444,11 +8774,11 @@ export class mjBizAppsCredentialingProgramVersionHookEntity extends BaseEntity<m
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Program Version Hooks entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * TimeoutHours: Timeout hours must be at least 1 hour if specified.
-    * * Table-Level: Only hooks configured at the 'Gate' hook point can be set as blocking.
-    * * Table-Level: Stage Code is required when Hook Point is set to 'Gate' or 'On Enter', and must be empty for any other Hook Point value.
-    * * Table-Level: When Target Kind is set to 'Action', an Action must be specified and Agent must be blank; when Target Kind is set to 'Agent', an Agent must be specified and Action must be blank.
-    * * Table-Level: Timeout hours must be specified when the hook point is set to Gate.
+    * * TimeoutHours: Timeout hours must be at least 1 when specified.
+    * * Table-Level: Blocking hooks are only allowed when the hook point is set to 'Gate', ensuring that non-gate hooks do not block execution.
+    * * Table-Level: StageCode is required when HookPoint is Gate or On Enter, and must be empty for all other HookPoint values
+    * * Table-Level: When TargetKind is 'Action', an ActionID must be specified and AgentID must be empty; when TargetKind is 'Agent', an AgentID must be specified and ActionID must be empty.
+    * * Table-Level: When HookPoint is set to 'Gate', TimeoutHours must be specified to ensure the gate has a defined timeout
     * @public
     * @method
     * @override
@@ -8456,9 +8786,9 @@ export class mjBizAppsCredentialingProgramVersionHookEntity extends BaseEntity<m
     public override Validate(): ValidationResult {
         const result = super.Validate();
         this.ValidateTimeoutHoursMinimum(result);
-        this.ValidateBlockingRequiresGateHookPoint(result);
-        this.ValidateStageCodeRequirementByHookPoint(result);
-        this.ValidateTargetKindActionAgentAssociation(result);
+        this.ValidateIsBlockingComparedToHookPoint(result);
+        this.ValidateStageCodeForHookPoint(result);
+        this.ValidateTargetKindAndTargetIDs(result);
         this.ValidateTimeoutHoursForGateHookPoint(result);
         result.Success = result.Success && (result.Errors.length === 0);
 
@@ -8466,7 +8796,7 @@ export class mjBizAppsCredentialingProgramVersionHookEntity extends BaseEntity<m
     }
 
     /**
-    * Timeout hours must be at least 1 hour if specified.
+    * Timeout hours must be at least 1 when specified.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
@@ -8475,7 +8805,7 @@ export class mjBizAppsCredentialingProgramVersionHookEntity extends BaseEntity<m
     	if (this.TimeoutHours != null && this.TimeoutHours < 1) {
     		result.Errors.push(new ValidationErrorInfo(
     			"TimeoutHours",
-    			"Timeout hours must be at least 1 hour.",
+    			"Timeout hours must be at least 1 when specified.",
     			this.TimeoutHours,
     			ValidationErrorType.Failure
     		));
@@ -8483,16 +8813,16 @@ export class mjBizAppsCredentialingProgramVersionHookEntity extends BaseEntity<m
     }
 
     /**
-    * Only hooks configured at the 'Gate' hook point can be set as blocking.
+    * Blocking hooks are only allowed when the hook point is set to 'Gate', ensuring that non-gate hooks do not block execution.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateBlockingRequiresGateHookPoint(result: ValidationResult) {
+    public ValidateIsBlockingComparedToHookPoint(result: ValidationResult) {
     	if (this.IsBlocking && this.HookPoint !== 'Gate') {
     		result.Errors.push(new ValidationErrorInfo(
     			"IsBlocking",
-    			"Only hooks with a Hook Point of 'Gate' can be configured as blocking.",
+    			"Blocking is only allowed when HookPoint is set to 'Gate'.",
     			this.IsBlocking,
     			ValidationErrorType.Failure
     		));
@@ -8500,26 +8830,25 @@ export class mjBizAppsCredentialingProgramVersionHookEntity extends BaseEntity<m
     }
 
     /**
-    * Stage Code is required when Hook Point is set to 'Gate' or 'On Enter', and must be empty for any other Hook Point value.
+    * StageCode is required when HookPoint is Gate or On Enter, and must be empty for all other HookPoint values
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateStageCodeRequirementByHookPoint(result: ValidationResult): void {
-    	const isStageHookPoint = this.HookPoint === 'Gate' || this.HookPoint === 'On Enter';
-    	const hasStageCode = this.StageCode != null && this.StageCode.trim().length > 0;
-    
-    	if (isStageHookPoint && !hasStageCode) {
+    public ValidateStageCodeForHookPoint(result: ValidationResult) {
+    	const isStageHookPoint = this.HookPoint === "Gate" || this.HookPoint === "On Enter";
+    	if (isStageHookPoint && this.StageCode == null) {
     		result.Errors.push(new ValidationErrorInfo(
     			"StageCode",
-    			"Stage Code is required when Hook Point is 'Gate' or 'On Enter'.",
+    			"StageCode is required when HookPoint is Gate or On Enter.",
     			this.StageCode,
     			ValidationErrorType.Failure
     		));
-    	} else if (!isStageHookPoint && hasStageCode) {
+    	}
+    	else if (!isStageHookPoint && this.StageCode != null) {
     		result.Errors.push(new ValidationErrorInfo(
     			"StageCode",
-    			"Stage Code must be empty when Hook Point is not 'Gate' or 'On Enter'.",
+    			"StageCode must be empty unless HookPoint is Gate or On Enter.",
     			this.StageCode,
     			ValidationErrorType.Failure
     		));
@@ -8527,36 +8856,67 @@ export class mjBizAppsCredentialingProgramVersionHookEntity extends BaseEntity<m
     }
 
     /**
-    * When Target Kind is set to 'Action', an Action must be specified and Agent must be blank; when Target Kind is set to 'Agent', an Agent must be specified and Action must be blank.
+    * When TargetKind is 'Action', an ActionID must be specified and AgentID must be empty; when TargetKind is 'Agent', an AgentID must be specified and ActionID must be empty.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    	public ValidateTargetKindActionAgentAssociation(result: ValidationResult) {
-    		const isValidAction = this.TargetKind === "Action" && this.ActionID != null && this.AgentID == null;
-    		const isValidAgent = this.TargetKind === "Agent" && this.AgentID != null && this.ActionID == null;
-    
-    		if (!isValidAction && !isValidAgent) {
+    public ValidateTargetKindAndTargetIDs(result: ValidationResult) {
+    	if (this.TargetKind === 'Action') {
+    		if (this.ActionID == null) {
     			result.Errors.push(new ValidationErrorInfo(
-    				"TargetKind",
-    				"When TargetKind is 'Action', Action must be specified and Agent must be empty. When TargetKind is 'Agent', Agent must be specified and Action must be empty.",
-    				this.TargetKind,
+    				"ActionID",
+    				"ActionID is required when TargetKind is 'Action'.",
+    				this.ActionID,
     				ValidationErrorType.Failure
     			));
     		}
+    		if (this.AgentID != null) {
+    			result.Errors.push(new ValidationErrorInfo(
+    				"AgentID",
+    				"AgentID must be empty when TargetKind is 'Action'.",
+    				this.AgentID,
+    				ValidationErrorType.Failure
+    			));
+    		}
+    	} else if (this.TargetKind === 'Agent') {
+    		if (this.AgentID == null) {
+    			result.Errors.push(new ValidationErrorInfo(
+    				"AgentID",
+    				"AgentID is required when TargetKind is 'Agent'.",
+    				this.AgentID,
+    				ValidationErrorType.Failure
+    			));
+    		}
+    		if (this.ActionID != null) {
+    			result.Errors.push(new ValidationErrorInfo(
+    				"ActionID",
+    				"ActionID must be empty when TargetKind is 'Agent'.",
+    				this.ActionID,
+    				ValidationErrorType.Failure
+    			));
+    		}
+    	} else {
+    		result.Errors.push(new ValidationErrorInfo(
+    			"TargetKind",
+    			"TargetKind must be either 'Action' or 'Agent'.",
+    			this.TargetKind,
+    			ValidationErrorType.Failure
+    		));
     	}
+    }
 
     /**
-    * Timeout hours must be specified when the hook point is set to Gate.
+    * When HookPoint is set to 'Gate', TimeoutHours must be specified to ensure the gate has a defined timeout
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
     public ValidateTimeoutHoursForGateHookPoint(result: ValidationResult) {
-    	if (this.HookPoint === "Gate" && this.TimeoutHours == null) {
+    	if (this.HookPoint === 'Gate' && this.TimeoutHours == null) {
     		result.Errors.push(new ValidationErrorInfo(
     			"TimeoutHours",
-    			"Timeout hours must be specified when HookPoint is set to 'Gate'.",
+    			"TimeoutHours is required when HookPoint is set to 'Gate'.",
     			this.TimeoutHours,
     			ValidationErrorType.Failure
     		));
@@ -8579,7 +8939,7 @@ export class mjBizAppsCredentialingProgramVersionHookEntity extends BaseEntity<m
 
     /**
     * * Field Name: ProgramVersionID
-    * * Display Name: Program Version ID
+    * * Display Name: Program Version
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Program Versions (vwProgramVersions.ID)
     * * Description: The program version that owns this hook binding.
@@ -8666,7 +9026,7 @@ export class mjBizAppsCredentialingProgramVersionHookEntity extends BaseEntity<m
 
     /**
     * * Field Name: ActionID
-    * * Display Name: Action ID
+    * * Display Name: Action
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Actions (vwActions.ID)
     * * Description: MemberJunction Action invoked when TargetKind is Action; NULL otherwise.
@@ -8680,7 +9040,7 @@ export class mjBizAppsCredentialingProgramVersionHookEntity extends BaseEntity<m
 
     /**
     * * Field Name: AgentID
-    * * Display Name: Agent ID
+    * * Display Name: Agent
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: AI Agents (vwAIAgents.ID)
     * * Description: MemberJunction AI Agent invoked when TargetKind is Agent; NULL otherwise.
@@ -8773,8 +9133,17 @@ export class mjBizAppsCredentialingProgramVersionHookEntity extends BaseEntity<m
     }
 
     /**
+    * * Field Name: ProgramVersion
+    * * Display Name: Program Version
+    * * SQL Data Type: nvarchar(50)
+    */
+    get ProgramVersion(): string | null {
+        return this.Get('ProgramVersion');
+    }
+
+    /**
     * * Field Name: Action
-    * * Display Name: Action
+    * * Display Name: Action Name
     * * SQL Data Type: nvarchar(425)
     */
     get Action(): string | null {
@@ -8783,7 +9152,7 @@ export class mjBizAppsCredentialingProgramVersionHookEntity extends BaseEntity<m
 
     /**
     * * Field Name: Agent
-    * * Display Name: Agent
+    * * Display Name: Agent Name
     * * SQL Data Type: nvarchar(255)
     */
     get Agent(): string | null {
@@ -8824,7 +9193,7 @@ export class mjBizAppsCredentialingProgramVersionStageEntity extends BaseEntity<
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Program Version Stages entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * WindowDays: Window days, if specified, must be at least 1 day.
+    * * WindowDays: Window days must be at least 1 when specified
     * @public
     * @method
     * @override
@@ -8838,7 +9207,7 @@ export class mjBizAppsCredentialingProgramVersionStageEntity extends BaseEntity<
     }
 
     /**
-    * Window days, if specified, must be at least 1 day.
+    * Window days must be at least 1 when specified
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
@@ -8847,7 +9216,7 @@ export class mjBizAppsCredentialingProgramVersionStageEntity extends BaseEntity<
     	if (this.WindowDays != null && this.WindowDays < 1) {
     		result.Errors.push(new ValidationErrorInfo(
     			"WindowDays",
-    			"Window days must be greater than or equal to 1.",
+    			"Window days must be at least 1.",
     			this.WindowDays,
     			ValidationErrorType.Failure
     		));
@@ -8870,7 +9239,7 @@ export class mjBizAppsCredentialingProgramVersionStageEntity extends BaseEntity<
 
     /**
     * * Field Name: ProgramVersionID
-    * * Display Name: Program Version ID
+    * * Display Name: Program Version
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Program Versions (vwProgramVersions.ID)
     * * Description: The program version whose stage plan enables this optional stage.
@@ -8934,6 +9303,15 @@ export class mjBizAppsCredentialingProgramVersionStageEntity extends BaseEntity<
     get __mj_UpdatedAt(): Date {
         return this.Get('__mj_UpdatedAt');
     }
+
+    /**
+    * * Field Name: ProgramVersion
+    * * Display Name: Program Version
+    * * SQL Data Type: nvarchar(50)
+    */
+    get ProgramVersion(): string | null {
+        return this.Get('ProgramVersion');
+    }
 }
 
 
@@ -8969,23 +9347,23 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Program Versions entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * CredentialTermMonths: Credential term must be at least 1 month.
-    * * MinimumAgreeRate: Minimum agree rate must be between 0 and 1 inclusive.
-    * * MinimumObservations: Minimum observations must be at least 1 to ensure that sufficient evaluations are conducted.
-    * * MinimumReplayFloor: Minimum replay floor must be between 0 and 1 inclusive.
-    * * MinimumReviewers: Minimum reviewers must be at least 1 to ensure that every review process has at least one reviewer assigned.
-    * * PassiveApprovalWindowDays: Passive approval window must be at least 1 day.
-    * * PeerReviewerCount: Peer reviewer count cannot be negative.
-    * * RenewalLeadDays: Renewal lead days must be at least 1 day to ensure adequate advance notice before expiration.
+    * * CredentialTermMonths: Credential term in months must be at least 1 to ensure a valid credential duration.
+    * * MinimumAgreeRate: Minimum agree rate must be between 0 and 1 (inclusive) to represent a valid proportion.
+    * * MinimumObservations: Minimum observations must be at least 1 to ensure a valid observation threshold
+    * * MinimumReplayFloor: Minimum replay floor must be between 0 and 1.
+    * * MinimumReviewers: Minimum reviewers must be at least 1
+    * * PassiveApprovalWindowDays: Passive approval window days must be at least 1 to ensure a valid approval timeframe
+    * * PeerReviewerCount: Peer reviewer count must be zero or greater to ensure a valid non-negative number of reviewers.
+    * * RenewalLeadDays: Renewal lead days must be at least 1
     * @public
     * @method
     * @override
     */
     public override Validate(): ValidationResult {
         const result = super.Validate();
-        this.ValidateCredentialTermMonthsMin(result);
+        this.ValidateCredentialTermMonthsMinimum(result);
         this.ValidateMinimumAgreeRateRange(result);
-        this.ValidateMinimumObservationsGreaterThanOrEqualToOne(result);
+        this.ValidateMinimumObservationsMinimum(result);
         this.ValidateMinimumReplayFloorRange(result);
         this.ValidateMinimumReviewersAtLeastOne(result);
         this.ValidatePassiveApprovalWindowDaysMinimum(result);
@@ -8997,13 +9375,13 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
     }
 
     /**
-    * Credential term must be at least 1 month.
+    * Credential term in months must be at least 1 to ensure a valid credential duration.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateCredentialTermMonthsMin(result: ValidationResult) {
-    	if (this.CredentialTermMonths != null && this.CredentialTermMonths < 1) {
+    public ValidateCredentialTermMonthsMinimum(result: ValidationResult) {
+    	if (this.CredentialTermMonths < 1) {
     		result.Errors.push(new ValidationErrorInfo(
     			"CredentialTermMonths",
     			"Credential term months must be at least 1.",
@@ -9014,13 +9392,13 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
     }
 
     /**
-    * Minimum agree rate must be between 0 and 1 inclusive.
+    * Minimum agree rate must be between 0 and 1 (inclusive) to represent a valid proportion.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
     public ValidateMinimumAgreeRateRange(result: ValidationResult) {
-    	if (this.MinimumAgreeRate != null && (this.MinimumAgreeRate < 0 || this.MinimumAgreeRate > 1)) {
+    	if (this.MinimumAgreeRate < 0 || this.MinimumAgreeRate > 1) {
     		result.Errors.push(new ValidationErrorInfo(
     			"MinimumAgreeRate",
     			"Minimum agree rate must be between 0 and 1.",
@@ -9031,13 +9409,13 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
     }
 
     /**
-    * Minimum observations must be at least 1 to ensure that sufficient evaluations are conducted.
+    * Minimum observations must be at least 1 to ensure a valid observation threshold
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateMinimumObservationsGreaterThanOrEqualToOne(result: ValidationResult) {
-    	if (this.MinimumObservations != null && this.MinimumObservations < 1) {
+    public ValidateMinimumObservationsMinimum(result: ValidationResult) {
+    	if (this.MinimumObservations < 1) {
     		result.Errors.push(new ValidationErrorInfo(
     			"MinimumObservations",
     			"Minimum observations must be at least 1.",
@@ -9048,13 +9426,13 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
     }
 
     /**
-    * Minimum replay floor must be between 0 and 1 inclusive.
+    * Minimum replay floor must be between 0 and 1.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateMinimumReplayFloorRange(result: ValidationResult): void {
-    	if (this.MinimumReplayFloor != null && (this.MinimumReplayFloor < 0 || this.MinimumReplayFloor > 1)) {
+    public ValidateMinimumReplayFloorRange(result: ValidationResult) {
+    	if (this.MinimumReplayFloor < 0 || this.MinimumReplayFloor > 1) {
     		result.Errors.push(new ValidationErrorInfo(
     			"MinimumReplayFloor",
     			"Minimum replay floor must be between 0 and 1.",
@@ -9065,13 +9443,13 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
     }
 
     /**
-    * Minimum reviewers must be at least 1 to ensure that every review process has at least one reviewer assigned.
+    * Minimum reviewers must be at least 1
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
     public ValidateMinimumReviewersAtLeastOne(result: ValidationResult) {
-    	if (this.MinimumReviewers != null && this.MinimumReviewers < 1) {
+    	if (this.MinimumReviewers < 1) {
     		result.Errors.push(new ValidationErrorInfo(
     			"MinimumReviewers",
     			"Minimum reviewers must be at least 1.",
@@ -9082,16 +9460,16 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
     }
 
     /**
-    * Passive approval window must be at least 1 day.
+    * Passive approval window days must be at least 1 to ensure a valid approval timeframe
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
     public ValidatePassiveApprovalWindowDaysMinimum(result: ValidationResult) {
-    	if (this.PassiveApprovalWindowDays != null && this.PassiveApprovalWindowDays < 1) {
+    	if (this.PassiveApprovalWindowDays < 1) {
     		result.Errors.push(new ValidationErrorInfo(
     			"PassiveApprovalWindowDays",
-    			"The passive approval window must be at least 1 day.",
+    			"Passive approval window days must be at least 1.",
     			this.PassiveApprovalWindowDays,
     			ValidationErrorType.Failure
     		));
@@ -9099,13 +9477,13 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
     }
 
     /**
-    * Peer reviewer count cannot be negative.
+    * Peer reviewer count must be zero or greater to ensure a valid non-negative number of reviewers.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
     public ValidatePeerReviewerCountNonNegative(result: ValidationResult) {
-    	if (this.PeerReviewerCount != null && this.PeerReviewerCount < 0) {
+    	if (this.PeerReviewerCount < 0) {
     		result.Errors.push(new ValidationErrorInfo(
     			"PeerReviewerCount",
     			"Peer reviewer count must be zero or greater.",
@@ -9116,13 +9494,13 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
     }
 
     /**
-    * Renewal lead days must be at least 1 day to ensure adequate advance notice before expiration.
+    * Renewal lead days must be at least 1
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
     public ValidateRenewalLeadDaysMinimum(result: ValidationResult) {
-    	if (this.RenewalLeadDays != null && this.RenewalLeadDays < 1) {
+    	if (this.RenewalLeadDays < 1) {
     		result.Errors.push(new ValidationErrorInfo(
     			"RenewalLeadDays",
     			"Renewal lead days must be at least 1.",
@@ -9435,7 +9813,7 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: CredentialTermMonths
-    * * Display Name: Credential Term Months
+    * * Display Name: Credential Term (Months)
     * * SQL Data Type: int
     * * Default Value: 36
     * * Description: Length of an issued credential term in months (Draft-only setting).
@@ -9512,7 +9890,7 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: AIPreReviewOnSubmit
-    * * Display Name: AI Pre Review On Submit
+    * * Display Name: AI Pre-Review On Submit
     * * SQL Data Type: bit
     * * Default Value: 1
     * * Description: Whether the built-in AI pre-review runs automatically when an application is submitted.
@@ -9526,7 +9904,7 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: FollowUpRequiresCommittee
-    * * Display Name: Follow Up Requires Committee
+    * * Display Name: Follow-Up Requires Committee
     * * SQL Data Type: bit
     * * Default Value: 0
     * * Description: Whether follow-up applications on this version route through Committee instead of direct staff resolution.
@@ -9540,7 +9918,7 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: IntakeFormID
-    * * Display Name: Intake Form ID
+    * * Display Name: Intake Form
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Forms: Forms (vwForms.ID)
     * * Description: Optional BizApps Forms form used as the anonymous eligibility and intake entry point for this program version.
@@ -9581,6 +9959,15 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
     }
 
     /**
+    * * Field Name: ClonedFromVersion
+    * * Display Name: Cloned From Version
+    * * SQL Data Type: nvarchar(50)
+    */
+    get ClonedFromVersion(): string | null {
+        return this.Get('ClonedFromVersion');
+    }
+
+    /**
     * * Field Name: Committee
     * * Display Name: Committee
     * * SQL Data Type: nvarchar(200)
@@ -9591,7 +9978,7 @@ export class mjBizAppsCredentialingProgramVersionEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: IntakeForm
-    * * Display Name: Intake Form
+    * * Display Name: Intake Form Name
     * * SQL Data Type: nvarchar(255)
     */
     get IntakeForm(): string | null {
@@ -9862,7 +10249,7 @@ export class mjBizAppsCredentialingRecommendationEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: DecisionID
-    * * Display Name: Decision ID
+    * * Display Name: Decision
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Decisions (vwDecisions.ID)
     * * Description: The decision this recommendation belongs to.
@@ -9876,7 +10263,7 @@ export class mjBizAppsCredentialingRecommendationEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -9903,7 +10290,7 @@ export class mjBizAppsCredentialingRecommendationEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: SourceObservationID
-    * * Display Name: Source Observation ID
+    * * Display Name: Source Observation
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Observations (vwReviewObservations.ID)
     * * Description: Internal review observation from which this recommendation originated, if any.
@@ -9965,7 +10352,7 @@ export class mjBizAppsCredentialingRecommendationEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: Decision
-    * * Display Name: Decision Text
+    * * Display Name: Decision
     * * SQL Data Type: nvarchar(20)
     */
     get Decision(): string | null {
@@ -9973,8 +10360,17 @@ export class mjBizAppsCredentialingRecommendationEntity extends BaseEntity<mjBiz
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: SourceObservation
-    * * Display Name: Source Observation Text
+    * * Display Name: Source Observation
     * * SQL Data Type: nvarchar(20)
     */
     get SourceObservation(): string | null {
@@ -10029,7 +10425,7 @@ export class mjBizAppsCredentialingReportResponseEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: TeamReportID
-    * * Display Name: Team Report ID
+    * * Display Name: Team Report
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Team Reports (vwTeamReports.ID)
     * * Description: The released team report this response answers.
@@ -10071,7 +10467,7 @@ export class mjBizAppsCredentialingReportResponseEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: Body
-    * * Display Name: Body
+    * * Display Name: Response Body
     * * SQL Data Type: nvarchar(MAX)
     * * Description: Text of the applicant's response to the team report.
     */
@@ -10131,11 +10527,20 @@ export class mjBizAppsCredentialingReportResponseEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: Application
-    * * Display Name: Application Info
+    * * Display Name: Application
     * * SQL Data Type: nvarchar(200)
     */
     get Application(): string | null {
         return this.Get('Application');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 
     /**
@@ -10332,6 +10737,24 @@ export class mjBizAppsCredentialingResponseCitationEntity extends BaseEntity<mjB
     get __mj_UpdatedAt(): Date {
         return this.Get('__mj_UpdatedAt');
     }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
+    * * Field Name: EvidenceDocument
+    * * Display Name: Evidence Document Name
+    * * SQL Data Type: nvarchar(255)
+    */
+    get EvidenceDocument(): string | null {
+        return this.Get('EvidenceDocument');
+    }
 }
 
 
@@ -10367,27 +10790,27 @@ export class mjBizAppsCredentialingResponseSourceEntity extends BaseEntity<mjBiz
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Response Sources entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * Rank: Rank must be at least 1 to ensure a valid priority ordering.
+    * * Rank: Rank must be at least 1
     * @public
     * @method
     * @override
     */
     public override Validate(): ValidationResult {
         const result = super.Validate();
-        this.ValidateRankMinimumValue(result);
+        this.ValidateRankMinimum(result);
         result.Success = result.Success && (result.Errors.length === 0);
 
         return result;
     }
 
     /**
-    * Rank must be at least 1 to ensure a valid priority ordering.
+    * Rank must be at least 1
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateRankMinimumValue(result: ValidationResult) {
-    	if (this.Rank != null && this.Rank < 1) {
+    public ValidateRankMinimum(result: ValidationResult) {
+    	if (this.Rank < 1) {
     		result.Errors.push(new ValidationErrorInfo(
     			"Rank",
     			"Rank must be at least 1.",
@@ -10557,7 +10980,7 @@ export class mjBizAppsCredentialingResponseSourceEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: QueryID
-    * * Display Name: Query ID
+    * * Display Name: Query
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Queries (vwQueries.ID)
     * * Description: The saved platform query evaluated when SourceType is Host Query.
@@ -10640,6 +11063,24 @@ export class mjBizAppsCredentialingResponseSourceEntity extends BaseEntity<mjBiz
     }
 
     /**
+    * * Field Name: Standard
+    * * Display Name: Standard
+    * * SQL Data Type: nvarchar(50)
+    */
+    get Standard(): string | null {
+        return this.Get('Standard');
+    }
+
+    /**
+    * * Field Name: ProgramVersion
+    * * Display Name: Program Version
+    * * SQL Data Type: nvarchar(50)
+    */
+    get ProgramVersion(): string | null {
+        return this.Get('ProgramVersion');
+    }
+
+    /**
     * * Field Name: DocumentRequirement
     * * Display Name: Document Requirement
     * * SQL Data Type: nvarchar(255)
@@ -10650,7 +11091,7 @@ export class mjBizAppsCredentialingResponseSourceEntity extends BaseEntity<mjBiz
 
     /**
     * * Field Name: Query
-    * * Display Name: Query
+    * * Display Name: Query Definition
     * * SQL Data Type: nvarchar(255)
     */
     get Query(): string | null {
@@ -10704,7 +11145,7 @@ export class mjBizAppsCredentialingReviewAssignmentSectionEntity extends BaseEnt
 
     /**
     * * Field Name: ReviewAssignmentID
-    * * Display Name: Review Assignment ID
+    * * Display Name: Review Assignment
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Assignments (vwReviewAssignments.ID)
     * * Description: The review assignment this section scope belongs to.
@@ -10718,7 +11159,7 @@ export class mjBizAppsCredentialingReviewAssignmentSectionEntity extends BaseEnt
 
     /**
     * * Field Name: SectionID
-    * * Display Name: Section ID
+    * * Display Name: Section
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Sections (vwSections.ID)
     * * Description: The program version section assigned to the reviewer.
@@ -10732,7 +11173,7 @@ export class mjBizAppsCredentialingReviewAssignmentSectionEntity extends BaseEnt
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -10766,11 +11207,20 @@ export class mjBizAppsCredentialingReviewAssignmentSectionEntity extends BaseEnt
 
     /**
     * * Field Name: Section
-    * * Display Name: Section
+    * * Display Name: Section Name
     * * SQL Data Type: nvarchar(255)
     */
     get Section(): string | null {
         return this.Get('Section');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 }
 
@@ -10820,7 +11270,7 @@ export class mjBizAppsCredentialingReviewAssignmentEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: ApplicationID
-    * * Display Name: Application ID
+    * * Display Name: Application
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
     * * Description: The application being reviewed.
@@ -10834,7 +11284,7 @@ export class mjBizAppsCredentialingReviewAssignmentEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -10848,7 +11298,7 @@ export class mjBizAppsCredentialingReviewAssignmentEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: ReviewerUserID
-    * * Display Name: Reviewer User ID
+    * * Display Name: Reviewer User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: The user assigned to review this application.
@@ -10921,7 +11371,7 @@ export class mjBizAppsCredentialingReviewAssignmentEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: AssignedByUserID
-    * * Display Name: Assigned By User ID
+    * * Display Name: Assigned By User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: The staff user who created this assignment.
@@ -10947,28 +11397,8 @@ export class mjBizAppsCredentialingReviewAssignmentEntity extends BaseEntity<mjB
     }
 
     /**
-    * * Field Name: __mj_CreatedAt
-    * * Display Name: Created At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_CreatedAt(): Date {
-        return this.Get('__mj_CreatedAt');
-    }
-
-    /**
-    * * Field Name: __mj_UpdatedAt
-    * * Display Name: Updated At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_UpdatedAt(): Date {
-        return this.Get('__mj_UpdatedAt');
-    }
-
-    /**
     * * Field Name: ReviewTeamID
-    * * Display Name: Review Team ID
+    * * Display Name: Review Team
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Teams (vwReviewTeams.ID)
     * * Description: Optional review team this assignment belongs to.
@@ -11001,6 +11431,26 @@ export class mjBizAppsCredentialingReviewAssignmentEntity extends BaseEntity<mjB
     }
 
     /**
+    * * Field Name: __mj_CreatedAt
+    * * Display Name: Created At
+    * * SQL Data Type: datetimeoffset
+    * * Default Value: getutcdate()
+    */
+    get __mj_CreatedAt(): Date {
+        return this.Get('__mj_CreatedAt');
+    }
+
+    /**
+    * * Field Name: __mj_UpdatedAt
+    * * Display Name: Updated At
+    * * SQL Data Type: datetimeoffset
+    * * Default Value: getutcdate()
+    */
+    get __mj_UpdatedAt(): Date {
+        return this.Get('__mj_UpdatedAt');
+    }
+
+    /**
     * * Field Name: Application
     * * Display Name: Application Name
     * * SQL Data Type: nvarchar(200)
@@ -11010,8 +11460,17 @@ export class mjBizAppsCredentialingReviewAssignmentEntity extends BaseEntity<mjB
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: ReviewerUser
-    * * Display Name: Reviewer User
+    * * Display Name: Reviewer Name
     * * SQL Data Type: nvarchar(100)
     */
     get ReviewerUser(): string | null {
@@ -11020,7 +11479,7 @@ export class mjBizAppsCredentialingReviewAssignmentEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: AssignedByUser
-    * * Display Name: Assigned By User
+    * * Display Name: Assigned By Name
     * * SQL Data Type: nvarchar(100)
     */
     get AssignedByUser(): string | null {
@@ -11029,7 +11488,7 @@ export class mjBizAppsCredentialingReviewAssignmentEntity extends BaseEntity<mjB
 
     /**
     * * Field Name: ReviewTeam
-    * * Display Name: Review Team
+    * * Display Name: Review Team Info
     * * SQL Data Type: nvarchar(200)
     */
     get ReviewTeam(): string | null {
@@ -11271,26 +11730,6 @@ export class mjBizAppsCredentialingReviewMessageEntity extends BaseEntity<mjBizA
     }
 
     /**
-    * * Field Name: __mj_CreatedAt
-    * * Display Name: Created At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_CreatedAt(): Date {
-        return this.Get('__mj_CreatedAt');
-    }
-
-    /**
-    * * Field Name: __mj_UpdatedAt
-    * * Display Name: Updated At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_UpdatedAt(): Date {
-        return this.Get('__mj_UpdatedAt');
-    }
-
-    /**
     * * Field Name: ReviewRunID
     * * Display Name: Review Run ID
     * * SQL Data Type: uniqueidentifier
@@ -11319,12 +11758,50 @@ export class mjBizAppsCredentialingReviewMessageEntity extends BaseEntity<mjBizA
     }
 
     /**
+    * * Field Name: __mj_CreatedAt
+    * * Display Name: Created At
+    * * SQL Data Type: datetimeoffset
+    * * Default Value: getutcdate()
+    */
+    get __mj_CreatedAt(): Date {
+        return this.Get('__mj_CreatedAt');
+    }
+
+    /**
+    * * Field Name: __mj_UpdatedAt
+    * * Display Name: Updated At
+    * * SQL Data Type: datetimeoffset
+    * * Default Value: getutcdate()
+    */
+    get __mj_UpdatedAt(): Date {
+        return this.Get('__mj_UpdatedAt');
+    }
+
+    /**
     * * Field Name: Application
-    * * Display Name: Application Name
+    * * Display Name: Application
     * * SQL Data Type: nvarchar(200)
     */
     get Application(): string | null {
         return this.Get('Application');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
+    * * Field Name: Standard
+    * * Display Name: Standard
+    * * SQL Data Type: nvarchar(50)
+    */
+    get Standard(): string | null {
+        return this.Get('Standard');
     }
 
     /**
@@ -11337,57 +11814,21 @@ export class mjBizAppsCredentialingReviewMessageEntity extends BaseEntity<mjBizA
     }
 
     /**
+    * * Field Name: ReviewRun
+    * * Display Name: Review Run
+    * * SQL Data Type: nvarchar(20)
+    */
+    get ReviewRun(): string | null {
+        return this.Get('ReviewRun');
+    }
+
+    /**
     * * Field Name: AIPromptRun
     * * Display Name: AI Prompt Run
     * * SQL Data Type: nvarchar(255)
     */
     get AIPromptRun(): string | null {
         return this.Get('AIPromptRun');
-    }
-
-    /**
-    * * Field Name: RootReleasesMessageID
-    * * Display Name: Root Releases Message
-    * * SQL Data Type: uniqueidentifier
-    */
-    get RootReleasesMessageID(): string | null {
-        return this.Get('RootReleasesMessageID');
-    }
-
-    /**
-    * * Field Name: ReleasesMessageIDDepth
-    * * Display Name: Releases Message Depth
-    * * SQL Data Type: int
-    */
-    get ReleasesMessageIDDepth(): number | null {
-        return this.Get('ReleasesMessageIDDepth');
-    }
-
-    /**
-    * * Field Name: ReleasesMessageIDPath
-    * * Display Name: Releases Message Path
-    * * SQL Data Type: nvarchar(MAX)
-    */
-    get ReleasesMessageIDPath(): string | null {
-        return this.Get('ReleasesMessageIDPath');
-    }
-
-    /**
-    * * Field Name: ReleasesMessageIDIsLeaf
-    * * Display Name: Is Leaf Message
-    * * SQL Data Type: bit
-    */
-    get ReleasesMessageIDIsLeaf(): boolean | null {
-        return this.Get('ReleasesMessageIDIsLeaf');
-    }
-
-    /**
-    * * Field Name: ReleasesMessageIDChildCount
-    * * Display Name: Child Message Count
-    * * SQL Data Type: int
-    */
-    get ReleasesMessageIDChildCount(): number | null {
-        return this.Get('ReleasesMessageIDChildCount');
     }
 }
 
@@ -11424,7 +11865,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Review Observations entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * Confidence: Confidence must be between 0 and 1 inclusive.
+    * * Confidence: Confidence score must be between 0 and 1 when provided
     * @public
     * @method
     * @override
@@ -11438,7 +11879,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
     }
 
     /**
-    * Confidence must be between 0 and 1 inclusive.
+    * Confidence score must be between 0 and 1 when provided
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
@@ -11447,7 +11888,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
     	if (this.Confidence != null && (this.Confidence < 0 || this.Confidence > 1)) {
     		result.Errors.push(new ValidationErrorInfo(
     			"Confidence",
-    			"Confidence must be a value between 0 and 1.",
+    			"Confidence must be between 0 and 1.",
     			this.Confidence,
     			ValidationErrorType.Failure
     		));
@@ -11469,7 +11910,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
 
     /**
     * * Field Name: ApplicationID
-    * * Display Name: Application ID
+    * * Display Name: Application
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
     * * Description: The application this observation belongs to.
@@ -11483,7 +11924,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -11497,7 +11938,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
 
     /**
     * * Field Name: StandardID
-    * * Display Name: Standard ID
+    * * Display Name: Standard
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Standards (vwStandards.ID)
     * * Description: The standard this observation concerns, or NULL when application-level.
@@ -11528,7 +11969,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
 
     /**
     * * Field Name: AuthorUserID
-    * * Display Name: Author User ID
+    * * Display Name: Author User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: The human author's user account, or NULL for agent-written and imported rows.
@@ -11667,7 +12108,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
 
     /**
     * * Field Name: ResolvedByUserID
-    * * Display Name: Resolved By User ID
+    * * Display Name: Resolved By User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: The user who resolved this observation.
@@ -11694,7 +12135,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
 
     /**
     * * Field Name: ParentObservationID
-    * * Display Name: Parent Observation ID
+    * * Display Name: Parent Observation
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Observations (vwReviewObservations.ID)
     * * Description: Root observation when this row is a one-level thread reply.
@@ -11784,7 +12225,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
 
     /**
     * * Field Name: ReviewRunID
-    * * Display Name: Review Run ID
+    * * Display Name: Review Run
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Runs (vwReviewRuns.ID)
     * * Description: The review run that created this observation, when authored by an agent.
@@ -11798,7 +12239,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
 
     /**
     * * Field Name: AIPromptRunID
-    * * Display Name: AI Prompt Run ID
+    * * Display Name: AI Prompt Run
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: AI Prompt Runs (vwAIPromptRuns.ID)
     * * Description: The MemberJunction AI prompt run that generated this observation.
@@ -11812,7 +12253,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
 
     /**
     * * Field Name: EvaluationRunID
-    * * Display Name: Evaluation Run ID
+    * * Display Name: Evaluation Run
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Evaluation Runs (vwEvaluationRuns.ID)
     * * Description: The offline evaluation run when this observation belongs to the isolated replay lane.
@@ -11826,7 +12267,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
 
     /**
     * * Field Name: EvidenceDocumentID
-    * * Display Name: Evidence Document ID
+    * * Display Name: Evidence Document
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Evidence Documents (vwEvidenceDocuments.ID)
     * * Description: The evidence document cited by this observation, when applicable.
@@ -11933,8 +12374,26 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
+    * * Field Name: Standard
+    * * Display Name: Standard
+    * * SQL Data Type: nvarchar(50)
+    */
+    get Standard(): string | null {
+        return this.Get('Standard');
+    }
+
+    /**
     * * Field Name: AuthorUser
-    * * Display Name: Author User
+    * * Display Name: Author User Name
     * * SQL Data Type: nvarchar(100)
     */
     get AuthorUser(): string | null {
@@ -11943,7 +12402,7 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
 
     /**
     * * Field Name: ResolvedByUser
-    * * Display Name: Resolved By User
+    * * Display Name: Resolved By User Name
     * * SQL Data Type: nvarchar(100)
     */
     get ResolvedByUser(): string | null {
@@ -11960,8 +12419,17 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
     }
 
     /**
+    * * Field Name: ReviewRun
+    * * Display Name: Review Run
+    * * SQL Data Type: nvarchar(20)
+    */
+    get ReviewRun(): string | null {
+        return this.Get('ReviewRun');
+    }
+
+    /**
     * * Field Name: AIPromptRun
-    * * Display Name: AI Prompt Run
+    * * Display Name: AI Prompt Run Name
     * * SQL Data Type: nvarchar(255)
     */
     get AIPromptRun(): string | null {
@@ -11969,48 +12437,21 @@ export class mjBizAppsCredentialingReviewObservationEntity extends BaseEntity<mj
     }
 
     /**
-    * * Field Name: RootParentObservationID
-    * * Display Name: Root Parent Observation
-    * * SQL Data Type: uniqueidentifier
+    * * Field Name: EvaluationRun
+    * * Display Name: Evaluation Run
+    * * SQL Data Type: char(64)
     */
-    get RootParentObservationID(): string | null {
-        return this.Get('RootParentObservationID');
+    get EvaluationRun(): string | null {
+        return this.Get('EvaluationRun');
     }
 
     /**
-    * * Field Name: ParentObservationIDDepth
-    * * Display Name: Parent Observation Depth
-    * * SQL Data Type: int
+    * * Field Name: EvidenceDocument
+    * * Display Name: Evidence Document
+    * * SQL Data Type: nvarchar(255)
     */
-    get ParentObservationIDDepth(): number | null {
-        return this.Get('ParentObservationIDDepth');
-    }
-
-    /**
-    * * Field Name: ParentObservationIDPath
-    * * Display Name: Parent Observation Path
-    * * SQL Data Type: nvarchar(MAX)
-    */
-    get ParentObservationIDPath(): string | null {
-        return this.Get('ParentObservationIDPath');
-    }
-
-    /**
-    * * Field Name: ParentObservationIDIsLeaf
-    * * Display Name: Parent Observation Is Leaf
-    * * SQL Data Type: bit
-    */
-    get ParentObservationIDIsLeaf(): boolean | null {
-        return this.Get('ParentObservationIDIsLeaf');
-    }
-
-    /**
-    * * Field Name: ParentObservationIDChildCount
-    * * Display Name: Parent Observation Child Count
-    * * SQL Data Type: int
-    */
-    get ParentObservationIDChildCount(): number | null {
-        return this.Get('ParentObservationIDChildCount');
+    get EvidenceDocument(): string | null {
+        return this.Get('EvidenceDocument');
     }
 }
 
@@ -12060,7 +12501,7 @@ export class mjBizAppsCredentialingReviewRunStandardEntity extends BaseEntity<mj
 
     /**
     * * Field Name: ReviewRunID
-    * * Display Name: Review Run ID
+    * * Display Name: Review Run
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Runs (vwReviewRuns.ID)
     * * Description: The review run this checkpoint belongs to.
@@ -12074,7 +12515,7 @@ export class mjBizAppsCredentialingReviewRunStandardEntity extends BaseEntity<mj
 
     /**
     * * Field Name: StandardID
-    * * Display Name: Standard ID
+    * * Display Name: Standard
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Standards (vwStandards.ID)
     * * Description: The standard evaluated at this checkpoint.
@@ -12088,7 +12529,7 @@ export class mjBizAppsCredentialingReviewRunStandardEntity extends BaseEntity<mj
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -12136,6 +12577,33 @@ export class mjBizAppsCredentialingReviewRunStandardEntity extends BaseEntity<mj
     */
     get __mj_UpdatedAt(): Date {
         return this.Get('__mj_UpdatedAt');
+    }
+
+    /**
+    * * Field Name: ReviewRun
+    * * Display Name: Review Run
+    * * SQL Data Type: nvarchar(20)
+    */
+    get ReviewRun(): string | null {
+        return this.Get('ReviewRun');
+    }
+
+    /**
+    * * Field Name: Standard
+    * * Display Name: Standard
+    * * SQL Data Type: nvarchar(50)
+    */
+    get Standard(): string | null {
+        return this.Get('Standard');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 }
 
@@ -12185,7 +12653,7 @@ export class mjBizAppsCredentialingReviewRunEntity extends BaseEntity<mjBizAppsC
 
     /**
     * * Field Name: ApplicationID
-    * * Display Name: Application ID
+    * * Display Name: Application
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
     * * Description: The application processed by this run.
@@ -12199,7 +12667,7 @@ export class mjBizAppsCredentialingReviewRunEntity extends BaseEntity<mjBizAppsC
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -12232,7 +12700,7 @@ export class mjBizAppsCredentialingReviewRunEntity extends BaseEntity<mjBizAppsC
 
     /**
     * * Field Name: SectionID
-    * * Display Name: Section ID
+    * * Display Name: Section
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Sections (vwSections.ID)
     * * Description: Optional program section when the run is scoped to a single section.
@@ -12246,7 +12714,7 @@ export class mjBizAppsCredentialingReviewRunEntity extends BaseEntity<mjBizAppsC
 
     /**
     * * Field Name: TriggerObservationID
-    * * Display Name: Trigger Observation ID
+    * * Display Name: Trigger Observation
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Observations (vwReviewObservations.ID)
     * * Description: The observation thread mention that triggered this Reply run, when applicable.
@@ -12260,7 +12728,7 @@ export class mjBizAppsCredentialingReviewRunEntity extends BaseEntity<mjBizAppsC
 
     /**
     * * Field Name: TriggerMessageID
-    * * Display Name: Trigger Message ID
+    * * Display Name: Trigger Message
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Messages (vwReviewMessages.ID)
     * * Description: The conversation message mention that triggered this Reply run, when applicable.
@@ -12288,7 +12756,7 @@ export class mjBizAppsCredentialingReviewRunEntity extends BaseEntity<mjBizAppsC
 
     /**
     * * Field Name: EvaluationRunID
-    * * Display Name: Evaluation Run ID
+    * * Display Name: Evaluation Run
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Evaluation Runs (vwEvaluationRuns.ID)
     * * Description: The offline evaluation run this Replay run belongs to, or NULL for production runs.
@@ -12337,7 +12805,7 @@ export class mjBizAppsCredentialingReviewRunEntity extends BaseEntity<mjBizAppsC
 
     /**
     * * Field Name: ClaimID
-    * * Display Name: Claim ID
+    * * Display Name: Claim
     * * SQL Data Type: uniqueidentifier
     * * Description: Identifier of the background worker claim currently executing this run.
     */
@@ -12499,8 +12967,17 @@ export class mjBizAppsCredentialingReviewRunEntity extends BaseEntity<mjBizAppsC
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: Section
-    * * Display Name: Section
+    * * Display Name: Section Name
     * * SQL Data Type: nvarchar(255)
     */
     get Section(): string | null {
@@ -12517,8 +12994,17 @@ export class mjBizAppsCredentialingReviewRunEntity extends BaseEntity<mjBizAppsC
     }
 
     /**
+    * * Field Name: EvaluationRun
+    * * Display Name: Evaluation Run
+    * * SQL Data Type: char(64)
+    */
+    get EvaluationRun(): string | null {
+        return this.Get('EvaluationRun');
+    }
+
+    /**
     * * Field Name: RequestedByUser
-    * * Display Name: Requested By User
+    * * Display Name: Requested By User Name
     * * SQL Data Type: nvarchar(100)
     */
     get RequestedByUser(): string | null {
@@ -12574,7 +13060,7 @@ export class mjBizAppsCredentialingReviewTeamEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: ApplicationID
-    * * Display Name: Application ID
+    * * Display Name: Application
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
     * * Description: The application this review team evaluates.
@@ -12588,7 +13074,7 @@ export class mjBizAppsCredentialingReviewTeamEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -12898,11 +13384,20 @@ export class mjBizAppsCredentialingReviewTeamEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: Application
-    * * Display Name: Application
+    * * Display Name: Application Name
     * * SQL Data Type: nvarchar(200)
     */
     get Application(): string | null {
         return this.Get('Application');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 }
 
@@ -13036,6 +13531,15 @@ export class mjBizAppsCredentialingSectionEntity extends BaseEntity<mjBizAppsCre
     get __mj_UpdatedAt(): Date {
         return this.Get('__mj_UpdatedAt');
     }
+
+    /**
+    * * Field Name: ProgramVersion
+    * * Display Name: Program Version
+    * * SQL Data Type: nvarchar(50)
+    */
+    get ProgramVersion(): string | null {
+        return this.Get('ProgramVersion');
+    }
 }
 
 
@@ -13071,30 +13575,30 @@ export class mjBizAppsCredentialingSiteVisitEntity extends BaseEntity<mjBizAppsC
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Site Visits entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * Table-Level: End date and time must be on or after the start date and time.
+    * * Table-Level: The end date and time must be on or after the start date and time.
     * @public
     * @method
     * @override
     */
     public override Validate(): ValidationResult {
         const result = super.Validate();
-        this.ValidateEndsAtOnOrAfterStartsAt(result);
+        this.ValidateEndsAtAfterOrEqualStartsAt(result);
         result.Success = result.Success && (result.Errors.length === 0);
 
         return result;
     }
 
     /**
-    * End date and time must be on or after the start date and time.
+    * The end date and time must be on or after the start date and time.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateEndsAtOnOrAfterStartsAt(result: ValidationResult) {
+    public ValidateEndsAtAfterOrEqualStartsAt(result: ValidationResult) {
     	if (this.EndsAt != null && this.StartsAt != null && this.EndsAt < this.StartsAt) {
     		result.Errors.push(new ValidationErrorInfo(
     			"EndsAt",
-    			"The end time must be on or after the start time.",
+    			"End date and time must be on or after the start date and time.",
     			this.EndsAt,
     			ValidationErrorType.Failure
     		));
@@ -13282,11 +13786,20 @@ export class mjBizAppsCredentialingSiteVisitEntity extends BaseEntity<mjBizAppsC
 
     /**
     * * Field Name: Application
-    * * Display Name: Application Name
+    * * Display Name: Application
     * * SQL Data Type: nvarchar(200)
     */
     get Application(): string | null {
         return this.Get('Application');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 
     /**
@@ -13296,6 +13809,24 @@ export class mjBizAppsCredentialingSiteVisitEntity extends BaseEntity<mjBizAppsC
     */
     get ReviewTeam(): string | null {
         return this.Get('ReviewTeam');
+    }
+
+    /**
+    * * Field Name: __mj_Latitude
+    * * Display Name: Mj Latitude
+    * * SQL Data Type: decimal(10, 6)
+    */
+    get __mj_Latitude(): number | null {
+        return this.Get('__mj_Latitude');
+    }
+
+    /**
+    * * Field Name: __mj_Longitude
+    * * Display Name: Mj Longitude
+    * * SQL Data Type: decimal(10, 6)
+    */
+    get __mj_Longitude(): number | null {
+        return this.Get('__mj_Longitude');
     }
 }
 
@@ -13376,6 +13907,7 @@ export class mjBizAppsCredentialingStaffTaskEntity extends BaseEntity<mjBizAppsC
     * * Field Name: TaskGraphTaskID
     * * Display Name: Task Graph Task ID
     * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ: Tasks (vwTasks.ID)
     * * Description: The waiting MJ Task ID in the task graph engine that this staff task corresponds to.
     */
     get TaskGraphTaskID(): string {
@@ -13506,11 +14038,29 @@ export class mjBizAppsCredentialingStaffTaskEntity extends BaseEntity<mjBizAppsC
 
     /**
     * * Field Name: Application
-    * * Display Name: Application Name
+    * * Display Name: Application
     * * SQL Data Type: nvarchar(200)
     */
     get Application(): string | null {
         return this.Get('Application');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
+    * * Field Name: TaskGraphTask
+    * * Display Name: Task Graph Task
+    * * SQL Data Type: nvarchar(255)
+    */
+    get TaskGraphTask(): string | null {
+        return this.Get('TaskGraphTask');
     }
 
     /**
@@ -13848,6 +14398,24 @@ export class mjBizAppsCredentialingStandardResponseEntity extends BaseEntity<mjB
     }
 
     /**
+    * * Field Name: Standard
+    * * Display Name: Standard
+    * * SQL Data Type: nvarchar(50)
+    */
+    get Standard(): string | null {
+        return this.Get('Standard');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: LastEditedByUser
     * * Display Name: Last Edited By User
     * * SQL Data Type: nvarchar(100)
@@ -13899,8 +14467,8 @@ export class mjBizAppsCredentialingStandardEntity extends BaseEntity<mjBizAppsCr
 
     /**
     * Validate() method override for MJ_BizApps_Credentialing: Standards entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * PassingScore: Passing score must be between 0 and 1 if provided.
-    * * Table-Level: Assessment timing is required when the response type is set to Assessment.
+    * * PassingScore: Passing score must be between 0 and 1 when specified
+    * * Table-Level: Assessment timing must be provided when the response type is set to Assessment
     * @public
     * @method
     * @override
@@ -13908,14 +14476,14 @@ export class mjBizAppsCredentialingStandardEntity extends BaseEntity<mjBizAppsCr
     public override Validate(): ValidationResult {
         const result = super.Validate();
         this.ValidatePassingScoreRange(result);
-        this.ValidateAssessmentTimingRequiredForAssessment(result);
+        this.ValidateAssessmentTimingForAssessmentResponseType(result);
         result.Success = result.Success && (result.Errors.length === 0);
 
         return result;
     }
 
     /**
-    * Passing score must be between 0 and 1 if provided.
+    * Passing score must be between 0 and 1 when specified
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
@@ -13932,13 +14500,13 @@ export class mjBizAppsCredentialingStandardEntity extends BaseEntity<mjBizAppsCr
     }
 
     /**
-    * Assessment timing is required when the response type is set to Assessment.
+    * Assessment timing must be provided when the response type is set to Assessment
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateAssessmentTimingRequiredForAssessment(result: ValidationResult) {
-    	if (this.ResponseType === "Assessment" && (this.AssessmentTiming == null || this.AssessmentTiming.trim() === "")) {
+    public ValidateAssessmentTimingForAssessmentResponseType(result: ValidationResult) {
+    	if (this.ResponseType === "Assessment" && this.AssessmentTiming == null) {
     		result.Errors.push(new ValidationErrorInfo(
     			"AssessmentTiming",
     			"Assessment timing is required when the response type is Assessment.",
@@ -14221,7 +14789,7 @@ export class mjBizAppsCredentialingStandardEntity extends BaseEntity<mjBizAppsCr
 
     /**
     * * Field Name: RubricID
-    * * Display Name: Rubric ID
+    * * Display Name: Rubric
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Rubrics (vwRubrics.ID)
     * * Description: Optional MemberJunction Rubric used to score an oral board or rubric-backed assessment standard.
@@ -14243,8 +14811,17 @@ export class mjBizAppsCredentialingStandardEntity extends BaseEntity<mjBizAppsCr
     }
 
     /**
+    * * Field Name: ProgramVersion
+    * * Display Name: Program Version
+    * * SQL Data Type: nvarchar(50)
+    */
+    get ProgramVersion(): string | null {
+        return this.Get('ProgramVersion');
+    }
+
+    /**
     * * Field Name: Rubric
-    * * Display Name: Rubric
+    * * Display Name: Rubric Name
     * * SQL Data Type: nvarchar(255)
     */
     get Rubric(): string | null {
@@ -14387,6 +14964,15 @@ export class mjBizAppsCredentialingSubjectContactEntity extends BaseEntity<mjBiz
     */
     get __mj_UpdatedAt(): Date {
         return this.Get('__mj_UpdatedAt');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 
     /**
@@ -14618,6 +15204,15 @@ export class mjBizAppsCredentialingSubjectEntity extends BaseEntity<mjBizAppsCre
     get PartyEntity(): string | null {
         return this.Get('PartyEntity');
     }
+
+    /**
+    * * Field Name: ImportBatch
+    * * Display Name: Import Batch
+    * * SQL Data Type: nvarchar(255)
+    */
+    get ImportBatch(): string | null {
+        return this.Get('ImportBatch');
+    }
 }
 
 
@@ -14810,7 +15405,7 @@ export class mjBizAppsCredentialingTeamReportFindingEntity extends BaseEntity<mj
 
     /**
     * * Field Name: TeamReportID
-    * * Display Name: Team Report ID
+    * * Display Name: Team Report
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Team Reports (vwTeamReports.ID)
     * * Description: The team report that includes this observation.
@@ -14824,7 +15419,7 @@ export class mjBizAppsCredentialingTeamReportFindingEntity extends BaseEntity<mj
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the team report, server-set.
@@ -14838,7 +15433,7 @@ export class mjBizAppsCredentialingTeamReportFindingEntity extends BaseEntity<mj
 
     /**
     * * Field Name: ReviewObservationID
-    * * Display Name: Review Observation ID
+    * * Display Name: Review Observation
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Observations (vwReviewObservations.ID)
     * * Description: The review observation included in the report.
@@ -14882,6 +15477,15 @@ export class mjBizAppsCredentialingTeamReportFindingEntity extends BaseEntity<mj
     */
     get __mj_UpdatedAt(): Date {
         return this.Get('__mj_UpdatedAt');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
     }
 
     /**
@@ -14941,7 +15545,7 @@ export class mjBizAppsCredentialingTeamReportEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: ApplicationID
-    * * Display Name: Application ID
+    * * Display Name: Application
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
     * * Description: The application this team report covers.
@@ -14955,7 +15559,7 @@ export class mjBizAppsCredentialingTeamReportEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: SubjectID
-    * * Display Name: Subject ID
+    * * Display Name: Subject
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
     * * Description: The subject of the application, server-set.
@@ -14969,7 +15573,7 @@ export class mjBizAppsCredentialingTeamReportEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: ReviewTeamID
-    * * Display Name: Review Team ID
+    * * Display Name: Review Team
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Teams (vwReviewTeams.ID)
     * * Description: The review team that authored this report (at most one report per team).
@@ -15015,7 +15619,7 @@ export class mjBizAppsCredentialingTeamReportEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: SubmittedByUserID
-    * * Display Name: Submitted By User ID
+    * * Display Name: Submitted By User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: Team chair user who submitted the report, or NULL while Draft.
@@ -15042,7 +15646,7 @@ export class mjBizAppsCredentialingTeamReportEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: ReleasedByUserID
-    * * Display Name: Released By User ID
+    * * Display Name: Released By User
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * Description: Staff user who released the report to the applicant, or NULL before release.
@@ -15089,7 +15693,7 @@ export class mjBizAppsCredentialingTeamReportEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: Application
-    * * Display Name: Application
+    * * Display Name: Application Name
     * * SQL Data Type: nvarchar(200)
     */
     get Application(): string | null {
@@ -15097,8 +15701,17 @@ export class mjBizAppsCredentialingTeamReportEntity extends BaseEntity<mjBizApps
     }
 
     /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
     * * Field Name: ReviewTeam
-    * * Display Name: Review Team
+    * * Display Name: Review Team Name
     * * SQL Data Type: nvarchar(200)
     */
     get ReviewTeam(): string | null {
@@ -15107,7 +15720,7 @@ export class mjBizAppsCredentialingTeamReportEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: SubmittedByUser
-    * * Display Name: Submitted By User
+    * * Display Name: Submitted By User Name
     * * SQL Data Type: nvarchar(100)
     */
     get SubmittedByUser(): string | null {
@@ -15116,7 +15729,7 @@ export class mjBizAppsCredentialingTeamReportEntity extends BaseEntity<mjBizApps
 
     /**
     * * Field Name: ReleasedByUser
-    * * Display Name: Released By User
+    * * Display Name: Released By User Name
     * * SQL Data Type: nvarchar(100)
     */
     get ReleasedByUser(): string | null {

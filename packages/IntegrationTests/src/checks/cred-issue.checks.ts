@@ -46,7 +46,6 @@ import {
 import {
     CredentialingServices,
     DatabaseReadingData,
-    LETTER_COMPLETION_SWITCH,
     LETTER_OBJECT_PREFIX,
     ORPHAN_FILE_MINUTES,
     OperationWrite,
@@ -134,25 +133,12 @@ function captureLetterSteps(): DurableStepCapture {
     return CaptureDurableSteps('Credentialing complete letter ');
 }
 
-/** When letter completion switched to the durable step (the marker its migration wrote). */
-async function letterSwitchedAt(ctx: IntegrationCheckContext): Promise<Date> {
-    const rows = await FindRows<{ StartedAt: string }>(
-        ctx,
-        CredentialingEntity.SweepRun,
-        `StepName = '${LETTER_COMPLETION_SWITCH.StepName}' AND Slot = '${LETTER_COMPLETION_SWITCH.Slot}'`,
-        ['StartedAt'],
-    );
-    AssertEqual(rows.length, 1, 'the letter completion switch marker exists');
-    return new Date(rows[0].StartedAt);
-}
-
 function resetSeams(): void {
     SignAndIssue.Seams.Now = undefined;
     SignAndIssue.Seams.AfterLocks = undefined;
     SignAndIssue.Seams.AfterCommitBeforeLetter = undefined;
     SignAndIssue.Seams.AfterPutLetter = undefined;
     SignAndIssue.Seams.OnlyDecisionIDs = undefined;
-    SignAndIssue.Seams.LetterSwitchedAt = undefined;
     SignAndIssue.Seams.LiveLetterSteps = undefined;
 }
 
@@ -565,7 +551,7 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-issue.6',
-        Name: 'a stop between commit and letter leaves the decision signed without one; its Complete Letter step stores exactly one, then none; the drain leaves it to the step',
+        Name: 'a stop between commit and letter leaves the decision signed without one; its Complete Letter step stores exactly one, then none; the sweep leaves it to the step',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
@@ -585,10 +571,10 @@ const checks: NamedCheck[] = [
                 SignAndIssue.Seams.OnlyDecisionIDs = [DecisionID];
                 SignAndIssue.Seams.Now = () => new Date(Date.now() + 11 * 60_000);
                 // On a server the step's graph is still live in MJ: Tasks after the restart; here it is the step the
-                // check holds back. Past the safety net's grace, only a live step keeps the drain off the decision.
+                // check holds back. Past the safety net's grace, only a live step keeps the sweep off the decision.
                 SignAndIssue.Seams.LiveLetterSteps = async (ids) =>
                     new Set(ids.filter((id) => capture.Matching('DecisionID', id).length > 0).map((id) => id.toLowerCase()));
-                AssertEqual(await SignAndIssue.CompleteLetters(), 0, 'the drain leaves a post-switch decision to its live step');
+                AssertEqual(await SignAndIssue.CompleteLetters(), 0, 'the sweep leaves a decision past the grace to its live step');
                 SignAndIssue.Seams.LiveLetterSteps = undefined;
                 // After the restart the dispatcher runs the step; a duplicate delivery stores nothing more.
                 AssertEqual(await SignAndIssue.CompleteLetter(DecisionID), 'Recorded', 'the step stores the letter');
@@ -662,7 +648,7 @@ const checks: NamedCheck[] = [
                 await DatabaseReadingData.RemoveOrphans(ORPHAN_FILE_MINUTES - 2 * 24 * 60);
                 SignAndIssue.Seams.Now = () => new Date(Date.now() + 2 * DAY_MS);
                 SignAndIssue.Seams.OnlyDecisionIDs = [stray.DecisionID];
-                AssertEqual(await SignAndIssue.CompleteLetters(), 0, 'the drain completes no post-switch letter');
+                AssertEqual(await SignAndIssue.CompleteLetters(), 0, 'the sweep finds no letter left to complete');
                 Assert(await fileExists(ctx, keptFile), 'the recorded letter is still there');
                 Assert(!(await fileExists(ctx, strayFile)), 'the never-recorded letter was removed');
                 const strayRecorded = (await load<DecisionEntity>(ctx, CredentialingEntity.Decision, stray.DecisionID)).LetterFileID ?? '';
@@ -1827,7 +1813,7 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-issue.23',
-        Name: 'a pre-switch signed decision with no letter gets exactly one from the drain, and its step then stores none',
+        Name: 'a signed decision whose letter step ended without a letter is left alone inside the grace, gets exactly one from the sweep past it, and a step then stores none',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
@@ -1840,14 +1826,13 @@ const checks: NamedCheck[] = [
                 };
                 expectOk(await new RecordDecisionOperation().Execute({ DecisionID }, { provider: ctx.Provider, user: world.StaffA }), 'record');
                 SignAndIssue.Seams.AfterCommitBeforeLetter = undefined;
-                // As if signed before the switch (a signed decision cannot be edited, so the switch moves instead):
-                // its signing enqueued no step the server would run.
-                Assert((await letterSwitchedAt(ctx)).getTime() < Date.now(), 'the real switch is in the past');
-                SignAndIssue.Seams.LetterSwitchedAt = () => new Date(Date.now() + 60_000);
+                // The step the signing enqueued is held back here, so MJ: Tasks holds no graph of it: as after a
+                // step that used its retries and failed, nothing live is working the decision.
                 SignAndIssue.Seams.OnlyDecisionIDs = [DecisionID];
+                AssertEqual(await SignAndIssue.CompleteLetters(), 0, 'inside the grace the sweep leaves the decision to its step');
                 SignAndIssue.Seams.Now = () => new Date(Date.now() + 11 * 60_000);
-                AssertEqual(await SignAndIssue.CompleteLetters(), 1, 'the drain stores the letter');
-                AssertEqual(await SignAndIssue.CompleteLetters(), 0, 'a further drain stores none');
+                AssertEqual(await SignAndIssue.CompleteLetters(), 1, 'past the grace the sweep stores the letter');
+                AssertEqual(await SignAndIssue.CompleteLetters(), 0, 'a further sweep stores none');
                 AssertEqual(await SignAndIssue.CompleteLetter(DecisionID), 'AlreadyRecorded', 'a step for it stores none');
                 AssertEqual((await letterFilesOf(ctx, DecisionID)).length, 1, 'one letter file');
             } finally {

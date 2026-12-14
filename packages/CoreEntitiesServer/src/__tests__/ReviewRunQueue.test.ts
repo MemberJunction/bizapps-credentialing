@@ -25,7 +25,6 @@ import {
     type RunLockScope,
     type RunNotificationKind,
     type RunRequeueQuery,
-    type DrainCandidate,
     type RunStandard,
 } from '../review/ReviewRunData.js';
 import { ReviewRunWorker, type ReviewRunQueueSeams, type RunDeliveryResult } from '../review/ReviewRunWorker.js';
@@ -87,8 +86,8 @@ interface QueuedMessage {
 
 /** The queue's data in memory: runs, checkpoints, rows, one application, and the messages its transactions published. */
 class MemoryData implements ReviewRunData {
-    /** The switch to the work queue: runs created before it are the drain-only sweep's. Default: before every run. */
-    public Switched: Date | null = new Date(BASE.getTime() - 60_000);
+    /** How long before the clock an inserted run is dated (past the safety net's grace when above it). */
+    public CreatedMinutesAgo = 0;
     /** Every message published, in order (the fake queue takes from {@link Queue}). */
     public readonly Published: QueuedMessage[] = [];
     public readonly Queue: QueuedMessage[] = [];
@@ -113,13 +112,13 @@ class MemoryData implements ReviewRunData {
 
     public constructor(private readonly clock: () => Date) {}
 
-    public async FindCandidates(staleBefore: Date, applicationIDs: readonly string[] | null, createdBefore: Date | null): Promise<DrainCandidate[]> {
+    public async FindCandidates(staleBefore: Date, applicationIDs: readonly string[] | null, createdBefore: Date): Promise<RunCandidate[]> {
         return this.Runs.filter(
             (r) =>
                 (applicationIDs == null || applicationIDs.includes(r.ApplicationID)) &&
-                (createdBefore == null || r.CreatedAt < createdBefore) &&
+                r.CreatedAt < createdBefore &&
                 (r.Status === 'Pending' || (r.Status === 'Running' && (r.ClaimedAt == null || r.ClaimedAt < staleBefore))),
-        ).map((r) => ({ ID: r.ID, ApplicationID: r.ApplicationID, CreatedAt: r.CreatedAt }));
+        ).map((r) => ({ ID: r.ID, ApplicationID: r.ApplicationID }));
     }
 
     /** Lower-cased run IDs a live message still names (default: every message on the fake queue). */
@@ -130,18 +129,14 @@ class MemoryData implements ReviewRunData {
         return new Set(runIDs.map((id) => id.toLowerCase()).filter((id) => live.has(id)));
     }
 
-    public async SwitchedAt(): Promise<Date | null> {
-        return this.Switched;
-    }
-
-    public async FindRequeueable(query: RunRequeueQuery): Promise<DrainCandidate[]> {
+    public async FindRequeueable(query: RunRequeueQuery): Promise<RunCandidate[]> {
         return this.Runs.filter((r) => {
             if (r.FinishedAt != null) return false;
-            if (query.CreatedBefore != null && r.CreatedAt >= query.CreatedBefore) return false;
+            if (r.CreatedAt >= query.CreatedBefore) return false;
             if (query.AtBoot) return r.Status === 'Failed' || r.Status === 'Could Not Run';
             const updated = this.Updated.get(r.ID) ?? BASE;
             return r.Status === 'Failed' && r.Attempts < query.MaxAttempts && updated.getTime() + r.Attempts * query.RetrySpacingMinutes * 60_000 <= query.Now.getTime();
-        }).map((r) => ({ ID: r.ID, ApplicationID: r.ApplicationID, CreatedAt: r.CreatedAt }));
+        }).map((r) => ({ ID: r.ID, ApplicationID: r.ApplicationID }));
     }
 
     public UnderApplicationLock<T>(applicationID: string, work: (scope: RunLockScope) => Promise<T>): Promise<T> {
@@ -234,7 +229,7 @@ class MemoryData implements ReviewRunData {
                     Summary: null,
                     StartedAt: null,
                     FinishedAt: null,
-                    CreatedAt: this.clock(),
+                    CreatedAt: new Date(this.clock().getTime() - this.CreatedMinutesAgo * 60_000),
                 });
                 this.publish({ ID: id, ApplicationID: run.ApplicationID }, 'Insert');
                 return id;
@@ -587,7 +582,7 @@ describe('ReviewRunWorker on the work queue', () => {
         expect((await h.Deliver(worker)).map((d) => d.Result)).toEqual([done('Could Not Run')]);
         expect(h.Data.Run(ReviewRunID)).toMatchObject({ Status: 'Could Not Run', Note: 'No AI model is available on this server.' });
         expect(h.Data.Replies).toEqual([]);
-        // The boot sweep is drain-only: a run from after the switch is not its to retry.
+        // The boot sweep is a safety net: a run inside the grace is not its to retry.
         h.Replier.Next = null;
         await worker.Sweep(true);
         expect(h.Data.Run(ReviewRunID).Status).toBe('Could Not Run');
@@ -804,7 +799,7 @@ describe('ReviewRunWorker on the work queue', () => {
         expect(await worker.Deliver(candidate, { Attempt: 1, MaxAttempts: QUEUE_MAX_ATTEMPTS })).toEqual({ Kind: 'Retry', Reason: RUN_FAILED_RETRY_NOTE, DelaySeconds: 600 });
         expect(h.Data.Run(ReviewRunID)).toMatchObject({ Status: 'Failed', Note: RUN_FAILED_RETRY_NOTE, FinishedAt: null, ClaimID: null, Attempts: 1 });
         expect(h.Data.Notifications).toEqual([]);
-        // The drain-only sweep leaves it alone: it is the queue's.
+        // The sweep leaves it alone: it is inside the grace, and the queue's to retry.
         await worker.Sweep(false);
         expect(h.Data.Run(ReviewRunID).Attempts).toBe(1);
         h.Reviewer.Answers.delete('1.2');
@@ -863,14 +858,23 @@ describe('ReviewRunWorker on the work queue', () => {
         expect(h.Data.Run(ReviewRunID)).toMatchObject({ Status: 'Complete', Attempts: 1 });
     });
 
-    it('the safety net: the sweep drains a post-switch run past the grace that no live message names, and leaves one a message still works', async () => {
+    it('the safety net: the sweep takes a run past the grace that no live message names, and leaves one a message still works', async () => {
         const worker = h.Worker();
         const { ReviewRunID } = await worker.Enqueue({ ApplicationID: APP, Kind: 'Review' });
-        // Its message is still queued: inside the grace and while it is live, the drain leaves it.
+        // Its message is still queued: inside the grace and while it is live, the sweep leaves it.
         expect((await worker.DrainOnce()).Claimed).toBe(0);
         h.Clock.Now = new Date(BASE.getTime() + 11 * 60_000);
         expect((await worker.DrainOnce()).Claimed).toBe(0);
-        // The message is gone (dead-lettered, or a server on the old code never published one).
+        // The message is gone (dead-lettered with the run still owed).
+        h.Data.LiveOverride = new Set();
+        expect(await worker.DrainOnce()).toMatchObject({ Claimed: 1, Completed: 1 });
+        expect(h.Data.Run(ReviewRunID)).toMatchObject({ Status: 'Complete', Attempts: 1 });
+    });
+
+    it('the SafetyNetGraceMinutes seam replaces the grace: the sweep still leaves a run a live message names', async () => {
+        const worker = h.Worker({ SafetyNetGraceMinutes: -1 });
+        const { ReviewRunID } = await worker.Enqueue({ ApplicationID: APP, Kind: 'Review' });
+        expect((await worker.DrainOnce()).Claimed).toBe(0);
         h.Data.LiveOverride = new Set();
         expect(await worker.DrainOnce()).toMatchObject({ Claimed: 1, Completed: 1 });
         expect(h.Data.Run(ReviewRunID)).toMatchObject({ Status: 'Complete', Attempts: 1 });
@@ -964,33 +968,33 @@ describe('ReviewRunWorker on the work queue', () => {
     });
 });
 
-describe('ReviewRunWorker drain-only sweep (runs from before the switch)', () => {
+describe('ReviewRunWorker safety-net sweep (runs past the grace that no live message names)', () => {
     let h: Harness;
 
-    /** Runs created now count as before the switch, as rows from before the migration do. */
-    function preSwitch(): void {
-        h.Data.Switched = new Date(BASE.getTime() + 60 * 60_000);
-        h.Data.Queue.length = 0;
+    /** Runs enqueued from here on are past the safety net's grace and no live message names them: the sweep's to take. */
+    function stranded(): void {
+        h.Data.CreatedMinutesAgo = 60;
+        h.Data.LiveOverride = new Set();
     }
 
     beforeEach(() => {
         h = harness([{ Code: '1.1' }, { Code: '1.2' }, { Code: '2.1', Section: SECTION_TWO }]);
     });
 
-    it('drains a pre-switch run once and leaves a post-switch run to the queue', async () => {
+    it('takes a run past the grace whose message is gone once, leaves a recent run to its message, and wakes it', async () => {
         const worker = h.Worker();
+        h.Data.CreatedMinutesAgo = 60;
         const old = await worker.Enqueue({ ApplicationID: APP, Kind: 'Review' });
-        // A run from before the migration published no message.
+        // Its message ended with the run still owed.
         h.Data.Queue.length = 0;
-        h.Data.Switched = new Date(BASE.getTime() + 1);
-        h.Clock.Now = new Date(BASE.getTime() + 2);
+        h.Data.CreatedMinutesAgo = 0;
         const fresh = await worker.Enqueue({ ApplicationID: APP, Kind: 'Review', SectionID: SECTION_TWO });
         const first = await worker.DrainOnce();
         expect(first).toMatchObject({ Claimed: 1, Completed: 1 });
         expect(h.Data.Run(old.ReviewRunID).Status).toBe('Complete');
         expect(h.Data.Run(fresh.ReviewRunID).Status).toBe('Pending');
         expect((await worker.DrainOnce()).Claimed).toBe(0);
-        // The pre-switch run ending wakes the post-switch run it held back; its own message already waits too.
+        // The old run ending wakes the recent run it held back; its own message already waits too.
         expect(h.Data.Published.filter((m) => UUIDsEqual(m.Candidate.ID, fresh.ReviewRunID)).map((m) => m.Via)).toEqual(['Insert', 'Wake']);
         const delivered = await h.Deliver(worker);
         expect(delivered.map((d) => d.Result)).toEqual([done('Complete'), { Kind: 'NoOp', Reason: 'Finished' }]);
@@ -998,8 +1002,8 @@ describe('ReviewRunWorker drain-only sweep (runs from before the switch)', () =>
         expect(h.Reviewer.Calls).toEqual(['1.1', '1.2', '2.1', '2.1']);
     });
 
-    it('the requeue rules apply only to pre-switch runs', async () => {
-        preSwitch();
+    it('the requeue rules set a failed run with no live message back to Pending, and the sweep finishes it', async () => {
+        stranded();
         h.Reviewer.Answers.set('1.2', { Kind: 'Failed', Reason: 'The assistant service could not be reached.' });
         const worker = h.Worker();
         const { ReviewRunID } = await worker.Enqueue({ ApplicationID: APP, Kind: 'Review' });
@@ -1011,8 +1015,8 @@ describe('ReviewRunWorker drain-only sweep (runs from before the switch)', () =>
         expect(h.Reviewer.Calls).toEqual(['1.1', '1.2', '1.2', '2.1']);
     });
 
-    it('stops a pre-switch run after MaxAttempts failures with the final note', async () => {
-        preSwitch();
+    it('stops a run after MaxAttempts failures with the final note', async () => {
+        stranded();
         h.Reviewer.Answers.set('1.1', { Kind: 'Failed', Reason: 'rate limit' });
         const worker = h.Worker();
         const { ReviewRunID } = await worker.Enqueue({ ApplicationID: APP, Kind: 'Review' });
@@ -1024,8 +1028,8 @@ describe('ReviewRunWorker drain-only sweep (runs from before the switch)', () =>
         expect(h.Data.Notifications).toEqual([{ RunID: ReviewRunID, Kind: 'Agent run failed', Note: RUN_FAILED_FINAL_NOTE }]);
     });
 
-    it('the boot sweep tries a pre-switch Could Not Run run again', async () => {
-        preSwitch();
+    it('the boot sweep tries a Could Not Run run with no live message again', async () => {
+        stranded();
         h.Reviewer.Answers.set('1.1', { Kind: 'CouldNotRun', Reason: 'No AI model is available on this server.' });
         const worker = h.Worker();
         const { ReviewRunID } = await worker.Enqueue({ ApplicationID: APP, Kind: 'Review' });
@@ -1038,9 +1042,9 @@ describe('ReviewRunWorker drain-only sweep (runs from before the switch)', () =>
         expect(h.Data.Run(ReviewRunID)).toMatchObject({ Status: 'Complete', StandardsRead: 3 });
     });
 
-    it('a pre-switch run abandoned mid-run is finished by the sweep once its claim is stale, from its checkpoints', async () => {
+    it('a run abandoned mid-run is finished by the sweep once its claim is stale, from its checkpoints', async () => {
         h = harness(Array.from({ length: 5 }, (_, i) => ({ Code: `1.${i + 1}` })));
-        preSwitch();
+        stranded();
         const crash = gate();
         const first = h.Worker({
             BeforeStandard: async (_runID, id) => {
@@ -1061,21 +1065,11 @@ describe('ReviewRunWorker drain-only sweep (runs from before the switch)', () =>
     });
 
     it('a single drain is single-flight: a second call joins the running drain', async () => {
-        preSwitch();
+        stranded();
         const worker = h.Worker();
         await worker.Enqueue({ ApplicationID: APP, Kind: 'Review' });
         const [a, b] = await Promise.all([worker.DrainOnce(), worker.DrainOnce()]);
         expect(a).toBe(b);
         expect(h.Reviewer.Calls).toHaveLength(3);
-    });
-
-    it('with no switch marker (the migration not applied) the drain takes every run and wakes none', async () => {
-        h.Data.Switched = null;
-        const worker = h.Worker();
-        await worker.Enqueue({ ApplicationID: APP, Kind: 'Verify' });
-        await worker.Enqueue({ ApplicationID: APP, Kind: 'Review' });
-        await worker.DrainOnce();
-        expect(h.Data.Runs.map((r) => r.Status)).toEqual(['Complete', 'Complete']);
-        expect(h.Data.Published.filter((m) => m.Via === 'Wake')).toEqual([]);
     });
 });

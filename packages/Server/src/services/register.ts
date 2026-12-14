@@ -52,7 +52,7 @@ export function RegisterCredentialingServices(): void {
         // storage account it uses is one of that extension's settings.
     });
     // A submitted application gets one AI review run (idempotent per application; review plan Task 8).
-    // The review queue drains from the app's sweep (a step registered by LoadBizAppsCredentialingEntitiesServer)
-    // and from the nudge each enqueue sends.
+    // The run is worked by the credentialing.review-runs work-queue handler (each enqueue publishes its message);
+    // the app's sweep (a step registered by LoadBizAppsCredentialingEntitiesServer) is that queue's safety net.
     RegisterReviewSubmissionSubscriber();
 }

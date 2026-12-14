@@ -15,7 +15,11 @@ export class mjBizAppsCredentialingNotificationLogFormComponent extends BaseForm
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true }
+            { sectionKey: 'notificationDetails', sectionName: 'Notification Details', isExpanded: true },
+            { sectionKey: 'recipientInformation', sectionName: 'Recipient Information', isExpanded: true },
+            { sectionKey: 'notificationContent', sectionName: 'Notification Content', isExpanded: true },
+            { sectionKey: 'deliveryStatus', sectionName: 'Delivery Status', isExpanded: true },
+            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }
 }

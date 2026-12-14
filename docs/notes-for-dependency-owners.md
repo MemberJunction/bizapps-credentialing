@@ -361,6 +361,8 @@ Requested: ship per-recipient distribution links (`FormDistributionRecipient`) s
 
 **Resolved upstream** (Referrals `fix/credentialing-bridge-exact-entity`, `034b97e`). `OptionalCredentialingBridgeProvider` now looks up `MJ_BizApps_Credentialing: Accredited Credentials` by exact name, with a test that a decoy entity sorting earlier is not chosen. It previously took the first entity whose name started with `MJ_BizApps_Credentialing:` and contained `Credential`, which every Credentialing entity matches, so the result depended on alphabetical order.
 
+**Who can read the registry.** The bridge reads `MJ_BizApps_Credentialing: Accredited Credentials` as the calling user. Credentialing grants Read to `Credentialing Staff` only, limited to the credentials of the staff member's own organizations' programs; `UI` holds no grant, so a Referrals user without that role gets a refused read and the bridge reports the credential as `Pending`. A host that wants its Referrals coordinators to verify through the bridge grants their role Read on the entity. The view (`vwCredentialRegistry`) returns every status as it is (`Active`, `Expired`, `Suspended`, `Revoked`), which the bridge already maps, and no longer carries `EvidenceURL`.
+
 ---
 
 ## What we would change in Credentialing once these land

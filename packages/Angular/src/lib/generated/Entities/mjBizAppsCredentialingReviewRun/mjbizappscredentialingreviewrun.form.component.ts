@@ -16,13 +16,14 @@ export class mjBizAppsCredentialingReviewRunFormComponent extends BaseFormCompon
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'runConfigurationContext', sectionName: 'Run Configuration & Context', isExpanded: true },
-            { sectionKey: 'executionStatusTimeline', sectionName: 'Execution Status & Timeline', isExpanded: true },
-            { sectionKey: 'findingsMetrics', sectionName: 'Findings & Metrics', isExpanded: true },
+            { sectionKey: 'runDetails', sectionName: 'Run Details', isExpanded: true },
+            { sectionKey: 'triggerAndUserContext', sectionName: 'Trigger and User Context', isExpanded: true },
+            { sectionKey: 'executionStatusAndMetrics', sectionName: 'Execution Status and Metrics', isExpanded: true },
+            { sectionKey: 'resultsAndSummary', sectionName: 'Results and Summary', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingReviewRunStandards', sectionName: 'Review Run Standards', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingReviewObservations', sectionName: 'Review Observations', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingReviewMessages', sectionName: 'Review Messages', isExpanded: false }
+            { sectionKey: 'mJBizAppsCredentialingReviewMessages', sectionName: 'Review Messages', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingReviewObservations', sectionName: 'Review Observations', isExpanded: false }
         ]);
     }
 }

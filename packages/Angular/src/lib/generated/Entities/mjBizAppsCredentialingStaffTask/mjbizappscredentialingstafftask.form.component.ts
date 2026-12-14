@@ -15,9 +15,8 @@ export class mjBizAppsCredentialingStaffTaskFormComponent extends BaseFormCompon
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'relationships', sectionName: 'Relationships', isExpanded: true },
+            { sectionKey: 'taskReferences', sectionName: 'Task References', isExpanded: true },
             { sectionKey: 'taskDetails', sectionName: 'Task Details', isExpanded: true },
-            { sectionKey: 'timelineAndNotes', sectionName: 'Timeline and Notes', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }

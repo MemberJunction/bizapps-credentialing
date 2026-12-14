@@ -16,12 +16,12 @@ export class mjBizAppsCredentialingTeamReportFormComponent extends BaseFormCompo
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'reportContext', sectionName: 'Report Context', isExpanded: true },
-            { sectionKey: 'reportContent', sectionName: 'Report Content', isExpanded: true },
-            { sectionKey: 'workflowAndStatus', sectionName: 'Workflow and Status', isExpanded: true },
+            { sectionKey: 'reportDetails', sectionName: 'Report Details', isExpanded: true },
+            { sectionKey: 'contentAndStatus', sectionName: 'Content and Status', isExpanded: true },
+            { sectionKey: 'submissionAndRelease', sectionName: 'Submission and Release', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingReportResponses', sectionName: 'Report Responses', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingTeamReportFindings', sectionName: 'Team Report Findings', isExpanded: false }
+            { sectionKey: 'mJBizAppsCredentialingTeamReportFindings', sectionName: 'Team Report Findings', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingReportResponses', sectionName: 'Report Responses', isExpanded: false }
         ]);
     }
 }

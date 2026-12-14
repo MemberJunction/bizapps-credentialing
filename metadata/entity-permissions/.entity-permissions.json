@@ -4535,7 +4535,7 @@
   {
     "fields": {
       "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Accredited Credentials",
-      "RoleID": "@lookup:MJ: Roles.Name=UI",
+      "RoleID": "@lookup:MJ: Roles.Name=Developer",
       "Type": "Allow",
       "CanRead": true,
       "CanCreate": false,
@@ -4543,7 +4543,21 @@
       "CanDelete": false
     },
     "primaryKey": {
-      "ID": "B9B43EFC-3D06-4A05-9226-E6E62D865CC5"
+      "ID": "7C1D0A52-4E0B-4C57-9B1E-3A6F2D8C5E11"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Accredited Credentials",
+      "RoleID": "@lookup:MJ: Roles.Name=Integration",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "2F9B6E34-8A1C-4D70-A5E3-6B0C9D4F7A22"
     }
   },
   {
