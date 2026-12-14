@@ -54,6 +54,23 @@ Source references are to MemberJunction at tag `v6.2.2`.
   the admin provisions organizations) and no program content. Deleting an organization tells the
   admin only *whether* it still has programs (the system-user read above), never which.
 
+## What bounds the anonymous intake
+
+A completed intake form runs `Credentialing: Create Application From Intake` (`packages/Actions/src/CreateApplicationFromIntakeAction.ts`,
+`IntakeApplication.Create`), which finds or creates a user for the address the respondent typed, grants it `Credentialing Applicant`, creates
+a Draft application and queues one invitation email. The address is not verified first: the invitation is the verification, and the
+respondent gains no access without redeeming it. So the bound on unsolicited accounts and emails is the bound on completed submissions, and
+BizApps Forms owns it. This app adds no second counter.
+
+- **Rate.** Forms refuses a completed submission past `FORMS_COMPLETION_MAX` per `FORMS_RATELIMIT_WINDOW_MS` per client address and link
+  (20 per minute by default), and past `FORMS_RATELIMIT_MAX` per session and link (10 per minute by default)
+  (`bizapps-forms/packages/CoreEntitiesServer/src/submission/config.ts`, charged in `FormSubmissionEngine`). The intake action runs only after
+  a submission passes both.
+- **Captcha.** A Forms link can require a Turnstile captcha (`FORMS_TURNSTILE_SECRET`, `FORMS_TURNSTILE_SITE_KEY`). Require it on an intake
+  link that is published openly: the rate caps bound one address, and only the captcha bounds a distributed sender.
+- **Repeats.** One form response creates at most one application (`IntakeFormResponseID`, read under the lock), and a subject with an open
+  application on the version is refused a second one by `ApplicationLifecycleRules.CanStart`.
+
 ## Owed by the plan that adds invite issuing
 
 B1 issues magic links only from the test harness, as the local dev Owner. A staff member issuing
