@@ -64,6 +64,7 @@ import {
 import type {
     MJRubricCriterionEntity,
     MJRubricEntity,
+    MJRubricEvaluationEntity,
     MJRubricScaleEntity,
     MJRubricScaleLevelEntity,
     MJRubricVersionEntity,
@@ -119,6 +120,15 @@ async function newRecord<T extends BaseEntity>(
     const entity = await ctx.Provider.GetEntityObject<T>(entityName, user);
     entity.NewRecord();
     return entity;
+}
+
+/** Whether a direct save went through. A save refused for want of permission throws; either way it did not save. */
+async function savedDirectly(entity: BaseEntity): Promise<boolean> {
+    try {
+        return await entity.Save();
+    } catch {
+        return false;
+    }
 }
 
 function assertOpRefused<T>(res: RemoteOpResult<T>, fragment: string, label: string): void {
@@ -256,7 +266,9 @@ async function scratchAssessmentProgram(
         hook.TimeoutHours = 24;
         hook.OnFailure = 'Hold';
         hook.Sequence = 1;
-        await RequireSave(hook, 'saving assessment ProgramVersionHook');
+        // A hook is written only inside an operation's write scope (ProgramVersionHookEntityServer).
+        const assessmentHook = hook;
+        await OperationWrite.Run(ctx.Provider, (scope) => scope.Save(assessmentHook));
     }
 
     const ver = await LoadEntity<VersionEntity>(ctx, CredentialingEntity.ProgramVersion, tree.Version.ID, ctx.User);
@@ -1353,7 +1365,7 @@ const checks: NamedCheck[] = [
                 'Unassigned reviewer refused as not found',
             );
 
-            // 6. Examiner A scores 0.8 (via Submit Human Rubric as Examiner A)
+            // 6. Examiner A scores 0.8 (the operation writes it as the system user, with Examiner A as the evaluator)
             const scoreAOut = assertOpOk(
                 await new SubmitOralBoardScoreOperation().Execute(
                     {
@@ -1367,6 +1379,23 @@ const checks: NamedCheck[] = [
             );
             AssertEqual(scoreAOut.Status, 'Submitted', 'Evaluation status Submitted');
             Assert(scoreAOut.NormalizedScore != null && Math.abs(scoreAOut.NormalizedScore - 0.8) < 1e-4, 'Examiner A normalized score 0.8');
+
+            // The operation is the only way a score is written: an examiner reads their own evaluation and can neither change it nor add one.
+            const ownEvaluation = await ctx.Provider.GetEntityObject<MJRubricEvaluationEntity>('MJ: Rubric Evaluations', examinerA);
+            Assert(await ownEvaluation.Load(scoreAOut.EvaluationID), 'Examiner A reads their own evaluation');
+            ownEvaluation.NormalizedScore = 1;
+            Assert(!(await savedDirectly(ownEvaluation)), 'An examiner cannot change their own evaluation with a direct save');
+            const strayEvaluation = await ctx.Provider.GetEntityObject<MJRubricEvaluationEntity>('MJ: Rubric Evaluations', examinerA);
+            strayEvaluation.NewRecord();
+            strayEvaluation.RubricVersionID = ownEvaluation.RubricVersionID;
+            strayEvaluation.SubjectEntityID = ownEvaluation.SubjectEntityID;
+            strayEvaluation.SubjectRecordID = ownEvaluation.SubjectRecordID;
+            strayEvaluation.ContextEntityID = ownEvaluation.ContextEntityID;
+            strayEvaluation.ContextRecordID = ownEvaluation.ContextRecordID;
+            strayEvaluation.EvaluatorType = 'Human';
+            strayEvaluation.EvaluatorUserID = examinerA.ID;
+            strayEvaluation.Status = 'Submitted';
+            Assert(!(await savedDirectly(strayEvaluation)), 'An examiner cannot add an evaluation with a direct save');
 
             // Member cannot close; Staff cannot close with fewer than two evaluations
             assertOpRefused(

@@ -21,6 +21,8 @@ Each `ProgramVersion` declares a forward stage path via `ProgramVersionStage` ro
 
 `ProgramVersionHook` binds external automations (platform **Actions** or **AI Agents**) to lifecycle events on a `ProgramVersion` (`SaveHook`, `DeleteHook`, `ListHookTargets`):
 
+A hook is written only through those operations. `SaveHook` checks the binding (`HookRules.ValidateBinding`), refuses the internal Credentialing actions as targets and requires an Active target; the entity's server class refuses any save or delete made outside an operation, so the generated GraphQL mutations cannot bind a hook.
+
 | Hook point (`HookPoint`) | Stage scope (`StageCode`) | Blocking (`IsBlocking`) | Timeout (`TimeoutHours`) | When triggered |
 |---|---|---|---|---|
 | `On Enter` | Required — one of the 8 active `HOOKABLE_STAGES` (`Submitted`, `Screening`, `In Review`, `Site Visit`, `Team Report`, `Response to Report`, `Committee`, `Executive Sign-Off`) | `false` (informational; failures never block stage exit) | `null` | Transactional inside `HookTriggers.Enqueue` whenever an application enters `StageCode` via submit, advance, or `ResumeReview`. |

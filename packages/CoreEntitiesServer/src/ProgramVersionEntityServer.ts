@@ -32,6 +32,7 @@ import {
 } from '@mj-biz-apps/credentialing-entities';
 import { AuthoringLock } from './guards/AuthoringLock.js';
 import { LockedWrite } from './guards/LockedWrite.js';
+import { OperationWrite } from './guards/OperationWrite.js';
 import { ParentVersionLoader } from './guards/ParentVersionLoader.js';
 import { SystemUser } from './guards/SystemUser.js';
 import { PanelVotes } from './panel/PanelVotes.js';
@@ -467,11 +468,26 @@ export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVer
         if (failed != null) {
             throw new Error(`reading the version's rows failed: ${failed.ErrorMessage}`);
         }
+        const [hooks, ...others] = results.map((r) => r.Results);
         let deleted = 0;
-        for (const child of results.flatMap((r) => r.Results)) {
+        const step = (): void => {
             if (this.FailCascadeAfter != null && deleted >= this.FailCascadeAfter) {
                 throw new Error(`The delete stopped after ${deleted} of this version's rows (FailCascadeAfter).`);
             }
+        };
+        // Hooks are written only inside an operation's write scope (ProgramVersionHookEntityServer); the
+        // version's own delete, already checked and locked, is what removes them here.
+        if (hooks.length > 0) {
+            await OperationWrite.Run(this.provider, async (scope) => {
+                for (const hook of hooks) {
+                    step();
+                    await scope.Delete(hook);
+                    deleted++;
+                }
+            });
+        }
+        for (const child of others.flat()) {
+            step();
             if (!(await child.Delete())) {
                 throw new Error(child.LatestResult?.CompleteMessage ?? `${child.EntityInfo.Name} ${child.PrimaryKey.ToString()} was not deleted.`);
             }

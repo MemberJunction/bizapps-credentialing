@@ -363,6 +363,7 @@ export {
     type CertificateRenderInput,
     type DocumentRenderer,
     type LetterRenderInput,
+    type PublicLinkResolver,
 } from './services/CredentialingServices.js';
 export { SystemUser } from './guards/SystemUser.js';
 export { LockedWrite, type WriteKind } from './guards/LockedWrite.js';

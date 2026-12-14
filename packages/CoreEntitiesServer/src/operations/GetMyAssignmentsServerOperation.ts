@@ -15,6 +15,7 @@ import {
     type ReviewAssignmentStatus,
     type TeamRole,
 } from '@mj-biz-apps/credentialing-core';
+import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { OperationSupport } from './OperationSupport.js';
 import { IsoStringOrNull, ParseDateOrNull, PipelineSeams } from './PipelineSupport.js';
@@ -121,7 +122,10 @@ export class GetMyAssignmentsServerOperation extends GetMyAssignmentsOperation {
         const appsView = this.view(CredentialingEntity.Application, provider);
         const versionsView = this.view(CredentialingEntity.ProgramVersion, provider);
 
-        const nonConflictedFilter = `ReviewerUserID = '${me}' AND Status <> 'Withdrawn' AND SubjectID NOT IN (SELECT sc.SubjectID FROM ${contactsView} sc WHERE sc.UserID = '${me}')`;
+        const mineFilter = `ReviewerUserID = '${me}' AND Status <> 'Withdrawn' AND SubjectID NOT IN (SELECT sc.SubjectID FROM ${contactsView} sc WHERE sc.UserID = '${me}')`;
+        const relationshipConflicts = await this.relationshipConflictedSubjects(mineFilter, user, provider, system);
+        const nonConflictedFilter =
+            relationshipConflicts.length > 0 ? `${mineFilter} AND SubjectID NOT IN (${relationshipConflicts.map((id) => `'${id}'`).join(', ')})` : mineFilter;
         const myAssignmentIDs = `(SELECT ra.ID FROM ${assignmentsView} ra WHERE ${nonConflictedFilter})`;
         const myAppIDs = `(SELECT ra.ApplicationID FROM ${assignmentsView} ra WHERE ${nonConflictedFilter})`;
         const mySubjectIDs = `(SELECT ra.SubjectID FROM ${assignmentsView} ra WHERE ${nonConflictedFilter})`;
@@ -404,6 +408,30 @@ export class GetMyAssignmentsServerOperation extends GetMyAssignmentsOperation {
             Assignments: assignments,
             ReactionsThisCycle: reactionsThisCycle,
         };
+    }
+
+    /**
+     * The subjects of the reviewer's assignments they hold a relationship conflict with (an Employee,
+     * Board Member or Consultant of the subject's organization family): ReviewAccess refuses to open
+     * those, so the list does not show them. One narrow read of the assignments' subjects first.
+     */
+    private async relationshipConflictedSubjects(mineFilter: string, user: UserInfo, provider: IMetadataProvider, system: UserInfo): Promise<string[]> {
+        const mine = await RunView.FromMetadataProvider(provider).RunView<{ SubjectID: string }>(
+            {
+                EntityName: CredentialingEntity.ReviewAssignment,
+                ExtraFilter: mineFilter,
+                Fields: ['SubjectID'],
+                IgnoreMaxRows: true,
+                SkipTotalRowCount: true,
+                ResultType: 'simple',
+            },
+            system,
+        );
+        if (!mine.Success) {
+            throw new Error(`Loading the reviewer's assignment subjects failed: ${mine.ErrorMessage ?? 'unknown error'}`);
+        }
+        const subjectIDs = (mine.Results ?? []).map((r) => r.SubjectID);
+        return [...(await ReviewAccess.RelationshipConflictedSubjectIDs(user, subjectIDs, provider))];
     }
 
     private view(entityName: string, provider: IMetadataProvider): string {

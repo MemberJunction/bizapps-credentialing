@@ -2,6 +2,12 @@
  * Server-side subclass of ProgramVersionHook — an automation hook bound to a program version.
  * Edited only on a Draft version the caller can read, stays in its version, stores its name trimmed,
  * and writes run under the version's authoring lock (guards/AuthoringLock.ts).
+ *
+ * Written only inside one of the application's own operations (guards/OperationWrite.ts). A hook
+ * decides what the shared Credentialing Automation account runs, and `Credentialing.SaveHook` is where
+ * its binding is checked (the internal actions, `HookRules.ValidateBinding`, an Active target), so any
+ * other save or delete is refused for every caller, staff and the system user included: the generated
+ * GraphQL mutations are not a write path.
  */
 import {
     BaseEntity,
@@ -12,9 +18,10 @@ import {
     type IMetadataProvider,
 } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
-import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
+import { CredentialingEntity, OPERATION_ONLY_REASON } from '@mj-biz-apps/credentialing-core';
 import { mjBizAppsCredentialingProgramVersionHookEntity } from '@mj-biz-apps/credentialing-entities';
 import { LockedWrite } from './guards/LockedWrite.js';
+import { OperationWrite } from './guards/OperationWrite.js';
 import { VersionTree } from './guards/VersionTree.js';
 
 const SOURCE = 'ProgramVersionHookEntityServer';
@@ -27,6 +34,10 @@ export class ProgramVersionHookEntityServer extends mjBizAppsCredentialingProgra
     }
 
     public override async Save(options?: EntitySaveOptions): Promise<boolean> {
+        if (!OperationWrite.IsAllowed(this)) {
+            LockedWrite.Refuse(this, this.IsSaved ? 'update' : 'create', OPERATION_ONLY_REASON);
+            return false;
+        }
         if ((!this.IsSaved || LockedWrite.AnyChanged(this, ['Name'])) && this.Name !== LockedWrite.Trimmed(this.Name)) {
             this.Name = LockedWrite.Trimmed(this.Name);
         }
@@ -37,6 +48,10 @@ export class ProgramVersionHookEntityServer extends mjBizAppsCredentialingProgra
     }
 
     public override async Delete(options?: EntityDeleteOptions): Promise<boolean> {
+        if (!OperationWrite.IsAllowed(this)) {
+            LockedWrite.Refuse(this, 'delete', OPERATION_ONLY_REASON);
+            return false;
+        }
         return LockedWrite.Run(this, 'delete', async () => {
             await this.AcquireAuthoringLocks();
             const refusal = await this.deleteRefusal();

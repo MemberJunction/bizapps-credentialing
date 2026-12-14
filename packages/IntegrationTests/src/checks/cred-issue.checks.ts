@@ -988,7 +988,10 @@ const checks: NamedCheck[] = [
 
             const mine = expectOk(await new GetMyCredentialsOperation().Execute({ SubjectID: App.SubjectID }, { provider: ctx.Provider, user: owner }), 'my credentials');
             AssertEqual(mine.Credentials.length, 1, 'one credential');
-            AssertEqual(mine.Credentials[0].VerificationURL, PublicVerificationRules.VerificationPath(firstToken), 'GetMyCredentials includes VerificationURL');
+            Assert(
+                (mine.Credentials[0].VerificationURL ?? '').endsWith(PublicVerificationRules.VerificationPath(firstToken)),
+                `GetMyCredentials includes the verification URL (got "${mine.Credentials[0].VerificationURL ?? ''}")`,
+            );
 
             const route = new VerificationRoute();
             const jsonOk = await route.Verify(firstToken, { WantsJson: true });

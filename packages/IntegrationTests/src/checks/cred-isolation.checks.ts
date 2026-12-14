@@ -870,7 +870,7 @@ const checks: NamedCheck[] = [
                     hook.ActionID = actionID;
                     hook.IsBlocking = true;
                     hook.TimeoutHours = 24;
-                    Assert(await hook.Save(), `scratch hook saved: ${hook.LatestResult?.CompleteMessage ?? ''}`);
+                    await scope.Save(hook);
 
                     const run = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingHookRunEntity>(CredentialingEntity.HookRun, system);
                     run.NewRecord();

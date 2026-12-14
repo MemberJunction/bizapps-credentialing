@@ -170,6 +170,37 @@ async function expectRefusedSave(entity: BaseEntity, label: string, expectedFrag
     } catch (err: unknown) {
         message = err instanceof Error ? err.message : String(err);
     }
+    assertRefusal(message, label, expectedFragments);
+}
+
+/**
+ * Saves `hook` inside an operation's write scope, the only place a hook is written
+ * (ProgramVersionHookEntityServer); throws the hook's refusal.
+ */
+async function saveHook(ctx: IntegrationCheckContext, hook: VersionHookEntity): Promise<void> {
+    const writer = GetApplicantWorldWriter();
+    Assert(writer != null, 'server-side OperationWrite writer is required');
+    await writer.Run(ctx.Provider, (scope) => scope.Save(hook));
+}
+
+/** {@link expectRefusedSave} for a hook: the save runs inside an operation's write scope, so the hook's own rules answer. */
+async function expectRefusedHookSave(
+    ctx: IntegrationCheckContext,
+    hook: VersionHookEntity,
+    label: string,
+    expectedFragments?: string | readonly string[],
+): Promise<void> {
+    let message: string | null = null;
+    try {
+        await saveHook(ctx, hook);
+    } catch (err: unknown) {
+        message = err instanceof Error ? err.message : String(err);
+    }
+    assertRefusal(message, label, expectedFragments);
+}
+
+/** Asserts a save was refused (`message` is its refusal) and, with `expectedFragments`, that the refusal contains one of them. */
+function assertRefusal(message: string | null, label: string, expectedFragments?: string | readonly string[]): asserts message is string {
     Assert(message != null, `${label}: expected save to be refused, but it succeeded`);
     if (expectedFragments != null) {
         const fragments: readonly string[] = typeof expectedFragments === 'string' ? [expectedFragments] : expectedFragments;
@@ -225,22 +256,26 @@ const checks: NamedCheck[] = [
                 AssertEqual(scratch.Version.DecisionMode, 'Passive Window', 'DecisionMode defaults to Passive Window');
                 AssertEqual(scratch.Version.AIPreReviewOnSubmit, true, 'AIPreReviewOnSubmit defaults to true');
 
-                await expectRefusedSave(
+                await expectRefusedHookSave(
+                    ctx,
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'Gate', StageCode: null, TimeoutHours: 24, ActionID: actionID }),
                     'Gate hook with NULL StageCode is refused',
                     ['CK_ProgramVersionHook_StageRequired', "Stage Code is required when Hook Point is 'Gate' or 'On Enter'."],
                 );
-                await expectRefusedSave(
+                await expectRefusedHookSave(
+                    ctx,
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'On Enter', StageCode: 'In Review', IsBlocking: true, ActionID: actionID }),
                     'IsBlocking=1 on On Enter is refused',
                     ['CK_ProgramVersionHook_BlockingGate', "Only hooks with a Hook Point of 'Gate' can be configured as blocking."],
                 );
-                await expectRefusedSave(
+                await expectRefusedHookSave(
+                    ctx,
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'On Signed', StageCode: 'Committee', ActionID: actionID }),
                     'On Signed hook with StageCode is refused',
                     ['CK_ProgramVersionHook_StageRequired', "Stage Code must be empty when Hook Point is not 'Gate' or 'On Enter'."],
                 );
-                await expectRefusedSave(
+                await expectRefusedHookSave(
+                    ctx,
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'On Enter', StageCode: 'In Review', TargetKind: 'Action', ActionID: null }),
                     'Action hook without ActionID is refused',
                     ['CK_ProgramVersionHook_Target', "When TargetKind is 'Action', Action must be specified and Agent must be empty."],
@@ -279,7 +314,7 @@ const checks: NamedCheck[] = [
                         StageCode: forbidden as VersionHookEntity['StageCode'],
                         ActionID: actionID,
                     });
-                    await expectRefusedSave(hook, `hook on ${forbidden} is refused`);
+                    await expectRefusedHookSave(ctx, hook, `hook on ${forbidden} is refused`);
                 }
             } finally {
                 await cleanupScratch(scratch);
@@ -295,14 +330,15 @@ const checks: NamedCheck[] = [
             const scratch = await createScratchDraftVersion(ctx);
             const created: BaseEntity[] = [];
             try {
-                await expectRefusedSave(
+                await expectRefusedHookSave(
+                    ctx,
                     await newHook(ctx, scratch.Version.ID, { HookPoint: 'Gate', StageCode: 'In Review', TimeoutHours: null, IsBlocking: true, ActionID: actionID }),
                     'Gate hook without TimeoutHours is refused',
                     ['CK_ProgramVersionHook_GateTimeout', "Timeout hours must be specified when HookPoint is set to 'Gate'."],
                 );
                 const validGate = await newHook(ctx, scratch.Version.ID, { HookPoint: 'Gate', StageCode: 'In Review', TimeoutHours: 24, IsBlocking: true, ActionID: actionID });
-                await RequireSave(validGate, 'Gate hook with TimeoutHours succeeds');
-                created.push(validGate);
+                // Not added to `created`: deleting the scratch version removes its hooks.
+                await saveHook(ctx, validGate);
             } finally {
                 await cleanupScratch(scratch, created);
             }
@@ -352,7 +388,9 @@ const checks: NamedCheck[] = [
                 const stage = await newStage(ctx, scratch.Version.ID, 'Screening', null);
                 await RequireSave(stage, 'stage row on scratch Draft');
                 const hook = await newHook(ctx, scratch.Version.ID, { HookPoint: 'On Enter', StageCode: 'In Review', ActionID: actionID });
-                await RequireSave(hook, 'hook row on scratch Draft');
+                AssertEqual(await hook.Save(), false, 'a hook saved outside an operation is refused');
+                AssertEqual(hook.LatestResult?.CompleteMessage ?? '', OPERATION_ONLY_REASON, 'hook direct-save refusal');
+                await saveHook(ctx, hook);
 
                 await RequireDelete(scratch.Version, 'delete Draft version with stage and hook rows');
                 const versionFilter = `ProgramVersionID = '${Quote(scratch.Version.ID)}'`;

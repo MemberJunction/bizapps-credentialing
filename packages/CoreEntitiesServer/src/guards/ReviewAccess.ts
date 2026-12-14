@@ -11,6 +11,7 @@ import {
     CredentialingEntity,
     NOT_FOUND_REASON,
     type ApplicationStatus,
+    type ConflictRelationship,
     type ReviewAudience,
 } from '@mj-biz-apps/credentialing-core';
 import type {
@@ -366,6 +367,58 @@ export class ReviewAccess {
     }
 
     /**
+     * The subjects among `subjectIDs` (lower-cased) that `user` has a relationship conflict with: an
+     * Organization subject whose Common organization, its parent or one of its children `user`'s
+     * Common Person is an `Active` `Employee`, `Board Member` or `Consultant` of. It is the rule
+     * {@link Application} applies to one application, for a list an operation is about to return, so
+     * a conflicted reviewer, committee member or signatory does not see the row either. Contacts of a
+     * subject are not included: a list excludes those in its own filter.
+     */
+    public static async RelationshipConflictedSubjectIDs(user: UserInfo, subjectIDs: readonly string[], provider: IMetadataProvider): Promise<Set<string>> {
+        const conflicted = new Set<string>();
+        const ids = [...new Set(subjectIDs.filter((id) => IsValidUUID(id)).map((id) => id.toLowerCase()))];
+        if (ids.length === 0 || user == null || !IsValidUUID(user.ID)) {
+            return conflicted;
+        }
+        const system = SystemUser.Get('Reading the conflicts of listed subjects');
+        const subjectParams = ReviewAccess.simple(
+            CredentialingEntity.Subject,
+            `ID IN (${ids.map((id) => `'${id}'`).join(', ')})`,
+            ['ID', 'SubjectType', 'PartyEntityID', 'PartyRecordID'],
+            true,
+        );
+        const subjectResult = await RunView.FromMetadataProvider(provider).RunView<ReviewAccessRow>(subjectParams, system);
+        const parties = new Map<string, string>();
+        for (const subject of ReviewAccess.rowsOf<SubjectPartyRow>(subjectResult, subjectParams)) {
+            const party = ReviewAccess.commonOrganizationOf(subject, provider);
+            if (party != null) {
+                parties.set(subject.ID.toLowerCase(), party);
+            }
+        }
+        if (parties.size === 0) {
+            return conflicted;
+        }
+        const families = await ReviewAccess.organizationFamilies([...new Set(parties.values())], provider, system);
+        const relationships = await ReviewAccess.conflictRelationships([...new Set([...families.values()].flat())], provider, system);
+        const personsBySubject = new Map<string, Set<string>>();
+        for (const [subjectID, party] of parties) {
+            personsBySubject.set(subjectID, ConflictRules.ConflictedPersonIDs(party, families.get(party) ?? [party], relationships));
+        }
+        const people = [...new Set([...personsBySubject.values()].flatMap((persons) => [...persons]))];
+        if (people.length === 0) {
+            return conflicted;
+        }
+        const usersByPerson = await PersonUserLink.UserIDsForPeople(people, provider, system);
+        const myPeople = new Set([...usersByPerson].filter(([, userID]) => UUIDsEqual(userID, user.ID)).map(([personID]) => personID.toLowerCase()));
+        for (const [subjectID, persons] of personsBySubject) {
+            if ([...persons].some((personID) => myPeople.has(personID.toLowerCase()))) {
+                conflicted.add(subjectID);
+            }
+        }
+        return conflicted;
+    }
+
+    /**
      * Users linked to Common People who hold an active `Employee`, `Board Member`, or `Consultant`
      * relationship to an Organization subject's Common organization, its parent, or its children.
      */
@@ -374,61 +427,13 @@ export class ReviewAccess {
         provider: IMetadataProvider,
         system: UserInfo,
     ): Promise<Set<string>> {
-        if (
-            subject.SubjectType !== 'Organization' ||
-            subject.PartyEntityID == null ||
-            subject.PartyRecordID == null ||
-            !IsValidUUID(subject.PartyRecordID)
-        ) {
+        const party = ReviewAccess.commonOrganizationOf(subject, provider);
+        if (party == null) {
             return new Set<string>();
         }
-        const commonOrgEntity = provider.EntityByName(COMMON_ORGANIZATIONS_ENTITY);
-        const commonRelEntity = provider.EntityByName(COMMON_RELATIONSHIPS_ENTITY);
-        if (commonOrgEntity == null || commonRelEntity == null || !UUIDsEqual(subject.PartyEntityID, commonOrgEntity.ID)) {
-            return new Set<string>();
-        }
-
-        const partyOrgID = EscapeSQLString(subject.PartyRecordID);
-        const orgParams = ReviewAccess.simple(
-            COMMON_ORGANIZATIONS_ENTITY,
-            `ID = '${partyOrgID}' OR ParentID = '${partyOrgID}'`,
-            ['ID', 'ParentID'],
-            true,
-        );
-        const orgResult = await RunView.FromMetadataProvider(provider).RunView<ReviewAccessRow>(orgParams, system);
-        const orgRows = ReviewAccess.rowsOf<CommonOrgRow>(orgResult, orgParams);
-
-        const familySet = new Set<string>([subject.PartyRecordID.toLowerCase()]);
-        for (const row of orgRows) {
-            if (IsValidUUID(row.ID)) {
-                familySet.add(row.ID.toLowerCase());
-            }
-            if (UUIDsEqual(row.ID, subject.PartyRecordID) && row.ParentID != null && IsValidUUID(row.ParentID)) {
-                familySet.add(row.ParentID.toLowerCase());
-            }
-        }
-        const organizationFamily = [...familySet];
-        const familyFilter = organizationFamily.map((id) => `'${EscapeSQLString(id)}'`).join(', ');
-        const conflictTypes = CONFLICT_RELATIONSHIP_TYPES.map((t) => `'${EscapeSQLString(t)}'`).join(', ');
-        const relParams = ReviewAccess.simple(
-            COMMON_RELATIONSHIPS_ENTITY,
-            `ToOrganizationID IN (${familyFilter}) AND FromPersonID IS NOT NULL AND Status = 'Active' AND RelationshipType IN (${conflictTypes})`,
-            ['FromPersonID', 'ToOrganizationID', 'RelationshipType', 'Status'],
-            true,
-        );
-        const relResult = await RunView.FromMetadataProvider(provider).RunView<ReviewAccessRow>(relParams, system);
-        const relRows = ReviewAccess.rowsOf<CommonRelationshipRow>(relResult, relParams);
-
-        const personIDs = ConflictRules.ConflictedPersonIDs(
-            subject.PartyRecordID,
-            organizationFamily,
-            relRows.map((r) => ({
-                FromPersonID: r.FromPersonID,
-                ToOrganizationID: r.ToOrganizationID,
-                TypeName: r.RelationshipType,
-                Status: r.Status,
-            })),
-        );
+        const organizationFamily = (await ReviewAccess.organizationFamilies([party], provider, system)).get(party) ?? [party];
+        const relationships = await ReviewAccess.conflictRelationships(organizationFamily, provider, system);
+        const personIDs = ConflictRules.ConflictedPersonIDs(party, organizationFamily, relationships);
         if (personIDs.size === 0) {
             return new Set<string>();
         }
@@ -440,6 +445,60 @@ export class ReviewAccess {
             }
         }
         return userIDs;
+    }
+
+    /** The Common organization (lower-cased ID) an Organization subject is, or null for any other subject. */
+    private static commonOrganizationOf(
+        subject: { SubjectType: string; PartyEntityID: string | null; PartyRecordID: string | null },
+        provider: IMetadataProvider,
+    ): string | null {
+        if (subject.SubjectType !== 'Organization' || subject.PartyEntityID == null || subject.PartyRecordID == null || !IsValidUUID(subject.PartyRecordID)) {
+            return null;
+        }
+        const commonOrgEntity = provider.EntityByName(COMMON_ORGANIZATIONS_ENTITY);
+        if (commonOrgEntity == null || provider.EntityByName(COMMON_RELATIONSHIPS_ENTITY) == null || !UUIDsEqual(subject.PartyEntityID, commonOrgEntity.ID)) {
+            return null;
+        }
+        return subject.PartyRecordID.toLowerCase();
+    }
+
+    /** Each organization of `organizationIDs` (lower-cased) with its family: itself, its parent and its children. One read. */
+    private static async organizationFamilies(organizationIDs: readonly string[], provider: IMetadataProvider, system: UserInfo): Promise<Map<string, string[]>> {
+        const quoted = organizationIDs.map((id) => `'${EscapeSQLString(id)}'`).join(', ');
+        const orgParams = ReviewAccess.simple(COMMON_ORGANIZATIONS_ENTITY, `ID IN (${quoted}) OR ParentID IN (${quoted})`, ['ID', 'ParentID'], true);
+        const orgResult = await RunView.FromMetadataProvider(provider).RunView<ReviewAccessRow>(orgParams, system);
+        const families = new Map<string, Set<string>>(organizationIDs.map((id) => [id, new Set<string>([id])]));
+        for (const row of ReviewAccess.rowsOf<CommonOrgRow>(orgResult, orgParams)) {
+            if (!IsValidUUID(row.ID)) {
+                continue;
+            }
+            const id = row.ID.toLowerCase();
+            const parentID = row.ParentID != null && IsValidUUID(row.ParentID) ? row.ParentID.toLowerCase() : null;
+            if (parentID != null) {
+                families.get(id)?.add(parentID);
+                families.get(parentID)?.add(id);
+            }
+        }
+        return new Map([...families].map(([id, family]) => [id, [...family]]));
+    }
+
+    /** The `Active` conflict-type relationships of people to any organization of `organizationIDs`. One read. */
+    private static async conflictRelationships(organizationIDs: readonly string[], provider: IMetadataProvider, system: UserInfo): Promise<ConflictRelationship[]> {
+        const familyFilter = organizationIDs.map((id) => `'${EscapeSQLString(id)}'`).join(', ');
+        const conflictTypes = CONFLICT_RELATIONSHIP_TYPES.map((t) => `'${EscapeSQLString(t)}'`).join(', ');
+        const relParams = ReviewAccess.simple(
+            COMMON_RELATIONSHIPS_ENTITY,
+            `ToOrganizationID IN (${familyFilter}) AND FromPersonID IS NOT NULL AND Status = 'Active' AND RelationshipType IN (${conflictTypes})`,
+            ['FromPersonID', 'ToOrganizationID', 'RelationshipType', 'Status'],
+            true,
+        );
+        const relResult = await RunView.FromMetadataProvider(provider).RunView<ReviewAccessRow>(relParams, system);
+        return ReviewAccess.rowsOf<CommonRelationshipRow>(relResult, relParams).map((r) => ({
+            FromPersonID: r.FromPersonID,
+            ToOrganizationID: r.ToOrganizationID,
+            TypeName: r.RelationshipType,
+            Status: r.Status,
+        }));
     }
 
     /** The rows a read returned; a read that failed is logged and refuses as not found (the caller learns nothing more). */

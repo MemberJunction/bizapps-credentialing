@@ -52,7 +52,10 @@ export interface MyCredential {
     /** The signed decision whose letter `Download letter` opens; null when the credential has none. */
     DecisionID: string | null;
     RenewalApplicationID: string | null;
-    /** Public verification path (`GET /credentialing/verify/:token`), or null when no token is set. */
+    /**
+     * The public verification URL (`GET /credentialing/verify/:token` under the API root), or null when no token is set.
+     * Absolute, composed by the server from MJ's `ApiRoute`, so it holds under `MJAPI_BASE_PATH` and `MJAPI_PUBLIC_URL`.
+     */
     VerificationURL: string | null;
     /** Covered child site names for accredited organizations (`CredentialScope` with `RemovedOn` null). */
     CoveredSites?: string[];

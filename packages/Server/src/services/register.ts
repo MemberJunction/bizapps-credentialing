@@ -12,6 +12,7 @@ import { PromptReplayJudge } from '../review/PromptReplayJudge.js';
 import { PromptHandbookReader } from '../review/PromptHandbookReader.js';
 import { TextTemplates } from '../documents/TextTemplates.js';
 import { PdfRenderer } from '../documents/PdfRenderer.js';
+import { ApiRouteLinks } from './ApiRouteLinks.js';
 
 /**
  * Registers the server-side implementations (`@memberjunction/server`, magic-link service, storage,
@@ -45,6 +46,7 @@ export function RegisterCredentialingServices(): void {
         HandbookReader: new PromptHandbookReader(),
         Templates: new TextTemplates(),
         Documents: new PdfRenderer(),
+        Links: new ApiRouteLinks(),
         // Uploads are read by the credentialing.reading work-queue handler, not a nudge (OnEvidenceStored is unset).
         // The evidence store is registered by EvidenceRouteExtension when it starts, because the
         // storage account it uses is one of that extension's settings.

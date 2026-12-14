@@ -1285,12 +1285,12 @@
       "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
       "Type": "Allow",
       "CanRead": true,
-      "CanCreate": true,
-      "CanUpdate": true,
+      "CanCreate": false,
+      "CanUpdate": false,
       "CanDelete": false,
       "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Oral Board Evaluations",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Oral Board Evaluations",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Oral Board Evaluations"
+      "CreateRLSFilterID": null,
+      "UpdateRLSFilterID": null
     },
     "primaryKey": {
       "ID": "334F05F1-CCF0-4512-9CBE-C1CD9105D094"
@@ -1302,12 +1302,12 @@
       "RoleID": "@lookup:MJ: Roles.Name=Credentialing Reviewer",
       "Type": "Allow",
       "CanRead": true,
-      "CanCreate": true,
-      "CanUpdate": true,
+      "CanCreate": false,
+      "CanUpdate": false,
       "CanDelete": false,
       "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Oral Board Evaluation Scores",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Oral Board Evaluation Scores",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Reviewer Oral Board Evaluation Scores"
+      "CreateRLSFilterID": null,
+      "UpdateRLSFilterID": null
     },
     "primaryKey": {
       "ID": "0785BCA2-74E5-4685-B17B-1EF3D76D057E"

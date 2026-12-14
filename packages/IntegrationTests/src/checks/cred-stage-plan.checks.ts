@@ -372,7 +372,8 @@ const checks: NamedCheck[] = [
             hook.TimeoutHours = 48;
             hook.OnFailure = 'Hold';
             hook.Sequence = 3;
-            await RequireSave(hook, 'adding hook to source version');
+            // A hook is written only inside an operation's write scope (ProgramVersionHookEntityServer).
+            await OperationWrite.Run(ctx.Provider, (scope) => scope.Save(hook));
 
             await activateVersion(ctx, tree, { Stages: [{ StageCode: 'Screening' }] });
 

@@ -1,8 +1,7 @@
-import { ActionEngineServer } from '@memberjunction/actions';
-import type { ActionParam } from '@memberjunction/actions-base';
+import { BaseAction } from '@memberjunction/actions';
 import { RunView, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
-import { EscapeSQLString, IsValidUUID, UUIDsEqual } from '@memberjunction/global';
-import { ProviderRubricEngine } from '@memberjunction/rubrics';
+import { EscapeSQLString, IsValidUUID, MJGlobal, UUIDsEqual } from '@memberjunction/global';
+import { ProviderRubricEngine, SubmitHumanRubricAction } from '@memberjunction/rubrics';
 import {
     AssessmentRules,
     CredentialingEntity,
@@ -25,6 +24,12 @@ import { OperationSupport } from '../operations/OperationSupport.js';
 import { RequireRule } from '../operations/ResponseWorkspaceHelper.js';
 import { IsoStringOrNull } from '../operations/PipelineSupport.js';
 import { Assessments } from './Assessments.js';
+
+/** MJ's action that commits a human evaluation, its scores and the Submitted status together. */
+const SUBMIT_HUMAN_RUBRIC_ACTION = 'Submit Human Rubric';
+/** The provider and the evaluation, as the action's writer takes them. */
+type RubricWriteProvider = Parameters<SubmitHumanRubricAction['Invoke']>[0];
+type HumanEvaluation = Parameters<SubmitHumanRubricAction['Invoke']>[2];
 
 interface AppRow {
     ID: string;
@@ -252,48 +257,25 @@ export class OralBoardScoring {
         );
         const priorEvalID = priorEvalRes.Results?.[0]?.ID ?? null;
 
-        await ActionEngineServer.Instance.Config(false, input.Caller, input.Provider);
-        const action = ActionEngineServer.Instance.GetActionByName('Submit Human Rubric');
-        if (!action) {
-            throw new Error("The 'Submit Human Rubric' action is not registered.");
-        }
-
-        const mappedAnswers = input.Answers.map((a) => ({
-            CriterionId: a.CriterionID,
-            ScaleLevelId: a.ScaleLevelID ?? null,
-            RawValue: a.RawValue ?? null,
-            Rationale: a.Rationale ?? null,
-        }));
-
-        const actionParams: ActionParam[] = [
-            { Name: 'RubricVersionID', Value: publishedVersion.ID, Type: 'Input' },
-            { Name: 'SubjectEntityID', Value: appEntity.ID, Type: 'Input' },
-            { Name: 'SubjectRecordID', Value: access.Application.ID, Type: 'Input' },
-            { Name: 'ContextEntityID', Value: stdEntity.ID, Type: 'Input' },
-            { Name: 'ContextRecordID', Value: standard.ID, Type: 'Input' },
-            { Name: 'Answers', Value: mappedAnswers, Type: 'Input' },
-        ];
-        if (priorEvalID != null) {
-            actionParams.push({ Name: 'SupersedesEvaluationID', Value: priorEvalID, Type: 'Input' });
-        }
-
-        const result = await ActionEngineServer.Instance.RunAction({
-            Action: action,
-            Params: actionParams,
-            ContextUser: input.Caller,
-            Filters: [],
-            Provider: input.Provider,
-        });
-        if (!result.Success) {
-            throw new Error(result.Message || 'Submitting the rubric score failed.');
-        }
-
-        const evalParam = result.Params?.find((p) => p.Name === 'EvaluationID' && p.Type === 'Output');
-        const statusParam = result.Params?.find((p) => p.Name === 'Status' && p.Type === 'Output');
-        const evaluationID = typeof evalParam?.Value === 'string' ? evalParam.Value : '';
-        if (!evaluationID) {
-            throw new Error("The 'Submit Human Rubric' action did not return EvaluationID.");
-        }
+        const evaluationID = await OralBoardScoring.writeEvaluation(
+            {
+                rubricVersionId: publishedVersion.ID,
+                subjectEntityId: appEntity.ID,
+                subjectRecordId: access.Application.ID,
+                contextEntityId: stdEntity.ID,
+                contextRecordId: standard.ID,
+                evaluatorUserId: input.Caller.ID,
+                supersedesEvaluationId: priorEvalID,
+                answers: input.Answers.map((a) => ({
+                    CriterionId: a.CriterionID,
+                    ScaleLevelId: a.ScaleLevelID ?? null,
+                    RawValue: a.RawValue ?? null,
+                    Rationale: a.Rationale ?? null,
+                })),
+            },
+            input.Provider,
+            system,
+        );
 
         let normalizedScore: number | null = null;
         const evalRowRes = await rv.RunView<{ NormalizedScore: number | null }>(
@@ -312,9 +294,27 @@ export class OralBoardScoring {
 
         return {
             EvaluationID: evaluationID,
-            Status: typeof statusParam?.Value === 'string' ? statusParam.Value : 'Submitted',
+            Status: 'Submitted',
             NormalizedScore: normalizedScore,
         };
+    }
+
+    /**
+     * Writes the examiner's evaluation and its scores as the system user, with the examiner recorded as the evaluator.
+     * Reviewers hold no Create or Update on the two rubric entities, so `SubmitScore` (which has already checked the
+     * application, the standard's scope and the rubric) is the only way a score is written. MJ's `Submit Human Rubric`
+     * action commits the evaluation, its scores and the Submitted status in one transaction.
+     */
+    private static async writeEvaluation(evaluation: HumanEvaluation, provider: IMetadataProvider, system: UserInfo): Promise<string> {
+        const action = MJGlobal.Instance.ClassFactory.CreateInstance<SubmitHumanRubricAction>(BaseAction, SUBMIT_HUMAN_RUBRIC_ACTION);
+        if (!(action instanceof SubmitHumanRubricAction)) {
+            throw new Error(`The '${SUBMIT_HUMAN_RUBRIC_ACTION}' action is not registered.`);
+        }
+        const submitted = await action.Invoke(provider as RubricWriteProvider, system, evaluation);
+        if (!submitted.id) {
+            throw new Error(`The '${SUBMIT_HUMAN_RUBRIC_ACTION}' action did not return an evaluation.`);
+        }
+        return submitted.id;
     }
 
     /**

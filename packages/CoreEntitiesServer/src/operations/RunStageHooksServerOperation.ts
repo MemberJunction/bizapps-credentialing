@@ -39,7 +39,13 @@ export class RunStageHooksServerOperation extends RunStageHooksOperation {
             OperationSupport.Refuse(NOT_FOUND_REASON);
         }
 
-        await SubjectAccess.OwnedApplication(input.ApplicationID, provider, user);
+        // The caller's row filter admits an application they are a contact of, too. Re-running its hooks is
+        // for staff of the subject's accrediting organization, so how the caller acts for this subject decides.
+        const application = await SubjectAccess.OwnedApplication(input.ApplicationID, provider, user);
+        const subject = await SubjectAccess.Subject(application.SubjectID, provider, user);
+        if ((await SubjectAccess.ActorFor(user, subject, provider)) !== 'Staff') {
+            OperationSupport.Refuse(NOT_FOUND_REASON);
+        }
 
         const system = SystemUser.Get('Starting stage automations');
         const changeRes = await RunView.FromMetadataProvider(provider).RunView<{ ID: string }>(

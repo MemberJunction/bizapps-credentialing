@@ -4506,7 +4506,9 @@ async function main() {
     // Studio authoring (B1, Draft versions only; cross-organization: P5, P9) and its Draft document-extraction
     // sources (B2); the administrator's organizations and memberships (B1, FR-1.2; deletion guarded: P10b).
     const STAFF_AUTHORING = new Set([CredentialingEntity.Program, CredentialingEntity.ProgramVersion, CredentialingEntity.Section, CredentialingEntity.Standard, CredentialingEntity.DocumentRequirement, CredentialingEntity.ResponseSource]);
-    const STAFF_DRAFT_ONLY = new Set([CredentialingEntity.ProgramVersionStage, CredentialingEntity.ProgramVersionHook]);
+    // Hooks are not here: they are written only inside an operation (Credentialing.SaveHook / DeleteHook), so
+    // staff's generated mutations of them are refused like any other operation-only row.
+    const STAFF_DRAFT_ONLY = new Set([CredentialingEntity.ProgramVersionStage]);
     const ADMIN_SETUP = new Set([CredentialingEntity.AccreditingOrganization, CredentialingEntity.OrganizationMembership]);
     const noSkip = new Set();
     const orgBCreateRefs = {

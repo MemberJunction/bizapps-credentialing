@@ -33,6 +33,7 @@ import type {
     mjBizAppsCredentialingStandardEntity,
 } from '@mj-biz-apps/credentialing-entities';
 import type { StandardEntityServer } from '../StandardEntityServer.js';
+import { OperationWrite } from '../guards/OperationWrite.js';
 import { OperationSupport } from './OperationSupport.js';
 import { ResponseSourceEntityServer } from '../ResponseSourceEntityServer.js';
 
@@ -190,21 +191,32 @@ export class CloneVersionToDraftServerOperation extends CloneVersionToDraftOpera
         provider: IMetadataProvider,
         user: UserInfo,
     ): Promise<void> {
-        for (const src of hooks) {
-            const copy = await OperationSupport.NewRecord<VersionHookEntity>(provider, CredentialingEntity.ProgramVersionHook, user);
-            copy.ProgramVersionID = draftID;
-            copy.Name = src.Name;
-            copy.StageCode = src.StageCode;
-            copy.HookPoint = src.HookPoint;
-            copy.TargetKind = src.TargetKind;
-            copy.ActionID = src.ActionID;
-            copy.AgentID = src.AgentID;
-            copy.IsBlocking = src.IsBlocking;
-            copy.TimeoutHours = src.TimeoutHours;
-            copy.OnFailure = src.OnFailure;
-            copy.Sequence = src.Sequence;
-            await OperationSupport.Save(copy);
+        if (hooks.length === 0) {
+            return;
         }
+        // Hooks are written only inside an operation's write scope; the copies join this operation's transaction.
+        await OperationWrite.Run(provider, async (scope) => {
+            for (const src of hooks) {
+                await scope.Save(await this.hookCopy(src, draftID, provider, user));
+            }
+        });
+    }
+
+    /** An unsaved copy of `src` bound to the draft version. */
+    private async hookCopy(src: VersionHookEntity, draftID: string, provider: IMetadataProvider, user: UserInfo): Promise<VersionHookEntity> {
+        const copy = await OperationSupport.NewRecord<VersionHookEntity>(provider, CredentialingEntity.ProgramVersionHook, user);
+        copy.ProgramVersionID = draftID;
+        copy.Name = src.Name;
+        copy.StageCode = src.StageCode;
+        copy.HookPoint = src.HookPoint;
+        copy.TargetKind = src.TargetKind;
+        copy.ActionID = src.ActionID;
+        copy.AgentID = src.AgentID;
+        copy.IsBlocking = src.IsBlocking;
+        copy.TimeoutHours = src.TimeoutHours;
+        copy.OnFailure = src.OnFailure;
+        copy.Sequence = src.Sequence;
+        return copy;
     }
 
     /** Copies each section in `Sequence` order and, after each, its standards in `Sequence` order. Returns the standards copied. */

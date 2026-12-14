@@ -80,6 +80,21 @@ describe('CredentialingServices', () => {
         });
     });
 
+    describe('PublicLink', () => {
+        beforeEach(() => {
+            CredentialingServices.Register({ Links: undefined });
+        });
+
+        it('returns the path itself when no link resolver is registered', async () => {
+            expect(await CredentialingServices.PublicLink('/credentialing/verify/abc')).toBe('/credentialing/verify/abc');
+        });
+
+        it('returns the URL the registered resolver composes', async () => {
+            CredentialingServices.Register({ Links: { Absolute: async (subpath) => `https://api.example.test/base${subpath}` } });
+            expect(await CredentialingServices.PublicLink('/credentialing/verify/abc')).toBe('https://api.example.test/base/credentialing/verify/abc');
+        });
+    });
+
     describe('InBackground', () => {
         it('throws the Providers sentence when no factory is registered, and runs nothing', async () => {
             let ran = false;

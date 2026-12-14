@@ -17,6 +17,7 @@ import {
 } from '@mj-biz-apps/credentialing-core';
 import { CommitteeWindow } from '../committee/CommitteeWindow.js';
 import { PersonUserLink } from '../guards/PersonUserLink.js';
+import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { StagePlanLoader } from '../stages/StagePlanLoader.js';
 import { OperationSupport } from './OperationSupport.js';
@@ -134,7 +135,11 @@ export class GetDocketServerOperation extends GetDocketOperation {
         if (!appRes.Success) {
             throw new Error(`Loading docket applications failed: ${appRes.ErrorMessage ?? 'unknown error'}`);
         }
-        const apps = appRes.Results ?? [];
+        // A relationship conflict (Employee, Board Member or Consultant of the subject's organization family)
+        // hides the row, as ReviewAccess refuses to open it; contacts are excluded in the filter above.
+        const listed = appRes.Results ?? [];
+        const conflictedSubjects = await ReviewAccess.RelationshipConflictedSubjectIDs(user, listed.map((a) => a.SubjectID), provider);
+        const apps = listed.filter((a) => !conflictedSubjects.has(a.SubjectID.toLowerCase()));
         if (apps.length === 0) {
             return { Applications: [] };
         }

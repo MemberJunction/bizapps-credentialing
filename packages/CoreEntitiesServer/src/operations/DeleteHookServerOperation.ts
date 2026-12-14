@@ -15,6 +15,7 @@ import {
     type DeleteHookOutput,
 } from '@mj-biz-apps/credentialing-core';
 import type { mjBizAppsCredentialingProgramVersionHookEntity } from '@mj-biz-apps/credentialing-entities';
+import { OperationWrite } from '../guards/OperationWrite.js';
 import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { ParentVersionLoader } from '../guards/ParentVersionLoader.js';
 import { OperationSupport } from './OperationSupport.js';
@@ -46,7 +47,7 @@ export class DeleteHookServerOperation extends DeleteHookOperation {
             OperationSupport.Refuse(NOT_FOUND_REASON);
         }
 
-        return OperationSupport.InTransaction(provider, async () => {
+        return OperationWrite.Run(provider, async (scope) => {
             const hook = await provider.GetEntityObject<HookEntity>(CredentialingEntity.ProgramVersionHook, user);
             const loaded = await hook.Load(input.HookID);
             if (!loaded) {
@@ -69,10 +70,7 @@ export class DeleteHookServerOperation extends DeleteHookOperation {
                 OperationSupport.Refuse(DRAFT_ONLY_REASON);
             }
 
-            const deleted = await hook.Delete();
-            if (!deleted) {
-                OperationSupport.Refuse(hook.LatestResult?.CompleteMessage || 'Unable to delete hook.');
-            }
+            await scope.Delete(hook);
             return { HookID: input.HookID };
         });
     }

@@ -26,8 +26,9 @@ export interface SubmitOralBoardScoreOutput {
 
 /**
  * Submits one examiner's rubric evaluation for an oral board assessment standard, writing an
- * `MJ: Rubric Evaluations` row through `'Submit Human Rubric'` as the caller. Restricted to active
- * `Oral Board` team members holding the `Chair` or `Member` role.
+ * `MJ: Rubric Evaluations` row through `'Submit Human Rubric'` as the system user, with the caller as the
+ * evaluator: reviewers hold no Create or Update on the rubric entities, so this operation is the only way a
+ * score is written. Restricted to active `Oral Board` team members holding the `Chair` or `Member` role.
  *
  * Contract only; server body lives in `@mj-biz-apps/credentialing-core-entities-server`.
  */

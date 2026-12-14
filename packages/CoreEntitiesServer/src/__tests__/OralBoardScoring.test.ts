@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ActionResultSimple } from '@memberjunction/actions-base';
 import { EntityInfo, UserInfo, type IMetadataProvider } from '@memberjunction/core';
 import { EntitiesOnlyProvider } from '@memberjunction/unit-testing';
 import {
@@ -35,7 +36,7 @@ const mockState = {
     consensusSampleSize: 2,
     consensusCalls: [] as unknown[],
     writtenSpec: null as Record<string, unknown> | null,
-    actionCalls: [] as unknown[],
+    actionCalls: [] as Array<{ WriterUserID: string; Input: Record<string, unknown> }>,
 };
 
 vi.mock('@memberjunction/core', async (importOriginal) => {
@@ -104,34 +105,40 @@ vi.mock('@memberjunction/core', async (importOriginal) => {
     };
 });
 
-vi.mock('@memberjunction/rubrics', () => ({
-    ProviderRubricEngine: () => ({
-        ConsensusForSubject: async (input: unknown) => {
-            mockState.consensusCalls.push(input);
-            return {
-                Method: 'Mean',
-                Overall: mockState.consensusOverall,
-                StdDev: 0.1,
-                Range: 0.2,
-                SampleSize: mockState.consensusSampleSize,
-            };
-        },
-    }),
-    RegisterRubricAgentRunner: () => undefined,
+vi.mock('@memberjunction/actions', () => ({
+    BaseAction: class {},
 }));
 
-vi.mock('@memberjunction/actions', () => ({
-    ActionEngineServer: {
-        Instance: {
-            Config: async () => undefined,
-            GetActionByName: () => ({ ID: 'act-submit-human', Name: 'Submit Human Rubric' }),
-            RunAction: async (params: unknown) => {
-                mockState.actionCalls.push(params);
-                return { Success: true, Params: [{ Name: 'EvaluationID', Type: 'Output', Value: 'eval-1' }] };
+vi.mock('@memberjunction/rubrics', async () => {
+    const { BaseAction } = await import('@memberjunction/actions');
+    class SubmitHumanRubricAction extends BaseAction {
+        public async Invoke(_provider: unknown, writer: { ID: string }, input: Record<string, unknown>): Promise<{ id: string; status: 'Submitted' }> {
+            mockState.actionCalls.push({ WriterUserID: writer.ID, Input: input });
+            return { id: 'eval-1', status: 'Submitted' };
+        }
+
+        /** `SubmitScore` calls `Invoke`; the action engine's entry point is never reached. */
+        protected async InternalRunAction(): Promise<ActionResultSimple> {
+            return { Success: true, ResultCode: 'SUCCESS' };
+        }
+    }
+    return {
+        ProviderRubricEngine: () => ({
+            ConsensusForSubject: async (input: unknown) => {
+                mockState.consensusCalls.push(input);
+                return {
+                    Method: 'Mean',
+                    Overall: mockState.consensusOverall,
+                    StdDev: 0.1,
+                    Range: 0.2,
+                    SampleSize: mockState.consensusSampleSize,
+                };
             },
-        },
-    },
-}));
+        }),
+        RegisterRubricAgentRunner: () => undefined,
+        SubmitHumanRubricAction,
+    };
+});
 
 vi.mock('../guards/AuthoringLock.js', () => ({
     AuthoringLock: {
@@ -212,7 +219,12 @@ function makeProvider(): EntitiesOnlyProvider {
     ]);
 }
 
+import { BaseAction } from '@memberjunction/actions';
+import { MJGlobal } from '@memberjunction/global';
+import { SubmitHumanRubricAction } from '@memberjunction/rubrics';
 import { OralBoardScoring } from '../assessments/OralBoardScoring.js';
+
+MJGlobal.Instance.ClassFactory.Register(BaseAction, SubmitHumanRubricAction, 'Submit Human Rubric');
 
 describe('OralBoardScoring', () => {
     beforeEach(() => {
@@ -270,6 +282,38 @@ describe('OralBoardScoring', () => {
             }),
         ).rejects.toThrow(ORAL_BOARD_TOO_FEW_EVALUATIONS_REASON);
         expect(mockState.writtenSpec).toBeNull();
+    });
+
+    it('writes the score as the system user, with the examiner as the evaluator', async () => {
+        mockState.audience = 'Reviewer';
+        mockState.teamKind = 'Oral Board';
+        mockState.role = 'Chair';
+
+        const result = await OralBoardScoring.SubmitScore({
+            ApplicationID: APP_ID,
+            StandardID: STANDARD_ID,
+            Answers: [{ CriterionID: CRITERION_ID, ScaleLevelID: SCALE_LEVEL_ID, RawValue: null, Rationale: 'Clear.' }],
+            Caller: CHAIR_USER,
+            Provider: makeProvider(),
+        });
+
+        expect(result.EvaluationID).toBe('eval-1');
+        expect(result.Status).toBe('Submitted');
+        expect(mockState.actionCalls).toEqual([
+            {
+                WriterUserID: 'system-user',
+                Input: {
+                    rubricVersionId: RUBRIC_VERSION_ID,
+                    subjectEntityId: APP_ENTITY_ID,
+                    subjectRecordId: APP_ID,
+                    contextEntityId: STD_ENTITY_ID,
+                    contextRecordId: STANDARD_ID,
+                    evaluatorUserId: CHAIR_USER.ID,
+                    supersedesEvaluationId: null,
+                    answers: [{ CriterionId: CRITERION_ID, ScaleLevelId: SCALE_LEVEL_ID, RawValue: null, Rationale: 'Clear.' }],
+                },
+            },
+        ]);
     });
 
     it('a non-examiner (Observer or Desk Review member) cannot score', async () => {

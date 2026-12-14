@@ -362,7 +362,7 @@
   {
     "fields": {
       "Name": "Credentialing: Reviewer Oral Board Evaluations",
-      "Description": "Limits Credentialing Reviewer's read, create, and update of MJ: Rubric Evaluations to their own evaluations on Applications where they are an active Oral Board Chair or Member.",
+      "Description": "Limits Credentialing Reviewer's read of MJ: Rubric Evaluations to their own evaluations on Applications where they are an active Oral Board Chair or Member.",
       "FilterText": "(EvaluatorUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND SubjectEntityID IN (SELECT e.ID FROM [__mj].[vwEntities] e WHERE e.Name = N'MJ_BizApps_Credentialing: Applications') AND EXISTS (SELECT 1 FROM [__mj_BizAppsCredentialing].[vwReviewAssignments] ra INNER JOIN [__mj_BizAppsCredentialing].[vwReviewTeams] rt ON rt.ID = ra.ReviewTeamID WHERE ra.ApplicationID = TRY_CAST(SubjectRecordID AS UNIQUEIDENTIFIER) AND ra.ReviewerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND ra.Status <> N'Withdrawn' AND rt.Kind = N'Oral Board' AND rt.Status = N'Active' AND ra.Role IN (N'Chair', N'Member')))"
     },
     "primaryKey": {
@@ -372,7 +372,7 @@
   {
     "fields": {
       "Name": "Credentialing: Reviewer Oral Board Evaluation Scores",
-      "Description": "Limits Credentialing Reviewer's read, create, and update of MJ: Rubric Evaluation Scores to scores inside their own Oral Board evaluations.",
+      "Description": "Limits Credentialing Reviewer's read of MJ: Rubric Evaluation Scores to scores inside their own Oral Board evaluations.",
       "FilterText": "(EvaluationID IN (SELECT ev.ID FROM [__mj].[vwRubricEvaluations] ev WHERE ev.EvaluatorUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND ev.SubjectEntityID IN (SELECT e.ID FROM [__mj].[vwEntities] e WHERE e.Name = N'MJ_BizApps_Credentialing: Applications') AND EXISTS (SELECT 1 FROM [__mj_BizAppsCredentialing].[vwReviewAssignments] ra INNER JOIN [__mj_BizAppsCredentialing].[vwReviewTeams] rt ON rt.ID = ra.ReviewTeamID WHERE ra.ApplicationID = TRY_CAST(ev.SubjectRecordID AS UNIQUEIDENTIFIER) AND ra.ReviewerUserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER) AND ra.Status <> N'Withdrawn' AND rt.Kind = N'Oral Board' AND rt.Status = N'Active' AND ra.Role IN (N'Chair', N'Member'))))"
     },
     "primaryKey": {

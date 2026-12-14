@@ -397,7 +397,7 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-review-schema.9',
-        Name: 'stage and hook rows are Draft-only and run, check and staff task rows require an operation',
+        Name: 'stage and hook rows are Draft-only and hook, run, check and staff task rows require an operation',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
@@ -422,8 +422,11 @@ const checks: NamedCheck[] = [
             activeHook.StageCode = 'In Review';
             activeHook.TargetKind = 'Action';
             activeHook.ActionID = actionID;
-            AssertEqual(await activeHook.Save(), false, 'hook save on Active version is refused');
-            Assert((activeHook.LatestResult?.CompleteMessage ?? '').includes('Draft version'), 'hook refusal names Draft version');
+            AssertEqual(await activeHook.Save(), false, 'ProgramVersionHook direct save is refused');
+            AssertEqual(activeHook.LatestResult?.CompleteMessage ?? '', OPERATION_ONLY_REASON, 'ProgramVersionHook direct refusal');
+            await rolledBack(ctx, async (_save, scope) => {
+                await saveRefused(scope, activeHook, 'Draft version');
+            });
 
             const directRun = await ctx.Provider.GetEntityObject<HookRunEntity>(CredentialingEntity.HookRun, ctx.User);
             directRun.NewRecord();
@@ -461,7 +464,7 @@ const checks: NamedCheck[] = [
                 hook.ActionID = actionID;
                 hook.IsBlocking = true;
                 hook.TimeoutHours = 24;
-                Assert(await hook.Save(), `Draft hook saved: ${hook.LatestResult?.CompleteMessage ?? ''}`);
+                await save(hook, 'Draft hook saved');
 
                 const makeRun = async (triggerKey: string): Promise<HookRunEntity> => {
                     const run = await ctx.Provider.GetEntityObject<HookRunEntity>(CredentialingEntity.HookRun, ctx.User);

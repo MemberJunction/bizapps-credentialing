@@ -73,6 +73,10 @@ import { UserCache } from '@memberjunction/generic-database-provider';
  *   `HookRun` as the system user after verifying the caller holds `Credentialing Automation`, and each hook
  *   Action reads context and writes checks/observations as the system user inside `OperationWrite.Run` under
  *   `AuthoringLock.ForSubject` → `AuthoringLock.ForApplication`.
+ * - Oral board scores (`assessments/OralBoardScoring.ts`): `Credentialing Reviewer` reads its own
+ *   `MJ: Rubric Evaluations` and scores but holds no Create or Update on them, so `SubmitScore` writes the
+ *   evaluation as the system user, with the examiner as `EvaluatorUserID`, after its standing, assignment,
+ *   scope and rubric checks.
  * - Collaboration roster reconciliation (`collaboration/CollaborationSync.ts` and
  *   `collaboration/DatabaseCollaborationSyncData.ts`): `CollaborationSync.ReconcileApplication` reads the
  *   application's staff, assignments, conflicts and Collaboration spaces/members and ensures spaces, owner

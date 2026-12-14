@@ -10,7 +10,7 @@ import {
     type SubjectType,
 } from '@mj-biz-apps/credentialing-core';
 import type { mjBizAppsCredentialingCredentialEntity } from '@mj-biz-apps/credentialing-entities';
-import { SystemUser } from '@mj-biz-apps/credentialing-core-entities-server';
+import { CredentialingServices, SystemUser } from '@mj-biz-apps/credentialing-core-entities-server';
 
 export type IssuingSource = mjBizAppsCredentialingCredentialEntity['IssuingSource'];
 
@@ -47,7 +47,8 @@ export interface RegistryExportRow {
     ExternalIssuerName: string | null;
     ExternalReference: string | null;
     OrganizationName: string;
-    VerificationPath: string;
+    /** The credential's public verification URL (absolute), or empty when it has no token. */
+    VerificationURL: string;
 }
 
 /** Pluggable data reader for {@link RegistryExportRoute}, testable without a live database. */
@@ -189,7 +190,7 @@ export function FormatRegistryCsv(rows: ReadonlyArray<RegistryExportRow>): strin
                 row.ExternalIssuerName,
                 row.ExternalReference,
                 row.OrganizationName,
-                row.VerificationPath,
+                row.VerificationURL,
             ]
                 .map((cell) => EscapeCsvCell(cell))
                 .join(','),
@@ -360,8 +361,8 @@ export class DatabaseRegistryExportDataReader implements RegistryExportDataReade
                 ExternalIssuerName: cred.ExternalIssuerName ?? null,
                 ExternalReference: cred.ExternalReference ?? null,
                 OrganizationName: org.Name,
-                VerificationPath: cred.VerificationToken != null && cred.VerificationToken.trim().length > 0
-                    ? PublicVerificationRules.VerificationPath(cred.VerificationToken)
+                VerificationURL: cred.VerificationToken != null && cred.VerificationToken.trim().length > 0
+                    ? await CredentialingServices.PublicLink(PublicVerificationRules.VerificationPath(cred.VerificationToken))
                     : '',
             });
         }

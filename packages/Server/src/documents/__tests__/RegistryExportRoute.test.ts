@@ -78,7 +78,7 @@ describe('RegistryExportRoute', () => {
             ExternalIssuerName: 'National Health Board',
             ExternalReference: 'NHB-991',
             OrganizationName: 'Board A',
-            VerificationPath: '/credentialing/verify/0123456789abcdef',
+            VerificationURL: 'https://api.example.test/base/credentialing/verify/0123456789abcdef',
         },
         {
             AccreditingOrganizationID: orgA,
@@ -97,7 +97,7 @@ describe('RegistryExportRoute', () => {
             ExternalIssuerName: null,
             ExternalReference: null,
             OrganizationName: 'Board A',
-            VerificationPath: '/credentialing/verify/fedcba9876543210',
+            VerificationURL: 'https://api.example.test/base/credentialing/verify/fedcba9876543210',
         },
         {
             AccreditingOrganizationID: orgB,
@@ -116,7 +116,7 @@ describe('RegistryExportRoute', () => {
             ExternalIssuerName: 'Foreign Body',
             ExternalReference: 'FB-77',
             OrganizationName: 'Board B',
-            VerificationPath: '/credentialing/verify/aaaaaaaaaaaaaaaa',
+            VerificationURL: 'https://api.example.test/base/credentialing/verify/aaaaaaaaaaaaaaaa',
         },
     ];
 

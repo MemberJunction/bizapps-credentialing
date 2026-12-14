@@ -326,6 +326,16 @@ export interface DocumentRenderer {
     RenderCertificate(input: CertificateRenderInput): Promise<Buffer>;
 }
 
+/**
+ * Composes the outward URL of one of this app's routes (`ApiRouteLinks` in `@mj-biz-apps/credentialing-server`, over
+ * MJ's `ApiRoute`), so a link handed to a browser or written into an export holds wherever the host mounts the API
+ * (`MJAPI_BASE_PATH`, `MJAPI_PUBLIC_URL`).
+ */
+export interface PublicLinkResolver {
+    /** The absolute URL of `subpath`, a path under the API root with a leading slash. */
+    Absolute(subpath: string): Promise<string>;
+}
+
 /** Every service the registry holds, by name. */
 export interface RegisteredServices {
     Providers: IsolatedProviderFactory;
@@ -367,6 +377,8 @@ export interface RegisteredServices {
     Templates: TextTemplateService;
     /** Letter and certificate PDFs (Task 14 of the review plan). */
     Documents: DocumentRenderer;
+    /** Outward URLs of this app's routes. Optional: with nothing registered, a link stays the path under the API root. */
+    Links: PublicLinkResolver;
 }
 
 /**
@@ -488,6 +500,15 @@ export class CredentialingServices {
 
     public static get Documents(): DocumentRenderer {
         return CredentialingServices.get('Documents');
+    }
+
+    /**
+     * The outward URL of `subpath` (a path under the API root, such as a credential's verification path): absolute
+     * where the server registered its link resolver, the path itself where none is registered (unit tests).
+     */
+    public static async PublicLink(subpath: string): Promise<string> {
+        const links = ServiceStore.Instance.Services.Links;
+        return links != null ? links.Absolute(subpath) : subpath;
     }
 
     /** The registered `SendToExecutive` move, or null until Task 13 registers it. */

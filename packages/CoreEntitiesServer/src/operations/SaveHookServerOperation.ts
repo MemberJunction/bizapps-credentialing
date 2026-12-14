@@ -22,6 +22,7 @@ import type {
     mjBizAppsCredentialingProgramVersionHookEntity,
 } from '@mj-biz-apps/credentialing-entities';
 import { AuthoringLock } from '../guards/AuthoringLock.js';
+import { OperationWrite } from '../guards/OperationWrite.js';
 import { ParentVersionLoader } from '../guards/ParentVersionLoader.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { OperationSupport } from './OperationSupport.js';
@@ -69,7 +70,7 @@ export class SaveHookServerOperation extends SaveHookOperation {
             OperationSupport.Refuse(NOT_FOUND_REASON);
         }
 
-        return OperationSupport.InTransaction(provider, async () => {
+        return OperationWrite.Run(provider, async (scope) => {
             const summary = await ParentVersionLoader.LoadVersion(input.ProgramVersionID, user, provider);
             if (summary == null) {
                 OperationSupport.Refuse(NOT_FOUND_REASON);
@@ -127,7 +128,7 @@ export class SaveHookServerOperation extends SaveHookOperation {
             hook.OnFailure = input.OnFailure;
             hook.Sequence = input.Sequence;
 
-            await OperationSupport.Save(hook);
+            await scope.Save(hook);
             return { HookID: hook.ID };
         });
     }

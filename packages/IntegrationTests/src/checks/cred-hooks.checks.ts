@@ -259,7 +259,8 @@ async function scratchHookTree(
     hook.TimeoutHours = hook.HookPoint === 'Gate' ? (hookOpts?.TimeoutHours ?? 24) : null;
     hook.OnFailure = hookOpts?.OnFailure ?? 'Hold';
     hook.Sequence = 1;
-    await RequireSave(hook, 'saving scratch ProgramVersionHook');
+    // A hook is written only inside an operation's write scope (ProgramVersionHookEntityServer).
+    await OperationWrite.Run(ctx.Provider, (scope) => scope.Save(hook));
 
     let seq = 2;
     for (const extra of hookOpts?.ExtraHooks ?? []) {
@@ -275,7 +276,7 @@ async function scratchHookTree(
         eh.TimeoutHours = extra.HookPoint === 'Gate' ? 24 : null;
         eh.OnFailure = extra.OnFailure ?? 'Hold';
         eh.Sequence = extra.Sequence ?? seq++;
-        await RequireSave(eh, `saving extra ProgramVersionHook ${extra.Name}`);
+        await OperationWrite.Run(ctx.Provider, (scope) => scope.Save(eh));
     }
 
     tree.Version.RequiresScreening = false;
@@ -2432,7 +2433,7 @@ const checks: NamedCheck[] = [
             hook.TimeoutHours = 24;
             hook.OnFailure = 'Hold';
             hook.Sequence = 1;
-            await RequireSave(hook, 'save Committee gate hook');
+            await OperationWrite.Run(ctx.Provider, (scope) => scope.Save(hook));
 
             Assert(await tree.Version.Load(tree.Version.ID), 'reload version after SaveStagePlan');
             tree.Version.Status = 'Active';

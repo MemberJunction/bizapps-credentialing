@@ -25,6 +25,7 @@ import {
 import { FormatDateOnlyIso, ProjectApplicantDecision } from '../decisions/DecisionProjection.js';
 import { SubjectAccess } from '../guards/SubjectAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
+import { CredentialingServices } from '../services/CredentialingServices.js';
 import { IsoStringOrNull } from './PipelineSupport.js';
 import { OperationSupport } from './OperationSupport.js';
 
@@ -159,6 +160,7 @@ export class GetMyCredentialsServerOperation extends GetMyCredentialsOperation {
         const [cycles, applications, decisions, recommendations, programs, outcomes, conditions, conditionStandards, standards, credentialScopes] =
             await GetMyCredentialsServerOperation.related(subject.ID, credentials, provider, system);
         const todayIso = FormatDateOnlyIso(new Date()) ?? new Date().toISOString().slice(0, 10);
+        const verificationUrls = await GetMyCredentialsServerOperation.verificationUrls(credentials);
         return {
             Credentials: credentials.map((c) =>
                 GetMyCredentialsServerOperation.project(
@@ -174,6 +176,7 @@ export class GetMyCredentialsServerOperation extends GetMyCredentialsOperation {
                     standards,
                     credentialScopes,
                     todayIso,
+                    verificationUrls.get(c.ID) ?? null,
                 ),
             ),
             RegistryNote: REGISTRY_NOTE,
@@ -252,6 +255,21 @@ export class GetMyCredentialsServerOperation extends GetMyCredentialsOperation {
     }
 
     /** One credential as its holder sees it. */
+    /**
+     * Each credential's public verification URL, by credential ID. The server's link resolver composes it (MJ's
+     * `ApiRoute`), so the link holds under `MJAPI_BASE_PATH` and `MJAPI_PUBLIC_URL`.
+     */
+    private static async verificationUrls(credentials: readonly CredentialRow[]): Promise<Map<string, string>> {
+        const urls = new Map<string, string>();
+        for (const credential of credentials) {
+            const token = credential.VerificationToken?.trim() ?? '';
+            if (token.length > 0) {
+                urls.set(credential.ID, await CredentialingServices.PublicLink(PublicVerificationRules.VerificationPath(token)));
+            }
+        }
+        return urls;
+    }
+
     private static project(
         credential: CredentialRow,
         cycles: readonly CycleRow[],
@@ -265,6 +283,7 @@ export class GetMyCredentialsServerOperation extends GetMyCredentialsOperation {
         standards: readonly StandardCodeRow[],
         credentialScopes: readonly CredentialScopeRow[],
         todayIso: string,
+        verificationUrl: string | null,
     ): MyCredential {
         const same = (a: string | null, b: string | null): boolean => a != null && b != null && a.toLowerCase() === b.toLowerCase();
         const own = cycles.filter((c) => same(c.CredentialID, credential.ID));
@@ -335,10 +354,7 @@ export class GetMyCredentialsServerOperation extends GetMyCredentialsOperation {
             Conditions: projectedConditions,
             DecisionID: decision?.ID ?? null,
             RenewalApplicationID: renewal?.ID ?? null,
-            VerificationURL:
-                credential.VerificationToken != null && credential.VerificationToken.trim().length > 0
-                    ? PublicVerificationRules.VerificationPath(credential.VerificationToken)
-                    : null,
+            VerificationURL: verificationUrl,
             CoveredSites: credentialScopes
                 .filter((s) => same(s.CredentialID, credential.ID))
                 .map((s) => s.Label),
