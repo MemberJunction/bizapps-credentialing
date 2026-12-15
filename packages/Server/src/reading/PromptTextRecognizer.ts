@@ -63,7 +63,7 @@ export class PromptTextRecognizer implements TextRecognizer {
     }
 
     /** Turns the model's transcription into a recognition result. */
-    public static result(transcription: string, promptRunID: string | null): RecognitionResult {
+    public static result(transcription: string, promptRunID: string | null): RecognitionResult {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         const text = transcription.trim();
         if (IsEmptyTranscription(text)) {
             return { Kind: 'Unreadable', PromptRunID: promptRunID };

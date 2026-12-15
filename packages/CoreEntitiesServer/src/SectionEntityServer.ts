@@ -77,7 +77,7 @@ export class SectionEntityServer extends mjBizAppsCredentialingSectionEntity {
     }
 
     /** Takes the version lock, the version resolved as the caller (none when it is unreadable). */
-    protected async AcquireAuthoringLocks(): Promise<void> {
+    protected async AcquireAuthoringLocks(): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy protected member (>14d) — renaming breaks existing subclasses
         const versionID = this.IsSaved ? LockedWrite.LoadedString(this, 'ProgramVersionID') : this.ProgramVersionID;
         await VersionTree.LockVersion(versionID, this.ActiveUser, this.provider);
     }

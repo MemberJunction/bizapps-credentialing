@@ -123,7 +123,7 @@ export abstract class ApplicantSubjectResource extends CredentialingAreaResource
     }
 
     /** Called once a subject has been resolved for this resource. */
-    protected async OnSubjectResolved(_subject: MySubject, _params: Record<string, string>): Promise<void> {
+    protected async OnSubjectResolved(_subject: MySubject, _params: Record<string, string>): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy protected member (>14d) — renaming breaks existing subclasses
         // Subclasses load their subject-scoped data here.
     }
 
