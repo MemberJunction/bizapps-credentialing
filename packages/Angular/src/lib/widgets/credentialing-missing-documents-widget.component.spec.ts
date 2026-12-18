@@ -347,6 +347,7 @@ describe('CredentialingMissingDocumentsWidgetComponent', () => {
         expect(rows).toHaveLength(2);
 
         const navSpy = vi.fn();
+        const recordSpy = vi.fn();
         component.Panel = {
             id: 'panel-md-1',
             type: 'Component',
@@ -357,9 +358,17 @@ describe('CredentialingMissingDocumentsWidgetComponent', () => {
             },
         };
         component.NavigationRequested.subscribe(navSpy);
+        component.recordOpenRequested.subscribe(recordSpy);
         (rows[0] as HTMLElement).click();
-        expect(navSpy).toHaveBeenCalledTimes(1);
-        expect(navSpy.mock.calls[0][0].request.navItemName).toBe('Pipeline');
+        expect(recordSpy).toHaveBeenCalledTimes(1);
+        expect(recordSpy.mock.calls[0][0]).toEqual({
+            entityName: CredentialingEntity.Application,
+            primaryKey: { ID: 'app-2' },
+            openMode: 'default',
+        });
+        expect(navSpy).toHaveBeenCalledTimes(2);
+        expect(navSpy.mock.calls[1][0].request.navItemName).toBe('Pipeline');
+        expect(navSpy.mock.calls[1][0].request.queryParams).toEqual({ applicationId: 'app-2' });
     });
 
     it('falls back to applicant operations when Document Requirements lacks CanRead permission', async () => {
