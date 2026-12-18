@@ -40,6 +40,12 @@ const PROHIBITED_WORD_PATTERNS: ReadonlyArray<RegExp> = [
 describe('Credentialing compiled widgets hygiene & token compliance', () => {
     it('discovers all widget source files and enforces strict TypeScript, --mj-* tokens, FA6 solid icons, and zero localStorage', () => {
         expect(WIDGET_SOURCE_FILES).toEqual([
+            'credentialing-active-programs-helpers.ts',
+            'credentialing-active-programs-widget.component.ts',
+            'credentialing-missing-documents-helpers.ts',
+            'credentialing-missing-documents-widget.component.ts',
+            'credentialing-my-applications-helpers.ts',
+            'credentialing-my-applications-widget.component.ts',
             'credentialing-pending-reviews-helpers.ts',
             'credentialing-pending-reviews-widget.component.ts',
             'credentialing-pipeline-summary-helpers.ts',
@@ -64,28 +70,104 @@ describe('Credentialing compiled widgets hygiene & token compliance', () => {
         }
     });
 
-    it('uses ui-primitives-core/angular directly in both widget components with OnPush change detection', () => {
+    it('uses ui-primitives-core/angular directly in all widget components with OnPush change detection', () => {
         for (const file of [
             'credentialing-pipeline-summary-widget.component.ts',
             'credentialing-pending-reviews-widget.component.ts',
+            'credentialing-my-applications-widget.component.ts',
+            'credentialing-active-programs-widget.component.ts',
+            'credentialing-missing-documents-widget.component.ts',
         ]) {
             const src = readFileSync(join(WIDGETS_DIR, file), 'utf8');
             expect(src).toContain("from '@memberjunction/ui-primitives-core/angular'");
             expect(src).toContain('ChangeDetectionStrategy.OnPush');
+            expect(src).not.toContain('new RunView(');
+        }
+
+        for (const file of [
+            'credentialing-pipeline-summary-widget.component.ts',
+            'credentialing-pending-reviews-widget.component.ts',
+            'credentialing-missing-documents-widget.component.ts',
+        ]) {
+            const src = readFileSync(join(WIDGETS_DIR, file), 'utf8');
             expect(src).toContain("ResultType: 'simple'");
             expect(src).toContain('SkipTotalRowCount: true');
-            expect(src).not.toContain('new RunView(');
         }
     });
 
-    it('has zero cross-package re-exports and exports & retains both compiled widgets in packages/Angular/src/public-api.ts', () => {
+    it('has zero cross-package re-exports and exports & retains all compiled widgets in packages/Angular/src/public-api.ts', () => {
         const publicApi = readFileSync(join(ANGULAR_PKG_ROOT, 'src/public-api.ts'), 'utf8');
         expect(publicApi).not.toMatch(/export\s+\{[^}]*\}\s+from\s+['"]@(?:memberjunction|mj-biz-apps)\//);
         expect(publicApi).not.toMatch(/export\s+\*\s+from\s+['"]@(?:memberjunction|mj-biz-apps)\//);
         expect(publicApi).toContain('CredentialingPipelineSummaryWidgetComponent');
         expect(publicApi).toContain('CredentialingPendingReviewsWidgetComponent');
+        expect(publicApi).toContain('CredentialingMyApplicationsWidgetComponent');
+        expect(publicApi).toContain('CredentialingActiveProgramsWidgetComponent');
+        expect(publicApi).toContain('CredentialingMissingDocumentsWidgetComponent');
         expect(publicApi).toContain('LoadCredentialingPipelineSummaryWidget()');
         expect(publicApi).toContain('LoadCredentialingPendingReviewsWidget()');
+        expect(publicApi).toContain('LoadCredentialingMyApplicationsWidget()');
+        expect(publicApi).toContain('LoadCredentialingActiveProgramsWidget()');
+        expect(publicApi).toContain('LoadCredentialingMissingDocumentsWidget()');
+    });
+
+    it('keeps MJ: Components metadata in sync with all compiled widget classes', () => {
+        const appMetadataPath = join(
+            REPO_ROOT,
+            'metadata/applications/.credentialing-application.json',
+        );
+        const parsed = JSON.parse(readFileSync(appMetadataPath, 'utf8')) as Array<{
+            relatedEntities?: {
+                'MJ: Components'?: Array<{
+                    fields: {
+                        Name: string;
+                        DriverClass: string;
+                        Type: string;
+                        Status: string;
+                        ApprovalStatus: string;
+                        ExecutionMode: string;
+                        SupportedSurfaces: string;
+                        Specification: {
+                            name: string;
+                            driverClass: string;
+                            type: string;
+                            supportedSurfaces: string[];
+                        };
+                    };
+                    primaryKey: { ID: string };
+                }>;
+            };
+        }>;
+        const components = parsed[0]?.relatedEntities?.['MJ: Components'] ?? [];
+        const driverClasses = components.map((c) => c.fields.DriverClass);
+        expect(driverClasses).toEqual([
+            'CredentialingPipelineSummaryWidgetComponent',
+            'CredentialingPendingReviewsWidgetComponent',
+            'CredentialingMyApplicationsWidgetComponent',
+            'CredentialingActiveProgramsWidgetComponent',
+            'CredentialingMissingDocumentsWidgetComponent',
+        ]);
+        const ids = new Set(components.map((c) => c.primaryKey.ID));
+        expect(ids.size).toBe(5);
+        for (const comp of components) {
+            expect(comp.fields.Type).toBe('Widget');
+            expect(comp.fields.Status).toBe('Published');
+            expect(comp.fields.ApprovalStatus).toBe('Approved');
+            expect(comp.fields.ExecutionMode).toBe('Compiled');
+            expect(comp.fields.SupportedSurfaces).toBe(
+                'home,dashboard,tray,desktop-widget,companion',
+            );
+            expect(comp.fields.Specification.name).toBe(comp.fields.Name);
+            expect(comp.fields.Specification.driverClass).toBe(comp.fields.DriverClass);
+            expect(comp.fields.Specification.type).toBe('widget');
+            expect(comp.fields.Specification.supportedSurfaces).toEqual([
+                'home',
+                'dashboard',
+                'tray',
+                'desktop-widget',
+                'companion',
+            ]);
+        }
     });
 
     it('keeps prohibited trademark terms absent from all widget sources, specs, docs, and changesets', () => {
@@ -95,6 +177,7 @@ describe('Credentialing compiled widgets hygiene & token compliance', () => {
             join(ANGULAR_PKG_ROOT, 'README.md'),
             join(REPO_ROOT, '.changeset/s6-credentialing-pluggable-widgets.md'),
             join(REPO_ROOT, '.changeset/s6-credentialing-widgets-modularization.md'),
+            join(REPO_ROOT, '.changeset/expose-all-dashboard-widgets.md'),
         ];
 
         for (const absPath of filesToCheck) {
