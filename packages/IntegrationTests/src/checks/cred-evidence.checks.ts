@@ -346,7 +346,12 @@ const checks: NamedCheck[] = [
             AssertEqual(body.TextNote, 'This is a scan. The assistant is reading it; this can take a few minutes.', 'text note');
             const document = await documentOf(ctx, body.EvidenceDocumentID);
             AssertEqual(document.DocumentRequirementID, null, 'a general upload has no requirement');
-            AssertEqual(document.ReadingStatus, 'Pending', 'queued for the reader');
+            // The upload nudges MJAPI's reading queue as soon as it commits, so by the time this read runs
+            // the reader may have claimed the document (Running) or even finished it (Complete, ~2 s on Gemini).
+            Assert(
+                ['Pending', 'Running', 'Complete'].includes(document.ReadingStatus),
+                `queued for the reader (Pending, or already Running or Complete after the upload's nudge) — got "${document.ReadingStatus}"`,
+            );
         },
     },
     {

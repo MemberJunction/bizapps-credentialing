@@ -47,10 +47,11 @@ These principles are requirements in themselves. Every feature below is shaped b
 - Program authoring: versions, sections, standards, document requirements, workflow and automation settings, handbook import.
 - Subject onboarding by invitation and by self-service eligibility pre-check; external applicant identity.
 - Document-grounded intake: evidence library, checklist, sensitive-material workaround, prefill and locate from documents and instance records, human confirmation, self-assessment, governing-body attestation, submission gate and freeze.
-- Eligibility criteria, fee requirements, and assessment-result requirements as standards.
+- Eligibility criteria and assessment-result requirements as standards.
 - Continuing activity claims toward quantity standards; audit sampling of renewals; provider accreditation as a program.
 - AI agents for extraction, verification, review preparation, binding drafting, handbook structuring, letter drafting, and conversational assistance; constrained writers; full provenance.
 - Human review: assignments, section workspace, findings with reactions, threaded commentary, mentions, anonymized comparable answers.
+- Organization accreditation workflow: review teams with chairs, site visits, team report and applicant response, graded program outcomes, conditions with monitoring reports, and accreditation site scope.
 - Staff-mediated or direct applicant communication; in-app and outbound notifications.
 - Committee passive-approval docket, objections, executive sign-off, decision and recommendations, staff-editable letters.
 - Credential issuance, certificates, public verification page and registry API, credential exports, credentials recorded from imports or external issuers.
@@ -65,13 +66,13 @@ These principles are requirements in themselves. Every feature below is shaped b
 
 | This product does **not** | Because | It instead |
 |---|---|---|
-| Deliver learning or track credit earned inside a learning platform | That is the LXP's identity | Accepts activity claims and completion records from the LXP as verified sources |
+| Deliver learning or track credit earned inside a learning platform | That is the LXP's identity (no LXP app exists yet) | Accepts activity claims and completion records from the LXP as verified sources |
 | Author, deliver, or psychometrically validate exams and oral assessments | That is Caliber's identity, with a psychometrics partner | Records assessment results from an assessment provider against Assessment standards |
 | Score engagement or predict lapse | That is Sonar / Predictive Studio | Exposes cycle, claim-progress and application signals for scoring and receives a risk signal per credential |
-| Run discipline, complaint, or ethics cases | That is BizApps Ethics | Links a credential to an external case and accepts suspension or revocation instructions from it |
+| Run discipline, complaint, or ethics cases | That is BizApps Issues as the interim case record | Links a credential to an external case and accepts suspension or revocation instructions from it |
 | Build a badging network | Interoperability beats rebuilding | Exports issued credentials in Open Badges / CLR format and publishes a verification registry |
-| Process payments | That is BizApps Orders | Treats a fee as a requirement satisfied by a payment record |
-| Provide a general workflow engine or dynamic status tables | The pipeline is fixed with toggles, which keeps every screen, report and guard truthful | Exposes lifecycle transitions as events for configured automation |
+| Collect fees or payments | Out of scope; a separate decision | — |
+| Provide a general workflow engine or dynamic status tables | Which moves are legal stays in Credentialing (a per-version stage plan drawn from a fixed stage catalogue, enforced by the `Application` entity subclass); sequencing and automation run on MJ's task-graph engine | Exposes lifecycle transitions (`ApplicationStageChange`, `CredentialStatusChange`) and stage-boundary hooks (durable task graphs reporting back only through Credentialing Actions) |
 | Proctor examinations | Partner or integrate | — |
 
 ---
@@ -173,7 +174,7 @@ This section defines the concepts the requirements use. It is conceptual; column
 
 ### 4.9 Automation configuration and evaluation
 
-- **Response Source (binding).** Standard × ranked source: type (HostQuery, PriorResponse, DocumentExtraction, ActivityClaims, AssessmentResult, PaymentRecord), query or definition, transform, mode (PrefillOnly, VerifyOnly, Both), status (Proposed, Active, Retired), proposing agent run, last dry-run result.
+- **Response Source (binding).** Standard × ranked source: type (HostQuery, PriorResponse, DocumentExtraction, ActivityClaims, AssessmentResult), query or definition, transform, mode (PrefillOnly, VerifyOnly, Both), status (Proposed, Active, Retired), proposing agent run, last dry-run result.
 - **Evaluation Run / Evaluation Match.** A replay of the review agent against historical human commentary under a pinned configuration; per-pair judge verdicts (SameIssue, RelatedIssue, NoMatch) and metrics.
 
 ---
@@ -192,8 +193,8 @@ This section defines the concepts the requirements use. It is conceptual; column
 
 - **FR-2.1** Staff shall create a program through a wizard (name, type, subject type, subject noun, credential prefix, description); creation produces the program and its first Draft version with default settings.
 - **FR-2.2** Sections and standards shall be authored, edited, reordered and deleted only on a **Draft** version. An Active version's tree is read-only; **Edit in draft** clones it into a new Draft version. Authoring controls are absent, not disabled, on an Active version.
-- **FR-2.3** Standards shall carry: code, text, guidance, response type (Attestation, Narrative, Evidence, Composite, Quantity, Assessment, Fee), intake mode (Manual, Locate, Prefill), interpretive flag, eligibility flag, new-for-version flag, evidence hint, and lineage key. **Evaluation mode is never editable in the studio**; it changes only through the Trust screen (FR-15).
-- **FR-2.4** Quantity standards shall additionally define units, target quantity, period rule (per cycle, rolling months), category constraints and category minimums. Assessment standards shall define the assessment provider, instrument and passing threshold. Fee standards shall define the fee product and when it gates (submission or issuance).
+- **FR-2.3** Standards shall carry: code, text, guidance, response type (Attestation, Narrative, Evidence, Composite, Quantity, Assessment), intake mode (Manual, Locate, Prefill), interpretive flag, eligibility flag, new-for-version flag, evidence hint, and lineage key. **Evaluation mode is never editable in the studio**; it changes only through the Trust screen (FR-15).
+- **FR-2.4** Quantity standards shall additionally define units, target quantity, period rule (per cycle, rolling months), category constraints and category minimums. Assessment standards shall define the assessment provider, instrument and passing threshold.
 - **FR-2.5** Staff shall be able to create and activate a new version **at any time**, on the organization's own timing rather than an annual cycle. Activation retires nothing automatically; a prior Active version may remain Active while applications on it finish.
 - **FR-2.6** Version settings shall be organized in three tiers with different edit rules:
   - **Workflow toggles** (Draft-only): peer reviewer count; passive approval window days; requires screening; requires executive approval; **requires governing-body attestation** at submission; **applicant communication mode** (StaffMediated, Direct); **renewal review mode** (Full: every renewal follows the full review path; StaffScreened: renewals not selected for audit are screened by staff and decided without peer review); audit sample rate and audit selection rule for renewals; appeal window days.
@@ -234,12 +235,12 @@ This section defines the concepts the requirements use. It is conceptual; column
 - **FR-4.11** Eligibility standards shall be presented first and shall gate submission: an application cannot be submitted until every eligibility standard is confirmed and, where bound to a verification source, verified.
 - **FR-4.12** Quantity standards shall show progress from the subject's verified activity claims against the target, by category where constrained, and shall let the applicant apply claims from the Activity screen (FR-6).
 - **FR-4.13** Assessment standards shall show the recorded assessment result, its source and date, and whether it clears the threshold; they are satisfied only by a result recorded from an assessment provider or entered by staff with its source recorded, never by the applicant.
-- **FR-4.14** Fee standards shall show the fee, its payment state and a link to pay; they are satisfied only by a payment record.
+- **FR-4.14** *(Removed — fees and payments are out of scope.)*
 - **FR-4.15** Each standard card shall carry a collapsed conversation about that standard (FR-10).
 
 **Submission**
 
-- **FR-4.16** **Review and submit** shall present a gate list: every section with its confirmed count and a pass mark, every required document with a pass mark, every eligibility, assessment and fee standard with its state, the governing-body attestation where required, and a gap list in which every gap links to the screen that resolves it. Submit stays disabled with its reason until every gate passes.
+- **FR-4.16** **Review and submit** shall present a gate list: every section with its confirmed count and a pass mark, every required document with a pass mark, every eligibility and assessment standard with its state, the governing-body attestation where required, and a gap list in which every gap links to the screen that resolves it. Submit stays disabled with its reason until every gate passes.
 - **FR-4.17** Where the version requires it, submission shall capture a **governing-body attestation**: the name and role of the attesting officer or the date of the governing body's approval, and a signed statement, recorded with who and when.
 - **FR-4.18** Submission shall be re-validated on the server against fresh reads, shall stamp the submission time, shall **freeze** the in-scope document set and the confirmed answers, shall trigger the verifier and reviewer agents, and shall notify staff. A freeze note on the gate screen explains what submitting locks.
 
@@ -266,7 +267,7 @@ This section defines the concepts the requirements use. It is conceptual; column
 
 ### FR-7 Data bindings: prefill and verification
 
-- **FR-7.1** A **Response Source** binds a standard to a ranked source of type HostQuery (a stored query over the instance's own records, parameterized by the subject's party record), PriorResponse (the subject's last confirmed answer on the same lineage), DocumentExtraction (an accepted or proposed extraction for the subject's current document), ActivityClaims (verified claim totals), AssessmentResult, or PaymentRecord, with a mode (PrefillOnly, VerifyOnly, Both).
+- **FR-7.1** A **Response Source** binds a standard to a ranked source of type HostQuery (a stored query over the instance's own records, parameterized by the subject's party record), PriorResponse (the subject's last confirmed answer on the same lineage), DocumentExtraction (an accepted or proposed extraction for the subject's current document), ActivityClaims (verified claim totals), or AssessmentResult, with a mode (PrefillOnly, VerifyOnly, Both).
 - **FR-7.2** **Resolution** shall be deterministic: for each standard, evaluate active prefill-capable sources in rank order and take the lowest rank with a non-empty value; ties break by declaration order. Intake mode gates presentation, not resolution: Prefill writes text with provenance; Locate writes a citation only; Manual writes nothing. Resolution shall never overwrite a Confirmed or human-Drafted answer.
 - **FR-7.3** **Verification** shall re-evaluate verify-capable sources at submission and at review; each divergence between a confirmed answer and instance data becomes a Discrepancy observation citing both values. Prior responses are never used for verification, because a previous claim is not instance truth. Prefill and verification come from the same rows.
 - **FR-7.4** A **Binding Drafter** agent shall propose bindings for unbound standards by introspecting the program's declared host entity and the standard's text; it shall write only Proposed rows ranked behind every human-authored binding, and shall dry-run each proposal before presenting it.
@@ -333,7 +334,7 @@ This section defines the concepts the requirements use. It is conceptual; column
 
 - **FR-11.1** The **Committee Docket** shall show every application at the committee stage with its window ("No action = advances when the window closes"), a **Read summary** panel (recommendations, unresolved flags, concurring reviewers, notes the applicant placed before the committee with a **Quote this note** action, and the applicant conversation), and **Raise objection**, which requires a note.
 - **FR-11.2** An application shall advance from Committee automatically when its window closes with no open objection and a drafted decision. An objection halts advancement; the escalated discussion may be scheduled as an agenda item on the committee's meeting (see §8) and the objection resolves with a recorded outcome.
-- **FR-11.3** **Decisions** shall let staff pick the outcome in the program's own vocabulary (Approved, Deferred, Denied, rendered as Recognized/Certified/Accredited/Licensed per program type), record conditions and an effective date, assemble **recommendations** from review findings (each tracing to its finding and run) and staff notes, and route: **Send to executive** where the version requires it, otherwise **Record decision**; **Return to committee**.
+- **FR-11.3** **Decisions** shall let staff pick the outcome from the program's own outcome vocabulary (`ProgramOutcome`: label, disposition `Approved` / `Deferred` / `Denied`, resulting `Standing` `Full` / `Conditional` / `Probation`, and `RequiresConditions`), record structured conditions (`DecisionCondition`: body, due date, `Open` / `Submitted` / `Met` / `Not Met` / `Waived`, standard lineages, and optional Monitoring Report follow-up application) and an effective date, set and later update credential `Standing` with a recorded reason (`CredentialStatusChange`), assemble **recommendations** from review findings (each tracing to its finding and run) and staff notes, and route: **Send to executive** where the version requires it, otherwise **Record decision**; **Return to committee**.
 - **FR-11.4** The **letter** shall be a hybrid: a staff-editable deterministic frame (salutation, outcome sentence, recommendation list, date, sign-off) plus model-drafted judgment paragraphs on request. Drafting never writes to the decision's letter text; a human accepts it. The same frame renders whether or not AI drafting was used.
 - **FR-11.5** **Executive sign-off** shall sit with the docket: **Sign and issue — as {name}** or **Return to staff**. Signing is one transaction: the decision becomes Signed with a server-stamped signer and time, the application becomes Decided, the credential is issued or updated, the letter PDF is generated once and stored, the verification token is re-minted, and notifications go out. A signed decision is frozen entirely; a decision with the executive is frozen as to content; history stays readable.
 - **FR-11.6** A decision may leave Draft only once the application has reached the committee stage. Its application reference is immutable.
@@ -397,8 +398,8 @@ This section defines the concepts the requirements use. It is conceptual; column
 
 - **FR-19.1** All ordinary reads and writes shall go through the platform's API. Extension routes shall carry only what it cannot: document upload, agent dispatch, dry run, letter draft, retrieval, handbook import and apply, public verification, certificate download.
 - **FR-19.2** Machine callers shall authenticate with platform API keys bound to a service principal and a scope list; an ungranted scope is denied by default and every allow or deny is logged.
-- **FR-19.3** Every lifecycle transition (application, decision, credential, cycle, claim, appeal) shall be raised as an event that configured platform automation (notifications, tasks, agents, webhooks) can act on.
-- **FR-19.4** The system shall accept completion records from a connected learning platform as verified activity claims, assessment results from an assessment provider (Caliber or a testing vendor) against Assessment standards, payment records from the commerce substrate against Fee standards, and suspension or revocation instructions from an ethics case, and shall expose credential, cycle and claim-progress signals to engagement scoring.
+- **FR-19.3** Every application stage move and credential status or standing change shall write an append-only `ApplicationStageChange` or `CredentialStatusChange` audit row; customer MJ workflows and Actions reacting to lifecycle moves shall attach via Credentialing stage-boundary hooks (`On Enter`, `Gate`, `On Signed`, `On Issued`, `On Cycle Opened`) running as durable task graphs under `Credentialing Automation` (and reporting back only through Credentialing Actions bound to a live hook run), rather than `EntityEvent` triggers on Credentialing tables, which execute as the row-saving user who holds no agent grants.
+- **FR-19.4** The system shall accept completion records from a connected learning platform as verified activity claims, assessment results from an assessment provider (Caliber add-on or a testing vendor) against Assessment standards, and suspension or revocation instructions from an external case, and shall expose credential, cycle and claim-progress signals to engagement scoring.
 - **FR-19.5** Subjects linked to a Person or Organization record shall carry that link so credential data joins the rest of the member graph without ETL.
 - **FR-19.6** The BizApp shall install, upgrade, disable and remove through the platform's app manager from its manifest, declaring its schema, migrations, metadata, packages and its dependencies on other BizApps; it shall never alter a dependency's schema.
 - **FR-19.7** Every screen shall ship as an embeddable Angular component with no routing dependency, emitting navigation intents that the host resolves, so Explorer, a member portal, or another BizApp can host any area under its own navigation.
@@ -486,17 +487,19 @@ The product is composed from the MemberJunction platform and the BizApps family.
 | Capability | Position | Reason |
 |---|---|---|
 | Party records (people, organizations, addresses, contact methods) | **BizApps Common** as the default subject party record; polymorphic subject reference retained | Credential data should join the member graph without ETL; deployments with their own party tables still need prefill from them |
-| Work items: appeals, staff follow-ups, release-queue items, escalated objections | **BizApps Tasks**, mirrored into unified work queues | These are ordinary work with assignees and due dates; a reviewer or staff member should see them in one task list |
+| Team spaces and work panel | **BizApps Collaboration** (hard dependency) | Applications get internal team spaces; review panels, site-visit teams, and oral boards get sealed sub-spaces with desired-state roster sync; applicants are never seated in any space |
+| Work items in team spaces | **BizApps Tasks** through Collaboration's work panel only | Tasks grants `UI` unfiltered and has no organization column; no direct mirroring of Credentialing work into Tasks until Tasks ships organization- and assignee-scoped permissions; conditions stay Credentialing records |
 | Review assignments, observations, reactions, docket, decisions | **Owned by this product** | They carry provenance, calibration telemetry, lane rules and defensibility invariants that a generic task or decision record cannot express; the agreement statistics that govern automation are computed from them |
-| Anonymous pre-application intake (eligibility pre-check, inquiry) | **BizApps Forms** with magic links, creating the subject and Draft application on pass | Forms already provides anonymous sessions, captcha, rate limiting and entity binding; the application itself is not a form |
+| Anonymous pre-application intake (eligibility pre-check, inquiry) | **BizApps Forms** (hard dependency) with magic links, creating the subject and Draft application on pass | Forms already provides anonymous sessions, captcha, rate limiting and entity binding; the application itself is not a form |
 | The application (standards runner) | **Owned by this product** | Per-standard states, provenance, citations, prefill, conversations and freeze semantics are the product |
-| Rubric-scored and conversational assessments, oral examinations | **Caliber** as an assessment provider feeding Assessment standards | Assessment authoring, integrity and psychometric defensibility are Caliber's domain; standards review is evidence-grounded commentary, a different kernel |
+| Multi-examiner / oral-board scoring | **MemberJunction core Rubrics** | Core Rubrics computes cohort consensus across human raters in core Credentialing without Caliber |
+| Conversational and psychometrically validated assessments | **Caliber** as an **optional add-on** (`bizapps-credentialing-caliber`) feeding Assessment standards | Caliber is paid and Credentialing must be offerable free; core Credentialing never references Caliber directly |
+| Panel voting | **BizApps Voting** as an **optional bridge** (`bizapps-credentialing-voting`) behind the `Panel Vote` decision mode | Voting is pre-1.0 and an Open App cannot declare an optional dependency; bridged via `BasePanelVoteProvider` until Voting releases |
 | Committee rosters, terms, meetings, agenda items for escalated objections | **BizApps Committees** | The deciding body already exists there; the docket's passive window and sign-off stay here |
-| Fees and payment records | **BizApps Orders** | Fee standards are satisfied by a payment record; the product never processes payment |
-| Learning and in-platform CE | **LXP** as a verified claim source | Settled boundary: LXP owns learning; this product owns the credential |
+| Learning and in-platform CE | **LXP** as a verified claim source (no LXP app exists yet) | Settled boundary: LXP owns learning; this product owns the credential |
 | Lapse risk | **Sonar / Predictive Studio** | Signals out, risk in |
-| Discipline | **BizApps Ethics** | Linked cases; suspension and revocation instructions |
-| Identity, magic links, files, notifications, communication, scheduling, AI prompts and agent runs, search (full-text and vector), record changes, API keys, stored queries, dashboards | **MemberJunction core** | Configured, not rebuilt; the product adds only a domain, a local storage driver where none exists, and a deterministic agent orchestration that records runs in the platform's own tables |
+| Discipline | **BizApps Issues** (interim case record) | Linked cases; suspension and revocation instructions |
+| Identity, magic links, files, notifications, communication, scheduling, task-graph engine, AI prompts and agent runs, search (full-text and vector), record changes, API keys, stored queries, dashboards | **MemberJunction core** | Configured, not rebuilt; sequencing and hooks run on MJ's task-graph engine (`RunMode = 'Durable'` Entity Actions, human-task providers); the product adds only a domain, a local storage driver where none exists, and a deterministic agent orchestration that records runs in the platform's own tables |
 
 ---
 
@@ -504,10 +507,14 @@ The product is composed from the MemberJunction platform and the BizApps family.
 
 **Application**
 ```
-Draft → Submitted → [Screening] → InReview ⇄ InfoRequested → Committee → [ExecSignOff] → Decided → Closed
-Withdrawn ← any state before Decided
+Draft → Submitted → [Screening] → In Review ⇄ Info Requested
+      → [Site Visit] → [Team Report] → [Response to Report]
+      → Committee → [Executive Sign-Off] → Decided → Closed
+Withdrawn ← any stage before Decided
 ```
-Bracketed stages are version toggles. Committee advances automatically at window close with no open objection and a drafted decision.
+Bracketed stages are optional per version (`ProgramVersionStage`), with `Response to Report` requiring `Team Report`. Follow-up application kinds (`Monitoring Report`, `Interim Report`, `Substantive Change`) run `Submitted → In Review → Decided` via staff resolution unless `FollowUpRequiresCommittee` is set. Committee advances automatically at window close with no open objection and a drafted decision (or on certified `Panel Vote` `Passed` with a drafted decision).
+
+**Application kind**: `Initial` | `Renewal` (at most one live per subject, version, and cycle) and follow-up kinds `Monitoring Report` | `Interim Report` | `Substantive Change` (multiple may run concurrently alongside an Initial or Renewal application).
 
 **Program version**: `Draft → Active → Retired`. Draft-only editing of tree and Draft-only settings; rollout flags editable on Active.
 
@@ -518,6 +525,10 @@ Bracketed stages are version toggles. Committee advances automatically at window
 **Decision**: `Draft → [WithExecutive] → Signed`. Signing issues the credential.
 
 **Credential**: `Active → Expired`; `Active → Suspended → Active`; `→ Revoked` (terminal).
+
+**Credential standing**: `Full ⇄ Conditional ⇄ Probation` (set at issue from `ProgramOutcome`, or changed by staff with a recorded reason in `CredentialStatusChange`).
+
+**Decision condition**: `Open → Submitted → Met | Not Met`, or `→ Waived` (resolved by staff or via a linked Monitoring Report follow-up application).
 
 **Cycle**: `Pending → Open → Closed`. Created at issuance; opened by the sweep exactly once.
 
@@ -539,7 +550,7 @@ Bracketed stages are version toggles. Committee advances automatically at window
 - **Lineage key**: the identity of a standard across versions.
 - **Intake mode**: the friction dial per standard: Manual (the subject writes), Locate (the assistant points, the subject writes), Prefill (the assistant drafts, the subject confirms).
 - **Evaluation mode**: the automation ladder per standard: HumanOnly, AIAssisted, AIAutomated.
-- **Response source (binding)**: a ranked rule for drafting or verifying a standard's answer from instance data, prior answers, extractions, claims, assessment results or payments.
+- **Response source (binding)**: a ranked rule for drafting or verifying a standard's answer from instance data, prior answers, extractions, claims, or assessment results.
 - **Observation**: one judgement about one standard on one application, by a person, an agent or the applicant.
 - **Reaction**: a reviewer's agree, disagree or agree-with-changes on an agent finding; the calibration telemetry.
 - **Replay floor**: agreement measured by re-scoring historical human review on the current prompt version.

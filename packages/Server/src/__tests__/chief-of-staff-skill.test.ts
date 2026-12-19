@@ -45,6 +45,18 @@ interface SkillRecord {
   };
   relatedEntities?: {
     'MJ: AI Agent Skills'?: AgentSkillRecord[];
+    'MJ: AI Skill Actions'?: SkillActionRecord[];
+  };
+  primaryKey: { ID: string };
+  sync?: Record<string, string>;
+}
+
+interface SkillActionRecord {
+  fields: {
+    SkillID: string;
+    ActionID: string;
+    Role: string;
+    ExposeToModel: boolean;
   };
   primaryKey: { ID: string };
   sync?: Record<string, string>;
@@ -278,14 +290,14 @@ describe('Credentialing Chief of Staff skill — metadata & auto-install integri
     expect(skillSync.pull?.relatedEntities?.['MJ: AI Agent Skills']?.foreignKey).toBe('SkillID');
   });
 
-  it('declares a valid Chief of Staff skill with UUIDv4 keys, zero sync blocks, real Credentialing entities, and Pepper inheritance', () => {
+  it('declares a valid read-only Chief of Staff skill with UUIDv4 keys, zero sync blocks, real Credentialing entities, and Pepper inheritance', () => {
     const records = readJsonFile<SkillRecord[]>(SKILL_FILE);
     expect(records).toHaveLength(1);
 
     const skill = records[0];
     expect(skill.sync).toBeUndefined();
     expect(skill.primaryKey.ID).toMatch(UUID_V4_RE);
-    expect(skill.fields.Name).toBe('Credentialing & Accreditation');
+    expect(skill.fields.Name).toBe('Credentialing');
     expect(skill.fields.Status).toBe('Active');
     expect(skill.fields.ActivationMode).toBe('Auto');
     expect(skill.fields.CreatedByUserID).toBe('@lookup:MJ: Users.Name=System');
@@ -298,16 +310,30 @@ describe('Credentialing Chief of Staff skill — metadata & auto-install integri
     expect(grants[0].fields.SkillID).toBe('@parent:ID');
     expect(grants[0].fields.Status).toBe('Active');
 
+    // Read-only: the skill's only tools are Get Records and Get Record.
+    const tools = skill.relatedEntities?.['MJ: AI Skill Actions'] ?? [];
+    expect(tools.map((t) => t.fields.ActionID).sort()).toEqual([
+      '@lookup:MJ: Actions.Name=Get Record',
+      '@lookup:MJ: Actions.Name=Get Records',
+    ]);
+    for (const tool of tools) {
+      expect(tool.sync).toBeUndefined();
+      expect(tool.primaryKey.ID).toMatch(UUID_V4_RE);
+      expect(tool.fields.SkillID).toBe('@parent:ID');
+      expect(tool.fields.Role).toBe('Tool');
+      expect(tool.fields.ExposeToModel).toBe(true);
+    }
+
     expect(skill.fields.Instructions.startsWith('@file:')).toBe(true);
     const templatePath = join(SKILL_DIR, skill.fields.Instructions.slice('@file:'.length));
     expect(existsSync(templatePath)).toBe(true);
 
     const markdown = readFileSync(templatePath, 'utf8');
-    expect(markdown).toContain('MJ_BizApps_Credentialing: Accrediting Organizations');
     expect(markdown).toContain('MJ_BizApps_Credentialing: Programs');
     expect(markdown).toContain('MJ_BizApps_Credentialing: Applications');
     expect(markdown).toContain('MJ_BizApps_Credentialing: Standard Responses');
-    expect(markdown).toContain('MJ_BizApps_Credentialing: Evidence Documents');
+    expect(markdown).toContain('MJ_BizApps_Credentialing: Credentials');
+    expect(markdown).toContain('MJ_BizApps_Credentialing: Review Assignments');
     expect(markdown).toContain('RunView');
     expect(markdown).toMatch(/never execute raw SQL/i);
 
@@ -321,9 +347,7 @@ describe('Credentialing Chief of Staff skill — metadata & auto-install integri
       Name: 'Pepper',
       BaseAgentID: chiefTemplate.ID,
     };
-    expect(resolveEffectiveSkillNames(pepper, [chiefTemplate, pepper], records)).toEqual([
-      'Credentialing & Accreditation',
-    ]);
+    expect(resolveEffectiveSkillNames(pepper, [chiefTemplate, pepper], records)).toEqual(['Credentialing']);
   });
 });
 

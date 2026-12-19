@@ -2,211 +2,277 @@ import '@angular/compiler';
 import { ChangeDetectorRef, Injector, runInInjectionContext } from '@angular/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-    GetApplicationWorkspaceOperation,
+    AdvanceApplicationOperation,
+    AssignReviewerOperation,
+    CloseApplicationOperation,
+    GetApplicationDetailOperation,
+    GetConditionsOperation,
+    GetDecisionOperation,
     GetDocumentLibraryOperation,
+    GetPeopleOperation,
+    GetPipelineOperation,
+    GetTeamSpacesOperation,
+    INVALID_PIPELINE_SEARCH_REASON,
+    NOT_FOUND_REASON,
+    RecordAssessmentResultOperation,
     ReissueInvitationOperation,
     ReopenResponseOperation,
+    RequestInformationOperation,
+    ResolveObjectionOperation,
+    ResumeReviewOperation,
+    SendToExecutiveOperation,
+    WaiveConditionOperation,
     WithdrawApplicationOperation,
-    type ApplicationWorkspace,
+    WithdrawAssignmentOperation,
+    type ApplicationDetail,
     type DocumentLibrary,
+    type GetPipelineOutput,
+    type PipelineRow,
 } from '@mj-biz-apps/credentialing-core';
-import { PipelineData, type PipelineApplicationRow, type PipelineContactRow, type PipelineSnapshot } from '../pipeline-data';
 import { PipelinePage } from '../pipeline.page';
+import { SampleApplicationDetail as sampleDetail } from '../../../__tests__/support/Fixtures';
 
-function createPage(): PipelinePage {
-    const cdr: ChangeDetectorRef = { markForCheck: vi.fn(), detach: vi.fn(), detectChanges: vi.fn(), checkNoChanges: vi.fn(), reattach: vi.fn() };
+function createPage(markForCheck: () => void = vi.fn()): PipelinePage {
+    const cdr: ChangeDetectorRef = {
+        markForCheck,
+        detach: vi.fn(),
+        detectChanges: vi.fn(),
+        checkNoChanges: vi.fn(),
+        reattach: vi.fn(),
+    };
     const injector = Injector.create({ providers: [{ provide: ChangeDetectorRef, useValue: cdr }] });
     return runInInjectionContext(injector, () => new PipelinePage());
 }
 
+const ORG_A = { ID: 'A1111111-1111-1111-1111-111111111111', Name: 'Sample Accrediting Body A' };
+
+function sampleRow(overrides: Partial<PipelineRow> = {}): PipelineRow {
+    return {
+        ApplicationID: 'APP-1',
+        SubjectID: 'S-1',
+        SubjectName: 'Sample Applicant One',
+        ProgramID: 'P-1',
+        ProgramName: 'Sample Applicant Program',
+        VersionLabel: '2026',
+        RequiresScreening: false,
+        RequiresExecutiveApproval: true,
+        Status: 'In Review',
+        IsRenewal: false,
+        SubmittedAt: '2026-11-01T00:00:00.000Z',
+        StageEnteredAt: '2026-11-02T00:00:00.000Z',
+        RunningDays: 5,
+        PausedDays: 0,
+        ReviewersAssigned: 0,
+        ReviewersTarget: 2,
+        OpenFindings: 0,
+        PrimaryAction: 'Send to committee',
+        ...overrides,
+    };
+}
+
+function samplePipeline(rows: PipelineRow[] = [sampleRow()]): GetPipelineOutput {
+    return {
+        Kpis: {
+            Active: rows.length,
+            InCommitteeWindow: 0,
+            ClocksPaused: 0,
+            MedianCycleDays: 10,
+            MedianCycleDaysPriorYear: 12,
+            CredentialsExpiringIn90Days: 1,
+            OpenCyclesWithoutApplication: 0,
+        },
+        Rows: rows,
+        Total: rows.length,
+        Programs: [{ ID: 'P-1', Name: 'Sample Applicant Program' }],
+        Notices: [],
+        Renewals: [],
+    };
+}
+
+
+const SAMPLE_LIBRARY: DocumentLibrary = {
+    Ledgers: [
+        {
+            ProgramName: 'Sample Applicant Program',
+            VersionLabel: '2026',
+            ApplicationID: 'APP-1',
+            ApplicationStatus: 'In Review',
+            Rows: [
+                {
+                    RequirementID: 'REQ-1',
+                    Name: 'Degree certificate',
+                    Description: null,
+                    IsRequired: true,
+                    RestrictedAllowed: false,
+                    Document: {
+                        EvidenceDocumentID: 'DOC-1',
+                        FileName: 'degree.pdf',
+                        ContentType: 'application/pdf',
+                        UploadedAt: '2026-11-01T00:00:00.000Z',
+                        UploadedByName: 'Applicant A',
+                        Status: 'Current',
+                        ContentHash: 'c'.repeat(64),
+                        TextStatus: 'Extracted',
+                        TextNote: null,
+                        ReadingStatus: 'Pending',
+                        ReadingNote: null,
+                        CitationCount: 0,
+                        Versions: [
+                            {
+                                EvidenceDocumentID: 'DOC-1',
+                                UploadedAt: '2026-11-01T00:00:00.000Z',
+                                UploadedByName: 'Applicant A',
+                                ContentHash: 'c'.repeat(64),
+                                OrderIsRecorded: true,
+                            },
+                        ],
+                    },
+                    Attestation: null,
+                    Locked: false,
+                    LockedReason: null,
+                },
+            ],
+        },
+    ],
+    General: [],
+};
+
 describe('PipelinePage', () => {
     afterEach(() => vi.restoreAllMocks());
 
-    it('says Record not found. for a requested application this user cannot see, as for a random ID', async () => {
-        const emptySnapshot: PipelineSnapshot = { Applications: [], Programs: [], ActiveTargets: [], Subjects: [] };
-        vi.spyOn(PipelineData.prototype, 'Load').mockResolvedValue(emptySnapshot);
+    it('switches to the Renewals ledger and prints UTC dates without shifting a day', () => {
         const page = createPage();
-        page.SelectedApplicationID = 'FFD1C514-16BB-4FC5-A9CC-15B41592F05D';
-        await page.Load();
-        expect(page.RequestedNotFoundMessage).toBe('Record not found.');
-        expect(page.SelectedApplication).toBeNull();
-
-        page.SelectedApplicationID = null;
-        expect(page.RequestedNotFoundMessage).toBe('');
+        expect(page.Ledger).toBe('Applications');
+        page.ShowLedger('Renewals');
+        expect(page.Ledger).toBe('Renewals');
+        expect(page.FormatDateOnly('2027-01-19')).toBe('Jan 19, 2027');
+        expect(page.FormatDateOnly(null)).toBe('—');
     });
 
-    it('reloads the list and the invite targets silently when RefreshKey changes', async () => {
-        const before: PipelineSnapshot = { Applications: [], Programs: [], ActiveTargets: [], Subjects: [] };
-        const after: PipelineSnapshot = {
-            Applications: [],
-            Programs: [{ ID: 'P-2', Name: 'Sample Organization Review' }],
-            ActiveTargets: [],
-            Subjects: [],
-        };
-        const loadSpy = vi.spyOn(PipelineData.prototype, 'Load').mockResolvedValueOnce(before).mockResolvedValueOnce(after);
-        const page = createPage();
-        page.RefreshKey = 0;
-        await page.Load();
-
-        page.RefreshKey = 1;
-        expect(page.IsLoading).toBe(false);
-        await Promise.resolve();
-        await Promise.resolve();
-        expect(loadSpy).toHaveBeenCalledTimes(2);
-        expect(page.Snapshot.Programs.map((p) => p.Name)).toEqual(['Sample Organization Review']);
-    });
-
-    it('opens the reissue result dialog with the formatted link and reloads the pipeline', async () => {
-        const emptySnapshot: PipelineSnapshot = { Applications: [], Programs: [], ActiveTargets: [], Subjects: [] };
-        const loadSpy = vi.spyOn(PipelineData.prototype, 'Load').mockResolvedValue(emptySnapshot);
-        vi.spyOn(ReissueInvitationOperation.prototype, 'Execute').mockResolvedValue({
+    it('loads GetPipeline when Organizations is set and validates search before querying', async () => {
+        const pipeSpy = vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
             ResultCode: 'SUCCESS',
-            Output: {
-                EmailSent: false,
-                InvitationUrl: 'http://localhost:4050/magic-link/redeem?token=newlink',
-                ExpiresAt: '2026-11-20T12:00:00.000Z',
-                InvitationNote: null,
-            },
+            Output: samplePipeline(),
         });
 
         const page = createPage();
-        const contact: PipelineContactRow = {
-            ID: 'SC-1',
-            SubjectID: 'S-1',
-            UserID: 'U-1',
-            Email: 'applicant.three@example.test',
-            ContactRole: 'Primary',
-            LastInvitedAt: null,
-        };
+        page.Organizations = [ORG_A];
+        await Promise.resolve();
+        await Promise.resolve();
 
-        await page.Reissue(contact);
-        expect(page.ReissueDialogOpen).toBe(true);
-        expect(page.ReissueOutcome?.InvitationUrl).toBe('http://localhost:4050/magic-link/redeem?token=newlink');
-        expect(page.ReissueOutcome?.PrimaryMessage).toContain('Copy this link and send it to applicant.three@example.test.');
-        expect(loadSpy).toHaveBeenCalledTimes(1);
+        expect(pipeSpy).toHaveBeenCalledTimes(1);
+        expect(page.Pipeline.Rows).toHaveLength(1);
+
+        page.SearchQuery = "'; DROP";
+        page.ApplySearch();
+        expect(page.SearchError).toBe(INVALID_PIPELINE_SEARCH_REASON);
+        expect(pipeSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('loads application detail, reopens a confirmed answer with reason, and withdraws with reason', async () => {
-        const ws: ApplicationWorkspace = {
-            Application: {
-                ApplicationID: 'APP-1',
-                SubjectID: 'S-1',
-                ProgramName: 'Sample Applicant Program',
-                VersionLabel: '2026',
-                OrganizationName: 'Sample Body A',
-                SubjectNoun: 'professional',
-                Status: 'Draft',
-                SubmittedAt: null,
-                ConfirmedCount: 1,
-                StandardCount: 1,
-                RequiresGoverningBodyAttestation: false,
-                WithdrawalReason: null,
-                CanPrefill: false,
-            },
-            Sections: [
-                {
-                    SectionID: 'SEC-1',
-                    Number: '1',
-                    Name: 'Practice',
-                    Description: null,
-                    Standards: [
-                        {
-                            StandardID: 'ST-1',
-                            Code: '1.1',
-                            Statement: 'Code of conduct.',
-                            Guidance: null,
-                            ResponseType: 'Attestation',
-                            IntakeMode: 'Manual',
-                            IsEligibility: false,
-                            IsNewForVersion: false,
-                            EvidenceHint: null,
-                            Response: {
-                                ResponseID: 'R-1',
-                                Status: 'Confirmed',
-                                ResponseText: 'Agreed',
-                                SelfAssessment: 'Met',
-                                AuthorType: 'Human',
-                                ConfirmedByName: 'Applicant A',
-                                ConfirmedAt: '2026-11-17T10:00:00.000Z',
-                                UpdatedAt: '2026-11-17T10:00:00.000Z',
-                                SourceType: null,
-                                SourceLabel: null,
-                                SourceRetrievedAt: null,
-                                IsStale: false,
-                                ReopenReason: null,
-                                Explanation: null,
-                                Citations: [],
-                            },
-                        },
-                    ],
-                },
-            ],
-        };
-
-        const library: DocumentLibrary = {
-            Ledgers: [
-                {
-                    ProgramName: 'Sample Applicant Program',
-                    VersionLabel: '2026',
-                    ApplicationID: 'APP-1',
-                    ApplicationStatus: 'Draft',
-                    Rows: [
-                        {
-                            RequirementID: 'REQ-1',
-                            Name: 'Degree certificate',
-                            Description: null,
-                            IsRequired: true,
-                            RestrictedAllowed: false,
-                            Document: {
-                                EvidenceDocumentID: 'DOC-1',
-                                FileName: 'degree.pdf',
-                                ContentType: 'application/pdf',
-                                UploadedAt: '2026-11-17T10:00:00.000Z',
-                                UploadedByName: 'Applicant A',
-                                Status: 'Current',
-                                ContentHash: 'c'.repeat(64),
-                                TextStatus: 'Extracted',
-                                TextNote: null,
-                                ReadingStatus: 'Pending',
-                                ReadingNote: null,
-                                CitationCount: 0,
-                                Versions: [
-                                    {
-                                        EvidenceDocumentID: 'DOC-1',
-                                        UploadedAt: '2026-11-17T10:00:00.000Z',
-                                        UploadedByName: 'Applicant A',
-                                        ContentHash: 'c'.repeat(64),
-                                        OrderIsRecorded: true,
-                                    },
-                                ],
-                            },
-                            Attestation: null,
-                            Locked: false,
-                            LockedReason: null,
-                        },
-                    ],
-                },
-            ],
-            General: [],
-        };
-
-        vi.spyOn(GetApplicationWorkspaceOperation.prototype, 'Execute').mockResolvedValue({
+    it('marks the view for check when the condition counts land, before GetPipeline answers (NG0100 on a hidden tab)', async () => {
+        type PipelineResult = Awaited<ReturnType<GetPipelineOperation['Execute']>>;
+        let answerPipeline: ((result: PipelineResult) => void) | null = null;
+        vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockImplementation(
+            () => new Promise<PipelineResult>((resolve) => { answerPipeline = resolve; }),
+        );
+        vi.spyOn(GetConditionsOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
             ResultCode: 'SUCCESS',
-            Output: ws,
+            Output: { Conditions: [], Counts: { Open: 130, Overdue: 2, Submitted: 7, Resolved: 0 } },
+        });
+        const marks: string[] = [];
+        const page = createPage(() => marks.push(`${page.ConditionsCounts.Open + page.ConditionsCounts.Submitted}/${page.Pipeline.Total}`));
+
+        page.Organizations = [ORG_A];
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+
+        // Explorer detaches a hidden tab's view; a change made unmarked there is not refreshed when the tab is
+        // reattached inside a tick, and dev mode's check then sees "Conditions due (0)" against 137.
+        expect(answerPipeline).not.toBeNull();
+        expect(marks).toEqual(['0/0', '137/0']);
+
+        answerPipeline!({ Success: true, ResultCode: 'SUCCESS', Output: samplePipeline() });
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+
+        expect(marks.slice(2)).toEqual(['137/1', '137/1']);
+        expect(page.IsLoading).toBe(false);
+    });
+
+    it('sets RequestedNotFoundMessage when a deep-linked application returns Record not found.', async () => {
+        vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: samplePipeline([]),
+        });
+        vi.spyOn(GetApplicationDetailOperation.prototype, 'Execute').mockResolvedValue({
+            Success: false,
+            ResultCode: 'REFUSED',
+            ErrorMessage: NOT_FOUND_REASON,
+        });
+
+        const page = createPage();
+        page.SelectedOrganizationID = ORG_A.ID;
+        page.SelectedApplicationID = 'FFD1C514-16BB-4FC5-A9CC-15B41592F05D';
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(page.RequestedNotFoundMessage).toBe(NOT_FOUND_REASON);
+        expect(page.DetailPanelOpen).toBe(false);
+    });
+
+    it('executes primary actions (advance, close) and pause/resume/two-step withdraw/reopen/links in slide panels', async () => {
+        vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: samplePipeline(),
+        });
+        vi.spyOn(GetApplicationDetailOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: sampleDetail(),
         });
         vi.spyOn(GetDocumentLibraryOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
             ResultCode: 'SUCCESS',
-            Output: library,
+            Output: SAMPLE_LIBRARY,
+        });
+        const advSpy = vi.spyOn(AdvanceApplicationOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: { Status: 'Committee', StageEnteredAt: '2026-11-05T00:00:00Z', CommitteeWindowClosesAt: '2026-11-19T00:00:00Z' },
+        });
+        const closeSpy = vi.spyOn(CloseApplicationOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: { Status: 'Closed', ClosedAt: '2026-11-06T00:00:00Z', StageEnteredAt: '2026-11-06T00:00:00Z' },
+        });
+        const pauseSpy = vi.spyOn(RequestInformationOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: { Status: 'Info Requested', StageEnteredAt: '2026-11-03T00:00:00Z', ClockPauseID: 'P-1', PausedAt: '2026-11-03T00:00:00Z', MessageID: 'M-1' },
+        });
+        const resumeSpy = vi.spyOn(ResumeReviewOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: { Status: 'In Review', StageEnteredAt: '2026-11-04T00:00:00Z', ClockPauseID: 'P-1', ResumedAt: '2026-11-04T00:00:00Z' },
+        });
+        const withdrawSpy = vi.spyOn(WithdrawApplicationOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: { ApplicationID: 'APP-1', Status: 'Withdrawn', WithdrawnAt: '2026-11-05T00:00:00Z', WithdrawalReason: 'Applicant asked to withdraw' },
+        });
+        const reissueSpy = vi.spyOn(ReissueInvitationOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: { EmailSent: false, InvitationUrl: 'http://localhost:4050/magic-link/redeem?token=abc', ExpiresAt: '2026-11-20T00:00:00Z', InvitationNote: null },
         });
         const reopenSpy = vi.spyOn(ReopenResponseOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
             ResultCode: 'SUCCESS',
             Output: {
                 Response: {
-                    ...ws.Sections[0].Standards[0].Response,
+                    ...sampleDetail().Sections[0].Standards[0].Response,
                     Status: 'Drafted',
                     ConfirmedByName: null,
                     ConfirmedAt: null,
@@ -214,70 +280,545 @@ describe('PipelinePage', () => {
                 },
             },
         });
-        const withdrawSpy = vi.spyOn(WithdrawApplicationOperation.prototype, 'Execute').mockResolvedValue({
+
+        const page = createPage();
+        page.SelectedOrganizationID = ORG_A.ID;
+
+        const inReviewRow = sampleRow();
+        await page.RunPrimaryAction(inReviewRow);
+        expect(advSpy).toHaveBeenCalledWith(
+            { ApplicationID: 'APP-1', To: 'Committee', ExpectedStatus: 'In Review' },
+            expect.any(Object),
+        );
+
+        await page.RunPrimaryAction(sampleRow({ Status: 'Decided', PrimaryAction: 'Close' }));
+        expect(closeSpy).toHaveBeenCalledWith({ ApplicationID: 'APP-1' }, expect.any(Object));
+
+        // Pause slide panel
+        page.OpenPausePanel(inReviewRow);
+        expect(page.RowPanelKind).toBe('pause');
+        page.PauseReason = '   ';
+        await page.SubmitPause();
+        expect(page.PauseError).toBe('Say what information is needed.');
+        expect(pauseSpy).not.toHaveBeenCalled();
+
+        page.PauseReason = 'Need board minutes.';
+        await page.SubmitPause();
+        expect(pauseSpy).toHaveBeenCalledWith({ ApplicationID: 'APP-1', Reason: 'Need board minutes.' }, expect.any(Object));
+        expect(page.RowPanelKind).toBeNull();
+
+        await page.ResumeRow(inReviewRow);
+        expect(resumeSpy).toHaveBeenCalledWith({ ApplicationID: 'APP-1' }, expect.any(Object));
+
+        // Two-step withdraw slide panel
+        page.OpenWithdrawPanel(inReviewRow);
+        expect(page.RowPanelKind).toBe('withdraw');
+        expect(page.WithdrawStep).toBe('reason');
+        page.WithdrawReason = 'Applicant asked to withdraw';
+        page.AdvanceWithdrawStep();
+        expect(page.WithdrawStep).toBe('confirm');
+        await page.ConfirmWithdraw();
+        expect(withdrawSpy).toHaveBeenCalledWith(
+            { ApplicationID: 'APP-1', Reason: 'Applicant asked to withdraw' },
+            expect.any(Object),
+        );
+        expect(page.RowPanelKind).toBeNull();
+
+        // Detail panel + documents + reopen (when Info Requested) + links
+        vi.spyOn(GetApplicationDetailOperation.prototype, 'Execute').mockResolvedValueOnce({
             Success: true,
             ResultCode: 'SUCCESS',
             Output: {
-                ApplicationID: 'APP-1',
-                Status: 'Withdrawn',
-                WithdrawnAt: '2026-11-17T12:00:00.000Z',
-                WithdrawalReason: 'Applicant requested withdrawal',
+                ...sampleDetail(),
+                Application: { ...sampleDetail().Application, Status: 'Info Requested' },
             },
         });
-        vi.spyOn(PipelineData.prototype, 'Load').mockResolvedValue({
-            Applications: [],
-            Programs: [],
-            ActiveTargets: [],
-            Subjects: [],
-        });
-
-        const page = createPage();
-        const row: PipelineApplicationRow = {
-            ID: 'APP-1',
-            SubjectID: 'S-1',
-            SubjectName: 'Sample Applicant One',
-            SubjectType: 'Person',
-            ProgramVersionID: 'V-1',
-            ProgramID: 'P-1',
-            ProgramName: 'Sample Applicant Program',
-            VersionLabel: '2026',
-            OrganizationID: 'O-1',
-            Status: 'Draft',
-            IsHistorical: false,
-            SubmittedAt: null,
-            CreatedAt: '2026-11-17T09:00:00.000Z',
-            Contacts: [],
-        };
-
-        await page.OpenDetail(row);
-        expect(page.DetailWorkspace?.Application.ApplicationID).toBe('APP-1');
+        await page.OpenDetail(inReviewRow);
+        expect(page.DetailPanelOpen).toBe(true);
+        expect(page.FormatPause(page.Detail!.Pauses[0])).toBe('Paused 6 days: Board minutes needed.');
         expect(page.DetailLedger?.Rows[0]?.Document?.FileName).toBe('degree.pdf');
-        page.OpenDocumentViewer(page.DetailLedger!.Rows[0].Document!);
-        expect(page.ViewerOpen).toBe(true);
-        expect(page.ViewerDocumentID).toBe('DOC-1');
-        page.CloseViewer();
-        expect(page.ViewerOpen).toBe(false);
-        expect(page.CanReopen('Draft', 'Confirmed')).toBe(true);
 
-        page.OpenReopenDialog(ws.Sections[0].Standards[0]);
-        page.ReopenReason = '   ';
-        await page.ConfirmReopen();
-        expect(page.ReopenError).toBe('Give the reason for reopening this answer.');
-        expect(reopenSpy).not.toHaveBeenCalled();
-
+        page.OpenReopenPanel(page.Detail!.Sections[0].Standards[0]);
         page.ReopenReason = 'Clarify scope';
         await page.ConfirmReopen();
         expect(reopenSpy).toHaveBeenCalledWith({ ResponseID: 'R-1', Reason: 'Clarify scope' }, expect.any(Object));
-        expect(page.ReopenDialogOpen).toBe(false);
-        expect(page.DetailWorkspace?.Sections[0].Standards[0].Response.Status).toBe('Drafted');
+        expect(page.Detail?.Sections[0].Standards[0].Response.Status).toBe('Drafted');
 
-        page.OpenWithdrawDialog();
-        page.WithdrawReason = 'Applicant requested withdrawal';
-        await page.ConfirmWithdraw();
-        expect(withdrawSpy).toHaveBeenCalledWith(
-            { ApplicationID: 'APP-1', Reason: 'Applicant requested withdrawal' },
+        await page.OpenLinksPanel(inReviewRow);
+        expect(page.RowPanelKind).toBe('links');
+        await page.Reissue(page.LinkContacts[0]);
+        expect(reissueSpy).toHaveBeenCalledWith({ SubjectContactID: 'SC-1' }, expect.any(Object));
+        expect(page.ReissueOutcome?.InvitationUrl).toContain('token=abc');
+    });
+
+    it('renders Not measured for null median cycle KPIs instead of 0 or a dash', () => {
+        const page = createPage();
+        expect(page.FormatDaysLabel(null)).toBe('Not measured');
+        expect(page.FormatDaysLabel(0)).toBe('0 days');
+        expect(page.FormatDaysLabel(1)).toBe('1 day');
+        expect(page.FormatDaysLabel(12)).toBe('12 days');
+    });
+
+    it('opens Assign reviewers panel as primary action, assigns a reviewer, shows refusals, and withdraws', async () => {
+        vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: samplePipeline([sampleRow({ PrimaryAction: 'Assign reviewers' })]),
+        });
+        vi.spyOn(GetApplicationDetailOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: {
+                ...sampleDetail(),
+                Reviewers: [
+                    {
+                        ReviewAssignmentID: 'RA-1',
+                        ReviewerNumber: 1,
+                        ReviewerName: 'Reviewer A',
+                        Status: 'Assigned',
+                        DueAt: null,
+                        ConflictAttestedAt: null,
+                    },
+                ],
+            },
+        });
+        vi.spyOn(GetDocumentLibraryOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: SAMPLE_LIBRARY,
+        });
+        vi.spyOn(GetPeopleOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: {
+                Reviewers: [
+                    { UserID: 'REV-A', Name: 'Reviewer A', Email: 'reviewer.a@example.test', OpenAssignments: 1 },
+                    { UserID: 'REV-B', Name: 'Reviewer B', Email: 'reviewer.b@example.test', OpenAssignments: 0 },
+                ],
+                Committees: [],
+                Signatories: [],
+            },
+        });
+        const assignSpy = vi
+            .spyOn(AssignReviewerOperation.prototype, 'Execute')
+            .mockResolvedValueOnce({
+                Success: false,
+                ResultCode: 'REFUSED',
+                ErrorMessage: 'This reviewer is connected to the applicant and cannot review this application.',
+            })
+            .mockResolvedValueOnce({
+                Success: true,
+                ResultCode: 'SUCCESS',
+                Output: { ReviewAssignmentID: 'RA-2', ReviewerNumber: 2 },
+            });
+        const withdrawSpy = vi.spyOn(WithdrawAssignmentOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: { ReviewAssignmentID: 'RA-1', Status: 'Withdrawn' },
+        });
+
+        const page = createPage();
+        page.Organizations = [ORG_A];
+        await Promise.resolve();
+        await Promise.resolve();
+
+        await page.RunPrimaryAction(page.Pipeline.Rows[0]);
+        expect(page.RowPanelKind).toBe('assign');
+        expect(page.AssignSections).toHaveLength(1);
+        expect(page.SelectedSectionIDs).toEqual(['SEC-1']);
+        expect(page.ReviewerChoices).toHaveLength(2);
+
+        page.SelectedReviewerUserID = 'REV-A';
+        await page.SubmitAssign();
+        expect(page.AssignError).toBe('This reviewer is connected to the applicant and cannot review this application.');
+
+        page.SelectedReviewerUserID = 'REV-B';
+        page.AssignDueDate = '2026-12-20';
+        await page.SubmitAssign();
+        expect(assignSpy).toHaveBeenLastCalledWith(
+            {
+                ApplicationID: 'APP-1',
+                ReviewerUserID: 'REV-B',
+                SectionIDs: ['SEC-1'],
+                DueAt: '2026-12-20T23:59:59.000Z',
+            },
             expect.any(Object),
         );
-        expect(page.WithdrawDialogOpen).toBe(false);
+        expect(page.AssignSuccess).toBe('Assigned as Reviewer 2.');
+
+        await page.WithdrawReviewerAssignment(page.AssignCurrentReviewers[0], 'APP-1');
+        expect(withdrawSpy).toHaveBeenCalledWith({ ReviewAssignmentID: 'RA-1' }, expect.any(Object));
+    });
+
+    it('resolves an open committee objection from the detail panel and refreshes detail', async () => {
+        const initialDetail = sampleDetail('APP-1');
+        initialDetail.Objections = [
+            {
+                ObjectionID: 'OBJ-1',
+                RaisedByName: 'Committee Member A',
+                Note: 'Verify financial audit attachment.',
+                Status: 'Open',
+                Outcome: null,
+                ResolvedByName: null,
+                CreatedAt: '2026-11-18T10:00:00.000Z',
+                ResolvedAt: null,
+            },
+        ];
+        const resolvedDetail = sampleDetail('APP-1');
+        resolvedDetail.Objections = [
+            {
+                ...initialDetail.Objections[0],
+                Status: 'Resolved',
+                Outcome: 'Confirmed attachment is present.',
+                ResolvedByName: 'Staff A',
+                ResolvedAt: '2026-11-18T11:00:00.000Z',
+            },
+        ];
+        vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: samplePipeline(),
+        });
+        vi.spyOn(GetDocumentLibraryOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: SAMPLE_LIBRARY,
+        });
+        vi.spyOn(GetApplicationDetailOperation.prototype, 'Execute')
+            .mockResolvedValueOnce({ Success: true, ResultCode: 'SUCCESS', Output: initialDetail })
+            .mockResolvedValueOnce({ Success: true, ResultCode: 'SUCCESS', Output: resolvedDetail });
+        const resolveSpy = vi.spyOn(ResolveObjectionOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: {},
+        });
+
+        const page = createPage();
+        page.Organizations = [ORG_A];
+        await Promise.resolve();
+        await Promise.resolve();
+
+        await page.OpenDetail(page.Pipeline.Rows[0]);
+        expect(page.Detail?.Objections[0].Status).toBe('Open');
+
+        await page.ResolveCommitteeObjection(initialDetail.Objections[0], 'APP-1');
+        expect(page.ObjectionResolveError).toContain('Enter a resolution outcome');
+        expect(resolveSpy).not.toHaveBeenCalled();
+
+        page.SetObjectionOutcome('OBJ-1', '  Confirmed attachment is present.  ');
+        await page.ResolveCommitteeObjection(initialDetail.Objections[0], 'APP-1');
+        expect(resolveSpy).toHaveBeenCalledWith(
+            { ObjectionID: 'OBJ-1', Outcome: 'Confirmed attachment is present.' },
+            expect.any(Object),
+        );
+        expect(page.Detail?.Objections[0].Status).toBe('Resolved');
+    });
+
+    it('handles Draft decision and Send to executive primary actions on Committee rows', async () => {
+        const committeeRow = sampleRow({
+            ApplicationID: 'APP-COM',
+            Status: 'Committee',
+            DecisionID: 'DEC-COM',
+            PrimaryAction: 'Draft decision',
+        });
+        const sendRow = sampleRow({
+            ApplicationID: 'APP-SEND',
+            Status: 'Committee',
+            DecisionID: 'DEC-SEND',
+            PrimaryAction: 'Send to executive',
+        });
+        vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: samplePipeline([committeeRow, sendRow]),
+        });
+        vi.spyOn(GetApplicationDetailOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: sampleDetail('APP-COM'),
+        });
+        vi.spyOn(GetDocumentLibraryOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: SAMPLE_LIBRARY,
+        });
+        const sendSpy = vi.spyOn(SendToExecutiveOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: {
+                DecisionID: 'DEC-SEND',
+                ApplicationID: 'APP-SEND',
+                Status: 'With Executive',
+                ProgramOutcomeID: null,
+                Outcome: 'Approved',
+                OutcomeWord: 'Recognized',
+                Conditions: null,
+                EffectiveDate: '2026-12-15',
+                LetterText: 'Official letter.',
+                HasLetterFile: false,
+                SignedAt: null,
+                SignerName: null,
+                SignerTitle: null,
+                ReturnedAt: null,
+                ReturnNote: null,
+                UpdatedAt: '2026-11-18T12:00:00.000Z',
+                CanEdit: false,
+                CannotEditReason: null,
+                Recommendations: [],
+            },
+        });
+        vi.spyOn(GetDecisionOperation.prototype, 'Execute');
+
+        const page = createPage();
+        page.Organizations = [ORG_A];
+        await Promise.resolve();
+        await Promise.resolve();
+
+        await page.RunPrimaryAction(committeeRow);
+        expect(page.DetailPanelOpen).toBe(true);
+        expect(page.Detail?.Application.ApplicationID).toBe('APP-COM');
+
+        await page.RunPrimaryAction(sendRow);
+        expect(sendSpy).toHaveBeenCalledWith({ DecisionID: 'DEC-SEND' }, expect.any(Object));
+    });
+
+    it('loads TeamSpaces on detail open and shows empty-state text when none exist', async () => {
+        vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: samplePipeline([sampleRow({ ApplicationID: 'APP-1' })]),
+        });
+        vi.spyOn(GetApplicationDetailOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: sampleDetail('APP-1'),
+        });
+        vi.spyOn(GetDocumentLibraryOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: SAMPLE_LIBRARY,
+        });
+        const spacesSpy = vi
+            .spyOn(GetTeamSpacesOperation.prototype, 'Execute')
+            .mockResolvedValueOnce({
+                Success: true,
+                ResultCode: 'SUCCESS',
+                Output: {
+                    Spaces: [
+                        { SpaceID: 'SP-APP', Kind: 'Application', Name: 'App Space' },
+                        { SpaceID: 'SP-PNL', Kind: 'Review panel', Name: 'Panel Space' },
+                    ],
+                },
+            })
+            .mockResolvedValueOnce({
+                Success: true,
+                ResultCode: 'SUCCESS',
+                Output: { Spaces: [] },
+            });
+
+        const page = createPage();
+        page.Organizations = [ORG_A];
+        await Promise.resolve();
+        await Promise.resolve();
+
+        await page.OpenDetailByID('APP-1');
+        expect(spacesSpy).toHaveBeenCalledWith({ ApplicationID: 'APP-1' }, expect.any(Object));
+        expect(page.TeamSpacesLoaded).toBe(true);
+        expect(page.TeamSpaces).toHaveLength(2);
+        expect(page.TeamSpaceButtonLabel(page.TeamSpaces[0])).toBe('Open team space (Application)');
+        expect(page.TeamSpaceButtonLabel(page.TeamSpaces[1])).toBe('Open team space (Review panel)');
+
+        await page.OpenDetailByID('APP-1');
+        expect(page.TeamSpacesLoaded).toBe(true);
+        expect(page.TeamSpaces).toEqual([]);
+        expect(page.EmptyTeamSpacesMessage).toBe('You have no team space on this application yet.');
+    });
+
+    it('switches to the Conditions due ledger, filters conditions, and waives one with a reason', async () => {
+        vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: samplePipeline([sampleRow({ ApplicationID: 'APP-1' })]),
+        });
+        const condSpy = vi.spyOn(GetConditionsOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: {
+                Conditions: [
+                    {
+                        ConditionID: 'COND-1',
+                        DecisionID: 'DEC-1',
+                        ApplicationID: 'APP-1',
+                        SubjectID: 'S-1',
+                        SubjectName: 'Sample Applicant One',
+                        ProgramName: 'Hospital Accreditation',
+                        CredentialID: 'CRED-1',
+                        CredentialNumber: 'HA-2026-00001',
+                        Sequence: 1,
+                        Body: 'Submit board minutes.',
+                        DueOn: '2026-11-10',
+                        Status: 'Open',
+                        IsOverdue: true,
+                        MonitoringApplicationID: null,
+                        ResolvedByName: null,
+                        ResolvedAt: null,
+                        ResolutionNote: null,
+                        StandardLineageKeys: ['LK-1'],
+                        StandardCodes: ['1.1'],
+                    },
+                ],
+                Counts: { Open: 1, Overdue: 1, Submitted: 0, Resolved: 0 },
+            },
+        });
+        const waiveSpy = vi.spyOn(WaiveConditionOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: {
+                Condition: {
+                    ConditionID: 'COND-1',
+                    DecisionID: 'DEC-1',
+                    ApplicationID: 'APP-1',
+                    SubjectID: 'S-1',
+                    SubjectName: 'Sample Applicant One',
+                    ProgramName: 'Hospital Accreditation',
+                    CredentialID: 'CRED-1',
+                    CredentialNumber: 'HA-2026-00001',
+                    Sequence: 1,
+                    Body: 'Submit board minutes.',
+                    DueOn: '2026-11-10',
+                    Status: 'Waived',
+                    IsOverdue: false,
+                    MonitoringApplicationID: null,
+                    ResolvedByName: 'Staff A',
+                    ResolvedAt: '2026-11-20T12:00:00.000Z',
+                    ResolutionNote: 'Covered by audit.',
+                    StandardLineageKeys: ['LK-1'],
+                    StandardCodes: ['1.1'],
+                },
+            },
+        });
+
+        const page = createPage();
+        page.Organizations = [ORG_A];
+        await vi.waitFor(() => expect(page.IsLoading).toBe(false));
+
+        page.ShowLedger('ConditionsDue');
+        expect(page.Ledger).toBe('ConditionsDue');
+        await vi.waitFor(() => expect(page.Conditions).toHaveLength(1));
+        expect(condSpy).toHaveBeenCalledWith(
+            { AccreditingOrganizationID: ORG_A.ID, Filter: 'Due' },
+            expect.any(Object),
+        );
+
+        page.OpenWaiveConditionDialog(page.Conditions[0]);
+        page.WaiveConditionReason = '';
+        await page.SubmitWaiveCondition();
+        expect(waiveSpy).not.toHaveBeenCalled();
+        expect(page.WaiveConditionError).toContain('reason');
+
+        page.WaiveConditionReason = 'Covered by audit.';
+        await page.SubmitWaiveCondition();
+        expect(waiveSpy).toHaveBeenCalledWith(
+            { ConditionID: 'COND-1', Reason: 'Covered by audit.' },
+            expect.any(Object),
+        );
+    });
+
+    it('validates and submits an assessment result from application detail', async () => {
+        vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            Output: samplePipeline([sampleRow({ Status: 'Draft' })]),
+        });
+        const detail = sampleDetail();
+        detail.Application.Status = 'Draft';
+        detail.Sections = [
+            {
+                SectionID: 'SEC-1',
+                Number: '1',
+                Name: 'Foundations',
+                Description: null,
+                Standards: [
+                    {
+                        StandardID: 'STD-ASM',
+                        Code: '1.2',
+                        Statement: 'Pass exam.',
+                        Guidance: null,
+                        ResponseType: 'Assessment',
+                        IntakeMode: 'Manual',
+                        IsEligibility: false,
+                        IsNewForVersion: false,
+                        EvidenceHint: null,
+                        Response: {
+                            ResponseID: 'R-ASM',
+                            Status: 'Empty',
+                            ResponseText: null,
+                            SelfAssessment: null,
+                            AuthorType: 'Human',
+                            ConfirmedByName: null,
+                            ConfirmedAt: null,
+                            UpdatedAt: '2026-11-01T00:00:00.000Z',
+                            SourceType: null,
+                            SourceLabel: null,
+                            SourceRetrievedAt: null,
+                            IsStale: false,
+                            ReopenReason: null,
+                            Explanation: null,
+                            Citations: [],
+                        },
+                        Assessment: {
+                            Timing: 'Before Submission',
+                            Status: 'Pending',
+                            Source: null,
+                            RecordedAt: null,
+                            Score: null,
+                        },
+                        Flags: [],
+                        MessageCount: 0,
+                    },
+                ],
+            },
+        ];
+        vi.spyOn(GetApplicationDetailOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            Output: detail,
+        });
+        const recSpy = vi.spyOn(RecordAssessmentResultOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            Output: { AssessmentResultID: 'AR-1', RecordedAt: '2026-11-20T12:00:00.000Z' },
+        });
+
+        const page = createPage();
+        page.Organizations = [ORG_A];
+        await vi.waitFor(() => expect(page.IsLoading).toBe(false));
+        await page.OpenDetailByID('APP-1');
+        expect(page.CanRecordAssessment(page.Detail!, page.Detail!.Sections[0].Standards[0])).toBe(true);
+
+        page.OpenAssessmentPanel(page.Detail!.Sections[0].Standards[0]);
+        expect(page.RowPanelKind).toBe('assessment');
+        page.AssessmentReason = '  ';
+        await page.ConfirmAssessmentResult();
+        expect(recSpy).not.toHaveBeenCalled();
+        expect(page.AssessmentError).toContain('reason');
+
+        page.AssessmentPassed = true;
+        page.AssessmentScoreInput = 0.85;
+        page.AssessmentSource = 'Exam board';
+        page.AssessmentExternalReference = 'EX-1';
+        page.AssessmentReason = 'Verified official score report';
+        await page.ConfirmAssessmentResult();
+
+        expect(recSpy).toHaveBeenCalledWith(
+            {
+                ApplicationID: 'APP-1',
+                StandardID: 'STD-ASM',
+                Passed: true,
+                Score: 0.85,
+                Source: 'Exam board',
+                ExternalReference: 'EX-1',
+                Reason: 'Verified official score report',
+            },
+            expect.any(Object),
+        );
+        expect(page.RowPanelKind).toBeNull();
     });
 });

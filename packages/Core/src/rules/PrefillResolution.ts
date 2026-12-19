@@ -19,16 +19,32 @@ export interface CitationDraft {
 /** Evaluated source candidate competing to populate or locate a standard response. */
 export interface SourceCandidate {
     SourceID: string;
+    SourceType: ResponseSourceKind;
     Rank: number;
     Sequence: number;
     Value: string | null;
     Label: string;
     Reference: string;
     Citation: CitationDraft | null;
+    /**
+     * A carried answer of a renewal that must be reviewed afresh: its standard's statement changed since
+     * the answer was confirmed, or a document it cited has since been superseded (FR-13.2). A drafted
+     * answer is written with `IsStale` set to this; an unchanged one is marked stale when it is set and
+     * never unmarked.
+     */
+    MarkStale?: boolean;
 }
+
+/**
+ * The `SourceID` of a renewal's implicit carry-forward source: the prior-answer evaluator applied to
+ * every standard of a renewal on a version with `AutoCarryForwardOnRenewal`, ranked after every
+ * explicit Active source. No binding row exists for it (review plan Task 15).
+ */
+export const CARRY_FORWARD_SOURCE_ID = 'renewal-carry-forward';
 
 /** Response state fields read by {@link PrefillResolution.Apply}. */
 export type PrefillResponseState = ResponseState & {
+    SourceType?: ResponseSourceKind | null;
     SourceReference: string | null;
     SourceRawValue?: string | null;
 };
@@ -85,6 +101,29 @@ export class PrefillResolution {
     }
 
     /**
+     * Picks the candidate for a standard of `intakeMode` and the intake mode to apply it with. A
+     * renewal's carried answer ({@link CARRY_FORWARD_SOURCE_ID}) arrives as a prefill whatever the
+     * standard's intake mode, and it is the only source a Manual standard takes; with no carried
+     * candidate this is {@link Pick} and the standard's own intake mode.
+     */
+    public static PickForIntake(
+        candidates: readonly SourceCandidate[],
+        intakeMode: IntakeMode
+    ): { Picked: SourceCandidate | null; IntakeMode: IntakeMode } {
+        if (intakeMode === 'Manual') {
+            const carried = PrefillResolution.Pick(candidates.filter((c) => PrefillResolution.IsCarried(c)));
+            return carried != null ? { Picked: carried, IntakeMode: 'Prefill' } : { Picked: null, IntakeMode: 'Manual' };
+        }
+        const picked = PrefillResolution.Pick(candidates);
+        return { Picked: picked, IntakeMode: picked != null && PrefillResolution.IsCarried(picked) ? 'Prefill' : intakeMode };
+    }
+
+    /** Whether `candidate` is a renewal's implicit carry-forward candidate. */
+    public static IsCarried(candidate: SourceCandidate): boolean {
+        return candidate.SourceID === CARRY_FORWARD_SOURCE_ID;
+    }
+
+    /**
      * Applies a picked candidate (or absence of one) to the current response without overwriting human work.
      */
     public static Apply(
@@ -129,6 +168,7 @@ export class PrefillResolution {
         if (intakeMode === 'Locate') {
             if (
                 response.Status === 'Located' &&
+                (response.SourceType === undefined || response.SourceType === picked.SourceType) &&
                 response.SourceReference === picked.Reference &&
                 (response.SourceRawValue ?? null) === value
             ) {
@@ -138,7 +178,7 @@ export class PrefillResolution {
                 Kind: 'Located',
                 Status: 'Located',
                 AuthorType: 'Agent',
-                SourceType: 'Document Extraction',
+                SourceType: picked.SourceType,
                 SourceLabel: picked.Label,
                 SourceReference: picked.Reference,
                 SourceRawValue: value,
@@ -148,6 +188,7 @@ export class PrefillResolution {
 
         if (
             response.Status === 'Prefilled' &&
+            (response.SourceType === undefined || response.SourceType === picked.SourceType) &&
             response.SourceReference === picked.Reference &&
             (response.SourceRawValue ?? null) === value &&
             response.ResponseText === value
@@ -159,7 +200,7 @@ export class PrefillResolution {
             Status: 'Prefilled',
             AuthorType: 'Agent',
             ResponseText: value,
-            SourceType: 'Document Extraction',
+            SourceType: picked.SourceType,
             SourceLabel: picked.Label,
             SourceReference: picked.Reference,
             SourceRawValue: value,

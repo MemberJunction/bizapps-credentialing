@@ -1,0 +1,144 @@
+<div class="cred-decisions">
+    <header class="cred-decisions__header">
+        <div>
+            <h1 class="cred-decisions__title">Decisions</h1>
+            <p class="cred-decisions__subtitle">
+                Drafted, executive sign-off, and signed decisions{{ SelectedOrganizationName ? ' for ' + SelectedOrganizationName : '' }}.
+            </p>
+        </div>
+        @if (Organizations.length > 1) {
+            <div class="cred-decisions__org-picker">
+                <label id="cred-decisions-org-label" class="cred-decisions__filter-label">Organization</label>
+                <mj-dropdown
+                    name="DecisionsOrganization"
+                    AriaLabelledBy="cred-decisions-org-label"
+                    [Data]="Organizations"
+                    TextField="Name"
+                    ValueField="ID"
+                    [ValuePrimitive]="true"
+                    [ngModel]="SelectedOrganizationID"
+                    (ngModelChange)="OnOrganizationChange($event)">
+                </mj-dropdown>
+            </div>
+        }
+    </header>
+
+    <div class="cred-decisions__tabs" role="tablist" aria-label="Decision status filter">
+        <button
+            type="button"
+            role="tab"
+            class="cred-decisions__tab"
+            [class.cred-decisions__tab--active]="StatusFilter === 'All'"
+            [attr.aria-selected]="StatusFilter === 'All'"
+            (click)="SetStatusFilter('All')">
+            All ({{ TotalCountAll }})
+        </button>
+        <button
+            type="button"
+            role="tab"
+            class="cred-decisions__tab"
+            [class.cred-decisions__tab--active]="StatusFilter === 'Draft'"
+            [attr.aria-selected]="StatusFilter === 'Draft'"
+            (click)="SetStatusFilter('Draft')">
+            Draft ({{ Decisions.Counts.Draft }})
+        </button>
+        <button
+            type="button"
+            role="tab"
+            class="cred-decisions__tab"
+            [class.cred-decisions__tab--active]="StatusFilter === 'With Executive'"
+            [attr.aria-selected]="StatusFilter === 'With Executive'"
+            (click)="SetStatusFilter('With Executive')">
+            With Executive ({{ Decisions.Counts.WithExecutive }})
+        </button>
+        <button
+            type="button"
+            role="tab"
+            class="cred-decisions__tab"
+            [class.cred-decisions__tab--active]="StatusFilter === 'Signed'"
+            [attr.aria-selected]="StatusFilter === 'Signed'"
+            (click)="SetStatusFilter('Signed')">
+            Signed ({{ Decisions.Counts.Signed }})
+        </button>
+    </div>
+
+    @if (ErrorMessage) {
+        <mj-alert Variant="error" Title="Decisions could not load" [Message]="ErrorMessage"></mj-alert>
+    } @else if (IsLoading) {
+        <mj-loading Text="Loading decisions..."></mj-loading>
+    } @else if (Decisions.Rows.length === 0) {
+        <mj-empty-state
+            Icon="fa-solid fa-stamp"
+            Title="No decisions yet"
+            Message="Draft a decision from an application in Pipeline to review it here.">
+        </mj-empty-state>
+    } @else {
+        <div class="cred-decisions__table-wrap">
+            <table class="cred-decisions__table">
+                <thead>
+                    <tr>
+                        <th scope="col">Applicant</th>
+                        <th scope="col">Program</th>
+                        <th scope="col">Application stage</th>
+                        <th scope="col">Decision status</th>
+                        <th scope="col">Outcome</th>
+                        <th scope="col">Effective</th>
+                        <th scope="col">Updated</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of Decisions.Rows; track row.DecisionID) {
+                        <tr>
+                            <td class="cred-decisions__subject">{{ row.SubjectName }}</td>
+                            <td>
+                                <div class="cred-decisions__program">{{ row.ProgramName }}</div>
+                                <div class="cred-decisions__meta">
+                                    {{ row.VersionLabel }}
+                                    @if (row.IsRenewal) {
+                                        <span class="cred-decisions__renewal">Renewal</span>
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                <span class="cred-decisions__badge">{{ row.ApplicationStatus }}</span>
+                            </td>
+                            <td>
+                                <span class="cred-decisions__badge" [class.cred-decisions__badge--exec]="row.Status === 'With Executive'">
+                                    {{ row.Status }}
+                                </span>
+                                @if (row.Status === 'Draft' && row.ReturnedAt != null) {
+                                    <span class="cred-decisions__returned">Returned</span>
+                                }
+                            </td>
+                            <td>{{ row.OutcomeWord ?? '—' }}</td>
+                            <td>{{ FormatDate(row.EffectiveDate) }}</td>
+                            <td>{{ FormatDate(row.UpdatedAt) }}</td>
+                            <td>
+                                <button mjButton Variant="outline" type="button" (click)="OpenRowDecision(row)">
+                                    Open decision
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Page.TotalCount > PageSize) {
+            <div class="cred-decisions__pager" role="navigation" aria-label="Decisions pagination">
+                <span class="cred-decisions__pager-summary" id="cred-decisions-pager-summary">
+                    Showing {{ Page.StartIndex }}–{{ Page.EndIndex }} of {{ Page.TotalCount }}
+                </span>
+                <div class="cred-decisions__pager-actions">
+                    <button mjButton Variant="outline" type="button" [disabled]="Page.Page <= 1" aria-describedby="cred-decisions-pager-summary" (click)="PreviousPage()">
+                        Previous
+                    </button>
+                    <button mjButton Variant="outline" type="button" [disabled]="Page.Page >= Page.TotalPages" aria-describedby="cred-decisions-pager-summary" (click)="NextPage()">
+                        Next
+                    </button>
+                </div>
+            </div>
+        }
+    }
+</div>

@@ -25,6 +25,7 @@ import {
     StandardsRunnerPage,
     type RunnerNavigationState,
 } from '../applicant/standards-runner/standards-runner.page';
+import { ReportResponseComponent } from '../applicant/report-response/report-response.component';
 import { ReviewSubmitPage } from '../applicant/submit/review-submit.page';
 import type { SubmitGapLink } from '../applicant/submit/submit-model';
 import { StandingService } from '../shared/standing.service';
@@ -45,6 +46,7 @@ import { AREA_NOT_AVAILABLE_MESSAGE, AreaResourceGuard, type AreaResourceState }
         MJPageBodyComponent,
         StandardsRunnerPage,
         ReviewSubmitPage,
+        ReportResponseComponent,
     ],
     template: `
         <mj-page-layout>
@@ -85,6 +87,14 @@ import { AREA_NOT_AVAILABLE_MESSAGE, AreaResourceGuard, type AreaResourceState }
                                         (NavigateToGap)="OnNavigateToGap($event)"
                                         (Submitted)="OnApplicationSubmitted()">
                                     </bizapps-cred-review-submit>
+                                } @else if (ViewMode === 'report') {
+                                    <bizapps-cred-report-response
+                                        [Provider]="Provider"
+                                        [ApplicationID]="ApplicationID"
+                                        [SubjectID]="ActiveSubject.SubjectID"
+                                        (BackToApplication)="OnBackToStandards()"
+                                        (Responded)="OnReportResponded()">
+                                    </bizapps-cred-report-response>
                                 } @else {
                                     <bizapps-cred-standards-runner
                                         [Provider]="Provider"
@@ -96,7 +106,8 @@ import { AREA_NOT_AVAILABLE_MESSAGE, AreaResourceGuard, type AreaResourceState }
                                         [RefreshKey]="RefreshKey"
                                         (SelectionChanged)="OnRunnerSelectionChanged($event)"
                                         (Withdrawn)="OnApplicationWithdrawn()"
-                                        (ReviewAndSubmit)="OnReviewAndSubmit($event)">
+                                        (ReviewAndSubmit)="OnReviewAndSubmit($event)"
+                                        (OpenTeamReport)="OnOpenTeamReport($event)">
                                     </bizapps-cred-standards-runner>
                                 }
                             }
@@ -124,7 +135,7 @@ export class CredentialingApplicantStandardsResource extends BaseResourceCompone
     public SectionID: string | null = null;
     public StandardID: string | null = null;
     public Filter: RunnerFilter = 'needs-review';
-    public ViewMode: 'standards' | 'submit' = 'standards';
+    public ViewMode: 'standards' | 'submit' | 'report' = 'standards';
 
     public get State(): AreaResourceState {
         return this.areaGuard.State;
@@ -211,6 +222,23 @@ export class CredentialingApplicantStandardsResource extends BaseResourceCompone
         this.cdr?.markForCheck();
     }
 
+    public OnOpenTeamReport(applicationID: string): void {
+        this.ApplicationID = applicationID;
+        this.ViewMode = 'report';
+        this.UpdateQueryParams({
+            [SUBJECT_ID_PARAM]: this.ActiveSubject?.SubjectID ?? null,
+            applicationId: applicationID,
+            view: 'report',
+            sectionId: null,
+            standardId: null,
+        });
+        this.cdr?.markForCheck();
+    }
+
+    public async OnReportResponded(): Promise<void> {
+        await this.subjectController.Open(this.subjectHost());
+    }
+
     public OnBackToStandards(): void {
         this.ViewMode = 'standards';
         this.UpdateQueryParams({
@@ -280,7 +308,8 @@ export class CredentialingApplicantStandardsResource extends BaseResourceCompone
         this.ApplicationID = params['applicationId']?.trim() || null;
         this.SectionID = params['sectionId']?.trim() || null;
         this.StandardID = params['standardId']?.trim() || null;
-        this.ViewMode = params['view']?.trim() === 'submit' ? 'submit' : 'standards';
+        const viewParam = params['view']?.trim();
+        this.ViewMode = viewParam === 'submit' ? 'submit' : viewParam === 'report' ? 'report' : 'standards';
         if (params['filter']) {
             this.Filter = ParseRunnerFilter(params['filter']);
         } else if (this.StandardID) {

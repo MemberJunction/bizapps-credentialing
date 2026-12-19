@@ -29,6 +29,7 @@ import { LoadBizAppsCredentialingEntitiesServer } from '@mj-biz-apps/credentiali
 import type { ServerExtensionConfig } from '@memberjunction/server-extensions-core';
 import { RegisterCredentialingServices } from './services/register.js';
 import { EVIDENCE_EXTENSION_DRIVER_CLASS, EvidenceRouteExtension } from './evidence/EvidenceRouteExtension.js';
+import { VERIFICATION_EXTENSION_DRIVER_CLASS, VerificationRouteExtension } from './verification/VerificationRoute.js';
 import { LocalDiskFileStorage } from './storage/LocalDiskFileStorage.js';
 
 export * from './generated/generated.js';
@@ -45,6 +46,9 @@ export {
 export {
     DOWNLOAD_FAILED_REASON,
     EvidenceRoutes,
+    JsonReply,
+    NotFoundReply,
+    PdfReply,
     SIGN_IN_REQUIRED_REASON,
     STORAGE_NOT_CONFIGURED_REASON,
     UPLOAD_FAILED_REASON,
@@ -56,7 +60,24 @@ export {
 export { StorageEvidenceStore } from './evidence/StorageEvidenceStore.js';
 export { WorkerTextExtractor, MAX_EXTRACTED_CHARACTERS, EXTRACTION_TIME_LIMIT_MS, EXTRACTION_HEAP_LIMIT_MB, TEXT_NOTE } from './evidence/WorkerTextExtractor.js';
 export { LocalDiskFileStorage, LOCAL_DISK_STORAGE_DRIVER_KEY, LOCAL_DISK_PRODUCTION_REASON } from './storage/LocalDiskFileStorage.js';
-export { CouldNotRunReason, FailedRunResult, MJStoredPromptRunner, type StoredPromptRequest, type StoredPromptRun, type StoredPromptRunner } from './reading/PromptRunner.js';
+export {
+    CouldNotRunReason,
+    FailedRunResult,
+    MJStoredPromptConfigurationReader,
+    MJStoredPromptRunner,
+    type StoredPromptConfiguration,
+    type StoredPromptConfigurationReader,
+    type StoredPromptRequest,
+    type StoredPromptRun,
+    type StoredPromptRunner,
+} from './reading/PromptRunner.js';
+export { ParseReplayVerdict, PromptReplayJudge, REPLAY_ANSWER_SHAPE_REASON, REPLAY_JUDGE_PROMPT } from './review/PromptReplayJudge.js';
+export {
+    HANDBOOK_ANSWER_SHAPE_REASON,
+    HANDBOOK_READER_PROMPT,
+    ParseHandbookProposal,
+    PromptHandbookReader,
+} from './review/PromptHandbookReader.js';
 export { CountMarkedPages, IsEmptyTranscription, MAX_RECOGNIZED_CHARACTERS, NOT_A_SCAN_REASON, PromptTextRecognizer, SCAN_READER_PROMPT } from './reading/PromptTextRecognizer.js';
 export {
     EVIDENCE_READER_PROMPT,
@@ -70,6 +91,51 @@ export {
     type TextWindow,
 } from './reading/PromptEvidenceReader.js';
 export { BOOT_SWEEP_DELAY_MS, StartBackgroundReading, StopBackgroundReading } from './reading/background.js';
+export {
+    ANSWER_SHAPE_REASON,
+    APPLICATION_SUMMARY_PROMPT,
+    ParseReviewerAnswer,
+    PromptReviewer,
+    ReviewerTemplateData,
+    STANDARDS_REVIEWER_PROMPT,
+    VERDICT_OUTSIDE_SET_REASON,
+} from './review/PromptReviewer.js';
+export { EngineNotifier, type CredentialingResourceConfiguration, type EngineNotifierOptions } from './notifications/EngineNotifier.js';
+export { CONVERSATION_REPLY_PROMPT, LaneNote, PromptConversationReplier, ReplyPromptData } from './review/PromptConversationReplier.js';
+export {
+    EQUIVALENCE_ANSWER_SHAPE_REASON,
+    EQUIVALENCE_JUDGE_PROMPT,
+    ParseEquivalenceAnswer,
+    PromptEquivalenceJudge,
+} from './review/PromptEquivalenceJudge.js';
+export { TextTemplates } from './documents/TextTemplates.js';
+export { DOCUMENT_FONT_DIRECTORY, DOCUMENT_FONT_FILES, LetterBody, NormalizeText, PdfRenderer, UncoveredCharacters } from './documents/PdfRenderer.js';
+export { DocumentRoutes, DOCUMENT_FAILED_REASON } from './documents/DocumentRoutes.js';
+export {
+    DatabaseRegistryExportDataReader,
+    DefaultRegistryScopeAuthorizer,
+    EscapeCsvCell,
+    FormatRegistryCsv,
+    REGISTRY_API_KEY_REQUIRED_REASON,
+    REGISTRY_EXPORT_SCOPE,
+    REGISTRY_SIGN_IN_REQUIRED_REASON,
+    RegistryExportRoute,
+    type RegistryExportDataReader,
+    type RegistryExportQuery,
+    type RegistryExportRequest,
+    type RegistryExportResponse,
+    type RegistryExportRow,
+    type RegistryScopeAuthorizer,
+} from './documents/RegistryExportRoute.js';
+export {
+    DatabaseVerificationDataReader,
+    PUBLIC_VERIFICATION_FAILED_REASON,
+    VERIFICATION_EXTENSION_DRIVER_CLASS,
+    VerificationRoute,
+    VerificationRouteExtension,
+    type VerificationDataReader,
+    type VerificationReply,
+} from './verification/VerificationRoute.js';
 
 /**
  * The server extensions this package publishes; MJAPI reads this export from every installed Open
@@ -80,6 +146,7 @@ export { BOOT_SWEEP_DELAY_MS, StartBackgroundReading, StopBackgroundReading } fr
  */
 export const MJ_SERVER_EXTENSIONS: ServerExtensionConfig[] = [
     { Enabled: true, DriverClass: EVIDENCE_EXTENSION_DRIVER_CLASS, RootPath: '/credentialing', Phase: 'post-auth', Settings: {} },
+    { Enabled: true, DriverClass: VERIFICATION_EXTENSION_DRIVER_CLASS, RootPath: '/credentialing/verify', Phase: 'pre-auth', Settings: {} },
 ];
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
@@ -98,9 +165,9 @@ export function LoadBizAppsCredentialingServer(): void {
     LoadBizAppsCredentialingEntitiesServer();
     LoadBizAppsCredentialingActions();
     RegisterCredentialingServices();
-    // Anti-tree-shaking: the evidence extension and the development storage driver register through
-    // @RegisterClass, which runs only when their modules are part of the bundle.
-    if (EvidenceRouteExtension == null || LocalDiskFileStorage == null) {
+    // Anti-tree-shaking: the evidence/verification extensions and the development storage driver register
+    // through @RegisterClass, which runs only when their modules are part of the bundle.
+    if (EvidenceRouteExtension == null || VerificationRouteExtension == null || LocalDiskFileStorage == null) {
         throw new Error('credentialing server extension or storage driver missing');
     }
 }

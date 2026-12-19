@@ -1,0 +1,66 @@
+<section class="cred-templates" aria-label="Organization letter and certificate templates">
+    <div class="cred-templates__section-head">
+        <div>
+            <h2 class="cred-templates__title">Templates</h2>
+            <p class="cred-templates__hint">
+                Plain-text frames used when composing decision letters and issuing certificates for this organization.
+            </p>
+        </div>
+    </div>
+
+    @if (ErrorMessage) {
+        <mj-alert Variant="error" [Message]="ErrorMessage" [Dismissible]="true" (Dismissed)="ErrorMessage = ''"></mj-alert>
+    }
+    @if (NoticeMessage) {
+        <mj-alert Variant="info" Role="status" [Message]="NoticeMessage" [Dismissible]="true" (Dismissed)="NoticeMessage = ''"></mj-alert>
+    }
+
+    @if (Loading) {
+        <mj-loading Text="Loading templates..."></mj-loading>
+    } @else {
+        <div class="cred-templates__grid">
+            @for (tpl of Templates; track tpl.Kind) {
+                <article class="cred-templates__card">
+                    <div class="cred-templates__card-head">
+                        <h3 class="cred-templates__card-title">{{ tpl.Kind }}</h3>
+                        <span class="cred-templates__badge" [class.cred-templates__badge--custom]="tpl.IsCustom">
+                            {{ tpl.IsCustom ? 'Custom' : 'Default' }}
+                        </span>
+                    </div>
+                    <p class="cred-templates__placeholders">
+                        Available placeholders: <code>{{ FormatPlaceholders(tpl.AllowedPlaceholders) }}</code>
+                    </p>
+                    <textarea
+                        class="cred-templates__textarea"
+                        rows="10"
+                        [attr.aria-label]="tpl.Kind + ' template body'"
+                        [name]="'TemplateBody_' + tpl.Kind"
+                        [disabled]="SavingKind !== null"
+                        [(ngModel)]="tpl.DraftBody"></textarea>
+                    <div class="cred-templates__actions">
+                        <button
+                            mjButton
+                            Variant="primary"
+                            type="button"
+                            [disabled]="SavingKind !== null"
+                            (click)="SaveTemplate(tpl)">
+                            {{ SavingKind === tpl.Kind ? 'Saving...' : 'Save template' }}
+                        </button>
+                        <button
+                            mjButton
+                            Variant="outline"
+                            type="button"
+                            [disabled]="SavingKind !== null || tpl.DraftBody === tpl.DefaultBody"
+                            [attr.aria-describedby]="tpl.DraftBody === tpl.DefaultBody ? 'cred-templates-default-' + tpl.Kind : null"
+                            (click)="ResetDraftToDefault(tpl)">
+                            Load default frame
+                        </button>
+                    </div>
+                    @if (tpl.DraftBody === tpl.DefaultBody) {
+                        <p class="cred-templates__hint" [id]="'cred-templates-default-' + tpl.Kind">This template already holds the default frame.</p>
+                    }
+                </article>
+            }
+        </div>
+    }
+</section>

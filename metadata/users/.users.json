@@ -1,0 +1,16 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing Automation",
+      "FirstName": "Credentialing",
+      "LastName": "Automation",
+      "Email": "credentialing.automation@memberjunction.local",
+      "Type": "User",
+      "IsActive": true,
+      "LinkedRecordType": "None"
+    },
+    "primaryKey": {
+      "ID": "63D09227-E67E-4F8E-A849-BD1E6441554C"
+    }
+  }
+]

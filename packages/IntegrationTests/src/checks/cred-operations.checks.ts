@@ -29,8 +29,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { BaseRemotableOperation, DatabaseProviderBase, type IMetadataProvider, type RemoteOpResult, type UserInfo } from '@memberjunction/core';
-import { MJGlobal } from '@memberjunction/global';
+import { BaseRemotableOperation, type IMetadataProvider, type RemoteOpResult, type UserInfo } from '@memberjunction/core';
+import { MJGlobal, UUIDsEqual } from '@memberjunction/global';
 import {
     Assert,
     AssertEqual,
@@ -39,12 +39,14 @@ import {
     type NamedCheck,
 } from '@memberjunction/testing-integration/registry';
 import {
+    ALREADY_MEMBER_REASON,
     CloneVersionToDraftOperation,
     CreateCommitteeOperation,
     CreateOrganizationOperation,
     CreateProgramOperation,
     CredentialingEntity,
     CredentialingOperation,
+    OrganizationNameTakenReason,
     ReorderVersionTreeOperation,
     type CloneVersionToDraftOutput,
     type CreateCommitteeInput,
@@ -52,6 +54,7 @@ import {
     type CreateOrganizationOutput,
     type CreateProgramInput,
 } from '@mj-biz-apps/credentialing-core';
+import type { mjBizAppsCollaborationSpaceMemberEntity } from '@mj-biz-apps/collaboration-entities';
 import type { mjBizAppsCommitteesCommitteeEntity } from '@mj-biz-apps/committees-entities';
 import type {
     mjBizAppsCredentialingAccreditingOrganizationEntity,
@@ -62,6 +65,7 @@ import type {
 import { Outcome, WithActors } from '../actors.js';
 import { CountRows, FindRows, LoadEntity, LoadUserInfo, Quote, RequireDelete, RequireSave } from '../wire.js';
 import { ADMIN_ROLE, COMMITTEE_TYPE_NAME, COMMITTEE_TYPES_ENTITY, COMMITTEES_ENTITY, EnsureUser, GetOrLoadWorld, STAFF_ROLE } from '../world/load-world.js';
+import { SetEvaluationMode } from '../world/evaluation-modes.js';
 import { MakeScratchProgram, type ProgramTree } from '../world/program-tree.js';
 import type { CredentialingWorld } from '../world/world.js';
 
@@ -223,21 +227,6 @@ function CloneFailSeam(): CloneFailSeam {
     return subClass;
 }
 
-/** Sets one standard's evaluation mode with SQL: no code path in this release can store another mode. */
-async function setEvaluationModeBySQL(ctx: IntegrationCheckContext, standardID: string, mode: StandardEntity['EvaluationMode']): Promise<void> {
-    const database = ctx.Provider;
-    if (!(database instanceof DatabaseProviderBase)) {
-        throw new Error('this check needs the server transport (a database provider)');
-    }
-    await database.ExecuteSQL(
-        // Positional parameters through the provider-neutral signature: they bind as @p0 and @p1.
-        `UPDATE [${APP_SCHEMA}].[Standard] SET EvaluationMode = @p0 WHERE ID = @p1`,
-        [mode, standardID],
-        { description: 'cred-operations.3: stand-in for the Trust screen' },
-        ctx.User,
-    );
-}
-
 /** Counts of the rows organization setup creates, read as the context user. */
 async function organizationCounts(
     ctx: IntegrationCheckContext,
@@ -283,9 +272,9 @@ function newStaffUser(ctx: IntegrationCheckContext, hex: string): Promise<UserIn
 
 function sameOutput(a: CreateOrganizationOutput, b: CreateOrganizationOutput): boolean {
     return (
-        a.AccreditingOrganizationID.toLowerCase() === b.AccreditingOrganizationID.toLowerCase() &&
-        a.MembershipID.toLowerCase() === b.MembershipID.toLowerCase() &&
-        a.StaffUserID.toLowerCase() === b.StaffUserID.toLowerCase()
+        UUIDsEqual(a.AccreditingOrganizationID, b.AccreditingOrganizationID) &&
+        UUIDsEqual(a.MembershipID, b.MembershipID) &&
+        UUIDsEqual(a.StaffUserID, b.StaffUserID)
     );
 }
 
@@ -319,7 +308,7 @@ async function reorderAgainstEdit(ctx: IntegrationCheckContext, world: Credentia
         const [saved, reordered] = await Promise.allSettled([saving, reordering]);
         Assert(reordered.status === 'fulfilled' && reordered.value.Success, `the reorder succeeds (${reordered.status === 'fulfilled' ? reordered.value.ErrorMessage : String(reordered.reason)})`);
         const editOutcome = Outcome(saved, () => edit.LatestResult?.CompleteMessage ?? '');
-        const stored = (await readStandards(ctx, tree.Version.ID)).find((s) => s.ID.toLowerCase() === target.ID.toLowerCase());
+        const stored = (await readStandards(ctx, tree.Version.ID)).find((s) => UUIDsEqual(s.ID, target.ID));
         Assert(stored != null, 'the edited standard still exists');
         AssertEqual(stored.Sequence, order[0].Sequence, 'the standard has its new Sequence');
         if (editOutcome.Succeeded) {
@@ -419,11 +408,25 @@ async function seedCommitteeTypeID(ctx: IntegrationCheckContext): Promise<string
     return types[0].ID;
 }
 
-/** Deletes, as the context user, every committee a check created under `names`, so OrgA's committee list is left as it was. */
+const SPACE_MEMBERS_ENTITY = 'MJ_BizApps_Collaboration: Space Members';
+
+/**
+ * Deletes, as the context user, every committee a check created under `names`, so OrgA's committee list is left as it
+ * was. Committees refuses to delete an open committee space, so each is dissolved (which closes its space) first, and
+ * a space's seats reference it, so they go before it.
+ */
 async function removeCommitteesNamed(ctx: IntegrationCheckContext, names: readonly string[]): Promise<void> {
     for (const name of names) {
         for (const row of await committeesNamed(ctx, name)) {
             const committee = await LoadEntity<CommitteeEntity>(ctx, COMMITTEES_ENTITY, row.ID);
+            if (committee.Status !== 'Dissolved') {
+                committee.Status = 'Dissolved';
+                await RequireSave(committee, `dissolving scratch committee ${row.Name}`);
+            }
+            for (const seat of await FindRows<{ ID: string }>(ctx, SPACE_MEMBERS_ENTITY, `SpaceID = '${Quote(row.ID)}'`, ['ID'])) {
+                const member = await LoadEntity<mjBizAppsCollaborationSpaceMemberEntity>(ctx, SPACE_MEMBERS_ENTITY, seat.ID);
+                await RequireDelete(member, `removing a seat of scratch committee ${row.Name}`);
+            }
             await RequireDelete(committee, `removing scratch committee ${row.Name}`);
         }
     }
@@ -506,7 +509,7 @@ const checks: NamedCheck[] = [
             const staff = world.StaffA;
             const source = await activatedScratch(ctx, world, { Sections: 2, StandardsPerSection: 3, DocumentRequirements: 2 });
             const assisted = source.Sections[1].Standards[1];
-            await setEvaluationModeBySQL(ctx, assisted.ID, 'AI Assisted');
+            await SetEvaluationMode(ctx, assisted.ID, 'AI Assisted');
             const sourceBefore = await readStandards(ctx, source.Version.ID);
 
             const output: CloneVersionToDraftOutput = ExpectOutput(
@@ -979,6 +982,34 @@ const checks: NamedCheck[] = [
             } finally {
                 await removeCommitteesNamed(ctx, [name]);
             }
+        },
+    },
+    {
+        Id: 'cred-operations.21',
+        Name: "a second organization of the same name, or a second membership of the same person, is refused in a sentence, never with the database's constraint text",
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const world = await GetOrLoadWorld(ctx);
+            const duplicate = await ctx.Provider.GetEntityObject<AccreditingOrganizationEntity>(CredentialingEntity.AccreditingOrganization, world.Admin);
+            duplicate.NewRecord();
+            duplicate.Name = world.OrgA.Name;
+            duplicate.OrganizationID = world.OrgA.OrganizationID;
+            Assert(!(await duplicate.Save()), 'a second organization named like OrgA is refused');
+            const orgMessage = duplicate.LatestResult?.CompleteMessage ?? '';
+            Assert(orgMessage.includes(OrganizationNameTakenReason(world.OrgA.Name)), `the refusal is the sentence (got "${orgMessage}")`);
+            Assert(!/SQL|constraint|duplicate key/i.test(orgMessage), `no database text reaches the caller (got "${orgMessage}")`);
+
+            const memberships = await FindRows<{ ID: string }>(ctx, CredentialingEntity.OrganizationMembership, `AccreditingOrganizationID = '${Quote(world.OrgA.ID)}' AND UserID = '${Quote(world.StaffA.ID)}'`, ['ID']);
+            AssertEqual(memberships.length, 1, 'staff-a holds one membership of OrgA');
+            const second = await ctx.Provider.GetEntityObject<MembershipEntity>(CredentialingEntity.OrganizationMembership, world.Admin);
+            second.NewRecord();
+            second.AccreditingOrganizationID = world.OrgA.ID;
+            second.UserID = world.StaffA.ID;
+            Assert(!(await second.Save()), 'a second membership of staff-a in OrgA is refused');
+            const memberMessage = second.LatestResult?.CompleteMessage ?? '';
+            Assert(memberMessage.includes(ALREADY_MEMBER_REASON), `the refusal is the sentence (got "${memberMessage}")`);
+            Assert(!/SQL|constraint|duplicate key/i.test(memberMessage), `no database text reaches the caller (got "${memberMessage}")`);
+            AssertEqual((await FindRows<{ ID: string }>(ctx, CredentialingEntity.OrganizationMembership, `AccreditingOrganizationID = '${Quote(world.OrgA.ID)}' AND UserID = '${Quote(world.StaffA.ID)}'`, ['ID'])).length, 1, 'still one membership');
         },
     },
 ];

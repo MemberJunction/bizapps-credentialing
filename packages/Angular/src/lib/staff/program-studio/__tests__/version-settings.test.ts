@@ -29,10 +29,13 @@ const CREATED = { CommitteeID: 'c2', Name: 'Standards Committee' };
 const CREATED_ROW: CommitteeRow = { ID: 'C2', Name: 'Standards Committee', Status: 'Active' };
 
 describe('VersionSettingsComponent', () => {
-    it('has three groups, which list exactly the fields of the three settings tiers, in order', () => {
+    it('has three groups, which list the settings fields (with stage-plan toggles handled by StagePlanComponent), in order', () => {
+        const stagePlanFields = new Set(['RequiresScreening', 'RequiresExecutiveApproval', 'DecisionMode', 'PanelVoteThreshold', 'AIPreReviewOnSubmit']);
         const groups = VersionSettingsComponent.Groups;
         expect(groups.map((g) => g.Tier)).toEqual(['WorkflowToggles', 'PromotionThresholds', 'RolloutFlags']);
-        expect(groups[0].Settings.map((s) => s.Field)).toEqual([...VersionSettingsRules.WorkflowToggleFields]);
+        expect(groups[0].Settings.map((s) => s.Field)).toEqual(
+            VersionSettingsRules.WorkflowToggleFields.filter((f) => !stagePlanFields.has(f)),
+        );
         expect(groups[1].Settings.map((s) => s.Field)).toEqual([...VersionSettingsRules.PromotionThresholdFields]);
         expect(groups[2].Settings.map((s) => s.Field)).toEqual([...VersionSettingsRules.RolloutFlagFields]);
     });
@@ -141,6 +144,97 @@ describe('VersionSettingsComponent', () => {
             c.Committees = [CREATED_ROW];
             c.OpenCommitteeForm();
             expect(c.CommitteeMessage).toBe('');
+        });
+    });
+
+    describe('Credential lifecycle & reminder descriptors', () => {
+        function draftWithLifecycle(overrides: Partial<mjBizAppsCredentialingProgramVersionEntity> = {}): {
+            Component: VersionSettingsComponent;
+            SaveMock: ReturnType<typeof vi.fn>;
+            Version: mjBizAppsCredentialingProgramVersionEntity;
+        } {
+            const SaveMock = vi.fn().mockResolvedValue(true);
+            const stub = {
+                ID: 'v1',
+                Status: 'Draft' as const,
+                Dirty: true,
+                CommitteeID: 'c1',
+                PeerReviewerCount: 2,
+                PassiveApprovalWindowDays: 14,
+                CredentialTermMonths: 36,
+                RenewalLeadDays: 180,
+                ExpiryReminderLeadDays: '90,30',
+                CommunicationMode: 'Staff Mediated' as const,
+                MinimumAgreeRate: 0.9,
+                MinimumObservations: 20,
+                MinimumReviewers: 3,
+                MinimumReplayFloor: 0.9,
+                Save: SaveMock,
+                ...overrides,
+            };
+            const version = stub as mjBizAppsCredentialingProgramVersionEntity;
+            const component = createComponent();
+            component.Version = version;
+            return { Component: component, SaveMock, Version: version };
+        }
+
+        it('gives CredentialTermMonths and RenewalLeadDays integer descriptors (min 1) and readable Active text', () => {
+            const toggles = VersionSettingsComponent.Groups[0].Settings;
+            const term = toggles.find((s) => s.Field === 'CredentialTermMonths');
+            const renewal = toggles.find((s) => s.Field === 'RenewalLeadDays');
+            expect(term).toEqual({ Kind: 'integer', Field: 'CredentialTermMonths', Label: 'Credential term', Unit: 'months' });
+            expect(renewal).toEqual({ Kind: 'integer', Field: 'RenewalLeadDays', Label: 'Renewal lead', Unit: 'days' });
+
+            const { Component } = draftWithLifecycle({ Status: 'Active' });
+            expect(Component.MinFor('CredentialTermMonths')).toBe(1);
+            expect(Component.MinFor('RenewalLeadDays')).toBe(1);
+            expect(Component.ValueText(term!)).toBe('36 months');
+            expect(Component.ValueText(renewal!)).toBe('180 days');
+        });
+
+        it('renders CommunicationMode read-only as "Staff mediated" and ExpiryReminderLeadDays as text', () => {
+            const toggles = VersionSettingsComponent.Groups[0].Settings;
+            const comm = toggles.find((s) => s.Field === 'CommunicationMode');
+            const lead = toggles.find((s) => s.Field === 'ExpiryReminderLeadDays');
+            expect(comm).toEqual({ Kind: 'readonly', Field: 'CommunicationMode', Label: 'Communication mode' });
+            expect(lead).toEqual({ Kind: 'text', Field: 'ExpiryReminderLeadDays', Label: 'Expiry reminder lead days', Placeholder: 'e.g. 90,30' });
+
+            const { Component } = draftWithLifecycle();
+            expect(Component.ValueText(comm!)).toBe('Staff mediated');
+            expect(Component.ValueText(lead!)).toBe('90,30');
+        });
+
+        it('refuses invalid CredentialTermMonths or ExpiryReminderLeadDays on Save before calling Save()', async () => {
+            const badTerm = draftWithLifecycle({ CredentialTermMonths: 0 });
+            await badTerm.Component.Save();
+            expect(badTerm.SaveMock).not.toHaveBeenCalled();
+            expect(badTerm.Component.FieldError('CredentialTermMonths')).toBe('Credential term must be at least 1 month.');
+
+            const badLead = draftWithLifecycle({ ExpiryReminderLeadDays: '90, abc' });
+            await badLead.Component.Save();
+            expect(badLead.SaveMock).not.toHaveBeenCalled();
+            expect(badLead.Component.FieldError('ExpiryReminderLeadDays')).toBe('Expiry reminder lead days must contain digits and commas only.');
+
+            const good = draftWithLifecycle({ ExpiryReminderLeadDays: '90,60,30' });
+            await good.Component.Save();
+            expect(good.SaveMock).toHaveBeenCalledTimes(1);
+            expect(good.Component.ErrorMessage).toBe('');
+        });
+        it('gives IntakeFormID an intakeForm descriptor and readable Active text', () => {
+            const toggles = VersionSettingsComponent.Groups[0].Settings;
+            const intake = toggles.find((s) => s.Field === 'IntakeFormID');
+            expect(intake).toEqual({ Kind: 'intakeForm', Field: 'IntakeFormID', Label: 'Intake form' });
+
+            const { Component } = draftWithLifecycle({
+                Status: 'Active',
+                IntakeFormID: 'FORM-1',
+                IntakeForm: 'Applicant Eligibility',
+            });
+            Component.IntakeForms = [{ ID: 'FORM-1', Name: 'Applicant Eligibility' }];
+            expect(Component.ValueText(intake!)).toBe('Applicant Eligibility');
+
+            const none = draftWithLifecycle({ Status: 'Active', IntakeFormID: null, IntakeForm: null });
+            expect(none.Component.ValueText(intake!)).toBe('None');
         });
     });
 });

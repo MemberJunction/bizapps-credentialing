@@ -13,7 +13,8 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc && tsc-alias -f",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck:tests": "tsc -p tsconfig.test.json"
   },
   "repository": {
     "type": "git",
@@ -25,22 +26,51 @@
     "@mj-biz-apps/credentialing-entities": "6.3.0-edge.1"
   },
   "peerDependencies": {
+    "@memberjunction/actions": "^6.3.0-edge.1",
+    "@memberjunction/actions-base": "^6.3.0-edge.1",
+    "@memberjunction/ai-core-plus": "^6.3.0-edge.1",
     "@memberjunction/core": "^6.3.0-edge.1",
     "@memberjunction/core-entities": "^6.3.0-edge.1",
     "@memberjunction/generic-database-provider": "^6.3.0-edge.1",
     "@memberjunction/global": "^6.3.0-edge.1",
+    "@memberjunction/rubrics": "^6.3.0-edge.1",
     "@memberjunction/sqlserver-dataprovider": "^6.3.0-edge.1",
+    "@memberjunction/task-graph": "^6.3.0-edge.1",
+    "@memberjunction/work-queue-core": "^6.3.0-edge.1",
+    "@memberjunction/work-queue-engine": "^6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-core-entities-server": ">=0.1.0 <7.0.0",
+    "@mj-biz-apps/collaboration-entities": ">=0.1.0 <7.0.0",
+    "@mj-biz-apps/committees-core": ">=1.5.0 <7.0.0",
+    "@mj-biz-apps/committees-core-entities-server": ">=1.5.0 <7.0.0",
     "@mj-biz-apps/committees-entities": ">=1.5.0 <7.0.0",
-    "@mj-biz-apps/common-entities": ">=5.62.0 <7.0.0"
+    "@mj-biz-apps/common-entities": ">=5.66.0 <7.0.0",
+    "@mj-biz-apps/forms-core-entities-server": ">=1.0.0 <7.0.0",
+    "@mj-biz-apps/forms-entities": ">=1.0.0 <7.0.0",
+    "@mj-biz-apps/tasks-entities": ">=1.13.0 <7.0.0"
   },
   "devDependencies": {
+    "@memberjunction/actions": "6.3.0-edge.1",
+    "@memberjunction/actions-base": "6.3.0-edge.1",
+    "@memberjunction/ai-core-plus": "6.3.0-edge.1",
     "@memberjunction/core": "6.3.0-edge.1",
     "@memberjunction/core-entities": "6.3.0-edge.1",
     "@memberjunction/generic-database-provider": "6.3.0-edge.1",
     "@memberjunction/global": "6.3.0-edge.1",
+    "@memberjunction/rubrics": "6.3.0-edge.1",
     "@memberjunction/sqlserver-dataprovider": "6.3.0-edge.1",
+    "@memberjunction/task-graph": "6.3.0-edge.1",
+    "@memberjunction/unit-testing": "6.3.0-edge.1",
+    "@memberjunction/work-queue-core": "6.3.0-edge.1",
+    "@memberjunction/work-queue-engine": "6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-core-entities-server": "0.1.0",
+    "@mj-biz-apps/collaboration-entities": "0.1.0",
+    "@mj-biz-apps/committees-core": "1.5.0",
+    "@mj-biz-apps/committees-core-entities-server": "1.5.0",
     "@mj-biz-apps/committees-entities": "1.5.0",
     "@mj-biz-apps/common-entities": "5.66.0",
+    "@mj-biz-apps/forms-core-entities-server": "1.0.0",
+    "@mj-biz-apps/forms-entities": "1.0.0",
+    "@mj-biz-apps/tasks-entities": "1.13.0",
     "typescript": "^5.9.3"
   }
 }

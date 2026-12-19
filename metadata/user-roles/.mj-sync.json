@@ -1,0 +1,13 @@
+{
+  "entity": "MJ: User Roles",
+  "filePattern": "**/.*.json",
+  "pull": {
+    "createNewFileIfNotFound": true,
+    "newFileName": ".user-roles.json",
+    "appendRecordsToExistingFile": true,
+    "updateExistingRecords": true,
+    "filter": "RoleID IN (SELECT ID FROM __mj.Role WHERE Name = 'Credentialing Automation')",
+    "ignoreNullFields": true,
+    "ignoreVirtualFields": true
+  }
+}

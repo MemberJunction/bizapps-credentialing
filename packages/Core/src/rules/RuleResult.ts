@@ -9,6 +9,14 @@ export type RuleResult = { Allowed: true } | { Allowed: false; Reason: string };
 export const NOT_FOUND_REASON = 'Record not found.';
 
 /**
+ * What every caller is told when it saves or deletes a row of a subject's application data outside
+ * one of the application's own operations (a generated GraphQL mutation, a stray entity save). Lives
+ * here, not beside `OperationWrite`, so client-side code can name it without loading the server
+ * package (whose barrel registers the server entity subclasses in that process).
+ */
+export const OPERATION_ONLY_REASON = 'This record is changed only through the application\'s own actions.';
+
+/**
  * Shared refusal reason used when a row changed after it was loaded — by another session, or since the
  * caller's screen read it. The server gives it; the screens show it for every concurrent-change refusal.
  */

@@ -81,6 +81,15 @@ export class SubjectAccess {
         return SubjectAccess.ownedByID<SubjectEntity>(CredentialingEntity.Subject, id, provider, user);
     }
 
+    /**
+     * The application `id`, read as `user` through the caller's own permissions and row filter.
+     * Enforces subject ownership/org standing without extra `Subject`/`ProgramVersion`/`Program`
+     * round trips when the caller batches those reads itself.
+     */
+    public static async OwnedApplication(id: string, provider: IMetadataProvider, user: UserInfo): Promise<ApplicationEntity> {
+        return SubjectAccess.ownedByID<ApplicationEntity>(CredentialingEntity.Application, id, provider, user);
+    }
+
     /** The application `id` and its subject, read as `user` in one RunViews batch; then its version and program as the system user. */
     public static async Application(id: string, provider: IMetadataProvider, user: UserInfo): Promise<ApplicationAccess> {
         if (id == null || !IsValidUUID(id)) {

@@ -114,4 +114,20 @@ export class FixtureEvidenceStore implements EvidenceStore {
     public async RemoveOrphans(): Promise<number> {
         return 0;
     }
+
+    public async PutLetter(): Promise<{ FileID: string }> {
+        throw new Error('This fixture store keeps no decision letters.');
+    }
+
+    public async GetLetter(): Promise<Buffer> {
+        throw new Error('This fixture store keeps no decision letters.');
+    }
+
+    public async RemoveLetter(): Promise<void> {
+        return;
+    }
+
+    public async RemoveLetterOrphans(): Promise<number> {
+        return 0;
+    }
 }

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { MySubject } from '@mj-biz-apps/credentialing-core';
+import type { DocumentLedger, MyApplication, MyCredential, MySubject } from '@mj-biz-apps/credentialing-core';
 import {
+    NeedsYouBySubject,
     FormatApplicationAction,
     FormatApplicationProgress,
+    FormatSiteVisitSummary,
     NO_APPLICATIONS_MESSAGE,
     NO_SUBJECT_MESSAGE,
     PICKER_HEADING,
     ResolveApplicantView,
+    VisibleSiteVisits,
 } from '../my-applications-model';
 
 const S1: MySubject = {
@@ -92,5 +95,75 @@ describe('application display helpers', () => {
     it('formats confirmed progress count', () => {
         expect(FormatApplicationProgress({ ConfirmedCount: 2, StandardCount: 5 })).toBe('2 of 5 confirmed');
         expect(FormatApplicationProgress({ ConfirmedCount: 0, StandardCount: 3 })).toBe('0 of 3 confirmed');
+    });
+
+    it('filters out cancelled site visits and formats dates and format without team details', () => {
+        const visits = VisibleSiteVisits([
+            {
+                StartsAt: '2027-04-02T14:00:00.000Z',
+                EndsAt: '2027-04-02T17:00:00.000Z',
+                Format: 'Virtual',
+                Location: null,
+                Status: 'Cancelled',
+            },
+            {
+                StartsAt: '2027-04-05T14:00:00.000Z',
+                EndsAt: '2027-04-05T17:00:00.000Z',
+                Format: 'On Site',
+                Location: 'HQ Building',
+                Status: 'Confirmed',
+            },
+        ]);
+        expect(visits).toHaveLength(1);
+        const line = FormatSiteVisitSummary(visits[0]);
+        expect(line).toContain('On Site');
+        expect(line).toContain('Confirmed');
+        expect(line).toContain('2027');
+    });
+});
+
+describe('NeedsYouBySubject', () => {
+    const app = (id: string, status: MyApplication['Status'], program = 'Clinic'): MyApplication => ({
+        ApplicationID: id,
+        ProgramName: program,
+        VersionLabel: 'v1',
+        OrganizationName: 'Board',
+        SubjectNoun: 'clinic',
+        Status: status,
+        SubmittedAt: null,
+        ConfirmedCount: 2,
+        StandardCount: 2,
+        IsRenewal: false,
+        RenewalBanner: null,
+    });
+
+    it('lists each application its own needs: documents from its ledger, conditions from its credential', () => {
+        const ledger: DocumentLedger = {
+            ProgramName: 'Clinic',
+            VersionLabel: 'v1',
+            ApplicationID: 'A-DRAFT',
+            ApplicationStatus: 'Draft',
+            Rows: [{ RequirementID: 'R1', Name: 'Policy', Description: null, IsRequired: true, RestrictedAllowed: false, Document: null, Attestation: null, Locked: false, LockedReason: null }],
+        };
+        const credential: MyCredential = {
+            CredentialID: 'C',
+            ProgramName: 'Clinic',
+            CredentialNumber: 'N1',
+            Status: 'Active',
+            Standing: 'Full',
+            StandingLabel: 'Full',
+            IssuedOn: '2026-01-01',
+            ExpiresOn: '2029-01-01',
+            Cycle: null,
+            Decision: { Outcome: 'Approved', EffectiveDate: null, Recommendations: [], HasLetter: false },
+            Conditions: [{ ConditionID: 'K1', Body: 'Train staff', DueOn: '2027-01-01', Status: 'Open', IsOverdue: false, StandardCodes: [], ResolutionNote: null, ResolvedAt: null }],
+            DecisionID: 'D',
+            RenewalApplicationID: null,
+            VerificationURL: null,
+        };
+        const map = NeedsYouBySubject({ Applications: [app('A-DRAFT', 'Draft'), app('A-DONE', 'Decided'), app('A-RPT', 'Response to Report', 'Other')] }, [ledger], [credential]);
+        expect(map.get('a-draft')?.map((i) => i.Key)).toEqual(['submit', 'document:R1']);
+        expect(map.get('a-done')?.map((i) => i.Key)).toEqual(['condition:K1']);
+        expect(map.get('a-rpt')?.map((i) => i.Key)).toEqual(['report-response']);
     });
 });

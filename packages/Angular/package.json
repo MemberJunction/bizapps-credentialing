@@ -13,7 +13,8 @@
   "types": "dist/public-api.d.ts",
   "scripts": {
     "build": "ngc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck:tests": "tsc -p tsconfig.test.json"
   },
   "repository": {
     "type": "git",
@@ -36,6 +37,7 @@
     "@memberjunction/ng-base-application": "^6.3.0-edge.1",
     "@memberjunction/ng-base-forms": "^6.3.0-edge.1",
     "@memberjunction/ng-base-types": "^6.3.0-edge.1",
+    "@memberjunction/ng-charts": "^6.3.0-edge.1",
     "@memberjunction/ng-dashboard-viewer": "^6.3.0-edge.1",
     "@memberjunction/ng-entity-viewer": "^6.3.0-edge.1",
     "@memberjunction/ng-link-directives": "^6.3.0-edge.1",
@@ -43,6 +45,9 @@
     "@memberjunction/ng-shared-generic": "^6.3.0-edge.1",
     "@memberjunction/ng-ui-components": "^6.3.0-edge.1",
     "@memberjunction/ui-primitives-core": "^6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-entities": ">=0.1.0 <7.0.0",
+    "@mj-biz-apps/collaboration-ng": ">=0.1.0 <7.0.0",
+    "@mj-biz-apps/collaboration-ng-widgets": ">=0.1.0 <7.0.0",
     "@mj-biz-apps/committees-entities": ">=1.5.0 <7.0.0"
   },
   "devDependencies": {
@@ -55,6 +60,7 @@
     "@memberjunction/ng-base-application": "6.3.0-edge.1",
     "@memberjunction/ng-base-forms": "6.3.0-edge.1",
     "@memberjunction/ng-base-types": "6.3.0-edge.1",
+    "@memberjunction/ng-charts": "6.3.0-edge.1",
     "@memberjunction/ng-dashboard-viewer": "6.3.0-edge.1",
     "@memberjunction/ng-entity-viewer": "6.3.0-edge.1",
     "@memberjunction/ng-link-directives": "6.3.0-edge.1",
@@ -62,6 +68,10 @@
     "@memberjunction/ng-shared-generic": "6.3.0-edge.1",
     "@memberjunction/ng-ui-components": "6.3.0-edge.1",
     "@memberjunction/ui-primitives-core": "6.3.0-edge.1",
+    "@memberjunction/unit-testing": "6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-entities": "0.1.0",
+    "@mj-biz-apps/collaboration-ng": "0.1.0",
+    "@mj-biz-apps/collaboration-ng-widgets": "0.1.0",
     "@mj-biz-apps/committees-entities": "1.5.0",
     "typescript": "^5.9.3"
   }

@@ -28,14 +28,14 @@ describe('Credentialing Integration Test Bundles', () => {
         expect(ids).toEqual(Array.from({ length: 12 }, (_, i) => `cred-standard-rules.${i + 1}`));
     });
 
-    it('registers the cred-operations bundle with its twenty checks', () => {
+    it('registers the cred-operations bundle with its twenty-one checks', () => {
         const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-operations').map((c) => c.Id);
-        expect(ids).toEqual(Array.from({ length: 20 }, (_, i) => `cred-operations.${i + 1}`));
+        expect(ids).toEqual(Array.from({ length: 21 }, (_, i) => `cred-operations.${i + 1}`));
     });
 
-    it('registers the cred-isolation bundle with its nine checks', () => {
+    it('registers the cred-isolation bundle with its twenty-one checks', () => {
         const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-isolation').map((c) => c.Id);
-        expect(ids).toEqual(Array.from({ length: 9 }, (_, i) => `cred-isolation.${i + 1}`));
+        expect(ids).toEqual(Array.from({ length: 21 }, (_, i) => `cred-isolation.${i + 1}`));
     });
 
     it('registers the cred-world bundle with its two checks', () => {
@@ -43,9 +43,33 @@ describe('Credentialing Integration Test Bundles', () => {
         expect(ids).toEqual(['cred-world.1', 'cred-world.2']);
     });
 
-    it('registers the cred-applicant-world bundle with its two checks', () => {
+    it('registers a teardown removing scratch staff memberships for each bundle that adds scratch staff to OrgA', () => {
+        for (const bundle of ['cred-adversarial', 'cred-replay', 'cred-studio-more', 'cred-trust']) {
+            expect(IntegrationCheckRegistry.Instance.GetLifecycle(bundle), bundle).toBeDefined();
+        }
+    });
+
+    it('registers the cred-applicant-world bundle with its seven checks', () => {
         const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-applicant-world').map((c) => c.Id);
-        expect(ids).toEqual(['cred-applicant-world.1', 'cred-applicant-world.2']);
+        expect(ids).toEqual([
+            'cred-applicant-world.1',
+            'cred-applicant-world.2',
+            'cred-applicant-world.3',
+            'cred-applicant-world.4',
+            'cred-applicant-world.5',
+            'cred-applicant-world.6',
+            'cred-applicant-world.7',
+        ]);
+    });
+
+    it('registers the cred-issue bundle with its twenty-three checks', () => {
+        const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-issue').map((c) => c.Id);
+        expect(ids).toEqual(Array.from({ length: 23 }, (_, i) => `cred-issue.${i + 1}`));
+    });
+
+    it('registers the cred-renewal bundle with its ten checks', () => {
+        const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-renewal').map((c) => c.Id);
+        expect(ids).toEqual(Array.from({ length: 10 }, (_, i) => `cred-renewal.${i + 1}`));
     });
 
     it('registers the cred-users bundle with its one check', () => {
@@ -98,5 +122,66 @@ describe('Credentialing Integration Test Bundles', () => {
             'cred-evidence-rules.18',
             'cred-evidence-rules.12',
         ]);
+    });
+
+    it('registers the cred-people bundle with its eleven checks', () => {
+        const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-people').map((c) => c.Id);
+        expect(ids).toEqual(Array.from({ length: 11 }, (_, i) => `cred-people.${i + 1}`));
+    });
+
+    it('registers the cred-pipeline bundle with its fourteen checks', () => {
+        const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-pipeline').map((c) => c.Id);
+        expect(ids).toEqual(Array.from({ length: 14 }, (_, i) => `cred-pipeline.${i + 1}`));
+    });
+
+    it('registers the cred-review-run bundle with its sixteen checks', () => {
+        const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-review-run').map((c) => c.Id);
+        expect(ids).toEqual(Array.from({ length: 16 }, (_, i) => `cred-review-run.${i + 1}`));
+    });
+
+    it('registers the cred-bindings bundle with its eleven checks', () => {
+        const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-bindings').map((c) => c.Id);
+        expect(ids).toEqual(Array.from({ length: 11 }, (_, i) => `cred-bindings.${i + 1}`));
+    });
+
+    it('registers the cred-verify bundle with its eight checks', () => {
+        const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-verify').map((c) => c.Id);
+        expect(ids).toEqual(Array.from({ length: 8 }, (_, i) => `cred-verify.${i + 1}`));
+    });
+
+    it('registers the cred-trust bundle with its eight checks', () => {
+        const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-trust').map((c) => c.Id);
+        expect(ids).toEqual(Array.from({ length: 8 }, (_, i) => `cred-trust.${i + 1}`));
+    });
+
+    it('registers the cred-hooks bundle with its thirty-eight checks', () => {
+        const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-hooks').map((c) => c.Id);
+        expect(ids).toEqual(Array.from({ length: 38 }, (_, i) => `cred-hooks.${i + 1}`));
+    });
+
+    it('registers the cred-collaboration bundle with its twelve checks', () => {
+        const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-collaboration').map((c) => c.Id);
+        expect(ids).toEqual(Array.from({ length: 12 }, (_, i) => `cred-collaboration.${i + 1}`));
+    });
+
+    it('registers the cred-teams bundle with its twelve checks', () => {
+        const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-teams').map((c) => c.Id);
+        expect(ids).toEqual(Array.from({ length: 12 }, (_, i) => `cred-teams.${i + 1}`));
+    });
+
+    it('registers the cred-team-report bundle with its five checks', () => {
+        const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-team-report').map((c) => c.Id);
+        expect(ids).toEqual(Array.from({ length: 5 }, (_, i) => `cred-team-report.${i + 1}`));
+    });
+
+    it('registers the cred-intake bundle with its six checks', () => {
+        const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-intake').map((c) => c.Id);
+        expect(ids).toEqual(Array.from({ length: 6 }, (_, i) => `cred-intake.${i + 1}`));
+    });
+
+    it('registers the cred-chief-of-staff bundle with its one live-model check', () => {
+        const checks = IntegrationCheckRegistry.Instance.GetBundle('cred-chief-of-staff');
+        expect(checks.map((c) => c.Id)).toEqual(['cred-chief-of-staff.1']);
+        expect(checks[0].RequiresLiveModel).toBe(true);
     });
 });

@@ -38,18 +38,38 @@ export const APPLICATION_LOCK_BUSY_REASON = 'This application is being updated r
  * - `cred-accrediting-organization:<id>` — taken by a `Program` create, by a `Program` update that
  *   changes `Name` or `CredentialPrefix`, so the names and prefixes unique within an organization are
  *   checked and written as one step, by an `AccreditingOrganization` delete, so its "no programs"
- *   check and the delete are one step against a program being created, and by
- *   `Credentialing.CreateCommittee`, so its "no committee of this name in the organization" check and
- *   the committee insert are one step.
+ *   check and the delete are one step against a program being created, by
+ *   `Credentialing.CreateCommittee`, so the organization cannot be deleted while its committee is
+ *   created (BizApps Committees takes its own organization lock for its name rule), and by
+ *   `Credentialing.SetCommitteeMember` after the user-email lock (BizApps Committees takes its own
+ *   committee lock for the term it creates).
  * - `cred-program:<id>` — taken by every `ProgramVersion` write, before the version lock.
  * - `cred-version:<id>` — taken by writes of an existing `ProgramVersion`, by every `Section`,
  *   `Standard`, `DocumentRequirement` and `ResponseSource` write.
  * - `cred-subject:<id>`, `cred-application:<id>`, `cred-document:<id>` — taken by the operations that
  *   write a subject's application data (Tasks 4–11), so a decision made from rows re-read under the
- *   lock still holds when the rows are written.
+ *   lock still holds when the rows are written. Every writer of a `SubjectContact` row holds the
+ *   subject lock (a contact row decides conflicts of interest, so assigning a reviewer and adding that
+ *   reviewer as a contact cannot both pass); a brand-new subject has no one to race.
+ * - `cred-credential:<id>` — taken by every write of a credential and its status changes and cycles.
+ *   A unit that starts from a credential (the renewal sweep, a status change) first reads the
+ *   credential's `SubjectID` without a lock, then takes subject → [application] → credential and
+ *   re-reads it.
+ * - `cred-program-sequence:<id>` — taken by the write that assigns a program's next credential
+ *   sequence number, so two issues cannot draw the same number.
+ * - `cred-credential-number:<PREFIX-label>` — taken right after the program-sequence lock by the same
+ *   write. A number is unique across organizations, and two organizations' programs may share a
+ *   prefix: this database reads with READ_COMMITTED_SNAPSHOT on (sqlcmd, `sys.databases`), so without
+ *   one lock per number stem two programs could each read the stem as free and the second insert would
+ *   fail on the unique index. It belongs to the program-sequence slot of the order and nothing else
+ *   takes it.
  *
- * Lock order is always user email → organization → program → version → subject → application →
- * document, so two writers cannot deadlock. Confirmed from every writer in this package: `Program`
+ * A decision is locked by its application (`cred-application:<id>`): it has one application and is
+ * written only by that application's operations. A step of the hourly sweep is arbitrated by its
+ * `SweepRun` row (the unique step and slot), not by a lock.
+ *
+ * Lock order is always user email → organization → committee → program → version → subject →
+ * application → credential → program sequence → document, so two writers cannot deadlock. Confirmed from every writer in this package: `Program`
  * saves take only the organization lock; an
  * `AccreditingOrganization` delete takes only the organization lock, first, and deletes nothing but
  * its own row (it refuses while programs or members exist, so it cascades into no child); `ProgramVersion`
@@ -132,6 +152,19 @@ export class AuthoringLock {
         await AuthoringLock.acquire(`cred-user-email:${AuthoringLock.key(normalizedEmail)}`, USER_EMAIL_LOCK_BUSY_REASON, provider, contextUser);
     }
 
+    /**
+     * Takes the lock of a party Person within an accrediting organization for the rest of the
+     * caller's transaction — used when anonymous intake looks up or creates a Subject for that person.
+     */
+    public static async ForPartyPerson(organizationID: string, personID: string, provider: IMetadataProvider, contextUser: UserInfo): Promise<void> {
+        await AuthoringLock.acquire(
+            `cred-party-person:${AuthoringLock.key(organizationID)}:${AuthoringLock.key(personID)}`,
+            APPLICATION_LOCK_BUSY_REASON,
+            provider,
+            contextUser,
+        );
+    }
+
     /** Takes the lock of a subject for the rest of the caller's transaction — after any version lock. */
     public static async ForSubject(subjectID: string, provider: IMetadataProvider, contextUser: UserInfo): Promise<void> {
         await AuthoringLock.acquire(`cred-subject:${AuthoringLock.key(subjectID)}`, APPLICATION_LOCK_BUSY_REASON, provider, contextUser);
@@ -142,9 +175,49 @@ export class AuthoringLock {
         await AuthoringLock.acquire(`cred-application:${AuthoringLock.key(applicationID)}`, APPLICATION_LOCK_BUSY_REASON, provider, contextUser);
     }
 
+    /** Takes the lock of a credential for the rest of the caller's transaction — after its subject's and application's locks. */
+    public static async ForCredential(credentialID: string, provider: IMetadataProvider, contextUser: UserInfo): Promise<void> {
+        await AuthoringLock.acquire(`cred-credential:${AuthoringLock.key(credentialID)}`, APPLICATION_LOCK_BUSY_REASON, provider, contextUser);
+    }
+
+    /**
+     * Takes the credential-numbering lock of a program for the rest of the caller's transaction — after
+     * any credential lock, before any document lock. It is a separate resource from the program's
+     * authoring lock ({@link ForProgram}), which issuing a credential never takes.
+     */
+    public static async ForProgramSequence(programID: string, provider: IMetadataProvider, contextUser: UserInfo): Promise<void> {
+        await AuthoringLock.acquire(`cred-program-sequence:${AuthoringLock.key(programID)}`, APPLICATION_LOCK_BUSY_REASON, provider, contextUser);
+    }
+
+    /**
+     * Takes the lock of a credential number stem (`{PREFIX}-{label}`) for the rest of the caller's
+     * transaction — immediately after {@link ForProgramSequence}, in the same slot of the lock order.
+     */
+    public static async ForCredentialNumberStem(stem: string, provider: IMetadataProvider, contextUser: UserInfo): Promise<void> {
+        await AuthoringLock.acquire(`cred-credential-number:${AuthoringLock.key(stem)}`, APPLICATION_LOCK_BUSY_REASON, provider, contextUser);
+    }
+
     /** Takes the lock of an evidence document for the rest of the caller's transaction — last in the lock order. */
     public static async ForDocument(documentID: string, provider: IMetadataProvider, contextUser: UserInfo): Promise<void> {
         await AuthoringLock.acquire(`cred-document:${AuthoringLock.key(documentID)}`, APPLICATION_LOCK_BUSY_REASON, provider, contextUser);
+    }
+
+    /**
+     * Takes the lock of one notification outbox row for the rest of the caller's transaction: the
+     * claim a delivery holds while it sends and stamps that row. It is taken alone, in a transaction
+     * of its own, so it has no place in the lock order.
+     */
+    public static async ForNotification(notificationID: string, provider: IMetadataProvider, contextUser: UserInfo): Promise<void> {
+        await AuthoringLock.acquire(`cred-notification:${AuthoringLock.key(notificationID)}`, APPLICATION_LOCK_BUSY_REASON, provider, contextUser);
+    }
+
+    /**
+     * Takes the lock of one slot of an hourly sweep step (`cred-sweep-slot:<step>:<slot>`) for the rest
+     * of the caller's transaction: held while a server claims or finishes that slot (`SweepRun`). It
+     * is taken alone, in a transaction of its own, so it has no place in the lock order.
+     */
+    public static async ForSweepSlot(stepName: string, slot: string, provider: IMetadataProvider, contextUser: UserInfo): Promise<void> {
+        await AuthoringLock.acquire(`cred-sweep-slot:${AuthoringLock.key(stepName)}:${AuthoringLock.key(slot)}`, APPLICATION_LOCK_BUSY_REASON, provider, contextUser);
     }
 
     /** Resource names are compared byte for byte, so every key is trimmed and lower-cased. */

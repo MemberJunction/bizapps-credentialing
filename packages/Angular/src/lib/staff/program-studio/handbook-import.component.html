@@ -1,0 +1,151 @@
+@if (Visible) {
+    <mj-dialog [Visible]="true" [Title]="'Import from handbook — version ' + VersionLabel" Size="lg" (Close)="Close()">
+        <div class="cred-hb">
+            @if (ErrorMessage) {
+                <mj-alert Variant="error" [Message]="ErrorMessage" [Dismissible]="true" (Dismissed)="ErrorMessage = ''"></mj-alert>
+            }
+
+            @if (!HasProposal) {
+                <p class="cred-hb__intro">
+                    Upload a standards handbook (PDF with selectable text, Word, Excel, plain text, or Markdown). Nothing is saved to this draft until you review the proposal and click Apply.
+                </p>
+                <div class="cred-hb__upload">
+                    <label for="cred-hb-file" class="cred-hb__file-label">Handbook file</label>
+                    <input
+                        id="cred-hb-file"
+                        type="file"
+                        class="cred-hb__file-input"
+                        accept=".pdf,.docx,.xlsx,.txt,.md"
+                        [disabled]="IsProposing"
+                        (change)="OnFilePicked($event)" />
+                    @if (SelectedFile; as file) {
+                        <p class="cred-hb__file-meta">Selected: {{ file.name }}</p>
+                    }
+                </div>
+                @if (IsProposing) {
+                    <mj-loading Text="Reading the handbook and proposing sections and standards..."></mj-loading>
+                }
+                @if (AnalyzeDisabledReason && !IsProposing) {
+                    <p class="cred-hb__hint">{{ AnalyzeDisabledReason }}</p>
+                }
+            } @else {
+                <p class="cred-hb__intro">
+                    Review and adjust proposed sections and standards. New standards are imported with <strong>Human Only</strong> evaluation and fresh lineage keys; codes already in this version are skipped.
+                </p>
+
+                @if (NotUsed.length > 0) {
+                    <section class="cred-hb__not-used" aria-label="Unplaced material">
+                        <h4 class="cred-hb__subhead">Not placed ({{ NotUsed.length }})</h4>
+                        <ul>
+                            @for (item of NotUsed; track $index) {
+                                <li>{{ item }}</li>
+                            }
+                        </ul>
+                    </section>
+                }
+
+                @if (Sections.length === 0) {
+                    <p class="cred-hb__empty">No sections or standards were proposed from this file.</p>
+                } @else {
+                    <div class="cred-hb__sections">
+                        @for (sec of Sections; track $index; let sIdx = $index) {
+                            <section class="cred-hb__section">
+                                <header class="cred-hb__section-head">
+                                    <label class="cred-hb__check">
+                                        <input
+                                            type="checkbox"
+                                            [checked]="IsSectionAllSelected(sec)"
+                                            (change)="ToggleSection(sec, $any($event.target).checked)" />
+                                        <span>Select all</span>
+                                    </label>
+                                    <div class="cred-hb__section-fields">
+                                        <input
+                                            type="text"
+                                            class="mj-input cred-hb__sec-num"
+                                            [name]="'secNum_' + sIdx"
+                                            aria-label="Section number"
+                                            [(ngModel)]="sec.Number" />
+                                        <input
+                                            type="text"
+                                            class="mj-input cred-hb__sec-name"
+                                            [name]="'secName_' + sIdx"
+                                            aria-label="Section name"
+                                            [(ngModel)]="sec.Name" />
+                                    </div>
+                                </header>
+
+                                <ul class="cred-hb__standards">
+                                    @for (std of sec.Standards; track $index; let stdIdx = $index) {
+                                        <li class="cred-hb__standard" [class.cred-hb__standard--exists]="std.AlreadyExists">
+                                            <div class="cred-hb__std-top">
+                                                <label class="cred-hb__check">
+                                                    <input
+                                                        type="checkbox"
+                                                        [name]="'stdSel_' + sIdx + '_' + stdIdx"
+                                                        [(ngModel)]="std.Selected" />
+                                                    <span>Include</span>
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    class="mj-input cred-hb__std-code"
+                                                    [name]="'stdCode_' + sIdx + '_' + stdIdx"
+                                                    aria-label="Standard code"
+                                                    [(ngModel)]="std.Code" />
+                                                <select
+                                                    class="mj-input cred-hb__std-select"
+                                                    [name]="'stdType_' + sIdx + '_' + stdIdx"
+                                                    aria-label="Response type"
+                                                    [(ngModel)]="std.ResponseType">
+                                                    @for (rt of ResponseTypes; track rt) {
+                                                        <option [value]="rt">{{ rt }}</option>
+                                                    }
+                                                </select>
+                                                <select
+                                                    class="mj-input cred-hb__std-select"
+                                                    [name]="'stdMode_' + sIdx + '_' + stdIdx"
+                                                    aria-label="Intake mode"
+                                                    [(ngModel)]="std.IntakeMode">
+                                                    @for (im of IntakeModes; track im) {
+                                                        <option [value]="im">{{ im }}</option>
+                                                    }
+                                                </select>
+                                                @if (std.AlreadyExists) {
+                                                    <span class="cred-hb__badge">Already in this version</span>
+                                                }
+                                            </div>
+                                            <textarea
+                                                rows="2"
+                                                class="mj-input"
+                                                [name]="'stdStmt_' + sIdx + '_' + stdIdx"
+                                                aria-label="Standard statement"
+                                                [(ngModel)]="std.Statement"></textarea>
+                                        </li>
+                                    }
+                                </ul>
+                            </section>
+                        }
+                    </div>
+                }
+
+                @if (ApplyDisabledReason) {
+                    <p class="cred-hb__hint">{{ ApplyDisabledReason }}</p>
+                }
+            }
+        </div>
+
+        <mj-dialog-actions>
+            @if (!HasProposal) {
+                <button mjButton Variant="primary" type="button" [disabled]="AnalyzeDisabledReason !== null" (click)="Analyze()">
+                    {{ IsProposing ? 'Analyzing...' : 'Analyze handbook' }}
+                </button>
+                <button mjButton Variant="outline" type="button" [disabled]="IsProposing" (click)="Close()">Cancel</button>
+            } @else {
+                <button mjButton Variant="primary" type="button" [disabled]="ApplyDisabledReason !== null" (click)="Apply()">
+                    {{ IsApplying ? 'Applying...' : 'Apply selected (' + SelectedCount + ')' }}
+                </button>
+                <button mjButton Variant="outline" type="button" [disabled]="IsApplying" (click)="BackToUpload()">Back</button>
+                <button mjButton Variant="outline" type="button" [disabled]="IsApplying" (click)="Close()">Cancel</button>
+            }
+        </mj-dialog-actions>
+    </mj-dialog>
+}

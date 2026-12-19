@@ -51,6 +51,9 @@ export class ConfirmResponseServerOperation extends ConfirmResponseOperation {
             await AuthoringLock.ForApplication(initial.Application.ID, provider, user);
 
             const fresh = await SubjectAccess.Response(input.ResponseID, provider, user);
+            if (fresh.Standard.ResponseType === 'Assessment') {
+                OperationSupport.Refuse('Assessment standards are completed by an assessment result, not an applicant answer.');
+            }
             AssertExpectedUpdatedAt(input.ExpectedUpdatedAt, fresh.Response.__mj_UpdatedAt);
 
             const citationRes = await RunView.FromMetadataProvider(provider).RunView<{ ID: string }>(

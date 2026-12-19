@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-37 - Collaboration",
+    "Description": "Collaboration team space roster reconciliation (layering plan Task 14): submission creates application and review-panel spaces with staff seated, assignment creates/withdraws panel seats, org isolation and applicant exclusion, closing closes spaces, parallel reconcile locking, stale-read safety, organization membership durable reconcile, and nightly Record Process repair.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-collaboration checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-collaboration"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "84AE6FE0-5AA1-4CE8-A68D-24E1E21C7AA0"
+  }
+}

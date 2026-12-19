@@ -7,6 +7,8 @@ import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite } from '../guards/OperationWrite.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { CredentialingServices } from '../services/CredentialingServices.js';
+import { DurableSteps, type DurableEnqueueScope } from '../hooks/HookTriggers.js';
+import { LiveWork, SafetyNetCutoff, SafetyNetSelection } from '../queue/LiveWork.js';
 
 type ApplicationEntity = mjBizAppsCredentialingApplicationEntity;
 
@@ -50,6 +52,8 @@ export interface DispatchApplicationRecord {
     SubmissionDispatchClaimedAt: Date | null;
     SubmissionDispatchAttempts: number;
     SubmissionDispatchNote: string | null;
+    /** An imported historical application: never dispatched (its rows refuse every update, BR-16). */
+    IsHistorical?: boolean;
 }
 
 /** Patch saved to the application row inside the lock. */
@@ -73,11 +77,19 @@ export interface DispatchLockScope {
 /** Data adapter separating locking/persistence from the dispatch state machine for unit tests. */
 export interface ApplicationEventsData {
     UnderApplicationLock<T>(applicationID: string, work: (scope: DispatchLockScope) => Promise<T>): Promise<T>;
+    /**
+     * The IDs of the applications still owed a dispatch that were submitted before `submittedBefore`
+     * (`SafetyNetCutoff`), oldest first: a younger one is left to its durable `Credentialing: Dispatch Submission`
+     * step.
+     */
     FindPendingRedispatch(
         staleBefore: Date,
         maxAttempts: number,
         onlyApplicationIDs: readonly string[] | null,
+        submittedBefore: Date,
     ): Promise<string[]>;
+    /** The lower-cased IDs among `applicationIDs` whose dispatch step still has a graph that has not ended. */
+    LiveDispatchSteps(applicationIDs: readonly string[]): Promise<Set<string>>;
 }
 
 /**
@@ -87,7 +99,7 @@ export interface ApplicationEventsData {
  * writes the note). {@link ApplicationEventsData.FindPendingRedispatch} applies the same rule in SQL.
  */
 export function IsRedispatchCandidate(record: DispatchApplicationRecord, staleBefore: Date, maxAttempts: number): boolean {
-    if (record.SubmittedAt == null || record.SubmissionDispatchedAt != null) {
+    if (record.SubmittedAt == null || record.SubmissionDispatchedAt != null || record.IsHistorical === true) {
         return false;
     }
     const liveClaim =
@@ -129,13 +141,21 @@ export class ApplicationEventsWorker {
     public constructor(
         private readonly data: ApplicationEventsData,
         private readonly subscribers: () => readonly ApplicationSubmittedSubscriber[],
-        private readonly limits: { MaxAttempts: number; ClaimStaleAfterMinutes: number },
+        private readonly limits: { MaxAttempts: number; ClaimStaleAfterMinutes: number; StepLeaseSeconds: number },
         private readonly newClaimID: () => string,
         private readonly seams: ApplicationEventsSeams = {},
     ) {}
 
-    public async Dispatch(applicationID: string): Promise<DispatchResult> {
-        const claim = await this.claim(applicationID);
+    /**
+     * Claims, runs the subscribers and finishes one dispatch. `ownClaimID` names a dispatch that may be
+     * resumed: a claim holding that same ID that is older than the step's lease (`StepLeaseSeconds`) is this
+     * dispatch's own earlier attempt, which died before finishing (MJ runs a step again only once its lease
+     * lapsed), so it is taken over instead of waiting out the stale window. A younger claim with the same ID is
+     * a duplicate execution of the step still running, and any other live claim is another dispatch's: both
+     * return `Busy` without counting an attempt.
+     */
+    public async Dispatch(applicationID: string, ownClaimID?: string): Promise<DispatchResult> {
+        const claim = await this.claim(applicationID, ownClaimID);
         if (claim.Kind === 'Busy') return 'Busy';
         if (claim.Kind === 'GaveUp') return 'GaveUp';
 
@@ -143,14 +163,23 @@ export class ApplicationEventsWorker {
         return this.finish(applicationID, claim.ClaimID, failedNames);
     }
 
+    /**
+     * The sweep, a safety net behind the durable step every submission enqueues: it dispatches an application
+     * only when it was submitted more than `SAFETY_NET_GRACE_MINUTES` ago, is still owed, and no dispatch step
+     * graph of it is still live (its step used its fast retries and failed). One attempt per pass, so the
+     * attempts the step left are spread out.
+     */
     public async Redispatch(): Promise<number> {
         const ids = await this.data.FindPendingRedispatch(
             this.staleBefore(),
             this.limits.MaxAttempts,
             this.seams.OnlyApplicationIDs ?? null,
+            SafetyNetCutoff(this.now()),
         );
+        const rows = ids.map((id) => ({ ID: id }));
+        const live = rows.length === 0 ? new Set<string>() : await this.data.LiveDispatchSteps(ids);
         let processed = 0;
-        for (const id of ids) {
+        for (const { ID: id } of SafetyNetSelection(rows, live)) {
             const res = await this.Dispatch(id);
             if (res !== 'Busy') {
                 processed++;
@@ -167,14 +196,22 @@ export class ApplicationEventsWorker {
         return new Date(this.now().getTime() - this.limits.ClaimStaleAfterMinutes * 60_000);
     }
 
-    private claim(applicationID: string): Promise<ClaimStepOutcome> {
+    private claim(applicationID: string, ownClaimID?: string): Promise<ClaimStepOutcome> {
         return this.data.UnderApplicationLock(applicationID, async (scope): Promise<ClaimStepOutcome> => {
             const current = await scope.Read();
-            if (current == null || current.SubmittedAt == null || current.SubmissionDispatchedAt != null) {
+            if (current == null || current.SubmittedAt == null || current.SubmissionDispatchedAt != null || current.IsHistorical === true) {
                 return { Kind: 'Busy' };
             }
             const staleBefore = this.staleBefore();
+            const leaseBefore = this.now().getTime() - this.limits.StepLeaseSeconds * 1000;
+            // Only an own claim older than the step's lease is resumed: a younger one is a duplicate run of the step.
+            const ownDeadClaim =
+                ownClaimID != null &&
+                current.SubmissionDispatchClaimID != null &&
+                UUIDsEqual(current.SubmissionDispatchClaimID, ownClaimID) &&
+                (current.SubmissionDispatchClaimedAt == null || current.SubmissionDispatchClaimedAt.getTime() < leaseBefore);
             if (
+                !ownDeadClaim &&
                 current.SubmissionDispatchClaimID != null &&
                 current.SubmissionDispatchClaimedAt != null &&
                 current.SubmissionDispatchClaimedAt.getTime() >= staleBefore.getTime()
@@ -194,7 +231,7 @@ export class ApplicationEventsWorker {
                 }
                 return { Kind: 'GaveUp' };
             }
-            const claimID = this.newClaimID();
+            const claimID = ownClaimID ?? this.newClaimID();
             const claimedAt = this.now();
             await scope.Save({
                 SubmissionDispatchClaimID: claimID,
@@ -278,6 +315,7 @@ function toDispatchRecord(entity: ApplicationEntity): DispatchApplicationRecord 
         SubmissionDispatchClaimedAt: entity.SubmissionDispatchClaimedAt,
         SubmissionDispatchAttempts: entity.SubmissionDispatchAttempts,
         SubmissionDispatchNote: entity.SubmissionDispatchNote,
+        IsHistorical: Boolean(entity.IsHistorical),
     };
 }
 
@@ -322,6 +360,7 @@ class DatabaseEventsData implements ApplicationEventsData {
         staleBefore: Date,
         maxAttempts: number,
         onlyApplicationIDs: readonly string[] | null,
+        submittedBefore: Date,
     ): Promise<string[]> {
         return CredentialingServices.InBackground(async (provider) => {
             const staleIso = staleBefore.toISOString();
@@ -336,10 +375,11 @@ class DatabaseEventsData implements ApplicationEventsData {
             const gaveUpNote = SUBMISSION_DISPATCH_GAVE_UP_NOTE.replace(/'/g, "''");
             // The rule of IsRedispatchCandidate: no live claim, and attempts left or (at the cap) the gave-up note not yet written.
             const filter =
-                `SubmittedAt IS NOT NULL AND SubmissionDispatchedAt IS NULL` +
+                `SubmittedAt IS NOT NULL AND SubmissionDispatchedAt IS NULL AND IsHistorical = 0` +
                 ` AND (SubmissionDispatchClaimID IS NULL OR SubmissionDispatchClaimedAt IS NULL OR SubmissionDispatchClaimedAt < '${staleIso}')` +
                 ` AND (SubmissionDispatchAttempts < ${Math.trunc(maxAttempts)} OR SubmissionDispatchClaimID IS NOT NULL` +
                 ` OR SubmissionDispatchNote IS NULL OR SubmissionDispatchNote <> N'${gaveUpNote}')` +
+                ` AND SubmittedAt < '${submittedBefore.toISOString()}'` +
                 idFilter;
             const res = await RunView.FromMetadataProvider(provider).RunView<{ ID: string }>(
                 {
@@ -359,7 +399,23 @@ class DatabaseEventsData implements ApplicationEventsData {
             return (res.Results ?? []).map((r) => r.ID);
         });
     }
+
+    public LiveDispatchSteps(applicationIDs: readonly string[]): Promise<Set<string>> {
+        return CredentialingServices.InBackground(async (provider) => {
+            const byName = new Map(applicationIDs.map((id) => [DispatchWorkflowName(id).toLowerCase(), id.toLowerCase()]));
+            const live = await LiveWork.Graphs([...byName.keys()], provider, SystemUser.Get(PURPOSE));
+            return new Set([...live].map((name) => byName.get(name)).filter((id): id is string => id != null));
+        });
+    }
 }
+
+/** The workflow name of an application's dispatch step (the safety net looks for a live graph by it). */
+export function DispatchWorkflowName(applicationID: string): string {
+    return `Credentialing dispatch submission ${applicationID}`;
+}
+
+/** The durable step a submission enqueues. */
+export const DISPATCH_SUBMISSION_ACTION = 'Credentialing: Dispatch Submission';
 
 /**
  * Durable post-submission event dispatcher (plan Task 11, Decision 11).
@@ -373,6 +429,14 @@ class DatabaseEventsData implements ApplicationEventsData {
 export class ApplicationEvents {
     public static readonly MaxAttempts = 5;
     public static readonly ClaimStaleAfterMinutes = 15;
+    /**
+     * How many times the dispatcher retries the step after a failure. MJ's backoff is about a second doubling, so
+     * these run within seconds; they are fewer than `MaxAttempts - 1` so the sweep's safety net, one attempt per
+     * pass, has attempts left to spread out over minutes.
+     */
+    public static readonly StepRetryCount = 2;
+    /** The durable step's lease (MJ's `ClaimTTLSeconds` default): only a claim older than it is resumed by its own step. */
+    public static readonly StepLeaseSeconds = 300;
     public static readonly Seams: ApplicationEventsSeams = {};
 
     /** Registers a named idempotent subscriber; re-registering the same name replaces the earlier handler. */
@@ -387,9 +451,31 @@ export class ApplicationEvents {
         store.Subscribers = store.Subscribers.filter((s) => s.Name !== name);
     }
 
-    /** Attempts one claimed dispatch of `applicationID`. */
-    public static Dispatch(applicationID: string): Promise<DispatchResult> {
-        return ApplicationEvents.worker().Dispatch(applicationID);
+    /**
+     * Attempts one claimed dispatch of `applicationID`. `dispatchID` identifies a dispatch that may run more
+     * than once (the durable step's retries carry the same one), so it resumes its own claim; see
+     * {@link ApplicationEventsWorker.Dispatch}.
+     */
+    public static Dispatch(applicationID: string, dispatchID?: string): Promise<DispatchResult> {
+        return ApplicationEvents.worker().Dispatch(applicationID, dispatchID);
+    }
+
+    /**
+     * Enqueues the durable `Credentialing: Dispatch Submission` step inside the submitting operation's
+     * transaction, so it commits or rolls back with the submission. The dispatcher retries a failed dispatch
+     * with backoff; the step's `DispatchID` lets each retry resume the claim the previous attempt left.
+     */
+    public static EnqueueDispatch(scope: DurableEnqueueScope, applicationID: string): Promise<string | null> {
+        return DurableSteps.Enqueue(
+            scope,
+            DISPATCH_SUBMISSION_ACTION,
+            { ApplicationID: applicationID, DispatchID: randomUUID().toUpperCase() },
+            {
+                WorkflowName: DispatchWorkflowName(applicationID),
+                Purpose: 'Dispatching an application submission',
+                RetryCount: ApplicationEvents.StepRetryCount,
+            },
+        );
     }
 
     /**
@@ -400,17 +486,6 @@ export class ApplicationEvents {
         return ApplicationEvents.worker().Redispatch();
     }
 
-    /** Fire-and-forget dispatch triggered after `SubmitApplication` commits; never throws into the caller. */
-    public static TriggerInBackground(applicationID: string): void {
-        if (!CredentialingServices.IsRegistered('Providers')) {
-            return;
-        }
-        void ApplicationEvents.Dispatch(applicationID).catch((err: unknown) => {
-            const msg = err instanceof Error ? err.message : String(err);
-            LogError(`ApplicationEvents: background dispatch failed for ${applicationID}: ${msg}`);
-        });
-    }
-
     private static worker(): ApplicationEventsWorker {
         return new ApplicationEventsWorker(
             new DatabaseEventsData(),
@@ -418,6 +493,7 @@ export class ApplicationEvents {
             {
                 MaxAttempts: ApplicationEvents.MaxAttempts,
                 ClaimStaleAfterMinutes: ApplicationEvents.ClaimStaleAfterMinutes,
+                StepLeaseSeconds: ApplicationEvents.StepLeaseSeconds,
             },
             () => randomUUID().toUpperCase(),
             ApplicationEvents.Seams,

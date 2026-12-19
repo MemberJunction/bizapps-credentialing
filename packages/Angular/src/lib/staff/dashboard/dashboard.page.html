@@ -1,0 +1,387 @@
+<div class="cred-dashboard">
+    <header class="cred-dashboard__header">
+        <div>
+            <h1 class="cred-dashboard__title">Dashboard</h1>
+            <p class="cred-dashboard__subtitle">
+                Executive overview{{ SelectedOrganizationName ? ' for ' + SelectedOrganizationName : '' }}.
+                {{ LiveApplicationsNotice }}
+            </p>
+        </div>
+
+        <div class="cred-dashboard__selectors">
+            @if (Organizations.length > 1) {
+                <div class="cred-dashboard__field">
+                    <label for="cred-dashboard-org">Organization</label>
+                    <select
+                        id="cred-dashboard-org"
+                        [ngModel]="SelectedOrgID"
+                        (ngModelChange)="SelectOrg($event)">
+                        @for (org of Organizations; track org.ID) {
+                            <option [value]="org.ID">{{ org.Name }}</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            @if (Programs.length > 0) {
+                <div class="cred-dashboard__field">
+                    <label for="cred-dashboard-program">Program</label>
+                    <select
+                        id="cred-dashboard-program"
+                        [ngModel]="CurrentProgramID"
+                        (ngModelChange)="SelectProgram($event)">
+                        <option value="">All programs</option>
+                        @for (prog of Programs; track prog.ID) {
+                            <option [value]="prog.ID">{{ prog.Name }}</option>
+                        }
+                    </select>
+                </div>
+            }
+        </div>
+    </header>
+
+    @if (ErrorMessage) {
+        <mj-alert Variant="error" Title="Dashboard could not load" [Message]="ErrorMessage"></mj-alert>
+    } @else if (IsCatalogLoading) {
+        <mj-loading Text="Loading programs..."></mj-loading>
+    } @else if (IsDashboardLoading && Dashboard == null) {
+        <mj-loading Text="Loading executive dashboard..."></mj-loading>
+    } @else if (Dashboard; as dashboard) {
+        <section class="cred-dashboard__kpis" aria-label="Executive summary metrics">
+            <article class="cred-dashboard__kpi-card">
+                <span class="cred-dashboard__kpi-label">Live applications</span>
+                <strong class="cred-dashboard__kpi-value">{{ Summary.LiveApplications }}</strong>
+            </article>
+            <article class="cred-dashboard__kpi-card">
+                <span class="cred-dashboard__kpi-label">Signed live decisions</span>
+                <strong class="cred-dashboard__kpi-value">{{ Summary.SignedDecisions }}</strong>
+            </article>
+            <article class="cred-dashboard__kpi-card">
+                <span class="cred-dashboard__kpi-label">Latest monthly agreement</span>
+                <strong class="cred-dashboard__kpi-value">{{ Summary.LatestAgreementText }}</strong>
+            </article>
+            <article class="cred-dashboard__kpi-card">
+                <span class="cred-dashboard__kpi-label">Active credentials</span>
+                <strong class="cred-dashboard__kpi-value">{{ Summary.ActiveCredentials }}</strong>
+            </article>
+            <article class="cred-dashboard__kpi-card">
+                <span class="cred-dashboard__kpi-label">Renewals due (next 90 days)</span>
+                <strong class="cred-dashboard__kpi-value">{{ dashboard.Renewals.DueNext90Days }}</strong>
+            </article>
+            <article class="cred-dashboard__kpi-card">
+                <span class="cred-dashboard__kpi-label">Renewals completed this year</span>
+                <strong class="cred-dashboard__kpi-value">{{ dashboard.Renewals.CompletedThisYear }}</strong>
+            </article>
+        </section>
+
+        <div class="cred-dashboard__charts-grid">
+            <section class="cred-dashboard__panel" aria-labelledby="cred-dash-pipeline-heading">
+                <div class="cred-dashboard__panel-header">
+                    <div>
+                        <h2 id="cred-dash-pipeline-heading" class="cred-dashboard__panel-title">Pipeline by stage</h2>
+                        <p class="cred-dashboard__panel-subtitle">Live applications by current stage</p>
+                    </div>
+                    <button
+                        mjButton
+                        type="button"
+                        variant="outline"
+                        [attr.aria-pressed]="ShowPipelineTable"
+                        (click)="ToggleTable('pipeline')">
+                        {{ ShowPipelineTable ? 'Show as chart' : 'Show as table' }}
+                    </button>
+                </div>
+
+                @if (ShowPipelineTable) {
+                    @if (PipelineChart.TableRows.length === 0) {
+                        <p class="cred-dashboard__empty-note">No live applications recorded yet.</p>
+                    } @else {
+                        <div class="cred-dashboard__table-wrap">
+                            <table class="cred-dashboard__table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Stage</th>
+                                        <th scope="col">Applications</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (row of PipelineChart.TableRows; track row.Status) {
+                                        <tr>
+                                            <td>{{ row.Status }}</td>
+                                            <td>{{ row.Count }}</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                } @else {
+                    <mj-bar-chart
+                        [AriaLabel]="'Pipeline by stage'"
+                        Orientation="horizontal"
+                        [Categories]="PipelineChart.Categories"
+                        [Series]="PipelineChart.Series"
+                        [ValueFormatter]="FormatCountValue"
+                        [ShowLegend]="true"
+                        [ShowTooltip]="true"
+                        [ShowGridlines]="true"
+                        [Height]="260"
+                        EmptyMessage="No live applications recorded yet.">
+                    </mj-bar-chart>
+                }
+            </section>
+
+            <section class="cred-dashboard__panel" aria-labelledby="cred-dash-decisions-heading">
+                <div class="cred-dashboard__panel-header">
+                    <div>
+                        <h2 id="cred-dash-decisions-heading" class="cred-dashboard__panel-title">Decisions per month</h2>
+                        <p class="cred-dashboard__panel-subtitle">Finalized live decisions by outcome</p>
+                    </div>
+                    <button
+                        mjButton
+                        type="button"
+                        variant="outline"
+                        [attr.aria-pressed]="ShowDecisionsTable"
+                        (click)="ToggleTable('decisions')">
+                        {{ ShowDecisionsTable ? 'Show as chart' : 'Show as table' }}
+                    </button>
+                </div>
+
+                @if (ShowDecisionsTable) {
+                    @if (DecisionsChart.TableRows.length === 0) {
+                        <p class="cred-dashboard__empty-note">No signed live decisions recorded yet.</p>
+                    } @else {
+                        <div class="cred-dashboard__table-wrap">
+                            <table class="cred-dashboard__table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Month</th>
+                                        <th scope="col">Approved</th>
+                                        <th scope="col">Deferred</th>
+                                        <th scope="col">Denied</th>
+                                        <th scope="col">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (row of DecisionsChart.TableRows; track row.Month) {
+                                        <tr>
+                                            <td>{{ row.Month }}</td>
+                                            <td>{{ row.Approved }}</td>
+                                            <td>{{ row.Deferred }}</td>
+                                            <td>{{ row.Denied }}</td>
+                                            <td>{{ row.Total }}</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                } @else {
+                    <mj-bar-chart
+                        [AriaLabel]="'Decisions per month by outcome'"
+                        Orientation="vertical"
+                        [Stacked]="true"
+                        [Categories]="DecisionsChart.Categories"
+                        [Series]="DecisionsChart.Series"
+                        [ValueFormatter]="FormatCountValue"
+                        [ShowLegend]="true"
+                        [ShowTooltip]="true"
+                        [ShowGridlines]="true"
+                        [Height]="260"
+                        EmptyMessage="No signed live decisions recorded yet.">
+                    </mj-bar-chart>
+                }
+            </section>
+
+            <section class="cred-dashboard__panel" aria-labelledby="cred-dash-agreement-heading">
+                <div class="cred-dashboard__panel-header">
+                    <div>
+                        <h2 id="cred-dash-agreement-heading" class="cred-dashboard__panel-title">Reviewer agreement trend</h2>
+                        <p class="cred-dashboard__panel-subtitle">Monthly reviewer agreement with AI observations</p>
+                    </div>
+                    <button
+                        mjButton
+                        type="button"
+                        variant="outline"
+                        [attr.aria-pressed]="ShowAgreementTable"
+                        (click)="ToggleTable('agreement')">
+                        {{ ShowAgreementTable ? 'Show as chart' : 'Show as table' }}
+                    </button>
+                </div>
+
+                @if (ShowAgreementTable) {
+                    @if (AgreementChart.TableRows.length === 0) {
+                        <p class="cred-dashboard__empty-note">No monthly agreement statistics measured yet.</p>
+                    } @else {
+                        <div class="cred-dashboard__table-wrap">
+                            <table class="cred-dashboard__table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Month</th>
+                                        <th scope="col">Agreement rate</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (row of AgreementChart.TableRows; track row.Month) {
+                                        <tr>
+                                            <td>{{ row.Month }}</td>
+                                            <td>{{ row.AgreeRateText }}</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                } @else {
+                    <mj-area-chart
+                        [AriaLabel]="'Monthly reviewer agreement trend'"
+                        [Categories]="AgreementChart.Categories"
+                        [Series]="AgreementChart.Series"
+                        [ValueFormatter]="FormatPercentValue"
+                        [ShowLegend]="true"
+                        [ShowTooltip]="true"
+                        [ShowGridlines]="true"
+                        [Height]="260"
+                        EmptyMessage="No monthly agreement statistics measured yet.">
+                    </mj-area-chart>
+                }
+            </section>
+
+            <section class="cred-dashboard__panel" aria-labelledby="cred-dash-aicost-heading">
+                <div class="cred-dashboard__panel-header">
+                    <div>
+                        <h2 id="cred-dash-aicost-heading" class="cred-dashboard__panel-title">AI cost per application</h2>
+                        <p class="cred-dashboard__panel-subtitle">
+                            Average recorded prompt-run cost per live application across review, verification, and reading
+                        </p>
+                    </div>
+                    <button
+                        mjButton
+                        type="button"
+                        variant="outline"
+                        [attr.aria-pressed]="ShowAiCostTable"
+                        (click)="ToggleTable('aicost')">
+                        {{ ShowAiCostTable ? 'Show as chart' : 'Show as table' }}
+                    </button>
+                </div>
+
+                @if (ShowAiCostTable) {
+                    @if (AiCostChart.TableRows.length === 0) {
+                        <p class="cred-dashboard__empty-note">No AI prompt runs recorded for live applications yet.</p>
+                    } @else {
+                        <div class="cred-dashboard__table-wrap">
+                            <table class="cred-dashboard__table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Month</th>
+                                        <th scope="col">Cost per application</th>
+                                        <th scope="col">Unpriced runs</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (row of AiCostChart.TableRows; track row.Month) {
+                                        <tr>
+                                            <td>{{ row.Month }}</td>
+                                            <td>{{ row.CostText }}</td>
+                                            <td>{{ row.UnpricedRuns }}</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                } @else {
+                    @if (!AiCostChart.HasAnyRows) {
+                        <p class="cred-dashboard__empty-note">No AI prompt runs recorded for live applications yet.</p>
+                    } @else if (!AiCostChart.HasMeasuredData) {
+                        <p class="cred-dashboard__empty-note">
+                            Unpriced: recorded runs have no cost data yet (never shown as $0.00).
+                        </p>
+                    } @else {
+                        <mj-bar-chart
+                            [AriaLabel]="'AI cost per application by month'"
+                            Orientation="vertical"
+                            [Categories]="AiCostChart.Categories"
+                            [Series]="AiCostChart.Series"
+                            [ValueFormatter]="FormatCurrencyValue"
+                            [ShowLegend]="true"
+                            [ShowTooltip]="true"
+                            [ShowGridlines]="true"
+                            [Height]="260"
+                            EmptyMessage="No priced AI runs recorded yet.">
+                        </mj-bar-chart>
+                    }
+                    @if (UnpricedCostCallouts.length > 0) {
+                        <ul class="cred-dashboard__unpriced-list" aria-label="Months with unpriced AI runs">
+                            @for (item of UnpricedCostCallouts; track item.Month) {
+                                <li>
+                                    <span class="cred-dashboard__unpriced-badge">
+                                        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                                        <span>{{ item.Month }}: {{ item.CostText }}</span>
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
+            </section>
+        </div>
+
+        <section class="cred-dashboard__panel" aria-labelledby="cred-dash-credentials-heading">
+            <div class="cred-dashboard__panel-header">
+                <div>
+                    <h2 id="cred-dash-credentials-heading" class="cred-dashboard__panel-title">Credentials by program and status</h2>
+                    <p class="cred-dashboard__panel-subtitle">Issued credentials across programs</p>
+                </div>
+                <button
+                    mjButton
+                    type="button"
+                    variant="outline"
+                    [attr.aria-pressed]="ShowCredentialsTable"
+                    (click)="ToggleTable('credentials')">
+                    {{ ShowCredentialsTable ? 'Show as chart' : 'Show as table' }}
+                </button>
+            </div>
+
+            @if (ShowCredentialsTable) {
+                @if (CredentialsChart.TableRows.length === 0) {
+                    <p class="cred-dashboard__empty-note">No credentials issued yet.</p>
+                } @else {
+                    <div class="cred-dashboard__table-wrap">
+                        <table class="cred-dashboard__table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Program</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Credentials</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (row of CredentialsChart.TableRows; track row.ProgramName + '-' + row.Status) {
+                                    <tr>
+                                        <td>{{ row.ProgramName }}</td>
+                                        <td>{{ row.Status }}</td>
+                                        <td>{{ row.Count }}</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            } @else {
+                <mj-bar-chart
+                    [AriaLabel]="'Credentials by program and status'"
+                    Orientation="horizontal"
+                    [Stacked]="true"
+                    [Categories]="CredentialsChart.Categories"
+                    [Series]="CredentialsChart.Series"
+                    [ValueFormatter]="FormatCountValue"
+                    [ShowLegend]="true"
+                    [ShowTooltip]="true"
+                    [ShowGridlines]="true"
+                    [Height]="280"
+                    EmptyMessage="No credentials issued yet.">
+                </mj-bar-chart>
+            }
+        </section>
+    }
+</div>

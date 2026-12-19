@@ -1,0 +1,25 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing: Repair Team Spaces",
+      "Description": "Nightly desired-state repair of Collaboration spaces and seats across every Credentialing application (Draft, closed, withdrawn and imported history included: reads follow seats).",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Applications",
+      "Status": "Active",
+      "WorkType": "Action",
+      "ActionID": "@lookup:MJ: Actions.Name=Credentialing: Reconcile Team Spaces",
+      "InputMapping": "{\"ApplicationID\":\"recordId\"}",
+      "ScopeType": "Filter",
+      "ScopeFilter": "1 = 1",
+      "SkipUnchanged": false,
+      "OnDemandEnabled": true,
+      "ScheduleEnabled": true,
+      "CronExpression": "0 0 2 * * *",
+      "Timezone": "UTC",
+      "BatchSize": 50,
+      "MaxConcurrency": 1
+    },
+    "primaryKey": {
+      "ID": "A33E0183-4BAE-4989-A7B4-342BB90315BC"
+    }
+  }
+]

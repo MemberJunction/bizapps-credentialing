@@ -2,12 +2,14 @@
  * Applicant home — the Applicant area's My Applications tab, rendered in MJ Explorer.
  *
  * Guarded by {@link CredentialingAreaResource}: only a holder of Credentialing Applicant opens it.
- * Carries `subjectId` on the URL via `UpdateQueryParams` and routes `Continue` / `View` to the
- * `Standards` nav item with `subjectId` and `applicationId`.
+ * Carries `subjectId` on the URL via `UpdateQueryParams`. `Open application` opens the application's Collaboration
+ * space (space ID = application ID); `Continue` / `View` still route to the `Standards` nav item with `subjectId` and
+ * `applicationId`.
  */
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewChild, inject } from '@angular/core';
 import { ResourceData } from '@memberjunction/core-entities';
 import { RegisterClass } from '@memberjunction/global';
+import { ApplicationManager } from '@memberjunction/ng-base-application';
 import { BaseResourceComponent } from '@memberjunction/ng-shared';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import {
@@ -34,6 +36,7 @@ import {
 import type { MyApplication, MySubject } from '@mj-biz-apps/credentialing-core';
 import { CredentialingResource, type Standing } from '../application/area-nav';
 import { MyApplicationsPage, type OpenApplicationIntent } from '../applicant/my-applications/my-applications.page';
+import { NavigateToTeamSpace } from '../collaboration/team-space-navigation';
 import { StandingService } from '../shared/standing.service';
 import { SUBJECT_ID_PARAM } from '../shared/subject-context.service';
 import { AREA_NOT_AVAILABLE_MESSAGE, AreaResourceGuard, type AreaResourceState } from './credentialing-area-resource';
@@ -188,7 +191,9 @@ export interface ApplicantHomeSummary {
                                             [QueryParams]="QueryParams"
                                             [RefreshKey]="RefreshKey"
                                             (SubjectSelected)="OnSubjectSelected($event)"
-                                            (OpenApplication)="OnOpenApplication($event)">
+                                            (OpenApplication)="OnOpenApplication($event)"
+                                            (OpenSpace)="OnOpenSpace($event)"
+                                            (OpenTeamReport)="OnOpenTeamReport($event)">
                                         </bizapps-cred-my-applications>
                                     </div>
                                 </mj-surface>
@@ -211,6 +216,7 @@ export interface ApplicantHomeSummary {
 })
 export class CredentialingApplicantHomeResource extends BaseResourceComponent implements OnInit {
     private readonly cdr = inject(ChangeDetectorRef, { optional: true });
+    private readonly appManager = inject(ApplicationManager, { optional: true });
     private readonly areaGuard = new AreaResourceGuard();
     public QueryParams: Record<string, string> = {};
     public StandingSnapshot: Standing | null = null;
@@ -313,6 +319,24 @@ export class CredentialingApplicantHomeResource extends BaseResourceComponent im
             queryParams: {
                 [SUBJECT_ID_PARAM]: intent.SubjectID,
                 applicationId: intent.ApplicationID,
+            },
+        });
+    }
+
+    /** Opens the application's space (its ID is the application's); falls back to the Standards page when it cannot. */
+    public async OnOpenSpace(intent: OpenApplicationIntent): Promise<void> {
+        const opened = await NavigateToTeamSpace(this.appManager, this.navigationService, intent.ApplicationID);
+        if (!opened) {
+            this.OnOpenApplication(intent);
+        }
+    }
+
+    public OnOpenTeamReport(intent: OpenApplicationIntent): void {
+        void this.navigationService?.OpenNavItemByName('Standards', undefined, undefined, {
+            queryParams: {
+                [SUBJECT_ID_PARAM]: intent.SubjectID,
+                applicationId: intent.ApplicationID,
+                view: 'report',
             },
         });
     }

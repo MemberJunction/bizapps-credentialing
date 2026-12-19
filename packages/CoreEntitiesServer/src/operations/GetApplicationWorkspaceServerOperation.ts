@@ -13,20 +13,31 @@ import {
     CredentialingEntity,
     CredentialingOperation,
     GetApplicationWorkspaceOperation,
+    NOT_FOUND_REASON,
     type ApplicationWorkspace,
+    type AssessmentTiming,
     type GetApplicationWorkspaceInput,
+    type WorkspaceAssessmentState,
     type WorkspaceSection,
+    type WorkspaceFlag,
     type WorkspaceStandard,
 } from '@mj-biz-apps/credentialing-core';
-import { SubjectAccess, type ApplicationAccess } from '../guards/SubjectAccess.js';
+import type { mjBizAppsCredentialingApplicationEntity } from '@mj-biz-apps/credentialing-entities';
+import { SubjectAccess } from '../guards/SubjectAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
+import { ApplicantFlagsParams, ApplicantMessageCountParams, CountApplicantMessages, ProjectApplicantFlags, type ApplicantFlagRow, type ApplicantMessageRow } from './ApplicantFlags.js';
+import { ApplicationScopeSupport } from './ApplicationScopeSupport.js';
 import { OperationSupport } from './OperationSupport.js';
+import { RenewalBanners } from './RenewalBanners.js';
 import {
     BuildWorkspaceResponse,
     CITATION_WORKSPACE_FIELDS,
     EXTRACTION_WORKSPACE_FIELDS,
+    OpenDiscrepancyParams,
+    ProjectOpenDiscrepancyStandards,
     RESPONSE_WORKSPACE_FIELDS,
     ToIsoString,
+    type OpenDiscrepancyRow,
     type RawCitationRow,
     type RawExtractionRow,
     type RawResponseRow,
@@ -47,6 +58,7 @@ interface RawStandardRow {
     Statement: string;
     Guidance: string | null;
     ResponseType: string;
+    AssessmentTiming: AssessmentTiming | null;
     IntakeMode: string;
     IsEligibility: boolean;
     IsNewForVersion: boolean;
@@ -54,9 +66,30 @@ interface RawStandardRow {
     Sequence: number;
 }
 
+interface RawAssessmentResultRow {
+    StandardID: string;
+    Source: string;
+    Score: number | null;
+    Passed: boolean | number;
+    RecordedAt: Date | string;
+}
+
+interface RawVersionRow {
+    ID: string;
+    Label: string;
+    RequiresGoverningBodyAttestation: boolean;
+    AutoCarryForwardOnRenewal: boolean;
+}
+
+interface RawProgramRow {
+    ID: string;
+    Name: string;
+    AccreditingOrganization: string;
+    SubjectNoun: string;
+}
+
 interface RawResponseSourceRow {
     ID: string;
-    Mode: string;
 }
 
 const STANDARD_RESPONSES_VIEW = '[__mj_BizAppsCredentialing].[vwStandardResponses]';
@@ -75,15 +108,31 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
         provider: IMetadataProvider,
         user: UserInfo,
     ): Promise<ApplicationWorkspace> {
-        const access = await SubjectAccess.Application(input.ApplicationID, provider, user);
-        const versionID = EscapeSQLString(access.Version.ID);
-        const applicationID = EscapeSQLString(access.Application.ID);
-        const subjectID = EscapeSQLString(access.Subject.ID);
+        const application = await SubjectAccess.OwnedApplication(input.ApplicationID, provider, user);
+        const versionID = EscapeSQLString(application.ProgramVersionID);
+        const applicationID = EscapeSQLString(application.ID);
+        const subjectID = EscapeSQLString(application.SubjectID);
 
         const system = SystemUser.Get('Reading program sections and standards for an application workspace');
         const [systemResults, callerResults] = await Promise.all([
             this.runViews(
                 [
+                    {
+                        EntityName: CredentialingEntity.ProgramVersion,
+                        ExtraFilter: `ID = '${versionID}'`,
+                        Fields: ['ID', 'Label', 'RequiresGoverningBodyAttestation', 'AutoCarryForwardOnRenewal'],
+                        ResultType: 'simple',
+                        MaxRows: 1,
+                        SkipTotalRowCount: true,
+                    },
+                    {
+                        EntityName: CredentialingEntity.Program,
+                        ExtraFilter: `ID IN (SELECT v.ProgramID FROM [__mj_BizAppsCredentialing].[vwProgramVersions] v WHERE v.ID = '${versionID}')`,
+                        Fields: ['ID', 'Name', 'AccreditingOrganization', 'SubjectNoun'],
+                        ResultType: 'simple',
+                        MaxRows: 1,
+                        SkipTotalRowCount: true,
+                    },
                     {
                         EntityName: CredentialingEntity.Section,
                         ExtraFilter: `ProgramVersionID = '${versionID}'`,
@@ -102,6 +151,7 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
                             'Statement',
                             'Guidance',
                             'ResponseType',
+                            'AssessmentTiming',
                             'IntakeMode',
                             'IsEligibility',
                             'IsNewForVersion',
@@ -114,9 +164,26 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
                     },
                     {
                         EntityName: CredentialingEntity.ResponseSource,
-                        ExtraFilter: `ProgramVersionID = '${versionID}'`,
-                        Fields: ['ID', 'Mode'],
+                        ExtraFilter: `ProgramVersionID = '${versionID}' AND Status = 'Active' AND Mode IN ('Prefill Only', 'Both')`,
+                        Fields: ['ID'],
                         ResultType: 'simple',
+                        MaxRows: 1,
+                        SkipTotalRowCount: true,
+                    },
+                    // The applicant-visible flags (board-action flags; review plan Task 8): applicants hold no
+                    // permission on review data, so they are read as the system user, by this application only.
+                    ApplicantFlagsParams(application.ID),
+                    // Open discrepancies flip a Confirmed response to Flagged without exposing any discrepancy details.
+                    OpenDiscrepancyParams(application.ID),
+                    // The applicant-visible messages, for the collapsed conversations' counts (review plan Task 11).
+                    ApplicantMessageCountParams(application.ID),
+                    // Current assessment results (Score is withheld until the application is Decided/Closed).
+                    {
+                        EntityName: CredentialingEntity.AssessmentResult,
+                        ExtraFilter: `ApplicationID = '${applicationID}' AND IsCurrent = 1`,
+                        Fields: ['StandardID', 'Source', 'Score', 'Passed', 'RecordedAt'],
+                        ResultType: 'simple',
+                        IgnoreMaxRows: true,
                         SkipTotalRowCount: true,
                     },
                 ],
@@ -152,30 +219,101 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
             ),
         ]);
 
-        const rawSections = (systemResults[0] ?? []) as RawSectionRow[];
-        const rawStandards = (systemResults[1] ?? []) as RawStandardRow[];
-        const rawSources = (systemResults[2] ?? []) as RawResponseSourceRow[];
-        const rawResponses = (callerResults[0] ?? []) as RawResponseRow[];
+        const version = (systemResults[0] as RawVersionRow[])[0];
+        const program = (systemResults[1] as RawProgramRow[])[0];
+        if (version == null || program == null) {
+            OperationSupport.Refuse(NOT_FOUND_REASON);
+        }
+        const allSections = (systemResults[2] ?? []) as RawSectionRow[];
+        const allStandards = (systemResults[3] ?? []) as RawStandardRow[];
+        const scopedStandardIDs = await ApplicationScopeSupport.LoadScopedStandardIDs(
+            application.ID,
+            application.Kind ?? 'Initial',
+            provider,
+        );
+        const rawStandards =
+            scopedStandardIDs == null
+                ? allStandards
+                : allStandards.filter((st) => scopedStandardIDs.has(st.ID.toLowerCase()));
+        const scopedSectionIDs =
+            scopedStandardIDs == null ? null : new Set(rawStandards.map((st) => st.SectionID.toLowerCase()));
+        const rawSections =
+            scopedSectionIDs == null
+                ? allSections
+                : allSections.filter((sec) => scopedSectionIDs.has(sec.ID.toLowerCase()));
+        const rawSources = (systemResults[4] ?? []) as RawResponseSourceRow[];
+        const flags = ProjectApplicantFlags((systemResults[5] ?? []) as ApplicantFlagRow[]);
+        const flaggedStandards = ProjectOpenDiscrepancyStandards((systemResults[6] ?? []) as OpenDiscrepancyRow[]);
+        const messageCounts = CountApplicantMessages((systemResults[7] ?? []) as ApplicantMessageRow[]);
+        const rawAssessmentResults = (systemResults[8] ?? []) as RawAssessmentResultRow[];
+        const allResponses = (callerResults[0] ?? []) as RawResponseRow[];
+        const rawResponses =
+            scopedStandardIDs == null
+                ? allResponses
+                : allResponses.filter((r) => scopedStandardIDs.has(r.StandardID.toLowerCase()));
         const rawCitations = (callerResults[1] ?? []) as RawCitationRow[];
         const rawExtractions = (callerResults[2] ?? []) as RawExtractionRow[];
 
-        return this.assembleWorkspace(access, rawSections, rawStandards, rawSources, rawResponses, rawCitations, rawExtractions);
+        // A first application reads nothing more; a renewal or follow-up reads its banner in one batch.
+        const [banners, followUpInfo] = await Promise.all([
+            RenewalBanners.For(
+                [{ ID: application.ID, SubjectID: application.SubjectID, ProgramVersionID: application.ProgramVersionID, CycleID: application.CycleID, Status: application.Status, CreatedAt: application.__mj_CreatedAt }],
+                provider,
+            ),
+            ApplicationScopeSupport.LoadFollowUpInfo(application, program.ID, provider),
+        ]);
+        return this.assembleWorkspace(
+            banners.get(application.ID.toLowerCase()) ?? null,
+            followUpInfo.Banner,
+            application,
+            version,
+            program,
+            rawSections,
+            rawStandards,
+            rawSources,
+            rawResponses,
+            rawCitations,
+            rawExtractions,
+            flags,
+            flaggedStandards,
+            messageCounts,
+            rawAssessmentResults,
+        );
     }
 
     private assembleWorkspace(
-        access: ApplicationAccess,
+        renewalBanner: string | null,
+        followUpBanner: string | null,
+        application: mjBizAppsCredentialingApplicationEntity,
+        version: RawVersionRow,
+        program: RawProgramRow,
         rawSections: RawSectionRow[],
         rawStandards: RawStandardRow[],
         rawSources: RawResponseSourceRow[],
         rawResponses: RawResponseRow[],
         rawCitations: RawCitationRow[],
         rawExtractions: RawExtractionRow[],
+        flags: ReadonlyMap<string, WorkspaceFlag[]>,
+        flaggedStandards: ReadonlySet<string>,
+        messageCounts: ReadonlyMap<string, number>,
+        rawAssessmentResults: readonly RawAssessmentResultRow[],
     ): ApplicationWorkspace {
+        const assessmentsByStandard = new Map<string, RawAssessmentResultRow>(
+            rawAssessmentResults.map((ar) => [ar.StandardID.toLowerCase(), ar]),
+        );
+        const canSeeScore = application.Status === 'Decided' || application.Status === 'Closed';
+        const assessmentStdIds = new Set(
+            rawStandards.filter((st) => st.ResponseType === 'Assessment').map((st) => st.ID.toLowerCase()),
+        );
         const responsesByStandard = new Map<string, RawResponseRow>();
         let confirmedCount = 0;
         for (const r of rawResponses) {
             responsesByStandard.set(r.StandardID.toLowerCase(), r);
-            if (r.Status === 'Confirmed') {
+            if (
+                !assessmentStdIds.has(r.StandardID.toLowerCase()) &&
+                r.Status === 'Confirmed' &&
+                !flaggedStandards.has(r.StandardID.toLowerCase())
+            ) {
                 confirmedCount += 1;
             }
         }
@@ -210,7 +348,17 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
             });
             const hasEligibility = sectionStandards.some((st) => Boolean(st.IsEligibility));
             const mappedStandards: WorkspaceStandard[] = sectionStandards.map((st) =>
-                this.projectStandard(st, responsesByStandard.get(st.ID.toLowerCase()), citationsByResponse, extractionsById),
+                this.projectStandard(
+                    st,
+                    responsesByStandard.get(st.ID.toLowerCase()),
+                    citationsByResponse,
+                    extractionsById,
+                    flags.get(st.ID.toLowerCase()) ?? [],
+                    flaggedStandards.has(st.ID.toLowerCase()),
+                    messageCounts.get(st.ID.toLowerCase()) ?? 0,
+                    assessmentsByStandard.get(st.ID.toLowerCase()) ?? null,
+                    canSeeScore,
+                ),
             );
             const workspaceSection: WorkspaceSection = {
                 SectionID: sec.ID,
@@ -229,25 +377,32 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
             return a.Sequence - b.Sequence || a.Number.localeCompare(b.Number);
         });
 
-        const canPrefill = rawSources.some((s) => s.Mode === 'Prefill Only' || s.Mode === 'Both');
+        // A renewal on a carry-forward version is drafted from the prior application even with no binding (Task 15).
+        const canPrefill = rawSources.length > 0 || (Boolean(application.IsRenewal) && Boolean(version.AutoCarryForwardOnRenewal));
 
+        const answerableCount = rawStandards.filter((st) => st.ResponseType !== 'Assessment').length;
         return {
             Application: {
-                ApplicationID: access.Application.ID,
-                SubjectID: access.Subject.ID,
-                ProgramName: access.Program.Name,
-                VersionLabel: access.Version.Label,
-                OrganizationName: access.Program.AccreditingOrganization,
-                SubjectNoun: access.Program.SubjectNoun,
-                Status: access.Application.Status,
-                SubmittedAt: ToIsoString(access.Application.SubmittedAt),
+                ApplicationID: application.ID,
+                SubjectID: application.SubjectID,
+                ProgramName: program.Name,
+                VersionLabel: version.Label,
+                OrganizationName: program.AccreditingOrganization,
+                SubjectNoun: program.SubjectNoun,
+                Status: application.Status,
+                SubmittedAt: ToIsoString(application.SubmittedAt),
                 ConfirmedCount: confirmedCount,
-                StandardCount: rawStandards.length,
-                RequiresGoverningBodyAttestation: Boolean(access.Version.RequiresGoverningBodyAttestation),
-                WithdrawalReason: access.Application.WithdrawalReason ?? null,
+                StandardCount: answerableCount,
+                IsRenewal: Boolean(application.IsRenewal),
+                Kind: application.Kind ?? 'Initial',
+                RenewalBanner: renewalBanner,
+                FollowUpBanner: followUpBanner,
+                RequiresGoverningBodyAttestation: Boolean(version.RequiresGoverningBodyAttestation),
+                WithdrawalReason: application.WithdrawalReason ?? null,
                 CanPrefill: canPrefill,
             },
             Sections: sectionsWithOrder.map((entry) => entry.Section),
+            ApplicationMessageCount: messageCounts.get('') ?? 0,
         };
     }
 
@@ -256,10 +411,15 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
         resp: RawResponseRow | undefined,
         citationsByResponse: ReadonlyMap<string, RawCitationRow[]>,
         extractionsById: ReadonlyMap<string, RawExtractionRow>,
+        flags: WorkspaceFlag[],
+        hasOpenDiscrepancy: boolean,
+        messageCount: number,
+        assessmentResult: RawAssessmentResultRow | null,
+        canSeeScore: boolean,
     ): WorkspaceStandard {
         const respCitations = resp ? (citationsByResponse.get(resp.ID.toLowerCase()) ?? []) : [];
         const response: WorkspaceStandard['Response'] = resp
-            ? BuildWorkspaceResponse(resp, respCitations, extractionsById)
+            ? BuildWorkspaceResponse(resp, respCitations, extractionsById, hasOpenDiscrepancy)
             : {
                   ResponseID: '',
                   Status: 'Empty',
@@ -278,6 +438,17 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
                   Citations: [],
               };
 
+        let assessment: WorkspaceAssessmentState | null = null;
+        if (st.ResponseType === 'Assessment') {
+            assessment = {
+                Timing: st.AssessmentTiming ?? 'Before Submission',
+                Status: assessmentResult == null ? 'Pending' : Boolean(assessmentResult.Passed) ? 'Passed' : 'Failed',
+                Source: assessmentResult?.Source ?? null,
+                RecordedAt: ToIsoString(assessmentResult?.RecordedAt),
+                Score: canSeeScore && assessmentResult?.Score != null ? Number(assessmentResult.Score) : null,
+            };
+        }
+
         return {
             StandardID: st.ID,
             Code: st.Code,
@@ -289,6 +460,9 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
             IsNewForVersion: Boolean(st.IsNewForVersion),
             EvidenceHint: st.EvidenceHint ?? null,
             Response: response,
+            Assessment: assessment,
+            Flags: flags,
+            MessageCount: messageCount,
         };
     }
 

@@ -92,6 +92,7 @@
                                                         [CanAuthor]="View.CanAuthor"
                                                         [VersionStatus]="SelectedVersion?.Status ?? 'Retired'"
                                                         [Requirements]="SelectedVersionRequirements"
+                                                        [Rubrics]="bundle.Rubrics"
                                                         [StandardID]="SelectedStandardID"
                                                         [NewStandard]="NewStandard"
                                                         (Saved)="OnStandardSaved($event)"
@@ -108,6 +109,9 @@
                                                 [ProgramID]="bundle.Program.ID"
                                                 [Committees]="bundle.Committees"
                                                 [CommitteeTypes]="bundle.CommitteeTypes"
+                                                [IntakeForms]="bundle.IntakeForms"
+                                                [Stages]="bundle.Stages"
+                                                [Hooks]="bundle.Hooks"
                                                 (CommitteeCreated)="OnCommitteeCreated($event)"
                                                 (Saved)="OnReloadRequested()"
                                                 (ReloadRequested)="OnReloadRequested()">
@@ -121,6 +125,14 @@
                                                 [CanAuthor]="View.CanAuthor"
                                                 (Changed)="OnReloadRequested()">
                                             </bizapps-cred-document-requirements>
+                                        }
+                                        @case ('Outcomes') {
+                                            <bizapps-cred-program-outcomes
+                                                [Provider]="Provider"
+                                                [ProgramID]="bundle.Program.ID"
+                                                [Outcomes]="bundle.Outcomes"
+                                                (Saved)="OnReloadRequested()">
+                                            </bizapps-cred-program-outcomes>
                                         }
                                     }
                                 </div>

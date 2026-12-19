@@ -13,15 +13,22 @@ import {
     CREDENTIALING_APPLICANT_ROLE,
     CredentialingEntity,
     CredentialingOperation,
+    FollowUpRules,
     GetMySubjectsOperation,
+    type ApplicantSiteVisitView,
+    type ApplicationKind,
     type ApplicationStatus,
     type GetMySubjectsInput,
     type GetMySubjectsOutput,
     type MyApplication,
     type MySubject,
+    type SiteVisitFormat,
+    type SiteVisitStatus,
 } from '@mj-biz-apps/credentialing-core';
 import { SystemUser } from '../guards/SystemUser.js';
+import { ApplicationScopeSupport } from './ApplicationScopeSupport.js';
 import { OperationSupport } from './OperationSupport.js';
+import { RenewalBanners } from './RenewalBanners.js';
 
 interface RawSubjectRow {
     ID: string;
@@ -34,7 +41,11 @@ interface RawApplicationRow {
     SubjectID: string;
     ProgramVersionID: string;
     Status: ApplicationStatus;
+    Kind: ApplicationKind | null;
     SubmittedAt: Date | string | null;
+    CycleID: string | null;
+    IsRenewal: boolean | number;
+    __mj_CreatedAt: Date | string | null;
 }
 
 interface RawResponseCountRow {
@@ -58,6 +69,15 @@ interface RawProgramRow {
 interface RawStandardIdRow {
     ID: string;
     ProgramVersionID: string;
+}
+
+interface RawApplicantSiteVisitRow {
+    ApplicationID: string;
+    StartsAt: Date | string;
+    EndsAt: Date | string;
+    Format: SiteVisitFormat;
+    Location: string | null;
+    Status: SiteVisitStatus;
 }
 
 const SUBJECT_CONTACT_VIEW = '[__mj_BizAppsCredentialing].[vwSubjectContacts]';
@@ -99,7 +119,7 @@ export class GetMySubjectsServerOperation extends GetMySubjectsOperation {
                 {
                     EntityName: CredentialingEntity.Application,
                     ExtraFilter: `SubjectID IN (${userFilter}) AND IsHistorical = 0`,
-                    Fields: ['ID', 'SubjectID', 'ProgramVersionID', 'Status', 'SubmittedAt'],
+                    Fields: ['ID', 'SubjectID', 'ProgramVersionID', 'Status', 'Kind', 'SubmittedAt', 'CycleID', 'IsRenewal', '__mj_CreatedAt'],
                     OrderBy: '__mj_CreatedAt DESC',
                     ResultType: 'simple',
                     SkipTotalRowCount: true,
@@ -136,6 +156,7 @@ export class GetMySubjectsServerOperation extends GetMySubjectsOperation {
         }
 
         const versionInList = sqlInUUIDs(rawApps.map((a) => a.ProgramVersionID));
+        const appInList = sqlInUUIDs(rawApps.map((a) => a.ID));
         const system = SystemUser.Get('Reading program metadata for applicant subjects');
         const systemResults = await this.runViews(
             [
@@ -160,6 +181,23 @@ export class GetMySubjectsServerOperation extends GetMySubjectsOperation {
                     ResultType: 'simple',
                     SkipTotalRowCount: true,
                 },
+                {
+                    EntityName: CredentialingEntity.SiteVisit,
+                    ExtraFilter: `ApplicationID IN (${appInList}) AND Status <> 'Cancelled'`,
+                    Fields: ['ApplicationID', 'StartsAt', 'EndsAt', 'Format', 'Location', 'Status'],
+                    OrderBy: 'StartsAt ASC, __mj_CreatedAt ASC',
+                    IgnoreMaxRows: true,
+                    ResultType: 'simple',
+                    SkipTotalRowCount: true,
+                },
+                {
+                    EntityName: CredentialingEntity.TeamReport,
+                    ExtraFilter: `ApplicationID IN (${appInList}) AND Status = 'Released'`,
+                    Fields: ['ApplicationID'],
+                    IgnoreMaxRows: true,
+                    ResultType: 'simple',
+                    SkipTotalRowCount: true,
+                },
             ],
             provider,
             system,
@@ -178,6 +216,25 @@ export class GetMySubjectsServerOperation extends GetMySubjectsOperation {
             const key = st.ProgramVersionID.toLowerCase();
             standardCountByVersion.set(key, (standardCountByVersion.get(key) ?? 0) + 1);
         }
+        const siteVisitsByApp = new Map<string, ApplicantSiteVisitView[]>();
+        for (const sv of (systemResults[3] ?? []) as RawApplicantSiteVisitRow[]) {
+            const startsAt = toIsoStringOrNull(sv.StartsAt);
+            const endsAt = toIsoStringOrNull(sv.EndsAt);
+            if (startsAt == null || endsAt == null) continue;
+            const key = sv.ApplicationID.toLowerCase();
+            const list = siteVisitsByApp.get(key) ?? [];
+            list.push({
+                StartsAt: startsAt,
+                EndsAt: endsAt,
+                Format: sv.Format,
+                Location: sv.Location ?? null,
+                Status: sv.Status,
+            });
+            siteVisitsByApp.set(key, list);
+        }
+        const releasedReportApps = new Set<string>(
+            ((systemResults[4] ?? []) as Array<{ ApplicationID: string }>).map((r) => r.ApplicationID.toLowerCase()),
+        );
 
         const responseCountsByApp = new Map<string, { Confirmed: number; Total: number }>();
         for (const r of rawResponses) {
@@ -190,12 +247,29 @@ export class GetMySubjectsServerOperation extends GetMySubjectsOperation {
             responseCountsByApp.set(key, entry);
         }
 
+        const [banners, scopedCounts, followUpInfo] = await Promise.all([
+            RenewalBanners.For(
+                rawApps.map((a) => ({ ID: a.ID, SubjectID: a.SubjectID, ProgramVersionID: a.ProgramVersionID, CycleID: a.CycleID, Status: a.Status, CreatedAt: a.__mj_CreatedAt })),
+                provider,
+            ),
+            ApplicationScopeSupport.LoadScopedCountsByApp(rawApps, provider),
+            ApplicationScopeSupport.LoadFollowUpInfoBatch(
+                rawApps.map((a) => {
+                    const ver = versionsById.get(a.ProgramVersionID.toLowerCase());
+                    return { ID: a.ID, SubjectID: a.SubjectID, ProgramID: ver?.ProgramID ?? '', Kind: a.Kind };
+                }),
+                provider,
+            ),
+        ]);
         const appsBySubject = new Map<string, MyApplication[]>();
         for (const app of rawApps) {
             const version = versionsById.get(app.ProgramVersionID.toLowerCase());
             const program = version ? programsById.get(version.ProgramID.toLowerCase()) : undefined;
             const counts = responseCountsByApp.get(app.ID.toLowerCase()) ?? { Confirmed: 0, Total: 0 };
-            const standardCount = standardCountByVersion.get(app.ProgramVersionID.toLowerCase()) ?? counts.Total;
+            const kind = app.Kind ?? 'Initial';
+            const standardCount = FollowUpRules.IsFollowUpKind(kind)
+                ? (scopedCounts.get(app.ID.toLowerCase()) ?? counts.Total)
+                : (standardCountByVersion.get(app.ProgramVersionID.toLowerCase()) ?? counts.Total);
             const summary: MyApplication = {
                 ApplicationID: app.ID,
                 ProgramName: program?.Name ?? '',
@@ -206,6 +280,12 @@ export class GetMySubjectsServerOperation extends GetMySubjectsOperation {
                 SubmittedAt: toIsoStringOrNull(app.SubmittedAt),
                 ConfirmedCount: counts.Confirmed,
                 StandardCount: standardCount,
+                IsRenewal: app.IsRenewal === true || app.IsRenewal === 1,
+                Kind: kind,
+                RenewalBanner: banners.get(app.ID.toLowerCase()) ?? null,
+                FollowUpBanner: followUpInfo.get(app.ID.toLowerCase())?.Banner ?? null,
+                SiteVisits: siteVisitsByApp.get(app.ID.toLowerCase()) ?? [],
+                HasReleasedTeamReport: releasedReportApps.has(app.ID.toLowerCase()),
             };
             const subjectKey = app.SubjectID.toLowerCase();
             const list = appsBySubject.get(subjectKey) ?? [];

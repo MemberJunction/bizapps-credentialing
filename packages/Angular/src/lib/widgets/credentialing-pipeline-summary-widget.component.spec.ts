@@ -14,6 +14,7 @@ import {
     BaseDashboardPart,
     DiscoverCompiledWidgets,
 } from '@memberjunction/ng-dashboard-viewer';
+import { EntitiesOnlyProvider } from '@memberjunction/unit-testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
     CREDENTIALING_PIPELINE_SUMMARY_WIDGET_KEY,
@@ -43,58 +44,64 @@ interface MockProviderHandle {
     RunViewsCalls: RunViewParams[][];
 }
 
+/** A provider that knows no entities and answers `RunViews` with `serve`, recording each batch it was asked for. */
+class WidgetTestProvider extends EntitiesOnlyProvider {
+    public readonly Calls: RunViewParams[][] = [];
+
+    constructor(
+        currentUser: UserInfo,
+        private readonly serve: <T>(params: RunViewParams[]) => RunViewResult<T>[],
+    ) {
+        super([], currentUser);
+    }
+
+    public override async RunViews<T = unknown>(params: RunViewParams[]): Promise<RunViewResult<T>[]> {
+        this.Calls.push(params);
+        return this.serve<T>(params);
+    }
+}
+
 function createMockProvider(
     rows: readonly RawPipelineApplicationRow[],
     shouldFail = false,
 ): MockProviderHandle {
-    const runViewsCalls: RunViewParams[][] = [];
     const currentUser = new UserInfo(undefined, {
         ID: 'user-staff-1',
         Name: 'Staff Analyst',
         Email: 'staff@icf-cheese.org',
     });
 
-    const provider = {
-        CurrentUser: currentUser,
-        Entities: [],
-        EntityByName: () => undefined,
-        RunView: async <T>(params: RunViewParams): Promise<RunViewResult<T>> => {
-            const [first] = await provider.RunViews<T>([params]);
-            return first;
-        },
-        RunViews: async <T>(params: RunViewParams[]): Promise<RunViewResult<T>[]> => {
-            runViewsCalls.push(params);
-            if (shouldFail) {
-                return params.map(() => ({
-                    Success: false,
-                    Results: [] as T[],
-                    RowCount: 0,
-                    TotalRowCount: 0,
-                    ExecutionTime: 1,
-                    ErrorMessage: 'Pipeline query failed',
-                    UserViewID: '',
-                }));
-            }
-            return params.map((p) => {
-                const filtered =
-                    p.ExtraFilter?.includes('IsHistorical = 0')
-                        ? rows.filter((r) => !r.IsHistorical)
-                        : [...rows];
-                const result: RunViewResult<RawPipelineApplicationRow> = {
-                    Success: true,
-                    Results: filtered,
-                    RowCount: filtered.length,
-                    TotalRowCount: filtered.length,
-                    ExecutionTime: 2,
-                    ErrorMessage: '',
-                    UserViewID: '',
-                };
-                return result as RunViewResult<T>;
-            });
-        },
-    } as IMetadataProvider;
+    const provider = new WidgetTestProvider(currentUser, <T>(params: RunViewParams[]): RunViewResult<T>[] => {
+        if (shouldFail) {
+            return params.map(() => ({
+                Success: false,
+                Results: [] as T[],
+                RowCount: 0,
+                TotalRowCount: 0,
+                ExecutionTime: 1,
+                ErrorMessage: 'Pipeline query failed',
+                UserViewRunID: '',
+            }));
+        }
+        return params.map((p) => {
+            const filtered =
+                typeof p.ExtraFilter === 'string' && p.ExtraFilter.includes('IsHistorical = 0')
+                    ? rows.filter((r) => !r.IsHistorical)
+                    : [...rows];
+            const result: RunViewResult<RawPipelineApplicationRow> = {
+                Success: true,
+                Results: filtered,
+                RowCount: filtered.length,
+                TotalRowCount: filtered.length,
+                ExecutionTime: 2,
+                ErrorMessage: '',
+                UserViewRunID: '',
+            };
+            return result as RunViewResult<T>;
+        });
+    });
 
-    return { Provider: provider, RunViewsCalls: runViewsCalls };
+    return { Provider: provider, RunViewsCalls: provider.Calls };
 }
 
 function makeHostProps(overrides: Partial<WidgetHostProps> = {}): WidgetHostProps {
@@ -237,7 +244,7 @@ describe('CredentialingPipelineSummaryWidgetComponent', () => {
         const navSpy = vi.fn();
         component.Panel = {
             id: 'panel-1',
-            type: 'Component',
+            partTypeId: 'part-type-component',
             title: 'Pipeline Summary',
             config: { type: 'Component', compiledWidgetClassName: CREDENTIALING_PIPELINE_SUMMARY_WIDGET_KEY },
         };

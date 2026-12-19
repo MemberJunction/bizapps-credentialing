@@ -1,0 +1,143 @@
+<section class="cred-conv" [attr.aria-label]="Title">
+    <button
+        mjButton
+        Variant="outline"
+        type="button"
+        class="cred-conv__toggle"
+        [attr.aria-expanded]="IsOpen"
+        [attr.aria-controls]="RegionID"
+        (click)="Toggle()">
+        <i class="fa-solid fa-comments" aria-hidden="true"></i>
+        {{ Title }} · {{ Summary }}
+        <i class="fa-solid" [class.fa-chevron-down]="!IsOpen" [class.fa-chevron-up]="IsOpen" aria-hidden="true"></i>
+    </button>
+    @if (IsOpen) {
+        <div class="cred-conv__body" [id]="RegionID" role="region" [attr.aria-label]="Title">
+            @if (IsLoading && !Loaded) {
+                <mj-loading Text="Loading the conversation..."></mj-loading>
+            } @else if (ErrorMessage) {
+                <p class="cred-conv__error" role="alert">
+                    <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                    {{ ErrorMessage }}
+                </p>
+            } @else {
+                @if (Messages.length === 0) {
+                    <p class="cred-conv__muted">No messages yet.</p>
+                } @else {
+                    <ol class="cred-conv__list">
+                        @for (m of Messages; track m.MessageID) {
+                            <li class="cred-conv__msg" [class.cred-conv__msg--mine]="m.IsMine" [class.cred-conv__msg--internal]="m.Lane === 'Internal'">
+                                <div class="cred-conv__meta">
+                                    <strong class="cred-conv__author">{{ m.AuthorLabel }}</strong>
+                                    <span class="cred-conv__time">{{ MessageTime(m.CreatedAt) }}</span>
+                                    @if (Composer && Composer.Lanes.length > 1 || m.Lane === 'Internal') {
+                                        <span class="cred-conv__badge" [class.cred-conv__badge--internal]="m.Lane === 'Internal'">
+                                            <i class="fa-solid" [class.fa-lock]="m.Lane === 'Internal'" [class.fa-user-group]="m.Lane !== 'Internal'" aria-hidden="true"></i>
+                                            {{ LaneLabel(m.Lane) }}
+                                        </span>
+                                    }
+                                    @if (m.IsForCommittee) {
+                                        <span class="cred-conv__badge"><i class="fa-solid fa-gavel" aria-hidden="true"></i> Before the committee</span>
+                                    }
+                                    @if (ReleaseBadge(m); as badge) {
+                                        <span class="cred-conv__badge" [class.cred-conv__badge--warning]="badge.Tone === 'warning'" [class.cred-conv__badge--error]="badge.Tone === 'error'">
+                                            <i class="fa-solid" [class.fa-hourglass-half]="badge.Tone === 'warning'" [class.fa-ban]="badge.Tone === 'error'" [class.fa-check]="badge.Tone === 'neutral'" aria-hidden="true"></i>
+                                            {{ badge.Text }}
+                                        </span>
+                                    }
+                                </div>
+                                <p class="cred-conv__text">{{ m.Body }}</p>
+                                @if (m.HeldOriginal; as original) {
+                                    <p class="cred-conv__original">Released for {{ original.AuthorLabel }}, who wrote: “{{ original.Body }}”</p>
+                                }
+                                @if (m.IsForCommittee && Composer && Composer.Lanes.length > 0) {
+                                    <div class="cred-conv__msg-actions">
+                                        <button
+                                            mjButton
+                                            Variant="outline"
+                                            type="button"
+                                            (click)="QuoteNote(m.Body, m.AuthorLabel)">
+                                            <i class="fa-solid fa-quote-left" aria-hidden="true"></i>
+                                            Quote this note
+                                        </button>
+                                    </div>
+                                }
+                            </li>
+                        }
+                    </ol>
+                }
+
+                @if (Composer) {
+                    @if (Composer.Lanes.length === 0) {
+                        <p class="cred-conv__muted">{{ Composer.CannotWriteReason }}</p>
+                    } @else {
+                        <form class="cred-conv__composer" (ngSubmit)="Send()">
+                            @if (Composer.Lanes.length > 1) {
+                                <fieldset class="cred-conv__choice">
+                                    <legend>Write in</legend>
+                                    @for (lane of Composer.Lanes; track lane) {
+                                        <label>
+                                            <input type="radio" [name]="RegionID + '-lane'" [value]="lane" [checked]="Draft.Lane === lane" (change)="SetLane(lane)" />
+                                            {{ LaneLabel(lane) }}
+                                        </label>
+                                    }
+                                </fieldset>
+                            }
+                            @if (Composer.Channels.length > 1) {
+                                <label class="cred-conv__field">
+                                    <span>Who is notified</span>
+                                    <select [name]="RegionID + '-channel'" [ngModel]="Draft.Channel" (ngModelChange)="SetChannel($event)">
+                                        @for (c of Composer.Channels; track c) {
+                                            <option [ngValue]="c">{{ ChannelLabel(c) }}</option>
+                                        }
+                                    </select>
+                                </label>
+                            }
+                            @if (Draft.Lane === 'Internal' && Composer.MentionableReviewers.length > 0) {
+                                <fieldset class="cred-conv__choice">
+                                    <legend>Mention</legend>
+                                    @for (r of Composer.MentionableReviewers; track r.ReviewerNumber) {
+                                        <label>
+                                            <input type="checkbox" [checked]="HasReviewer(r.ReviewerNumber)" (change)="ToggleReviewer(r.ReviewerNumber, $any($event.target).checked)" />
+                                            {{ r.Label }}
+                                        </label>
+                                    }
+                                </fieldset>
+                            }
+                            @if (Agents.length > 0) {
+                                <fieldset class="cred-conv__choice">
+                                    <legend>Ask</legend>
+                                    @for (a of Agents; track a) {
+                                        <label>
+                                            <input type="checkbox" [checked]="HasAgent(a)" (change)="ToggleAgent(a, $any($event.target).checked)" />
+                                            {{ a }}
+                                        </label>
+                                    }
+                                </fieldset>
+                            }
+                            @if (Composer.MayFlagForCommittee && Draft.Lane === 'With Applicant') {
+                                <label class="cred-conv__check">
+                                    <input type="checkbox" [name]="RegionID + '-committee'" [(ngModel)]="Draft.IsForCommittee" />
+                                    Place before the committee
+                                </label>
+                            }
+                            <label class="cred-conv__field">
+                                <span>Message</span>
+                                <textarea [name]="RegionID + '-body'" rows="3" [(ngModel)]="Draft.Body" maxlength="8000"></textarea>
+                            </label>
+                            <p class="cred-conv__notice"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> {{ Composer.Notice }}</p>
+                            @if (SendError) {
+                                <p class="cred-conv__error" role="alert">{{ SendError }}</p>
+                            }
+                            <div>
+                                <button mjButton Variant="primary" type="submit" [disabled]="!CanSend">
+                                    {{ IsSending ? 'Sending...' : 'Send' }}
+                                </button>
+                            </div>
+                        </form>
+                    }
+                }
+            }
+        </div>
+    }
+</section>

@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-28 - Issuance",
+    "Description": "Signing and issuing (review plan Task 14): the signing transaction writes the signed decision, the decided application, its stage change, the Decision issued notifications, one credential and one pending cycle; parallel signatures and a signature racing a staff return give one outcome; non-signatory, deactivated and conflicted signatories are refused as not found; RecordDecision issues identically without executive approval; the two-phase letter store completes after a stop, keeps one file when completion races signing, and both orphan passes keep recorded letters while removing stray ones; credential numbers stay distinct across programs sharing a prefix, under 20 parallel issues and past an imported number; renewals reinstate expired credentials and refuse revoked ones; denied decisions issue nothing; signed decisions refuse every edit; letter and certificate routes answer 404 identical to a random ID outside standing; status changes follow the machine; My Credentials passes the anonymity scan.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-issue checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-issue"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "5B1B3825-3669-442C-B96D-F7166BD7E5FB"
+  }
+}

@@ -8,7 +8,7 @@ describe('ExcerptLocator', () => {
             const excerpt = 'governing body meets quarterly';
             const result = ExcerptLocator.Locate(text, excerpt);
             expect(result).toEqual({ Start: 15, End: 45 });
-            if (result.Start !== null) {
+            if ('End' in result) {
                 expect(text.slice(result.Start, result.End)).toBe(excerpt);
             }
         });
@@ -18,7 +18,7 @@ describe('ExcerptLocator', () => {
             const excerpt = '  The committee   shall review annually. ';
             const result = ExcerptLocator.Locate(text, excerpt);
             expect(result).toEqual({ Start: 14, End: text.length });
-            if (result.Start !== null) {
+            if ('End' in result) {
                 expect(text.slice(result.Start, result.End)).toBe(
                     'The   committee\tshall   review\r\nannually.'
                 );

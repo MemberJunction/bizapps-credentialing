@@ -28,7 +28,27 @@
         </details>
     }
 
-    <p class="cred-card__intake">{{ IntakeModeLine }}</p>
+    @if (IsAssessment) {
+        <div class="cred-card__assessment" role="status">
+            <div class="cred-card__assessment-meta">
+                <span class="cred-card__intake">{{ AssessmentTimingLabel }}</span>
+                <span class="cred-card__assessment-state">Status: <strong>{{ AssessmentStateLabelText }}</strong></span>
+                @if (Standard.Assessment?.Source; as source) {
+                    <span class="cred-card__provenance">
+                        Source: {{ source }}
+                        @if (Standard.Assessment?.RecordedAt; as recordedAt) {
+                            · {{ FormatDate(recordedAt) }}
+                        }
+                    </span>
+                }
+                @if (IsDecided && Standard.Assessment?.Score != null) {
+                    <span class="cred-card__provenance">Score: {{ FormatAssessmentScore(Standard.Assessment!.Score) }}</span>
+                }
+            </div>
+        </div>
+    } @else if (!IsAssessment) {
+        <p class="cred-card__intake">{{ IntakeModeLine }}</p>
+    }
 
     @if (Standard.Response.ReopenReason && Standard.Response.Status !== 'Confirmed') {
         <div class="cred-card__reopen-note" role="note">
@@ -113,11 +133,25 @@
         </details>
     }
 
+    @for (flag of Standard.Flags; track flag.FlagKey) {
+        <p class="cred-card__flag" [class.cred-card__flag--reply]="flag.IsReply" role="note">
+            <i class="fa-solid" [class.fa-flag]="!flag.IsReply" [class.fa-reply]="flag.IsReply" aria-hidden="true"></i>
+            <span><strong>{{ flag.AuthorLabel }}:</strong> {{ flag.Body }}</span>
+        </p>
+    }
+
+    <bizapps-cred-conversation
+        [Title]="'Questions about ' + Standard.Code"
+        [ApplicationID]="Application.ApplicationID"
+        [StandardID]="Standard.StandardID"
+        [Count]="Standard.MessageCount">
+    </bizapps-cred-conversation>
+
     @if (ErrorMessage) {
         <mj-alert Variant="error" [Message]="ErrorMessage" [Dismissible]="true" (Dismissed)="ErrorMessage = ''"></mj-alert>
     }
 
-    @if (IsEditing) {
+    @if (!IsAssessment && IsEditing) {
         <div class="cred-card__editor">
             <div class="cred-card__field">
                 <label [for]="'cred-answer-input-' + Standard.StandardID" class="cred-card__field-label">
@@ -190,13 +224,13 @@
                 <p class="cred-card__hint" [id]="'cred-confirm-hint-' + Standard.StandardID">{{ Actions.ConfirmDisabledReason }}</p>
             }
         </div>
-    } @else {
+    } @else if (!IsAssessment) {
         <div class="cred-card__answer-view">
             <div class="cred-card__answer-block">
                 <span class="cred-card__field-label">Your answer</span>
                 @if (Standard.Response.ResponseText) {
                     <p class="cred-card__answer-text">{{ Standard.Response.ResponseText }}</p>
-                } @else {
+                } @else if (!IsAssessment) {
                     <p class="cred-card__answer-empty">No written answer yet.</p>
                 }
             </div>
@@ -215,7 +249,7 @@
                 </p>
                 <p class="cred-card__locked-note">{{ Actions.ConfirmedLockedSentence }}</p>
             </div>
-        } @else {
+        } @else if (!IsAssessment) {
             <div class="cred-card__actions-wrap">
                 <div class="cred-card__actions">
                     @if (Actions.ShowEditButton) {
@@ -264,7 +298,7 @@
                 <div class="cred-card__field-label">Answer</div>
                 @if (Standard.Response.ResponseText) {
                     <p class="cred-card__answer-text">{{ Standard.Response.ResponseText }}</p>
-                } @else {
+                } @else if (!IsAssessment) {
                     <p class="cred-card__answer-empty">No written answer.</p>
                 }
 

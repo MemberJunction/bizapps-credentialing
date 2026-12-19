@@ -39,6 +39,7 @@ function reasonOf(rule: RuleResult): string {
 /** The refusals that mean the screen shows a version as it no longer is. */
 const STALE_VIEW_SENTENCES: readonly string[] = [
     STALE_RECORD_REASON,
+    'Only a draft version can be changed.',
     reasonOf(StandardAuthoringRules.CanEditTree('Active')),
     reasonOf(VersionLifecycleRules.CanDelete('Active')),
     reasonOf(VersionLifecycleRules.CanTransition('Active', 'Active')),

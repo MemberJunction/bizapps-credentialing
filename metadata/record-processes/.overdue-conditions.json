@@ -1,0 +1,25 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing: Overdue Conditions",
+      "Description": "Daily notice to organization staff for open decision conditions past their due date.",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Decision Conditions",
+      "Status": "Active",
+      "WorkType": "Action",
+      "ActionID": "@lookup:MJ: Actions.Name=Credentialing: Notify Overdue Condition",
+      "InputMapping": "{\"DecisionConditionID\":\"recordId\"}",
+      "ScopeType": "Filter",
+      "ScopeFilter": "Status = 'Open' AND DueOn < CAST(GETUTCDATE() AS DATE)",
+      "SkipUnchanged": false,
+      "OnDemandEnabled": true,
+      "ScheduleEnabled": true,
+      "CronExpression": "0 0 8 * * *",
+      "Timezone": "UTC",
+      "BatchSize": 50,
+      "MaxConcurrency": 1
+    },
+    "primaryKey": {
+      "ID": "F1C743F7-AA06-4A28-9502-20FA1BE70B2E"
+    }
+  }
+]

@@ -8,7 +8,9 @@ import type {
     SweepStep,
     TextRecognizer,
 } from '../services/CredentialingServices.js';
+import { SafetyNetCutoff, SafetyNetSelection } from '../queue/LiveWork.js';
 import type {
+    DocumentLockScope,
     DocumentReadingStatus,
     NewExtraction,
     ReadingCommitScope,
@@ -40,7 +42,7 @@ export function CompleteReadingNote(found: number, standards: number, discarded:
         : `${note} ${discarded} passages the assistant quoted were not in the document and were discarded.`;
 }
 
-/** What one drain pass (or one `DrainOnce`, summed over its passes) did. */
+/** What one sweep pass (or one `DrainOnce`, summed over its passes) did. */
 export interface DrainCounts {
     Claimed: number;
     Completed: number;
@@ -58,7 +60,34 @@ export interface ReadingQueueSeams {
     OnlySubjectIDs?: readonly string[];
     /** Overrides `ReadingLimits.RetrySpacingMinutes` (a check sets 0 so it need not wait out the spacing, which is unit-tested). */
     RetrySpacingMinutes?: number;
+    /**
+     * Overrides `SAFETY_NET_GRACE_MINUTES` (the grace is unit-tested). A check that reads its own documents
+     * in-process, their messages held back, sets a negative grace: the sweep's cutoff then lies after every
+     * document it writes.
+     */
+    SafetyNetGraceMinutes?: number;
 }
+
+/** What the work queue says about one delivery of a document's message (`WorkContext`). */
+export interface ReadingDelivery {
+    /**
+     * 1-based. Informational only: a delivery's count also rises on deliveries that did no work (one that waited
+     * out another worker's live claim), so whether a claim is taken over and whether an attempt is the reading's
+     * last are decided from the document's own claim age and `ReadingAttempts`, never from this.
+     */
+    Attempt: number;
+    /** The subscription's `MaxAttempts` (informational, see `Attempt`). */
+    MaxAttempts: number;
+}
+
+/** What one delivery of a document's message did; the handler maps it onto the queue's outcome. */
+export type ReadingDeliveryResult =
+    /** The reading ended on this delivery (`Failed` here is the final failure). */
+    | { Kind: 'Done'; Status: DocumentReadingStatus }
+    /** The attempt failed and attempts are left: the document waits, claimable, for the queue to deliver again. */
+    | { Kind: 'Retry'; Reason: string; DelaySeconds: number }
+    /** Nothing to do: the document is gone or its reading already ended (a redelivered message), or the claim was lost. */
+    | { Kind: 'NoOp'; Reason: 'Missing' | 'Finished' | 'Lost' };
 
 /** The limits of the queue (`ReadingQueue.StaleAfterMinutes`, `MaxAttempts`, `PrefillLookBackMinutes`). */
 export interface ReadingLimits {
@@ -101,9 +130,21 @@ export interface ReadingWorkerOptions {
 interface Claim {
     ClaimID: string;
     Document: ReadingDocument;
+    /** This attempt is the document's last: a failure is final (`READING_FAILED_FINAL_NOTE`). */
+    Final: boolean;
 }
 
 type ClaimOutcome = { Kind: 'Claimed'; Claim: Claim } | { Kind: 'GaveUp' } | { Kind: 'Skipped' };
+
+/** How a delivery's claim went. */
+type DeliveredClaim =
+    | { Kind: 'Claimed'; Claim: Claim }
+    | { Kind: 'GaveUp' }
+    | { Kind: 'NoOp'; Reason: 'Missing' | 'Finished' }
+    | { Kind: 'Held'; DelaySeconds: number };
+
+/** How a claimed reading ended: its committed status, or `Lost` when another worker took the claim. */
+type ReadEnd = { Kind: 'Lost' } | { Kind: 'Committed'; Status: DocumentReadingStatus };
 
 /** One standard's reading. */
 interface StandardReading {
@@ -138,10 +179,18 @@ function errorText(err: unknown): string {
 }
 
 /**
- * The reading queue of one process (plan Task 9): claims documents through the database, recognizes
- * scans, reads each document once per bound standard, and commits the results in one short
- * transaction. Two workers over one database (two processes) are arbitrated by the claim; within one
- * worker, a drain and a sweep are each single-flight.
+ * The reading queue of one process (plan Task 9; on MJ's work queue since Task 40): claims documents
+ * through the database, recognizes scans, reads each document once per bound standard, and commits the
+ * results in one short transaction. Two workers over one database (two processes) are arbitrated by the
+ * claim.
+ *
+ * - {@link Deliver}: the `credentialing.reading` handler's, one document per message. The queue owns the
+ *   retry: a failed attempt leaves the document `Failed` (claimable by the next delivery) and answers
+ *   `Retry` with `RetrySpacingMinutes` × attempts; the last attempt's failure is final, as before.
+ * - {@link DrainOnce} / {@link Sweep}: the safety net behind the messages, each single-flight. They take a
+ *   document only when it was created more than `SAFETY_NET_GRACE_MINUTES` ago, is still owed, and no live
+ *   message names it (its message ended with the reading still owed). The sweep also runs the requeue rules
+ *   over those documents, the contributed steps, orphan removal and the reading-committed hook's recovery.
  */
 export class ReadingWorker {
     private running: Promise<DrainCounts> | null = null;
@@ -153,8 +202,39 @@ export class ReadingWorker {
     public constructor(private readonly options: ReadingWorkerOptions) {}
 
     /**
-     * Claims and reads every candidate. A call that arrives while a drain runs sets a "run again"
-     * flag and returns the running drain's promise; the drain loops while the flag is set.
+     * Runs one delivery of `documentID`'s message: under the document's lock the row is re-read and claimed
+     * when it may be read now; a redelivered message for a reading that ended does nothing. A claim another
+     * worker holds is taken over only once it is stale (`StaleAfterMinutes`); until then the delivery waits it
+     * out. The attempt is the reading's last when the document's own `ReadingAttempts` reach `MaxAttempts`; a
+     * message whose deliveries run out first is dead-lettered with the document still owed, and the sweep's
+     * safety net reads it once no live message names it.
+     */
+    public async Deliver(documentID: string, delivery: ReadingDelivery): Promise<ReadingDeliveryResult> {
+        const claimed = await this.claimDelivered(documentID, delivery);
+        if (claimed.Kind === 'NoOp') {
+            return { Kind: 'NoOp', Reason: claimed.Reason };
+        }
+        if (claimed.Kind === 'GaveUp') {
+            return { Kind: 'Done', Status: 'Failed' };
+        }
+        if (claimed.Kind === 'Held') {
+            return { Kind: 'Retry', Reason: 'Another worker holds a live claim on this document.', DelaySeconds: claimed.DelaySeconds };
+        }
+        const claim = claimed.Claim;
+        const end = await this.readClaimed(claim);
+        if (end.Kind === 'Lost') {
+            return { Kind: 'NoOp', Reason: 'Lost' };
+        }
+        if (end.Status === 'Failed' && !claim.Final) {
+            return { Kind: 'Retry', Reason: READING_FAILED_RETRY_NOTE, DelaySeconds: this.retrySpacingMinutes() * 60 * claim.Document.ReadingAttempts };
+        }
+        return { Kind: 'Done', Status: end.Status };
+    }
+
+    /**
+     * Claims and reads every candidate past the safety net's grace that no live message names. A call that
+     * arrives while one runs sets a "run again" flag and returns the running one's promise; it loops while
+     * the flag is set.
      */
     public DrainOnce(): Promise<DrainCounts> {
         if (this.running != null) {
@@ -198,15 +278,15 @@ export class ReadingWorker {
             }
         } catch (err: unknown) {
             this.running = null;
-            LogError(`ReadingQueue: the drain stopped: ${errorText(err)}`);
+            LogError(`ReadingQueue: the safety-net pass stopped: ${errorText(err)}`);
             return total;
         }
     }
 
     private async drainPass(): Promise<DrainCounts> {
         const counts = zeroCounts();
-        const candidates = await this.options.Data.FindCandidates(this.staleBefore(), this.options.Seams.OnlySubjectIDs ?? null);
-        for (const documentID of candidates) {
+        const found = await this.options.Data.FindCandidates(this.staleBefore(), this.options.Seams.OnlySubjectIDs ?? null, this.safetyNetCutoff());
+        for (const documentID of await this.unworked(found)) {
             await this.processCandidate(documentID, counts);
         }
         return counts;
@@ -228,27 +308,30 @@ export class ReadingWorker {
             return;
         }
         counts.Claimed++;
-        await this.readClaimed(claimed.Claim, counts);
+        const end = await this.readClaimed(claimed.Claim);
+        if (end.Kind === 'Lost') {
+            counts.Discarded++;
+        } else if (end.Status === 'Failed') {
+            counts.Failed++;
+        } else {
+            counts.Completed++;
+        }
     }
 
-    private async readClaimed(claim: Claim, counts: DrainCounts): Promise<void> {
+    /** Reads a claimed document to its commit and runs the reading-committed hook; a throw records `Failed`. */
+    private async readClaimed(claim: Claim): Promise<ReadEnd> {
         try {
             const outcome = await this.work(claim);
             const committed: CommitOutcome = outcome.Kind === 'Lost' ? { Kind: 'Discarded' } : await this.commit(claim, outcome);
             if (committed.Kind === 'Discarded') {
-                counts.Discarded++;
-                return;
-            }
-            if (committed.Status === 'Failed') {
-                counts.Failed++;
-            } else {
-                counts.Completed++;
+                return { Kind: 'Lost' };
             }
             await this.runCommittedHook(claim.Document.SubjectID);
+            return { Kind: 'Committed', Status: committed.Status };
         } catch (err: unknown) {
             LogError(`ReadingQueue: reading document ${claim.Document.ID} failed: ${errorText(err)}`);
-            counts.Failed++;
             await this.markFailed(claim);
+            return { Kind: 'Committed', Status: 'Failed' };
         }
     }
 
@@ -273,6 +356,25 @@ export class ReadingWorker {
         return new Date(this.now().getTime() - this.options.Limits.StaleAfterMinutes * 60_000);
     }
 
+    private retrySpacingMinutes(): number {
+        return this.options.Seams.RetrySpacingMinutes ?? this.options.Limits.RetrySpacingMinutes;
+    }
+
+    /** The time before which the sweep looks for documents: the safety net's grace (or the seam's) before now. */
+    private safetyNetCutoff(): Date {
+        return SafetyNetCutoff(this.now(), this.options.Seams.SafetyNetGraceMinutes);
+    }
+
+    /**
+     * Of `found` (document IDs already limited to `SafetyNetCutoff`), the ones the sweep works: those no live
+     * message names (their message ended with the reading still owed).
+     */
+    private async unworked(found: readonly string[]): Promise<string[]> {
+        const rows = found.map((id) => ({ ID: id }));
+        const live = rows.length === 0 ? new Set<string>() : await this.options.Data.LiveMessages(found);
+        return SafetyNetSelection(rows, live).map((row) => row.ID);
+    }
+
     /**
      * Under the document's lock: re-reads the row and, if it is still a candidate, takes it. A stale
      * `Running` row that has used every attempt is set to `Failed` in the same save instead.
@@ -287,13 +389,46 @@ export class ReadingWorker {
                 await scope.Save({ ReadingStatus: 'Failed', ReadingNote: READING_FAILED_FINAL_NOTE, ReadingClaimID: null, ReadingClaimedAt: null });
                 return { Kind: 'GaveUp' };
             }
-            const claimID = this.options.NewClaimID();
-            const claimedAt = this.now();
-            const attempts = current.ReadingAttempts + 1;
-            await scope.Save({ ReadingStatus: 'Running', ReadingNote: null, ReadingClaimID: claimID, ReadingClaimedAt: claimedAt, ReadingAttempts: attempts });
-            const document: ReadingDocument = { ...current, ReadingStatus: 'Running', ReadingNote: null, ReadingClaimID: claimID, ReadingClaimedAt: claimedAt, ReadingAttempts: attempts };
-            return { Kind: 'Claimed', Claim: { ClaimID: claimID, Document: document } };
+            return { Kind: 'Claimed', Claim: await this.take(scope, current) };
         });
+    }
+
+    /**
+     * A delivery's claim, under the document's lock (see {@link Deliver}). A `Failed` document with attempts
+     * left is claimable on a redelivery: it is the queue's retry of that reading.
+     */
+    private claimDelivered(documentID: string, delivery: ReadingDelivery): Promise<DeliveredClaim> {
+        return this.options.Data.UnderDocumentLock(documentID, async (scope): Promise<DeliveredClaim> => {
+            const current = await scope.Read();
+            if (current == null) {
+                return { Kind: 'NoOp', Reason: 'Missing' };
+            }
+            const max = this.options.Limits.MaxAttempts;
+            if (current.ReadingStatus === 'Running') {
+                const staleBefore = this.staleBefore();
+                if (current.ReadingClaimedAt != null && current.ReadingClaimedAt.getTime() >= staleBefore.getTime()) {
+                    return { Kind: 'Held', DelaySeconds: Math.max(1, Math.ceil((current.ReadingClaimedAt.getTime() - staleBefore.getTime()) / 1000)) };
+                }
+                if (current.ReadingAttempts >= max) {
+                    await scope.Save({ ReadingStatus: 'Failed', ReadingNote: READING_FAILED_FINAL_NOTE, ReadingClaimID: null, ReadingClaimedAt: null });
+                    return { Kind: 'GaveUp' };
+                }
+            } else if (!(current.ReadingStatus === 'Pending' || (current.ReadingStatus === 'Failed' && current.ReadingAttempts < max))) {
+                // A `Failed` document with attempts left is waiting for its retry: any delivery is that retry.
+                return { Kind: 'NoOp', Reason: 'Finished' };
+            }
+            return { Kind: 'Claimed', Claim: await this.take(scope, current) };
+        });
+    }
+
+    /** Takes the claim on `current` under the document's lock. */
+    private async take(scope: DocumentLockScope, current: ReadingDocument): Promise<Claim> {
+        const claimID = this.options.NewClaimID();
+        const claimedAt = this.now();
+        const attempts = current.ReadingAttempts + 1;
+        await scope.Save({ ReadingStatus: 'Running', ReadingNote: null, ReadingClaimID: claimID, ReadingClaimedAt: claimedAt, ReadingAttempts: attempts });
+        const document: ReadingDocument = { ...current, ReadingStatus: 'Running', ReadingNote: null, ReadingClaimID: claimID, ReadingClaimedAt: claimedAt, ReadingAttempts: attempts };
+        return { ClaimID: claimID, Document: document, Final: attempts >= this.options.Limits.MaxAttempts };
     }
 
     private isCandidate(document: ReadingDocument): boolean {
@@ -330,16 +465,16 @@ export class ReadingWorker {
                 if (!this.ownsClaim(current, claim)) {
                     return;
                 }
-                await scope.Save({ ReadingStatus: 'Failed', ReadingNote: this.failedNote(current), ReadingClaimID: null, ReadingClaimedAt: null });
+                await scope.Save({ ReadingStatus: 'Failed', ReadingNote: this.failedNote(claim), ReadingClaimID: null, ReadingClaimedAt: null });
             });
         } catch (err: unknown) {
             LogError(`ReadingQueue: recording the failure of document ${claim.Document.ID} failed: ${errorText(err)}`);
         }
     }
 
-    /** The note of a `Failed` reading: it will be tried again, or (attempts used up) it will not. */
-    private failedNote(document: ReadingDocument): string {
-        return document.ReadingAttempts >= this.options.Limits.MaxAttempts ? READING_FAILED_FINAL_NOTE : READING_FAILED_RETRY_NOTE;
+    /** The note of a `Failed` reading: it will be tried again, or (its last attempt) it will not. */
+    private failedNote(claim: Claim): string {
+        return claim.Final ? READING_FAILED_FINAL_NOTE : READING_FAILED_RETRY_NOTE;
     }
 
     // ─── Work (outside any transaction) ────────────────────────────────────────
@@ -353,7 +488,7 @@ export class ReadingWorker {
             const recognized = await this.recognize(document);
             calls++;
             if (recognized.Kind !== 'Recognized') {
-                return this.recognitionOutcome(document, recognized);
+                return this.recognitionOutcome(claim, recognized);
             }
             text = this.recognizedText(document, recognized);
             readText = recognized.Text;
@@ -377,13 +512,14 @@ export class ReadingWorker {
         return this.options.Recognizer().Recognize({ Bytes: bytes, ContentType: document.ContentType, FileName: document.FileName }, this.options.ContextUser());
     }
 
-    private recognitionOutcome(document: ReadingDocument, result: Exclude<RecognitionResult, { Kind: 'Recognized' }>): WorkOutcome {
+    private recognitionOutcome(claim: Claim, result: Exclude<RecognitionResult, { Kind: 'Recognized' }>): WorkOutcome {
+        const document = claim.Document;
         if (result.Kind === 'CouldNotRun') {
             return { Kind: 'Recognition', Text: null, Status: 'Could Not Run', Note: result.Reason };
         }
         if (result.Kind === 'Failed') {
-            // A failure a retry can cure: the text stays `Awaiting Recognition` and the sweep requeues the document.
-            return { Kind: 'Recognition', Text: null, Status: 'Failed', Note: this.failedNote(document) };
+            // A failure a retry can cure: the text stays `Awaiting Recognition` and the queue delivers it again.
+            return { Kind: 'Recognition', Text: null, Status: 'Failed', Note: this.failedNote(claim) };
         }
         const text: RecognizedTextChange = { ExtractedText: null, TextStatus: 'No Text Found', TextNote: NO_TEXT_FOUND_NOTE, PageCount: document.PageCount };
         return { Kind: 'Recognition', Text: text, Status: 'Not Applicable', Note: null };
@@ -421,7 +557,7 @@ export class ReadingWorker {
             if (!this.ownsClaim(current, claim)) {
                 return { Kind: 'Discarded' };
             }
-            const plan = outcome.Kind === 'Read' ? await this.planReadings(scope, current, outcome) : this.planRecognition(outcome);
+            const plan = outcome.Kind === 'Read' ? await this.planReadings(scope, claim, outcome) : this.planRecognition(outcome);
             await this.writePlan(scope, current, outcome.Text, plan);
             return { Kind: 'Committed', Status: plan.Status };
         });
@@ -435,11 +571,11 @@ export class ReadingWorker {
      * Decides the writes from the readings of applications that are still `Draft`, re-read inside the
      * locks. Every answered standard (Found or NothingFound) is superseded and its extraction written.
      * A standard that did not answer keeps its current extraction. The document is `Could Not Run` only
-     * when every read returned `CouldNotRun`; any other unanswered read makes it `Failed`, so the sweep
-     * reads it again (re-reading every standard: an answered one is superseded again, so each standard
+     * when every read returned `CouldNotRun`; any other unanswered read makes it `Failed`, so it is read
+     * again on the queue's next delivery (re-reading every standard: an answered one is superseded again, so each standard
      * keeps exactly one current extraction).
      */
-    private async planReadings(scope: ReadingCommitScope, current: ReadingDocument, outcome: Extract<WorkOutcome, { Kind: 'Read' }>): Promise<CommitPlan> {
+    private async planReadings(scope: ReadingCommitScope, claim: Claim, outcome: Extract<WorkOutcome, { Kind: 'Read' }>): Promise<CommitPlan> {
         const applicationIDs = [...new Set(outcome.Readings.map((r) => r.ApplicationID.toLowerCase()))];
         const statuses = applicationIDs.length > 0 ? await scope.ApplicationStatuses(applicationIDs) : new Map<string, ApplicationStatus>();
         const kept = outcome.Readings.filter((r) => statuses.get(r.ApplicationID.toLowerCase()) === 'Draft');
@@ -466,7 +602,7 @@ export class ReadingWorker {
             plan.Note = couldNotRun;
         } else if (unanswered > 0) {
             plan.Status = 'Failed';
-            plan.Note = this.failedNote(current);
+            plan.Note = this.failedNote(claim);
         } else {
             plan.Status = 'Complete';
             plan.Note = CompleteReadingNote(plan.Inserts.length, kept.length, discarded);
@@ -512,7 +648,7 @@ export class ReadingWorker {
     private async sweepSteps(atBoot: boolean): Promise<void> {
         const contributed = this.options.SweepSteps();
         for (const step of contributed.filter((s) => s.Phase === 'BeforeQueue')) {
-            await this.step(step.Name, step.Run);
+            await this.step(step.Name, step.Run, atBoot);
         }
         await this.step('requeue', () => this.requeue(atBoot));
         await this.step('orphan removal', async () => {
@@ -523,13 +659,13 @@ export class ReadingWorker {
         });
         await this.step('prefill recovery', () => this.recoverCommittedHooks(atBoot));
         for (const step of contributed.filter((s) => s.Phase === 'AfterQueue')) {
-            await this.step(step.Name, step.Run);
+            await this.step(step.Name, step.Run, atBoot);
         }
     }
 
-    private async step(name: string, run: () => Promise<void>): Promise<void> {
+    private async step(name: string, run: (atBoot: boolean) => Promise<void>, atBoot = false): Promise<void> {
         try {
-            await run();
+            await run(atBoot);
         } catch (err: unknown) {
             LogError(`ReadingQueue: the sweep step "${name}" failed: ${errorText(err)}`);
         }
@@ -554,6 +690,8 @@ export class ReadingWorker {
     }
 
     /**
+     * The safety net's requeue: only documents past the safety net's grace that no live message names
+     * (`unworked`; the queue retries the others itself).
      * Sets back to `Pending` each `Failed` document with attempts left whose retry wait has passed
      * (`ReadingLimits.RetrySpacingMinutes`). At boot only, it also resets, with attempts back to zero,
      * each `Could Not Run` document (a model may have been configured since) and each `Failed` document
@@ -562,11 +700,11 @@ export class ReadingWorker {
      */
     private async requeue(atBoot: boolean): Promise<void> {
         const limits = this.options.Limits;
-        const ids = await this.options.Data.FindRequeueable(
-            { MaxAttempts: limits.MaxAttempts, AtBoot: atBoot, Now: this.now(), RetrySpacingMinutes: this.options.Seams.RetrySpacingMinutes ?? limits.RetrySpacingMinutes },
+        const found = await this.options.Data.FindRequeueable(
+            { MaxAttempts: limits.MaxAttempts, AtBoot: atBoot, Now: this.now(), RetrySpacingMinutes: this.retrySpacingMinutes(), CreatedBefore: this.safetyNetCutoff() },
             this.options.Seams.OnlySubjectIDs ?? null,
         );
-        for (const documentID of ids) {
+        for (const documentID of await this.unworked(found)) {
             await this.options.Data.UnderDocumentLock(documentID, async (scope) => {
                 const current = await scope.Read();
                 if (current?.ReadingStatus === 'Failed' && current.ReadingAttempts < limits.MaxAttempts) {

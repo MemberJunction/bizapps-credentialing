@@ -15,7 +15,10 @@ export class mjBizAppsCredentialingResponseSourceFormComponent extends BaseFormC
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true }
+            { sectionKey: 'sourceConfiguration', sectionName: 'Source Configuration', isExpanded: true },
+            { sectionKey: 'integrationSettings', sectionName: 'Integration Settings', isExpanded: true },
+            { sectionKey: 'dryRunTesting', sectionName: 'Dry Run Testing', isExpanded: true },
+            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }
 }

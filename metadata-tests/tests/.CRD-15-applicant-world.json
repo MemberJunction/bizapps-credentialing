@@ -2,10 +2,10 @@
   "fields": {
     "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
     "Name": "CRD-15 - Applicant world",
-    "Description": "Verify the B2 applicant world shape (subjects across OrgA and OrgB, Common party records, contacts, roles, Active versions, Draft applications, response sources) and idempotent reload.",
+    "Description": "Verify the B2 applicant world shape (subjects across OrgA and OrgB, Common party records, contacts, roles, Active versions, Draft applications, response sources), idempotent reload, the exact set of world applications per subject with at most the one credential of Sample Applicant One its issuance signature issued, and the renewal world: Sample Applicant One's credential inside its renewal window (Active, cycle Open, one Draft renewal with carried-forward answers) and its credential past its expiry (Expired, cycle and renewal still open), and the world organizations' membership: exactly staff-a in OrgA and staff-b in OrgB, with no scratch staff a check left behind.",
     "InputDefinition": {},
     "ExpectedOutcomes": {
-      "summary": "Both cred-applicant-world checks pass with 0 new rows on reload."
+      "summary": "All six cred-applicant-world checks pass with 0 new rows on reload."
     },
     "Configuration": {
       "tier": "deterministic",

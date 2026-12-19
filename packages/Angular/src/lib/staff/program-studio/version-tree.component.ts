@@ -33,15 +33,18 @@ import {
     ReorderVersionTreeOperation,
     StandardAuthoringRules,
     VersionLifecycleRules,
+    type ApplyHandbookProposalOutput,
 } from '@mj-biz-apps/credentialing-core';
 import type { mjBizAppsCredentialingProgramVersionEntity, mjBizAppsCredentialingSectionEntity } from '@mj-biz-apps/credentialing-entities';
 import type { mjBizAppsCredentialingStandardEntity } from '@mj-biz-apps/credentialing-entities';
+import { HandbookImportComponent } from './handbook-import.component';
 import type { ProgramBundle, SectionRow, StandardRow } from './studio-data';
 import type { NewStandardTarget } from './standard-editor.component';
 import { StudioTree, type SectionErrorField, type SequenceChange, type TreeSection } from './studio-tree';
 import { StudioViewModel, type StudioVersionView } from './studio-view-model';
 import { VersionStatusChange } from './version-status-change';
 import { StudioMessages, type StudioMessageKind } from '../studio-messages';
+import { UUIDsEqual } from '@memberjunction/global';
 
 type VersionEntity = mjBizAppsCredentialingProgramVersionEntity;
 type SectionEntity = mjBizAppsCredentialingSectionEntity;
@@ -61,7 +64,7 @@ interface RunOptions {
 @Component({
     standalone: true,
     selector: 'bizapps-cred-version-tree',
-    imports: [FormsModule, NgTemplateOutlet, MJButtonDirective, MJDialogComponent, MJDialogActionsComponent],
+    imports: [FormsModule, NgTemplateOutlet, MJButtonDirective, MJDialogComponent, MJDialogActionsComponent, HandbookImportComponent],
     templateUrl: './version-tree.component.html',
     styleUrls: ['./version-tree.component.scss'],
 })
@@ -121,6 +124,8 @@ export class VersionTreeComponent extends BaseAngularComponent {
 
     public DraftDialogOpen = false;
     public DraftLabel = '';
+    public HandbookImportOpen = false;
+    public HandbookNotice = '';
 
     public get Version(): VersionEntity | null {
         const id = this.VersionID.toLowerCase();
@@ -143,6 +148,25 @@ export class VersionTreeComponent extends BaseAngularComponent {
         return this.EditingSection != null && this.EditingSection.IsSaved && this.EditingSection.ID.toLowerCase() === id.toLowerCase();
     }
 
+    public OpenHandbookImport(): void {
+        this.HandbookNotice = '';
+        this.HandbookImportOpen = true;
+        this.cdr.markForCheck();
+    }
+
+    public CloseHandbookImport(): void {
+        this.HandbookImportOpen = false;
+        this.cdr.markForCheck();
+    }
+
+    public OnHandbookApplied(result: ApplyHandbookProposalOutput): void {
+        this.HandbookImportOpen = false;
+        const skippedText = result.Skipped.length > 0 ? ` Skipped existing codes: ${result.Skipped.join(', ')}.` : '';
+        this.HandbookNotice = `Imported ${result.StandardsAdded} ${result.StandardsAdded === 1 ? 'standard' : 'standards'} and ${result.SectionsAdded} ${result.SectionsAdded === 1 ? 'section' : 'sections'}.${skippedText}`;
+        this.ReloadRequested.emit();
+        this.cdr.markForCheck();
+    }
+
     /** Whether the last activation was refused for want of a deciding committee. */
     public get NeedsCommittee(): boolean {
         return this.ErrorFor('version') === VersionLifecycleRules.ChooseCommitteeReason;
@@ -155,7 +179,7 @@ export class VersionTreeComponent extends BaseAngularComponent {
 
     /** Whether a new standard is being added to this section. */
     public IsAddingTo(sectionID: string): boolean {
-        return this.NewStandardSectionID != null && this.NewStandardSectionID.toLowerCase() === sectionID.toLowerCase();
+        return this.NewStandardSectionID != null && UUIDsEqual(this.NewStandardSectionID, sectionID);
     }
 
     /** Brings the editor into view once it has been placed, so it is never opened off screen. */

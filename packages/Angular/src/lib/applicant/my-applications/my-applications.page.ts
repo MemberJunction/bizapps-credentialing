@@ -10,19 +10,31 @@ import { ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, inje
 import { BaseAngularComponent } from '@memberjunction/ng-base-types';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import { MJAlertComponent, MJButtonDirective, MJEmptyStateComponent } from '@memberjunction/ng-ui-components';
-import { GetMySubjectsOperation, type ApplicationStatus, type MyApplication, type MySubject } from '@mj-biz-apps/credentialing-core';
+import {
+    GetDocumentLibraryOperation,
+    GetMyCredentialsOperation,
+    GetMySubjectsOperation,
+    type ApplicantSiteVisitView,
+    type ApplicationStatus,
+    type MyApplication,
+    type MySubject,
+} from '@mj-biz-apps/credentialing-core';
 import { SubjectContext } from '../../shared/subject-context.service';
 import { ApplicantMessages } from '../shared/applicant-messages';
 import {
     APPLICANT_NOT_AVAILABLE_MESSAGE,
     FormatApplicationAction,
     FormatApplicationProgress,
+    FormatSiteVisitSummary,
     NO_APPLICATIONS_MESSAGE,
     NO_SUBJECT_MESSAGE,
+    NeedsYouBySubject,
     PICKER_HEADING,
     ResolveApplicantView,
+    VisibleSiteVisits,
     type ApplicantViewResolution,
 } from './my-applications-model';
+import type { NeedsYouItem } from '../../collaboration/credentialing-space.model';
 
 /** Intent emitted when the applicant clicks `Continue` or `View` on an application. */
 export interface OpenApplicationIntent {
@@ -57,6 +69,9 @@ export class MyApplicationsPage extends BaseAngularComponent implements OnInit {
     public View: ApplicantViewResolution = { Kind: 'NoSubjects' };
     public IsLoading = false;
     public ErrorMessage = '';
+    /** Each application's "needs you" list, by lower-cased application ID; filled once the subject's ledger and credentials load. */
+    public NeedsYou = new Map<string, NeedsYouItem[]>();
+    private needsYouEpoch = 0;
 
     @Input()
     public get QueryParams(): Record<string, string> {
@@ -90,6 +105,12 @@ export class MyApplicationsPage extends BaseAngularComponent implements OnInit {
 
     /** Emitted when the applicant clicks `Continue` or `View` on an application row. */
     @Output() public readonly OpenApplication = new EventEmitter<OpenApplicationIntent>();
+
+    /** Emitted when the applicant opens an application's space (the application space's ID is the application's). */
+    @Output() public readonly OpenSpace = new EventEmitter<OpenApplicationIntent>();
+
+    /** Emitted when the applicant clicks `Team report` / `Respond to report` on an application row. */
+    @Output() public readonly OpenTeamReport = new EventEmitter<OpenApplicationIntent>();
 
     ngOnInit(): void {
         void this.Load();
@@ -140,12 +161,61 @@ export class MyApplicationsPage extends BaseAngularComponent implements OnInit {
         this.OpenApplication.emit({ SubjectID: subject.SubjectID, ApplicationID: app.ApplicationID });
     }
 
+    public OpenAppSpace(subject: MySubject, app: MyApplication): void {
+        this.OpenSpace.emit({ SubjectID: subject.SubjectID, ApplicationID: app.ApplicationID });
+    }
+
+    /** The application's "needs you" list (empty until it loads). */
+    public NeedsYouOf(app: MyApplication): NeedsYouItem[] {
+        return this.NeedsYou.get(app.ApplicationID.toLowerCase()) ?? [];
+    }
+
+    /**
+     * Loads the subject's document ledgers and credentials and builds each application's "needs you" list. A read that
+     * fails leaves the list to what the application row alone says.
+     */
+    public async LoadNeedsYou(subject: MySubject): Promise<void> {
+        const epoch = ++this.needsYouEpoch;
+        this.NeedsYou = NeedsYouBySubject(subject, [], []);
+        const [library, credentials] = await Promise.all([
+            new GetDocumentLibraryOperation()
+                .Execute({ SubjectID: subject.SubjectID }, { provider: this.ProviderToUse })
+                .then((r) => (r.Success && r.Output ? r.Output.Ledgers : []))
+                .catch(() => []),
+            new GetMyCredentialsOperation()
+                .Execute({ SubjectID: subject.SubjectID }, { provider: this.ProviderToUse })
+                .then((r) => (r.Success && r.Output ? r.Output.Credentials : []))
+                .catch(() => []),
+        ]);
+        if (epoch !== this.needsYouEpoch) {
+            return;
+        }
+        this.NeedsYou = NeedsYouBySubject(subject, library, credentials);
+        this.cdr.markForCheck();
+    }
+
+    public OpenReport(subject: MySubject, app: MyApplication): void {
+        this.OpenTeamReport.emit({ SubjectID: subject.SubjectID, ApplicationID: app.ApplicationID });
+    }
+
+    public ShowTeamReportAction(app: MyApplication): boolean {
+        return app.HasReleasedTeamReport === true || app.Status === 'Response to Report';
+    }
+
     public ActionLabel(status: ApplicationStatus): 'Continue' | 'View' {
         return FormatApplicationAction(status);
     }
 
     public ProgressText(app: MyApplication): string {
         return FormatApplicationProgress(app);
+    }
+
+    public SiteVisitsOf(app: MyApplication): ApplicantSiteVisitView[] {
+        return VisibleSiteVisits(app.SiteVisits);
+    }
+
+    public SiteVisitText(visit: ApplicantSiteVisitView): string {
+        return FormatSiteVisitSummary(visit);
     }
 
     public FormatSubmitted(submittedAt: string | null): string | null {
@@ -161,8 +231,11 @@ export class MyApplicationsPage extends BaseAngularComponent implements OnInit {
             case 'Submitted':
             case 'Screening':
             case 'In Review':
+            case 'Site Visit':
+            case 'Team Report':
                 return 'fa-solid fa-hourglass-half';
             case 'Info Requested':
+            case 'Response to Report':
                 return 'fa-solid fa-circle-question';
             case 'Committee':
             case 'Executive Sign-Off':
@@ -180,6 +253,7 @@ export class MyApplicationsPage extends BaseAngularComponent implements OnInit {
         this.View = resolution;
         if (resolution.Kind === 'Applications') {
             this.subjectContext.Choose(resolution.Subject.SubjectID);
+            void this.LoadNeedsYou(resolution.Subject);
             if (emitSync && resolution.NeedsUrlSync) {
                 this.SubjectSelected.emit(resolution.Subject.SubjectID);
             }

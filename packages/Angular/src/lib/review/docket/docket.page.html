@@ -1,0 +1,290 @@
+<div class="cred-docket">
+    <header class="cred-docket__header">
+        <div>
+            <h1 class="cred-docket__title">Committee Docket</h1>
+            <p class="cred-docket__subtitle">
+                Applications before the committee or awaiting executive sign-off.
+            </p>
+        </div>
+        <button mjButton Variant="outline" type="button" [disabled]="IsLoading" (click)="Load()">
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            Refresh
+        </button>
+    </header>
+
+    @if (StatusNotice) {
+        <mj-alert
+            Variant="info"
+            Role="status"
+            [Message]="StatusNotice"
+            [Dismissible]="true"
+            (Dismissed)="StatusNotice = ''">
+        </mj-alert>
+    }
+
+    @if (IsLoading && Applications.length === 0) {
+        <mj-loading Text="Loading committee docket..."></mj-loading>
+    } @else if (ErrorMessage) {
+        <mj-alert Variant="error" Title="Docket could not load" [Message]="ErrorMessage"></mj-alert>
+    } @else if (Applications.length === 0) {
+        <mj-empty-state
+            Icon="fa-solid fa-gavel"
+            Message="No applications are currently on your committee docket."
+            Role="status">
+        </mj-empty-state>
+    } @else {
+        <div class="cred-docket__layout">
+            <aside class="cred-docket__list-pane" aria-label="Committee docket applications">
+                <ul class="cred-docket__list">
+                    @for (row of Applications; track row.ApplicationID) {
+                        <li>
+                            <button
+                                type="button"
+                                class="cred-docket__row"
+                                [class.cred-docket__row--selected]="IsSelected(row)"
+                                (click)="SelectApplication(row)">
+                                <div class="cred-docket__row-top">
+                                    <span class="cred-docket__row-subject">{{ row.SubjectName }}</span>
+                                    <span class="cred-docket__badge">{{ row.Status }}</span>
+                                </div>
+                                <div class="cred-docket__row-program">
+                                    {{ row.ProgramName }} · {{ row.VersionLabel }}
+                                    @if (row.IsRenewal) {
+                                        <span class="cred-docket__renewal">Renewal</span>
+                                    }
+                                </div>
+                                <div class="cred-docket__row-meta">
+                                    @if (PanelVoteBadge(row); as voteLabel) {
+                                        <span class="cred-docket__badge">{{ voteLabel }}</span>
+                                    }
+                                    @if (row.OpenObjections > 0) {
+                                        <span class="cred-docket__badge cred-docket__badge--warning">
+                                            {{ row.OpenObjections }} open {{ row.OpenObjections === 1 ? 'objection' : 'objections' }}
+                                        </span>
+                                    }
+                                    @if (row.AwaitingMySignature) {
+                                        <span class="cred-docket__badge cred-docket__badge--accent">Awaiting your signature</span>
+                                    }
+                                    @if (row.WindowClosesAt) {
+                                        <span>Closes {{ FormatWindowClose(row.WindowClosesAt) }}</span>
+                                    }
+                                </div>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </aside>
+
+            @if (SelectedRow; as selected) {
+                <section class="cred-docket__detail" [attr.aria-label]="selected.SubjectName">
+                    <div class="cred-docket__detail-head">
+                        <div>
+                            <div class="cred-docket__title-row">
+                                <h2 class="cred-docket__subject">{{ selected.SubjectName }}</h2>
+                                <span class="cred-docket__badge">{{ selected.Status }}</span>
+                                @if (PanelVoteBadge(selected); as voteLabel) {
+                                    <span class="cred-docket__badge">{{ voteLabel }}</span>
+                                }
+                                @if (selected.DecisionStatus) {
+                                    <span class="cred-docket__badge">Decision: {{ selected.DecisionStatus }}</span>
+                                }
+                            </div>
+                            <p class="cred-docket__program">
+                                {{ selected.ProgramName }} ({{ selected.VersionLabel }}) · Window close: {{ FormatWindowClose(selected.WindowClosesAt) }}
+                            </p>
+                            <p class="cred-docket__window-sentence">{{ selected.WindowSentence }}</p>
+                        </div>
+                        @if (CanRaiseObjection(selected)) {
+                            <button
+                                mjButton
+                                Variant="outline"
+                                type="button"
+                                (click)="OpenObjectionDialog()">
+                                <i class="fa-solid fa-hand" aria-hidden="true"></i>
+                                Raise objection
+                            </button>
+                        }
+                    </div>
+
+                    @if (IsLoadingSummary) {
+                        <mj-loading Text="Loading committee summary..."></mj-loading>
+                    } @else if (SummaryError) {
+                        <mj-alert Variant="error" Title="Summary could not load" [Message]="SummaryError"></mj-alert>
+                    } @else if (Summary; as summary) {
+                        @if (summary.Signing) {
+                            <bizapps-cred-sign-panel
+                                [Provider]="Provider"
+                                [Signing]="summary.Signing"
+                                (Done)="OnSigningDone($event)">
+                            </bizapps-cred-sign-panel>
+                        }
+                        <div class="cred-docket__grid">
+                            <section class="cred-docket__panel">
+                                <h3 class="cred-docket__panel-title">Reviewer consensus</h3>
+                                <p class="cred-docket__panel-body">
+                                    <strong>{{ summary.ConcurringReviewers }}</strong> of
+                                    <strong>{{ summary.ReviewerCount }}</strong>
+                                    assigned {{ summary.ReviewerCount === 1 ? 'reviewer has' : 'reviewers have' }} completed review.
+                                </p>
+                                @if (summary.RunSummary) {
+                                    <h4 class="cred-docket__subhead">AI review summary</h4>
+                                    <p class="cred-docket__panel-body">{{ summary.RunSummary }}</p>
+                                }
+                            </section>
+
+                            <section class="cred-docket__panel">
+                                <h3 class="cred-docket__panel-title">Recommendations</h3>
+                                @if (summary.Recommendations.length === 0) {
+                                    <p class="cred-docket__muted">No recommendations recorded yet.</p>
+                                } @else {
+                                    <ul class="cred-docket__bullets">
+                                        @for (rec of summary.Recommendations; track $index) {
+                                            <li>{{ rec }}</li>
+                                        }
+                                    </ul>
+                                }
+                            </section>
+
+                            <section class="cred-docket__panel">
+                                <h3 class="cred-docket__panel-title">Unresolved flags</h3>
+                                @if (summary.UnresolvedFlags.length === 0) {
+                                    <p class="cred-docket__muted">No unresolved flags.</p>
+                                } @else {
+                                    <ul class="cred-docket__items">
+                                        @for (flag of summary.UnresolvedFlags; track $index) {
+                                            <li class="cred-docket__item">
+                                                <span class="cred-docket__code">{{ flag.StandardCode }}</span>
+                                                <span>{{ flag.Body }}</span>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </section>
+
+                            <section class="cred-docket__panel">
+                                <h3 class="cred-docket__panel-title">Notes before the committee</h3>
+                                @if (summary.NotesForCommittee.length === 0) {
+                                    <p class="cred-docket__muted">No notes have been placed before the committee.</p>
+                                } @else {
+                                    <ul class="cred-docket__items">
+                                        @for (note of summary.NotesForCommittee; track note.MessageID) {
+                                            <li class="cred-docket__note">
+                                                <div class="cred-docket__note-meta">
+                                                    <strong>{{ note.AuthorLabel }}</strong>
+                                                    <span>{{ FormatTimestamp(note.CreatedAt) }}</span>
+                                                </div>
+                                                <p class="cred-docket__note-body">{{ note.Body }}</p>
+                                                <button
+                                                    mjButton
+                                                    Variant="outline"
+                                                    type="button"
+                                                    (click)="QuoteCommitteeNote(note)">
+                                                    <i class="fa-solid fa-quote-left" aria-hidden="true"></i>
+                                                    Quote this note
+                                                </button>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </section>
+                        </div>
+
+                        <section class="cred-docket__panel">
+                            <h3 class="cred-docket__panel-title">Committee objections</h3>
+                            @if (summary.Objections.length === 0) {
+                                <p class="cred-docket__muted">No objections have been raised for this application.</p>
+                            } @else {
+                                <ul class="cred-docket__items">
+                                    @for (obj of summary.Objections; track obj.ObjectionID) {
+                                        <li class="cred-docket__objection">
+                                            <div class="cred-docket__note-meta">
+                                                <strong>{{ obj.RaisedBy }}</strong>
+                                                <span
+                                                    class="cred-docket__badge"
+                                                    [class.cred-docket__badge--warning]="StatusTone(obj.Status) === 'warning'">
+                                                    {{ obj.Status }}
+                                                </span>
+                                            </div>
+                                            <p class="cred-docket__note-body">{{ obj.Note }}</p>
+                                            @if (obj.Outcome) {
+                                                <p class="cred-docket__outcome">Resolution: {{ obj.Outcome }}</p>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </section>
+
+                        <bizapps-cred-conversation
+                            #docketConversation
+                            Title="Application conversation"
+                            [ApplicationID]="selected.ApplicationID"
+                            [Count]="summary.Conversation.length"
+                            [Provider]="Provider">
+                        </bizapps-cred-conversation>
+
+                        <bizapps-cred-record-history
+                            [Provider]="Provider"
+                            Entity="Application"
+                            [RecordID]="selected.ApplicationID"
+                            Title="Application change history">
+                        </bizapps-cred-record-history>
+
+                        @if (summary.DecisionID) {
+                            <bizapps-cred-record-history
+                                [Provider]="Provider"
+                                Entity="Decision"
+                                [RecordID]="summary.DecisionID"
+                                Title="Decision change history">
+                            </bizapps-cred-record-history>
+                        }
+                    }
+                </section>
+            }
+        </div>
+    }
+
+    @if (ObjectionDialogOpen && SelectedRow; as target) {
+        <mj-dialog
+            [Visible]="true"
+            Title="Raise committee objection"
+            (Close)="CloseObjectionDialog()">
+            <div class="cred-docket__dialog-body">
+                <p class="cred-docket__dialog-context">
+                    <strong>{{ target.SubjectName }}</strong> — {{ target.ProgramName }} ({{ target.VersionLabel }})
+                </p>
+                <p class="cred-docket__muted">
+                    Raising an objection notifies credentialing staff and holds the passive approval window open until resolved.
+                </p>
+                <label class="cred-docket__field">
+                    <span>Objection note</span>
+                    <textarea
+                        rows="4"
+                        [(ngModel)]="ObjectionNote"
+                        placeholder="Describe what needs attention before this decision advances..."></textarea>
+                </label>
+                @if (ObjectionError) {
+                    <mj-alert Variant="error" [Message]="ObjectionError"></mj-alert>
+                }
+            </div>
+            <mj-dialog-actions>
+                <button
+                    mjButton
+                    Variant="outline"
+                    type="button"
+                    [disabled]="IsSubmittingObjection"
+                    (click)="CloseObjectionDialog()">
+                    Cancel
+                </button>
+                <button
+                    mjButton
+                    Variant="primary"
+                    type="button"
+                    [disabled]="IsSubmittingObjection"
+                    (click)="SubmitObjection()">
+                    {{ IsSubmittingObjection ? 'Recording...' : 'Submit objection' }}
+                </button>
+            </mj-dialog-actions>
+        </mj-dialog>
+    }
+</div>

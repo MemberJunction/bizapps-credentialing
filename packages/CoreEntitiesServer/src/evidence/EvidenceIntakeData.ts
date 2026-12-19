@@ -5,6 +5,7 @@ import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite, type OperationWriteScope } from '../guards/OperationWrite.js';
 import { SubjectAccess } from '../guards/SubjectAccess.js';
 import { OperationSupport } from '../operations/OperationSupport.js';
+import { PublishReading } from '../reading/ReadingMessages.js';
 import { DocumentFreeze } from './DocumentFreeze.js';
 import {
     EvidenceIntake,
@@ -126,6 +127,10 @@ class DatabaseIntakeTransaction implements EvidenceIntakeTransaction {
         document.UploadedByUserID = row.UploadedByUserID;
         document.UploadedAt = new Date();
         await this.scope.Save(document);
+        if (document.ReadingStatus === 'Pending') {
+            // The reading's work-queue message, in the upload's transaction: no document is left unread by a crash.
+            await PublishReading(this.scope.Provider, { EvidenceDocumentID: document.ID, SubjectID: document.SubjectID }, true);
+        }
         return document.ID;
     }
 }

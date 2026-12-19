@@ -3,6 +3,7 @@ import { EscapeSQLString } from '@memberjunction/global';
 import {
     CredentialingEntity,
     SubmissionGate,
+    type AssessmentTiming,
     type AttestationInput,
     type GateDocumentItem,
     type GateInput,
@@ -16,6 +17,7 @@ import type {
 } from '@mj-biz-apps/credentialing-entities';
 import type { ApplicationAccess } from '../guards/SubjectAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
+import { ApplicationScopeSupport } from './ApplicationScopeSupport.js';
 
 type EvidenceDocumentEntity = mjBizAppsCredentialingEvidenceDocumentEntity;
 type DocumentRequirementEntity = mjBizAppsCredentialingDocumentRequirementEntity;
@@ -32,7 +34,14 @@ export interface GateRawStandard {
     SectionID: string;
     Code: string;
     IsEligibility: boolean;
+    ResponseType: string;
+    AssessmentTiming: AssessmentTiming | null;
     Sequence: number;
+}
+
+export interface GateRawAssessmentResult {
+    StandardID: string;
+    Passed: boolean | number;
 }
 
 export interface GateRawRequirement {
@@ -134,7 +143,7 @@ export async function LoadSubmissionGateData(
                 {
                     EntityName: CredentialingEntity.Standard,
                     ExtraFilter: `ProgramVersionID = '${versionID}'`,
-                    Fields: ['ID', 'SectionID', 'Code', 'IsEligibility', 'Sequence'],
+                    Fields: ['ID', 'SectionID', 'Code', 'IsEligibility', 'ResponseType', 'AssessmentTiming', 'Sequence'],
                     OrderBy: 'Sequence ASC, Code ASC',
                     ResultType: 'simple',
                     IgnoreMaxRows: true,
@@ -145,6 +154,14 @@ export async function LoadSubmissionGateData(
                     ExtraFilter: `ProgramVersionID = '${versionID}'`,
                     Fields: ['ID', 'Name', 'IsRequired', 'SensitivityPolicy', 'Sequence'],
                     OrderBy: 'Sequence ASC, Name ASC',
+                    ResultType: 'simple',
+                    IgnoreMaxRows: true,
+                    SkipTotalRowCount: true,
+                },
+                {
+                    EntityName: CredentialingEntity.AssessmentResult,
+                    ExtraFilter: `ApplicationID = '${applicationID}' AND IsCurrent = 1`,
+                    Fields: ['StandardID', 'Passed'],
                     ResultType: 'simple',
                     IgnoreMaxRows: true,
                     SkipTotalRowCount: true,
@@ -194,9 +211,23 @@ export async function LoadSubmissionGateData(
         ),
     ]);
 
-    const rawSections = systemRes[0] as GateRawSection[];
-    const rawStandards = systemRes[1] as GateRawStandard[];
+    const allSections = systemRes[0] as GateRawSection[];
+    const allStandards = systemRes[1] as GateRawStandard[];
+    const scopedStandardIDs = await ApplicationScopeSupport.LoadScopedStandardIDs(
+        access.Application.ID,
+        access.Application.Kind ?? 'Initial',
+        provider,
+    );
+    const rawStandards =
+        scopedStandardIDs == null
+            ? allStandards
+            : allStandards.filter((s) => scopedStandardIDs.has(s.ID.toLowerCase()));
+    const scopedSectionIDs =
+        scopedStandardIDs == null ? null : new Set(rawStandards.map((s) => s.SectionID.toLowerCase()));
+    const rawSections =
+        scopedSectionIDs == null ? allSections : allSections.filter((sec) => scopedSectionIDs.has(sec.ID.toLowerCase()));
     const rawRequirements = systemRes[2] as GateRawRequirement[];
+    const rawAssessmentResults = (systemRes[3] ?? []) as GateRawAssessmentResult[];
     const rawResponses = callerRes[0] as GateRawResponse[];
     const rawDocuments = callerRes[1] as GateRawDocument[];
     const allAttestations = callerRes[2] as (GateRawAttestation & { IsSuperseded: boolean })[];
@@ -217,6 +248,7 @@ export async function LoadSubmissionGateData(
         rawStandards,
         rawRequirements,
         rawResponses,
+        rawAssessmentResults,
         inScopeDocuments,
         inScopeAttestations,
         attestation,
@@ -253,12 +285,16 @@ function buildGateInput(
     rawStandards: readonly GateRawStandard[],
     rawRequirements: readonly GateRawRequirement[],
     rawResponses: readonly GateRawResponse[],
+    rawAssessmentResults: readonly GateRawAssessmentResult[],
     inScopeDocuments: readonly GateRawDocument[],
     inScopeAttestations: readonly GateRawAttestation[],
     attestation: AttestationInput | null,
 ): GateInput {
     const confirmedStandardIds = new Set(
         rawResponses.filter((r) => r.Status === 'Confirmed').map((r) => r.StandardID.toLowerCase()),
+    );
+    const assessmentByStandardId = new Map<string, { Passed: boolean }>(
+        rawAssessmentResults.map((ar) => [ar.StandardID.toLowerCase(), { Passed: Boolean(ar.Passed) }]),
     );
     const standardsBySection = new Map<string, GateRawStandard[]>();
     for (const st of rawStandards) {
@@ -280,6 +316,9 @@ function buildGateInput(
             Code: st.Code,
             IsEligibility: Boolean(st.IsEligibility),
             Confirmed: confirmedStandardIds.has(st.ID.toLowerCase()),
+            ResponseType: st.ResponseType,
+            AssessmentTiming: st.AssessmentTiming ?? null,
+            Assessment: assessmentByStandardId.get(st.ID.toLowerCase()) ?? null,
         }));
         const section: GateSection = {
             SectionID: sec.ID,

@@ -57,6 +57,8 @@ describe('StudioTree helpers', () => {
     it('places a refusal beside the field it names', () => {
         expect(StudioTree.StandardFieldFor('Standard code 1.1 is already used in this version.')).toBe('Code');
         expect(StudioTree.StandardFieldFor('An interpretive standard is always reviewed by people.')).toBe('IsInterpretive');
+        expect(StudioTree.StandardFieldFor('Choose when this assessment is completed (Before Submission or During Review).')).toBe('AssessmentTiming');
+        expect(StudioTree.StandardFieldFor('Passing score must be between 0 and 1.')).toBe('PassingScore');
         expect(StudioTree.StandardFieldFor('Sections and standards can only be edited on a Draft version. Use "Edit in draft" to create one.')).toBe('Form');
         expect(StudioTree.StandardFieldFor('Record not found.')).toBe('Form');
     });

@@ -1,0 +1,34 @@
+[
+  {
+    "fields": {
+      "Name": "registry",
+      "FullPath": "registry",
+      "ParentID": null,
+      "Category": "Credentialing",
+      "Description": "Parent scope for credential registry API operations.",
+      "ResourceType": null,
+      "IsActive": true,
+      "UIConfig": {
+        "icon": "fa-solid fa-certificate",
+        "color": "#0ea5e9"
+      }
+    },
+    "primaryKey": {
+      "ID": "56F29EAD-2A2C-43FD-A7CB-802F7AB473B4"
+    }
+  },
+  {
+    "fields": {
+      "Name": "export",
+      "FullPath": "registry:export",
+      "ParentID": "@lookup:MJ: API Scopes.FullPath=registry",
+      "Category": "Credentialing",
+      "Description": "Bulk export the credential registry as CSV by program and status for the caller's accrediting organizations.",
+      "ResourceType": null,
+      "IsActive": true
+    },
+    "primaryKey": {
+      "ID": "7BD832B4-56BF-4C43-BADF-25816C75D8E8"
+    }
+  }
+]

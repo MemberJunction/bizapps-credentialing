@@ -96,19 +96,44 @@ export function ParseRunnerFilter(value: string | null | undefined): RunnerFilte
 }
 
 /** Whether `standard` appears under `filter`. */
-export function MatchesRunnerFilter(standard: Pick<WorkspaceStandard, 'Response'>, filter: RunnerFilter): boolean {
+export function MatchesRunnerFilter(standard: Pick<WorkspaceStandard, 'Response' | 'ResponseType' | 'Assessment'>, filter: RunnerFilter): boolean {
+    const isCompleted =
+        standard.ResponseType === 'Assessment'
+            ? standard.Assessment?.Status === 'Passed'
+            : standard.Response.Status === 'Confirmed';
     switch (filter) {
         case 'needs-review':
-            return standard.Response.Status !== 'Confirmed';
+            return !isCompleted;
         case 'confirmed':
-            return standard.Response.Status === 'Confirmed';
+            return isCompleted;
         case 'all':
             return true;
     }
 }
 
-/** Plain-language intake-mode sentence shown on each card. */
-export function IntakeSentence(intakeMode: string): string {
+/** Human-readable state label for an Assessment standard card. */
+export function AssessmentStateLabel(status: 'Pending' | 'Passed' | 'Failed'): string {
+    switch (status) {
+        case 'Passed':
+            return 'Passed';
+        case 'Failed':
+            return 'Did not pass';
+        case 'Pending':
+            return 'Pending';
+    }
+}
+
+/** The card's sentence on an answer a renewal carried forward from the prior application (FR-13.3). */
+export const CARRIED_FORWARD_SENTENCE = 'Carried forward from your previous application. Review it before you confirm it.';
+
+/**
+ * Plain-language intake-mode sentence shown on each card; an answer a renewal carried forward
+ * (`Prior Response` provenance, not yet confirmed) says so instead, whatever the standard's intake mode.
+ */
+export function IntakeSentence(intakeMode: string, response?: { SourceType: string | null; Status: ResponseStatus } | null): string {
+    if (response != null && response.SourceType === 'Prior Response' && response.Status !== 'Confirmed') {
+        return CARRIED_FORWARD_SENTENCE;
+    }
     return INTAKE_SENTENCES[intakeMode] ?? INTAKE_SENTENCES['Manual'];
 }
 
@@ -117,10 +142,11 @@ export function ResponseStateLabel(status: ResponseStatus): string {
     return RESPONSE_STATUS_LABELS[status] ?? status;
 }
 
-/** Counts confirmed/total standards, NEW badge presence, and progress percentage for one section. */
+/** Counts confirmed/total answerable standards, NEW badge presence, and progress percentage for one section. */
 export function SectionCounts(section: Pick<WorkspaceSection, 'SectionID' | 'Standards'>): SectionProgressSummary {
-    const total = section.Standards.length;
-    const confirmed = section.Standards.filter((s) => s.Response.Status === 'Confirmed').length;
+    const answerable = section.Standards.filter((s) => s.ResponseType !== 'Assessment');
+    const total = answerable.length;
+    const confirmed = answerable.filter((s) => s.Response.Status === 'Confirmed').length;
     const hasNew = section.Standards.some((s) => s.IsNewForVersion);
     const percent = total === 0 ? 0 : Math.round((confirmed / total) * 100);
     return {

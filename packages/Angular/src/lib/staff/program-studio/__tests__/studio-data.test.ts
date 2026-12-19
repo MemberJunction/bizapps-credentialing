@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { RunViewParams, RunViewResult } from '@memberjunction/core';
 import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
-import { COMMITTEE_ENTITY, COMMITTEE_TYPE_ENTITY, StudioData, type CommitteeRow, type StudioDataSource } from '../studio-data';
+import { COMMITTEE_ENTITY, COMMITTEE_TYPE_ENTITY, FORMS_ENTITY, RUBRIC_ENTITY, StudioData, type CommitteeRow, type StudioDataSource } from '../studio-data';
 
-type Row = { ID: string; AccreditingOrganizationID?: string; OrganizationID?: string };
+type Row = { ID: string; Name?: string; AccreditingOrganizationID?: string; OrganizationID?: string };
 
 class StubSource implements StudioDataSource {
     public readonly Calls: RunViewParams[][] = [];
@@ -27,9 +27,10 @@ const COMMON_ORG = 'C1111111-1111-1111-1111-111111111111';
 
 /** Answers the first call with the program, one version and its organization; the second with empty views. */
 function programAnswer(p: RunViewParams): RunViewResult<Row> {
-    if (p.EntityName === CredentialingEntity.Program) return rows([{ ID: PROGRAM, AccreditingOrganizationID: ORG } as Row]);
+    if (p.EntityName === CredentialingEntity.Program) return rows([{ ID: PROGRAM, AccreditingOrganizationID: ORG }]);
     if (p.EntityName === CredentialingEntity.ProgramVersion) return rows([{ ID: VERSION }]);
-    if (p.EntityName === CredentialingEntity.AccreditingOrganization) return rows([{ ID: 'other' } as Row, { ID: ORG, OrganizationID: COMMON_ORG } as Row]);
+    if (p.EntityName === CredentialingEntity.ProgramOutcome) return rows([{ ID: 'OUT-1' }]);
+    if (p.EntityName === CredentialingEntity.AccreditingOrganization) return rows([{ ID: 'other' }, { ID: ORG, OrganizationID: COMMON_ORG }]);
     return rows([]);
 }
 
@@ -39,15 +40,33 @@ describe('StudioData.LoadProgram', () => {
         const load = await new StudioData(source).LoadProgram(PROGRAM);
         expect(load.Found).toBe(true);
         expect(source.Calls).toHaveLength(2);
-        expect(source.Calls[0].map((p) => p.EntityName)).toEqual([CredentialingEntity.Program, CredentialingEntity.ProgramVersion, CredentialingEntity.AccreditingOrganization]);
-        expect(source.Calls[1].map((p) => p.EntityName)).toEqual([CredentialingEntity.Section, CredentialingEntity.Standard, CredentialingEntity.DocumentRequirement, COMMITTEE_ENTITY, COMMITTEE_TYPE_ENTITY]);
+        expect(source.Calls[0].map((p) => p.EntityName)).toEqual([
+            CredentialingEntity.Program,
+            CredentialingEntity.ProgramVersion,
+            CredentialingEntity.AccreditingOrganization,
+            CredentialingEntity.ProgramOutcome,
+        ]);
+        expect(load.Found && load.Bundle.Outcomes.map((o) => o.ID)).toEqual(['OUT-1']);
+        expect(source.Calls[1].map((p) => p.EntityName)).toEqual([
+            CredentialingEntity.Section,
+            CredentialingEntity.Standard,
+            CredentialingEntity.DocumentRequirement,
+            CredentialingEntity.ProgramVersionStage,
+            CredentialingEntity.ProgramVersionHook,
+            COMMITTEE_ENTITY,
+            COMMITTEE_TYPE_ENTITY,
+            FORMS_ENTITY,
+            RUBRIC_ENTITY,
+        ]);
     });
 
     it('filters the tree by the version IDs and the committees by the program organization, with no subquery', async () => {
         const source = new StubSource((p) => programAnswer(p));
         await new StudioData(source).LoadProgram(PROGRAM);
-        const [sections, , , committees] = source.Calls[1];
+        const [sections, , , stages, hooks, committees] = source.Calls[1];
         expect(sections.ExtraFilter).toBe(`ProgramVersionID IN ('${VERSION}')`);
+        expect(stages.ExtraFilter).toBe(`ProgramVersionID IN ('${VERSION}')`);
+        expect(hooks.ExtraFilter).toBe(`ProgramVersionID IN ('${VERSION}')`);
         expect(committees.ExtraFilter).toBe(`OrganizationID = '${COMMON_ORG}'`);
         for (const p of [...source.Calls[0], ...source.Calls[1]]) {
             expect(p.ExtraFilter ?? '').not.toMatch(/select/i);
@@ -56,17 +75,31 @@ describe('StudioData.LoadProgram', () => {
 
     it('a program with no versions reads no tree rows', () => {
         const params = StudioData.TreeParams([], null);
-        expect(params.slice(0, 4).map((p) => p.ExtraFilter)).toEqual(['1 = 0', '1 = 0', '1 = 0', '1 = 0']);
+        expect(params.slice(0, 6).map((p) => p.ExtraFilter)).toEqual(['1 = 0', '1 = 0', '1 = 0', '1 = 0', '1 = 0', '1 = 0']);
     });
 
     it('reads the committee types, a catalog, unfiltered and by name in the second call, so the page makes no call of its own for them', async () => {
-        const types = StudioData.TreeParams([VERSION], COMMON_ORG)[4];
+        const types = StudioData.TreeParams([VERSION], COMMON_ORG)[6];
         expect(types).toEqual({ EntityName: COMMITTEE_TYPE_ENTITY, Fields: ['ID', 'Name'], OrderBy: 'Name', ResultType: 'simple' });
         const source = new StubSource((p) => (p.EntityName === COMMITTEE_TYPE_ENTITY ? rows([{ ID: 'T1' }, { ID: 'T2' }]) : programAnswer(p)));
         const load = await new StudioData(source).LoadProgram(PROGRAM);
         expect(load.Found && load.Bundle.CommitteeTypes.map((t) => t.ID)).toEqual(['T1', 'T2']);
         expect(load.Found && load.Bundle.CommonOrganizationID).toBe(COMMON_ORG);
         expect(source.Calls).toHaveLength(2);
+    });
+
+    it('reads published non-template intake forms in the second call', async () => {
+        const forms = StudioData.TreeParams([VERSION], COMMON_ORG)[7];
+        expect(forms).toEqual({
+            EntityName: FORMS_ENTITY,
+            Fields: ['ID', 'Name'],
+            ExtraFilter: "Status = 'Published' AND IsTemplate = 0",
+            OrderBy: 'Name',
+            ResultType: 'simple',
+        });
+        const source = new StubSource((p) => (p.EntityName === FORMS_ENTITY ? rows([{ ID: 'F1', Name: 'Eligibility' }]) : programAnswer(p)));
+        const load = await new StudioData(source).LoadProgram(PROGRAM);
+        expect(load.Found && load.Bundle.IntakeForms.map((f) => f.ID)).toEqual(['F1']);
     });
 
     it('loads display rows as simple rows with named fields, and versions as entity objects to edit', () => {

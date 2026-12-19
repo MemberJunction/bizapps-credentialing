@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-23 - Data bindings",
+    "Description": "Verify host-query and prior-answer data bindings, runnability, dry runs, rank ordering, status lifecycle, background prefill on activation, cloning, and isolation (review plan Task 9).",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-bindings checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-bindings"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "9C25623F-C02E-4867-A3D6-87617CF793BE"
+  }
+}
