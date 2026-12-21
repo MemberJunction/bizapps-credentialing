@@ -22,7 +22,7 @@
     "probe:isolation": "node scripts/dev/probe-isolation.mjs",
     "check:prompts": "node scripts/dev/check-prompt-drift.mjs",
     "check:vocabulary": "node scripts/check-vocabulary.mjs --self-test && node scripts/check-vocabulary.mjs",
-    "test": "turbo --log-order=stream test --filter=\"@mj-biz-apps/credentialing-*\"",
+    "test": "turbo --log-order=stream --concurrency=1 test --filter=\"@mj-biz-apps/credentialing-*\"",
     "test:integration": "node test-harnesses/integration.mjs",
     "test:integration:live": "node test-harnesses/integration-live.mjs",
     "typecheck:tests": "turbo --log-order=stream typecheck:tests --filter=\"@mj-biz-apps/credentialing-*\"",
