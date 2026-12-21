@@ -16,11 +16,15 @@ import { BaseDashboardPart, CompiledWidgetComponentInstance } from '@memberjunct
 import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
 import {
     CredentialingEngineBase,
+    type mjBizAppsCredentialingAccreditingOrganizationEntity,
     type mjBizAppsCredentialingProgramEntity,
     type mjBizAppsCredentialingProgramVersionEntity,
 } from '@mj-biz-apps/credentialing-entities';
 import { BuildQuotedInFilter, ParseCredentialingWidgetSettings } from './credentialing-widget-helpers';
 import {
+    CREDENTIALING_ACTIVE_PROGRAMS_SETTINGS_SCHEMA,
+    CREDENTIALING_MISSING_DOCUMENTS_SETTINGS_SCHEMA,
+    CREDENTIALING_MY_APPLICATIONS_SETTINGS_SCHEMA,
     CREDENTIALING_PENDING_REVIEWS_SETTINGS_SCHEMA,
     CREDENTIALING_PIPELINE_SUMMARY_SETTINGS_SCHEMA,
 } from './credentialing-widget-schemas';
@@ -37,6 +41,9 @@ import {
 
 export {
     BuildQuotedInFilter,
+    CREDENTIALING_ACTIVE_PROGRAMS_SETTINGS_SCHEMA,
+    CREDENTIALING_MISSING_DOCUMENTS_SETTINGS_SCHEMA,
+    CREDENTIALING_MY_APPLICATIONS_SETTINGS_SCHEMA,
     CREDENTIALING_PENDING_REVIEWS_SETTINGS_SCHEMA,
     CREDENTIALING_PIPELINE_SUMMARY_SETTINGS_SCHEMA,
     CREDENTIALING_WIDGET_SHARED_STYLES,
@@ -49,6 +56,22 @@ export {
     type CredentialingWidgetSettings,
     type CredentialingWidgetSpan,
 };
+
+/** Bounded catalog snapshot read from `CredentialingEngineBase` for program-listing widgets. */
+export interface CredentialingCatalogSnapshot {
+    readonly Organizations: readonly Pick<
+        mjBizAppsCredentialingAccreditingOrganizationEntity,
+        'ID' | 'Name' | 'Status'
+    >[];
+    readonly Programs: readonly Pick<
+        mjBizAppsCredentialingProgramEntity,
+        'ID' | 'Name' | 'ProgramType' | 'SubjectType' | 'AccreditingOrganizationID' | 'Status'
+    >[];
+    readonly Versions: readonly Pick<
+        mjBizAppsCredentialingProgramVersionEntity,
+        'ID' | 'ProgramID' | 'Label' | 'Status'
+    >[];
+}
 
 /**
  * Shared abstract base class for compiled Credentialing dashboard widgets.
@@ -179,6 +202,40 @@ export abstract class BaseCredentialingWidgetComponent
         };
     }
 
+    /**
+     * Loads the bounded Accrediting Organization, Program, and Program Version catalog via
+     * `CredentialingEngineBase` (per-entity `CanRead`-gated, `CacheLocal: false`).
+     */
+    protected async loadCatalogSnapshot(): Promise<CredentialingCatalogSnapshot> {
+        const provider: IMetadataProvider = this.ProviderToUse;
+        const engine = CredentialingEngineBase.Instance;
+        if (Array.isArray(provider?.Entities) && provider.Entities.length > 0) {
+            await engine.Config(false, provider.CurrentUser, provider);
+        }
+
+        return {
+            Organizations: engine.AccreditingOrganizations.map((o) => ({
+                ID: o.ID,
+                Name: o.Name,
+                Status: o.Status,
+            })),
+            Programs: engine.Programs.map((p) => ({
+                ID: p.ID,
+                Name: p.Name,
+                ProgramType: p.ProgramType,
+                SubjectType: p.SubjectType,
+                AccreditingOrganizationID: p.AccreditingOrganizationID,
+                Status: p.Status,
+            })),
+            Versions: engine.ProgramVersions.map((v) => ({
+                ID: v.ID,
+                ProgramID: v.ProgramID,
+                Label: v.Label,
+                Status: v.Status,
+            })),
+        };
+    }
+
     /** Returns matching `ProgramVersionID` values when a `programId` filter is configured, or `null` when unfiltered. */
     protected resolveVersionFilterIds(
         programId: string | null,
@@ -226,13 +283,44 @@ export abstract class BaseCredentialingWidgetComponent
         this.RequestOpenEntityRecord(CredentialingEntity.Application, applicationId);
     }
 
+    /** Emits upward intent to open a record via `WidgetHostProps` and `recordOpenRequested` without forcing a form redirect. */
+    protected emitRecordOpenIntent(entityName: string, recordId: string): void {
+        const request: WidgetOpenRecordRequest = {
+            entityName,
+            primaryKey: { ID: recordId },
+            openMode: 'default',
+        };
+        this.recordOpenRequested.emit(request);
+        if (this._widgetHostProps?.onOpenRecord) {
+            void this._widgetHostProps.onOpenRecord(request);
+        }
+    }
+
+    /** Emits upward intent to open a Credentialing nav item. */
+    protected openCredentialingNavItem(
+        navItemName: string,
+        queryParams?: Record<string, string>,
+    ): void {
+        this.RequestOpenNavItem(navItemName, 'Credentialing', queryParams);
+    }
+
     /** Emits upward intent to open the Credentialing Pipeline nav item. */
     protected openPipelineNavItem(applicationId?: string): void {
-        this.RequestOpenNavItem(
+        this.openCredentialingNavItem(
             'Pipeline',
-            'Credentialing',
             applicationId ? { applicationId } : undefined,
         );
+    }
+
+    /** Reads a boolean flag from host `userSettings`, falling back to panel `config.props`. */
+    protected readBooleanSetting(key: string, fallback: boolean): boolean {
+        const userValue = this._widgetHostProps?.userSettings?.[key];
+        if (typeof userValue === 'boolean') {
+            return userValue;
+        }
+        const panelProps = this.readPanelConfigProps();
+        const panelValue = panelProps?.[key];
+        return typeof panelValue === 'boolean' ? panelValue : fallback;
     }
 
     /** Persists widget user preferences through `WidgetHostProps.onSaveUserSettings` and `UserSettingsChanged`. */

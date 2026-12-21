@@ -45,6 +45,9 @@ import { LoadCredentialingSpaceUIDriver } from './lib/collaboration/credentialin
 import { LoadCredentialingMeetingsTab } from './lib/collaboration/tabs/credentialing-meetings-tab.component';
 import { LoadCredentialingPipelineSummaryWidget } from './lib/widgets/credentialing-pipeline-summary-widget.component';
 import { LoadCredentialingPendingReviewsWidget } from './lib/widgets/credentialing-pending-reviews-widget.component';
+import { LoadCredentialingMyApplicationsWidget } from './lib/widgets/credentialing-my-applications-widget.component';
+import { LoadCredentialingActiveProgramsWidget } from './lib/widgets/credentialing-active-programs-widget.component';
+import { LoadCredentialingMissingDocumentsWidget } from './lib/widgets/credentialing-missing-documents-widget.component';
 
 export * from './lib/application/area-nav';
 export { CredentialingApplication, LoadCredentialingApplication } from './lib/application/credentialing.application';
@@ -475,12 +478,16 @@ export {
     CREDENTIALING_WIDGET_SHARED_STYLES,
     CREDENTIALING_PIPELINE_SUMMARY_SETTINGS_SCHEMA,
     CREDENTIALING_PENDING_REVIEWS_SETTINGS_SCHEMA,
+    CREDENTIALING_MY_APPLICATIONS_SETTINGS_SCHEMA,
+    CREDENTIALING_ACTIVE_PROGRAMS_SETTINGS_SCHEMA,
+    CREDENTIALING_MISSING_DOCUMENTS_SETTINGS_SCHEMA,
     DEFAULT_CREDENTIALING_WIDGET_MAX_ITEMS,
     MAX_CREDENTIALING_WIDGET_ITEMS,
     type CredentialingWidgetMetadata,
     type CredentialingWidgetSpan,
     type CredentialingWidgetSettings,
     type CredentialingProgramRefContext,
+    type CredentialingCatalogSnapshot,
 } from './lib/widgets/credentialing-widget-base';
 export {
     CredentialingPipelineSummaryWidgetComponent,
@@ -506,6 +513,52 @@ export {
     type PendingReviewIconName,
     type PendingReviewQueueItem,
 } from './lib/widgets/credentialing-pending-reviews-widget.component';
+export {
+    CredentialingMyApplicationsWidgetComponent,
+    LoadCredentialingMyApplicationsWidget,
+    BuildMyApplicationsSummary,
+    MyApplicationToneForStatus,
+    MyApplicationIconForStatus,
+    CREDENTIALING_MY_APPLICATIONS_WIDGET_KEY,
+    MY_APPLICATIONS_WIDGET_METADATA,
+    COMPLETED_APPLICATION_STATUSES,
+    type MyApplicationTone,
+    type MyApplicationIconName,
+    type MyApplicationWidgetItem,
+    type MyApplicationsWidgetSummary,
+} from './lib/widgets/credentialing-my-applications-widget.component';
+export {
+    CredentialingActiveProgramsWidgetComponent,
+    LoadCredentialingActiveProgramsWidget,
+    BuildActiveProgramsSummary,
+    CREDENTIALING_ACTIVE_PROGRAMS_WIDGET_KEY,
+    ACTIVE_PROGRAMS_WIDGET_METADATA,
+    type ActiveProgramTone,
+    type ActiveProgramItem,
+    type ActiveProgramsSummaryData,
+    type RawCatalogOrganizationRow,
+    type RawCatalogProgramRow,
+    type RawCatalogVersionRow,
+} from './lib/widgets/credentialing-active-programs-widget.component';
+export {
+    CredentialingMissingDocumentsWidgetComponent,
+    LoadCredentialingMissingDocumentsWidget,
+    BuildMissingDocumentsSummary,
+    BuildMissingDocumentsFromLibraries,
+    CREDENTIALING_MISSING_DOCUMENTS_WIDGET_KEY,
+    MISSING_DOCUMENTS_WIDGET_METADATA,
+    DOCUMENT_GAP_APPLICATION_STATUSES,
+    type MissingDocumentKind,
+    type MissingDocumentTone,
+    type MissingDocumentItem,
+    type MissingDocumentsSummaryData,
+    type RawDocGapApplicationRow,
+    type RawDocGapRequirementRow,
+    type RawDocGapEvidenceRow,
+    type RawDocGapAttestationRow,
+    type RawDocGapSubjectRow,
+    type SubjectDocumentLibraryPair,
+} from './lib/widgets/credentialing-missing-documents-widget.component';
 
 /**
  * Bootstrap function named by mj-app.json packages.client[0].startupExport.
@@ -537,4 +590,7 @@ export function LoadBizAppsCredentialingClient(): void {
     LoadCredentialingMeetingsTab();
     LoadCredentialingPipelineSummaryWidget();
     LoadCredentialingPendingReviewsWidget();
+    LoadCredentialingMyApplicationsWidget();
+    LoadCredentialingActiveProgramsWidget();
+    LoadCredentialingMissingDocumentsWidget();
 }
