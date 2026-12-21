@@ -54,7 +54,7 @@ export { CredentialingApplication, LoadCredentialingApplication } from './lib/ap
 export { StandingService, type StandingDataSource, type StandingUser } from './lib/shared/standing.service';
 export { OrganizationSetupComponent, type OrganizationSetupErrorField } from './lib/staff/organization-setup/organization-setup.component';
 export { StudioViewModel, type StudioVersionView, type SettingsTierEditable } from './lib/staff/program-studio/studio-view-model';
-export { StudioData, COMMITTEE_ENTITY, type StudioDataSource, type ProgramBundle, type ProgramLoad, type ProgramListRow, type ProgramRow, type OutcomeRow, type SectionRow, type StandardRow, type RequirementRow, type StageRow, type HookRow, type CommitteeRow } from './lib/staff/program-studio/studio-data';
+export { StudioData, type StudioDataSource, type ProgramBundle, type ProgramLoad, type ProgramListRow, type ProgramRow, type OutcomeRow, type SectionRow, type StandardRow, type RequirementRow, type StageRow, type HookRow, type CommitteeRow } from './lib/staff/program-studio/studio-data';
 export { StudioMessages, SAVE_FAILED_MESSAGE, LOAD_FAILED_MESSAGE, type StudioMessageKind } from './lib/staff/studio-messages';
 export { StudioTree, type TreeSection, type SequenceChange, type StandardErrorField, type SectionErrorField, type RequirementErrorField } from './lib/staff/program-studio/studio-tree';
 export { VersionStatusChange, type StatusWritable } from './lib/staff/program-studio/version-status-change';

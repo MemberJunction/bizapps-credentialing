@@ -44,6 +44,7 @@ export const CredentialingOperation = {
     SetSignatory: 'Credentialing.SetSignatory',
     SendReviewLink: 'Credentialing.SendReviewLink',
     GetPeople: 'Credentialing.GetPeople',
+    GetCommittees: 'Credentialing.GetCommittees',
     AdvanceApplication: 'Credentialing.AdvanceApplication',
     RequestInformation: 'Credentialing.RequestInformation',
     ResumeReview: 'Credentialing.ResumeReview',

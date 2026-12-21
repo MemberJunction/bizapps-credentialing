@@ -18,10 +18,10 @@ import {
 } from '@mj-biz-apps/credentialing-core';
 import { PersonUserLink } from '../guards/PersonUserLink.js';
 import { SystemUser } from '../guards/SystemUser.js';
+import { OrganizationCommittees } from '../committee/OrganizationCommittees.js';
 import { InvitationSupport, USERS_ENTITY } from './InvitationSupport.js';
 import { OperationSupport } from './OperationSupport.js';
 
-const COMMITTEES_ENTITY = 'Committees: Committees';
 const TERMS_ENTITY = 'Committees: Terms';
 const MEMBERSHIPS_ENTITY = 'Committees: Memberships';
 
@@ -102,14 +102,7 @@ export class GetPeopleServerOperation extends GetPeopleOperation {
                 provider,
                 user,
             ),
-            this.readAsUser<CommitteeRow>(
-                COMMITTEES_ENTITY,
-                `OrganizationID = '${org.OrganizationID}'`,
-                ['ID', 'Name'],
-                provider,
-                user,
-                'Name ASC',
-            ),
+            OrganizationCommittees.Of(org.OrganizationID, ['ID', 'Name'], provider),
         ]);
 
         const system = SystemUser.Get('Loading people of an accrediting organization');
@@ -270,7 +263,6 @@ export class GetPeopleServerOperation extends GetPeopleOperation {
         fields: string[],
         provider: IMetadataProvider,
         user: UserInfo,
-        orderBy?: string,
     ): Promise<T[]> {
         const [rows] = await InvitationSupport.Read<T>(
             [
@@ -278,7 +270,6 @@ export class GetPeopleServerOperation extends GetPeopleOperation {
                     EntityName: entityName,
                     ExtraFilter: filter,
                     Fields: fields,
-                    OrderBy: orderBy,
                     IgnoreMaxRows: true,
                     ResultType: 'simple',
                 },

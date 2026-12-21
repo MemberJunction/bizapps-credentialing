@@ -24,10 +24,10 @@ import { OperationWrite } from '../guards/OperationWrite.js';
 import { PersonUserLink } from '../guards/PersonUserLink.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import type { ExternalCredentialingRole } from '../services/CredentialingServices.js';
+import { OrganizationCommittees } from '../committee/OrganizationCommittees.js';
 import { InvitationSupport, type IDRow } from './InvitationSupport.js';
 import { OperationSupport } from './OperationSupport.js';
 
-const COMMITTEES_ENTITY = 'Committees: Committees';
 const TERMS_ENTITY = 'Committees: Terms';
 const MEMBERSHIPS_ENTITY = 'Committees: Memberships';
 
@@ -116,26 +116,23 @@ export class SendReviewLinkServerOperation extends SendReviewLinkOperation {
             return;
         }
 
-        const [signatories, committees] = await InvitationSupport.Read<IDRow>(
-            [
-                {
-                    EntityName: CredentialingEntity.OrganizationSignatory,
-                    ExtraFilter: `AccreditingOrganizationID = '${accreditingOrganizationID}' AND UserID = '${targetUserID}' AND IsActive = 1`,
-                    Fields: ['ID'],
-                    ResultType: 'simple',
-                    MaxRows: 1,
-                },
-                {
-                    EntityName: COMMITTEES_ENTITY,
-                    ExtraFilter: `OrganizationID = '${commonOrganizationID}'`,
-                    Fields: ['ID'],
-                    ResultType: 'simple',
-                },
-            ],
-            provider,
-            user,
-            'committee or signatory standing',
-        );
+        const [[signatories], committees] = await Promise.all([
+            InvitationSupport.Read<IDRow>(
+                [
+                    {
+                        EntityName: CredentialingEntity.OrganizationSignatory,
+                        ExtraFilter: `AccreditingOrganizationID = '${accreditingOrganizationID}' AND UserID = '${targetUserID}' AND IsActive = 1`,
+                        Fields: ['ID'],
+                        ResultType: 'simple',
+                        MaxRows: 1,
+                    },
+                ],
+                provider,
+                user,
+                'signatory standing',
+            ),
+            OrganizationCommittees.Of(commonOrganizationID, ['ID'], provider),
+        ]);
         if (signatories.length > 0) {
             return;
         }

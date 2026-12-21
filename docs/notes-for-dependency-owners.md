@@ -49,19 +49,22 @@ migrates, generates or alters the Committees schema.
 
 ### What Credentialing does today
 
-1. **Reads committees through one filtered grant.** `Credentialing Staff` has Read on
-   `Committees: Committees`, filtered to committees whose `OrganizationID` is the Common
-   organization of an accrediting organization the user is a member of. Nothing else on any
-   Committees entity, apart from read on the committee type catalog (below).
-2. **Creates a committee with Committees' own dialog and operation.** Program Studio's `New committee`
-   embeds `committee-edit-dialog` from `@mj-biz-apps/committees-ng`, with `FixedOrganizationID` set to
-   the program's Common organization, `AllowedTypeIDs` / `DefaultTypeID` set to the committee types
-   Credentialing reads (the first chosen), `DefaultIsPublic` false and the screen's own `Provider`; it
-   handles `CommitteeCreated` by reading the organization's committees again and choosing the new one.
-   The dialog creates through `Committees.CreateCommittee`. Credentialing's own form is gone.
-   `Credentialing.CreateCommittee` remains for server and integration callers: it checks the caller's
+1. **Lists committees through its own operation, with no grant on `Committees: Committees`.**
+   `Credentialing.GetCommittees` gives a staff member the ID, name and status of the committees whose
+   `OrganizationID` is the Common organization of an accrediting organization they are a member of. The
+   caller reads the accrediting organization first (its row filter is their own membership; another
+   organization answers `Record not found.`); the committees are then read as the system user. No
+   Credentialing role holds a permission on `Committees: Committees`: a committee is a subtype of a
+   Collaboration space, Collaboration lets a role read a subtype only under the row filter it reads
+   spaces under, and staff do not hold a seat on every committee of their organization. The one grant
+   on a Committees entity is read on the committee type catalog (below).
+2. **Creates a committee with its own form and Committees' operation.** Program Studio's `New committee`
+   opens Credentialing's own form, which calls `Credentialing.CreateCommittee`: it checks the caller's
    membership by reading the program as the caller, fixes the owning organization itself, and calls
-   `Committees.CreateCommittee` in-process as the caller with `IsPublic` false.
+   `Committees.CreateCommittee` in-process as the caller with `IsPublic` false. The page then asks
+   `Credentialing.GetCommittees` for the organization's committees again and chooses the new one.
+   (Committees' `committee-edit-dialog` calls `Committees.CreateCommittee` from the browser, where
+   `CredentialingCommitteeAccess` does not admit staff, item 4.)
 3. **Manages committee members through its own operation, with Committees writing the roster**
    (`Credentialing.SetCommitteeMember`). Staff manage committee rosters from the Credentialing `People`
    screen (`Active` true/false). The operation checks that the committee belongs to the caller's
@@ -92,10 +95,10 @@ migrates, generates or alters the Committees schema.
    `Memberships`, and its isolation gate (probe P22) proves its applicants, reviewers, committee members
    and signatories read nothing of `Committees: Committees`, `Terms` or `Memberships` through MJAPI.
 
-**The system-user work, exactly.** `SetCommitteeMember` acts as the system user only after it has read
-the committee **as the calling staff member** through the filtered grant above (a committee of another
-organization answers `Record not found.`, exactly as a random ID), under the user-email → organization
-locks, and only for the Common person of that email (created and linked to the user when there is none),
+**The system-user work, exactly.** `SetCommitteeMember` reads the committee's owning organization as the
+system user, then acts only after the calling staff member has read the accrediting organization behind
+it (a committee of another organization answers `Record not found.`, exactly as a random ID), under the
+user-email → organization locks, and only for the Common person of that email (created and linked to the user when there is none),
 the user, and its `Credentialing Committee` role and application grant. `CredentialingCommitteeAccess`
 reads one row as the system user: whether the caller has a membership of the accrediting organization
 behind the Common organization named. Credentialing no longer writes any Committees entity; the
@@ -178,8 +181,8 @@ organization either. A host that isolates organizations needs a way to limit tha
 Organization Viewer`, whose row filters admit the committees of organizations a user's Common person has
 an Active `Member`, `Employee`, `Board Member` or `Volunteer` relationship to. Credentialing staff belong to
 an accrediting organization through Credentialing's `Organization Memberships`, not through a Common
-relationship, so these filters would show them nothing. Credentialing keeps its own filter
-(`Credentialing: Staff Committees` on `Committees: Committees`, keyed on `Organization Memberships`).
+relationship, so these filters would show them nothing. Credentialing lists committees through its own
+operation instead (`Credentialing.GetCommittees`, keyed on `Organization Memberships`).
 Adopting the roles needs either a Common relationship for every staff member, kept in step with
 `Organization Memberships`, or a way for a host to supply the membership test behind the row filters,
 as `CommitteeOrganizationAccess` does for the operations. The Common people picker is still unscoped.
@@ -369,9 +372,9 @@ Requested: ship per-recipient distribution links (`FormDistributionRecipient`) s
 
 | When dependency owners ship | Credentialing would |
 |---|---|
-| Committees Request 1 — **landed** (`ff75113`, `09ceb2a`) | done: Program Studio embeds `committee-edit-dialog`; Credentialing's own "New committee" form is removed |
+| Committees Request 1 — **landed** (`ff75113`, `09ceb2a`) | not adopted: the dialog calls `Committees.CreateCommittee` from the browser, where Committees' own rule decides and does not admit Credentialing staff; Program Studio keeps its own "New committee" form over `Credentialing.CreateCommittee` |
 | Committees Request 2 — **landed** (`9ef5f7b`) | done: `CreateCommittee` and `SetCommitteeMember` call the Committees operations and no longer write `Committees: Committees`, `Terms`, or `Memberships`; `CredentialingCommitteeAccess` admits Credentialing staff |
-| Committees Request 3 — **landed** (`6468040`), not adopted | keep `Credentialing: Staff Committees`: Committees' roles key on Common relationships, which Credentialing staff do not have; adopt once a host can supply the membership test, then offer Committees' roster/meeting screens to staff |
+| Committees Request 3 — **landed** (`6468040`), not adopted | keep `Credentialing.GetCommittees`: Committees' roles key on Common relationships, which Credentialing staff do not have; adopt once a host can supply the membership test, then offer Committees' roster/meeting screens to staff |
 | Committees Observation 5 — **landed** (`17aeab5`) | nothing left: Committees finds users bound via `User.LinkedEntityID` / `LinkedEntityRecordID` |
 | Committees Observation 6 — **landed** (`04a8c17`) | nothing to change today (Credentialing writes no agenda item); an agenda item it creates later carries the application as `EntityID` / `RecordID` |
 | Tasks Request 7 | mirror review assignments, information requests, and release items into BizApps Tasks and embed Tasks' assignee views |

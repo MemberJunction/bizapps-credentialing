@@ -304,7 +304,7 @@ export class ProgramStudioPage extends BaseAngularComponent {
     private async committeesAfterCreate(bundle: ProgramBundle, created: CreateCommitteeOutput): Promise<CommitteeRow[]> {
         const row = { ID: created.CommitteeID, Name: created.Name };
         try {
-            const committees = await StudioData.ForProvider(this.ProviderToUse).Committees(bundle.CommonOrganizationID);
+            const committees = await StudioData.ForProvider(this.ProviderToUse).Committees(bundle.Program.AccreditingOrganizationID);
             return StudioData.WithCommittee(committees, row);
         } catch (e) {
             LogError(e instanceof Error ? e.message : String(e));

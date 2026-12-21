@@ -1,12 +1,13 @@
 /**
  * The reads Program Studio makes, and the row shapes its widgets display.
  *
- * Three calls in all: the program list (one view), then a program in two `RunViews` calls — first
- * the program, its versions and the user's accrediting organizations; then every version's sections,
- * standards and document requirements, the committees of the program's organization and the committee
+ * The program list is one view. A program is two `RunViews` calls — first the program, its versions and
+ * its outcomes; then every version's sections, standards and document requirements and the committee
  * types (a catalog the New committee form lists; it rides in the second call, so the page makes no
- * call of its own for it). After a committee is created the committees alone are read again
- * ({@link StudioData.Committees}), so unsaved settings are kept. It takes two
+ * call of its own for it) — and, beside the second, one `Credentialing.GetCommittees` call for the
+ * committees of the program's organization. No Credentialing role reads BizApps Committees' committees
+ * in its own right, so they come from that operation. After a committee is created the committees alone
+ * are read again ({@link StudioData.Committees}), so unsaved settings are kept. The views take two calls
  * because the second read is filtered by IDs the first returns: MJAPI refuses a browser filter that
  * reads a row-level-security filtered view in a subquery (`Invalid ExtraFilter: entity … is
  * row-level-security filtered for you`), so the filters carry literal ID lists instead.
@@ -16,10 +17,9 @@
  * loaded as an entity object only when it is opened for editing.
  */
 import { RunView, type IMetadataProvider, type RunViewParams, type RunViewResult } from '@memberjunction/core';
-import { EscapeSQLString, IsValidUUID, UUIDsEqual } from '@memberjunction/global';
-import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
+import { EscapeSQLString, IsValidUUID } from '@memberjunction/global';
+import { CredentialingEntity, GetCommitteesOperation, type OrganizationCommittee } from '@mj-biz-apps/credentialing-core';
 import type {
-    mjBizAppsCredentialingAccreditingOrganizationEntity,
     mjBizAppsCredentialingDocumentRequirementEntity,
     mjBizAppsCredentialingProgramEntity,
     mjBizAppsCredentialingProgramOutcomeEntity,
@@ -29,10 +29,8 @@ import type {
     mjBizAppsCredentialingSectionEntity,
     mjBizAppsCredentialingStandardEntity,
 } from '@mj-biz-apps/credentialing-entities';
-import type { mjBizAppsCommitteesCommitteeEntity, mjBizAppsCommitteesTypeEntity } from '@mj-biz-apps/committees-entities';
+import type { mjBizAppsCommitteesTypeEntity } from '@mj-biz-apps/committees-entities';
 
-/** The committees entity, owned by BizApps Committees. */
-export const COMMITTEE_ENTITY = 'Committees: Committees';
 /** The committee types entity (a catalog), owned by BizApps Committees. */
 export const COMMITTEE_TYPE_ENTITY = 'Committees: Types';
 /** The forms entity, owned by BizApps Forms. */
@@ -79,8 +77,7 @@ export type OutcomeRow = Pick<
     mjBizAppsCredentialingProgramOutcomeEntity,
     'ID' | 'Code' | 'Label' | 'Disposition' | 'Standing' | 'RequiresConditions' | 'Sequence' | 'IsActive'
 >;
-export type OrganizationRow = Pick<mjBizAppsCredentialingAccreditingOrganizationEntity, 'ID' | 'OrganizationID'>;
-export type CommitteeRow = Pick<mjBizAppsCommitteesCommitteeEntity, 'ID' | 'Name' | 'Status'>;
+export type CommitteeRow = OrganizationCommittee;
 export type CommitteeTypeRow = Pick<mjBizAppsCommitteesTypeEntity, 'ID' | 'Name'>;
 export interface IntakeFormRow {
     ID: string;
@@ -127,8 +124,6 @@ const OUTCOME_FIELDS: (keyof OutcomeRow)[] = [
     'Sequence',
     'IsActive',
 ];
-const ORGANIZATION_FIELDS: (keyof OrganizationRow)[] = ['ID', 'OrganizationID'];
-const COMMITTEE_FIELDS: (keyof CommitteeRow)[] = ['ID', 'Name', 'Status'];
 const COMMITTEE_TYPE_FIELDS: (keyof CommitteeTypeRow)[] = ['ID', 'Name'];
 const INTAKE_FORM_FIELDS: (keyof IntakeFormRow)[] = ['ID', 'Name'];
 
@@ -150,20 +145,20 @@ export interface ProgramBundle {
     IntakeForms: IntakeFormRow[];
     /** Active published rubrics readable by the signed-in staff user for oral board standards. */
     Rubrics: RubricRow[];
-    /** The BizApps Common organization behind the program's accrediting organization; null when the user cannot read it. */
-    CommonOrganizationID: string | null;
 }
 
 /** What a program load found: the program, or that it does not exist for this user. */
 export type ProgramLoad = { Found: true; Bundle: ProgramBundle } | { Found: false };
 
-/** A way to run views as the signed-in user. A `RunView` over `ProviderToUse` satisfies it. */
+/** A way to read as the signed-in user: views, and the committees of an accrediting organization. */
 export interface StudioDataSource {
     RunViews<T>(params: RunViewParams[]): Promise<RunViewResult<T>[]>;
+    /** The committees of an accrediting organization the user is staff of, by name. Rejects when they cannot be read. */
+    Committees(accreditingOrganizationID: string): Promise<CommitteeRow[]>;
 }
 
 /** One row of any view the program load reads. */
-type BundleRow = ProgramRow | OutcomeRow | OrganizationRow | mjBizAppsCredentialingProgramVersionEntity | SectionRow | StandardRow | RequirementRow | StageRow | HookRow | CommitteeRow | CommitteeTypeRow | IntakeFormRow | RubricRow;
+type BundleRow = ProgramRow | OutcomeRow | mjBizAppsCredentialingProgramVersionEntity | SectionRow | StandardRow | RequirementRow | StageRow | HookRow | CommitteeTypeRow | IntakeFormRow | RubricRow;
 
 export class StudioData {
     constructor(private readonly source: StudioDataSource) {}
@@ -171,7 +166,19 @@ export class StudioData {
     /** Reads through `provider` (a component's `ProviderToUse`). */
     public static ForProvider(provider: IMetadataProvider): StudioData {
         const runView = RunView.FromMetadataProvider(provider);
-        return new StudioData({ RunViews: <T>(params: RunViewParams[]) => runView.RunViews<T>(params) });
+        return new StudioData({
+            RunViews: <T>(params: RunViewParams[]) => runView.RunViews<T>(params),
+            Committees: (accreditingOrganizationID: string) => StudioData.committeesThrough(provider, accreditingOrganizationID),
+        });
+    }
+
+    /** `Credentialing.GetCommittees` through `provider`; a refusal or a failure rejects with its message. */
+    private static async committeesThrough(provider: IMetadataProvider, accreditingOrganizationID: string): Promise<CommitteeRow[]> {
+        const result = await new GetCommitteesOperation().Execute({ AccreditingOrganizationID: accreditingOrganizationID }, { provider });
+        if (!result.Success || result.Output == null) {
+            throw new Error(result.ErrorMessage || 'Program Studio could not load the committees.');
+        }
+        return result.Output.Committees;
     }
 
     /** The programs the user can read (the row filter limits them to the user's organizations), by name. */
@@ -184,8 +191,9 @@ export class StudioData {
     }
 
     /**
-     * The program and everything under it, in two calls. A program the user cannot read is not found;
-     * neither is an ID that is not a UUID, for which nothing is read at all.
+     * The program and everything under it: two view calls, and the committees of its organization beside the
+     * second. A program the user cannot read is not found; neither is an ID that is not a UUID, for which
+     * nothing is read at all.
      */
     public async LoadProgram(programID: string): Promise<ProgramLoad> {
         if (!IsValidUUID(programID)) {
@@ -193,18 +201,19 @@ export class StudioData {
         }
         const first = await this.source.RunViews<BundleRow>(StudioData.ProgramParams(programID));
         StudioData.throwIfFailed(first);
-        const [program, versions, organizations, outcomes] = first;
+        const [program, versions, outcomes] = first;
         if (program.Results.length === 0) {
             return { Found: false };
         }
         const programRow = program.Results[0] as ProgramRow;
         const versionRows = versions.Results as mjBizAppsCredentialingProgramVersionEntity[];
         const outcomeRows = outcomes.Results as OutcomeRow[];
-        const organization = (organizations.Results as OrganizationRow[]).find((o) => UUIDsEqual(o.ID, programRow.AccreditingOrganizationID));
-        const commonOrganizationID = organization?.OrganizationID ?? null;
-        const second = await this.source.RunViews<BundleRow>(StudioData.TreeParams(versionRows.map((v) => v.ID), commonOrganizationID));
+        const [second, committees] = await Promise.all([
+            this.source.RunViews<BundleRow>(StudioData.TreeParams(versionRows.map((v) => v.ID))),
+            this.source.Committees(programRow.AccreditingOrganizationID),
+        ]);
         StudioData.throwIfFailed(second);
-        const [sections, standards, requirements, stages, hooks, committees, committeeTypes, intakeForms, rubrics] = second;
+        const [sections, standards, requirements, stages, hooks, committeeTypes, intakeForms, rubrics] = second;
         return {
             Found: true,
             Bundle: {
@@ -216,20 +225,17 @@ export class StudioData {
                 Requirements: requirements.Results as RequirementRow[],
                 Stages: stages.Results as StageRow[],
                 Hooks: hooks.Results as HookRow[],
-                Committees: committees.Results as CommitteeRow[],
+                Committees: committees,
                 CommitteeTypes: committeeTypes.Results as CommitteeTypeRow[],
                 IntakeForms: intakeForms.Results as IntakeFormRow[],
                 Rubrics: (rubrics?.Results as RubricRow[] | undefined) ?? [],
-                CommonOrganizationID: commonOrganizationID,
             },
         };
     }
 
-    /** The committees owned by one Common organization, by name, in one call (none when it is unknown). */
-    public async Committees(commonOrganizationID: string | null): Promise<CommitteeRow[]> {
-        const [result] = await this.source.RunViews<CommitteeRow>([StudioData.CommitteeParams(commonOrganizationID)]);
-        StudioData.throwIfFailed([result]);
-        return result.Results;
+    /** The committees of one accrediting organization, by name, in one call. */
+    public async Committees(accreditingOrganizationID: string): Promise<CommitteeRow[]> {
+        return this.source.Committees(accreditingOrganizationID);
     }
 
     /**
@@ -245,28 +251,20 @@ export class StudioData {
         return [...committees, added].sort((a, b) => a.Name.localeCompare(b.Name));
     }
 
-    /** The first call: the program, its versions, and the accrediting organizations the user can read. */
+    /** The first call: the program, its versions and its outcomes. */
     public static ProgramParams(programID: string): RunViewParams[] {
         const id = EscapeSQLString(programID);
         return [
             { EntityName: CredentialingEntity.Program, Fields: PROGRAM_FIELDS, ExtraFilter: `ID = '${id}'`, ResultType: 'simple' },
             { EntityName: CredentialingEntity.ProgramVersion, ExtraFilter: `ProgramID = '${id}'`, OrderBy: '__mj_CreatedAt DESC', ResultType: 'entity_object' },
-            { EntityName: CredentialingEntity.AccreditingOrganization, Fields: ORGANIZATION_FIELDS, ResultType: 'simple' },
             { EntityName: CredentialingEntity.ProgramOutcome, Fields: OUTCOME_FIELDS, ExtraFilter: `ProgramID = '${id}'`, OrderBy: 'Sequence, Code', ResultType: 'simple' },
         ];
     }
 
-    /** The committees owned by one Common organization, by name (none when it is unknown). */
-    public static CommitteeParams(commonOrganizationID: string | null): RunViewParams {
-        const committees = commonOrganizationID ? `OrganizationID = '${EscapeSQLString(commonOrganizationID)}'` : '1 = 0';
-        return { EntityName: COMMITTEE_ENTITY, Fields: COMMITTEE_FIELDS, ExtraFilter: committees, OrderBy: 'Name', ResultType: 'simple' };
-    }
-
     /**
-     * The second call: the versions' sections, standards and requirements, the committees owned by
-     * the program's Common organization (none when it is unknown), and the committee types.
+     * The second call: the versions' sections, standards and requirements, and the committee types.
      */
-    public static TreeParams(versionIDs: readonly string[], commonOrganizationID: string | null): RunViewParams[] {
+    public static TreeParams(versionIDs: readonly string[]): RunViewParams[] {
         const underVersions = StudioData.inList('ProgramVersionID', versionIDs);
         return [
             { EntityName: CredentialingEntity.Section, Fields: SECTION_FIELDS, ExtraFilter: underVersions, OrderBy: 'Sequence, Number', ResultType: 'simple' },
@@ -274,7 +272,6 @@ export class StudioData {
             { EntityName: CredentialingEntity.DocumentRequirement, Fields: REQUIREMENT_FIELDS, ExtraFilter: underVersions, OrderBy: 'Sequence, Name', ResultType: 'simple' },
             { EntityName: CredentialingEntity.ProgramVersionStage, Fields: STAGE_FIELDS, ExtraFilter: underVersions, OrderBy: 'StageCode', ResultType: 'simple' },
             { EntityName: CredentialingEntity.ProgramVersionHook, Fields: HOOK_FIELDS, ExtraFilter: underVersions, OrderBy: 'Sequence, Name', ResultType: 'simple' },
-            StudioData.CommitteeParams(commonOrganizationID),
             { EntityName: COMMITTEE_TYPE_ENTITY, Fields: COMMITTEE_TYPE_FIELDS, OrderBy: 'Name', ResultType: 'simple' },
             { EntityName: FORMS_ENTITY, Fields: INTAKE_FORM_FIELDS, ExtraFilter: "Status = 'Published' AND IsTemplate = 0", OrderBy: 'Name', ResultType: 'simple' },
             { EntityName: RUBRIC_ENTITY, Fields: ['ID', 'Name'], OrderBy: 'Name', ResultType: 'simple' },

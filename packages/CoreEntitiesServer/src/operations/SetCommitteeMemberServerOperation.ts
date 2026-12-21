@@ -3,10 +3,11 @@
  * organization's committee in BizApps Committees.
  *
  * Credentialing keeps what is its own: the caller must be staff of the accrediting organization whose
- * Common organization owns the committee (the committee is read AS THE CALLER through `Credentialing
- * Staff`'s filtered grant on `Committees: Committees`, so a committee of another organization answers
- * `Record not found.` exactly as a random ID), and the person is found or created from an email, with
- * the user, the `Credentialing Committee` role and the magic link of `PeopleInvitationOutput`. The
+ * Common organization owns the committee (the accrediting organizations are read AS THE CALLER, whose row
+ * filter is the caller's own membership, and only then the committee's owner as the system user, so a
+ * committee of another organization answers `Record not found.` exactly as a random ID), and the person is
+ * found or created from an email, with the user, the `Credentialing Committee` role and the magic link of
+ * `PeopleInvitationOutput`. The
  * term and membership are written by BizApps Committees' own operation (`Committees.SetCommitteeMember`),
  * called in-process as the caller with the person's ID: Committees decides whether the caller may manage
  * the committee's members (`CredentialingCommitteeAccess` admits the organization's staff), adds the
@@ -18,7 +19,7 @@
  * so two members added at once create one term.
  */
 import { BaseRemotableOperation, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
-import { IsValidUUID, RegisterClass } from '@memberjunction/global';
+import { IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import {
     SetCommitteeMemberOperation as CommitteesSetCommitteeMemberOperation,
     type SetCommitteeMemberOutput as CommitteesSetCommitteeMemberOutput,
@@ -42,15 +43,12 @@ import { PersonUserLink } from '../guards/PersonUserLink.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { CommitteesCall } from './CommitteesCall.js';
 import { CredentialingCommitteeCalls } from '../committee/CredentialingCommitteeCalls.js';
-import { InvitationSupport, type IDRow } from './InvitationSupport.js';
+import { OrganizationCommittees } from '../committee/OrganizationCommittees.js';
+import { InvitationSupport, type StaffOrganizationRow } from './InvitationSupport.js';
 import { OperationSupport } from './OperationSupport.js';
 
-const COMMITTEES_ENTITY = 'Committees: Committees';
-
-interface CommitteeOwnerRow {
-    ID: string;
-    OrganizationID: string;
-}
+/** What the caller reads of an accrediting organization to place a committee: its ID and its Common organization. */
+type StaffOrganizationKey = Pick<StaffOrganizationRow, 'ID' | 'OrganizationID'>;
 
 @RegisterClass(BaseRemotableOperation, CredentialingOperation.SetCommitteeMember)
 export class SetCommitteeMemberServerOperation extends SetCommitteeMemberOperation {
@@ -123,47 +121,31 @@ export class SetCommitteeMemberServerOperation extends SetCommitteeMemberOperati
         return { UserID: committed.UserID, ...link };
     }
 
+    /**
+     * The committee, and the accrediting organization the caller manages it for. The accrediting organizations
+     * the caller reads (their row filter is the caller's own membership) come first; only a caller with one has
+     * the committee's owner read, as the system user, and only a committee one of them owns is found.
+     */
     private async loadCommitteeScope(
         committeeID: string,
         provider: IMetadataProvider,
         user: UserInfo,
     ): Promise<{ CommitteeID: string; AccreditingOrganizationID: string }> {
-        const [committees] = await InvitationSupport.Read<CommitteeOwnerRow>(
-            [
-                {
-                    EntityName: COMMITTEES_ENTITY,
-                    ExtraFilter: `ID = '${committeeID}'`,
-                    Fields: ['ID', 'OrganizationID'],
-                    ResultType: 'simple',
-                    MaxRows: 1,
-                },
-            ],
+        const [organizations] = await InvitationSupport.Read<StaffOrganizationKey>(
+            [{ EntityName: CredentialingEntity.AccreditingOrganization, ExtraFilter: '', Fields: ['ID', 'OrganizationID'], ResultType: 'simple', IgnoreMaxRows: true }],
             provider,
             user,
-            'committee',
+            'accrediting organizations of the caller',
         );
-        const committee = committees[0];
-        if (committee == null) {
+        if (organizations.length === 0) {
             OperationSupport.Refuse(NOT_FOUND_REASON);
         }
-        const [orgs] = await InvitationSupport.Read<IDRow>(
-            [
-                {
-                    EntityName: CredentialingEntity.AccreditingOrganization,
-                    ExtraFilter: `OrganizationID = '${committee.OrganizationID}'`,
-                    Fields: ['ID'],
-                    ResultType: 'simple',
-                    MaxRows: 1,
-                },
-            ],
-            provider,
-            user,
-            'accrediting organization of committee',
-        );
-        if (orgs[0] == null) {
+        const committee = await OrganizationCommittees.Owner(committeeID, provider);
+        const organization = committee == null ? undefined : organizations.find((o) => UUIDsEqual(o.OrganizationID, committee.OrganizationID));
+        if (committee == null || organization == null) {
             OperationSupport.Refuse(NOT_FOUND_REASON);
         }
-        return { CommitteeID: committee.ID, AccreditingOrganizationID: orgs[0].ID };
+        return { CommitteeID: committee.ID, AccreditingOrganizationID: organization.ID };
     }
 
     /**

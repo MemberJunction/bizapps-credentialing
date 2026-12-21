@@ -41,16 +41,6 @@
   },
   {
     "fields": {
-      "Name": "Credentialing: Staff Committees",
-      "Description": "BizApps Committees committees owned by the BizApps Common organization behind an accrediting organization the user is a member of. Attached to Committees: Committees for Credentialing Staff (the deciding-committee picker).",
-      "FilterText": "(OrganizationID IN (SELECT ao.OrganizationID FROM [__mj_BizAppsCredentialing].[vwAccreditingOrganizations] ao INNER JOIN [__mj_BizAppsCredentialing].[vwOrganizationMemberships] m ON m.AccreditingOrganizationID = ao.ID WHERE m.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER)))"
-    },
-    "primaryKey": {
-      "ID": "9700AED8-AB5A-47C9-9D43-61AE67338A97"
-    }
-  },
-  {
-    "fields": {
       "Name": "Credentialing: Own Workspace Items",
       "Description": "Workspace items of the user's own workspaces. Part of the Explorer shell baseline of the credentialing roles; Workspace Items has no UserID column of its own.",
       "FilterText": "(WorkspaceID IN (SELECT w.ID FROM [__mj].[vwWorkspaces] w WHERE w.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER)))"

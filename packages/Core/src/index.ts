@@ -99,6 +99,7 @@ export * from './operations/SetCommitteeMemberOperation.js';
 export * from './operations/SetSignatoryOperation.js';
 export * from './operations/SendReviewLinkOperation.js';
 export * from './operations/GetPeopleOperation.js';
+export * from './operations/GetCommitteesOperation.js';
 export * from './operations/AdvanceApplicationOperation.js';
 export * from './operations/RequestInformationOperation.js';
 export * from './operations/ResumeReviewOperation.js';

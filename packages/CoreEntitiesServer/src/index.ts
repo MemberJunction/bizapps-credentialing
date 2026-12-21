@@ -135,6 +135,7 @@ import { SetCommitteeMemberServerOperation } from './operations/SetCommitteeMemb
 import { SetSignatoryServerOperation } from './operations/SetSignatoryServerOperation.js';
 import { SendReviewLinkServerOperation } from './operations/SendReviewLinkServerOperation.js';
 import { GetPeopleServerOperation } from './operations/GetPeopleServerOperation.js';
+import { GetCommitteesServerOperation } from './operations/GetCommitteesServerOperation.js';
 import { AdvanceApplicationServerOperation } from './operations/AdvanceApplicationServerOperation.js';
 import { RequestInformationServerOperation } from './operations/RequestInformationServerOperation.js';
 import { ResumeReviewServerOperation } from './operations/ResumeReviewServerOperation.js';
@@ -419,6 +420,7 @@ export { CredentialingCommitteeAccess } from './committee/CredentialingCommittee
 export { SetSignatoryServerOperation } from './operations/SetSignatoryServerOperation.js';
 export { SendReviewLinkServerOperation } from './operations/SendReviewLinkServerOperation.js';
 export { GetPeopleServerOperation } from './operations/GetPeopleServerOperation.js';
+export { GetCommitteesServerOperation } from './operations/GetCommitteesServerOperation.js';
 export { AdvanceApplicationServerOperation } from './operations/AdvanceApplicationServerOperation.js';
 export { RequestInformationServerOperation } from './operations/RequestInformationServerOperation.js';
 export { ResumeReviewServerOperation } from './operations/ResumeReviewServerOperation.js';
@@ -853,6 +855,7 @@ export function LoadBizAppsCredentialingEntitiesServer(): void {
         SetSignatoryServerOperation,
         SendReviewLinkServerOperation,
         GetPeopleServerOperation,
+        GetCommitteesServerOperation,
         AdvanceApplicationServerOperation,
         RequestInformationServerOperation,
         ResumeReviewServerOperation,

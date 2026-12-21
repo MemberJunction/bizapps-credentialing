@@ -21,7 +21,7 @@ interface IDRow {
  * `Organization Memberships` row. So, inside one of those in-process calls ({@link CredentialingCommitteeCalls},
  * for the calling user), this rule also admits a user who holds `Credentialing Staff` and a membership of the
  * accrediting organization whose Common organization (`AccreditingOrganization.OrganizationID`) is the one named,
- * the same test `Credentialing: Staff Committees` applies to staff reads of `Committees: Committees`; and it lets
+ * the same test `Credentialing.GetCommittees` applies before it lists that organization's committees; and it lets
  * that staff member seat a person with no Common relationship to the organization (an outside reviewer they
  * invited by email). Outside those calls, and for anyone else, Committees' own rule decides: a Credentialing
  * staff member calling a Committees operation directly gets no more than Committees gives them.

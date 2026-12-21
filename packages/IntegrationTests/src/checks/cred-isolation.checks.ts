@@ -37,6 +37,7 @@ import {
     CreateProgramOperation,
     CREDENTIALING_AUTOMATION_USER_EMAIL,
     CredentialingEntity,
+    GetCommitteesOperation,
     NOT_FOUND_REASON,
     PUBLIC_VERIFICATION_KEYS,
     PUBLIC_VERIFICATION_NOT_FOUND_REASON,
@@ -44,6 +45,7 @@ import {
     ReorderVersionTreeOperation,
     ReviewerLabels,
     type CreateProgramInput,
+    type GetCommitteesOutput,
 } from '@mj-biz-apps/credentialing-core';
 import type {
     mjBizAppsCredentialingApplicationCheckEntity,
@@ -766,24 +768,39 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-isolation.9',
-        Name: "staff read their organization's committees and no other",
+        Name: "staff are given their organization's committees and no other, through Credentialing.GetCommittees, and no Credentialing role reads Committees: Committees in its own right",
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
-            const byStaffA = lower((await FindRows<{ ID: string }>(ctx, COMMITTEES_ENTITY, '', ['ID'], world.StaffA)).map((r) => r.ID));
-            Assert(byStaffA.has(world.CommitteeA.ID.toLowerCase()), 'StaffA reads CommitteeA');
-            Assert(!byStaffA.has(world.CommitteeB.ID.toLowerCase()), 'StaffA does not read CommitteeB');
-            const byStaffB = (await FindRows<{ ID: string }>(ctx, COMMITTEES_ENTITY, '', ['ID'], world.StaffB)).map((r) => r.ID.toLowerCase());
+            const givenTo = async (staff: UserInfo, organization: WorldOrganization) =>
+                new GetCommitteesOperation().Execute({ AccreditingOrganizationID: organization.ID }, { provider: ctx.Provider, user: staff });
+            const idsOf = (result: RemoteOpResult<GetCommitteesOutput>, label: string): string[] => {
+                Assert(result.Success && result.Output != null, `${label}: ${result.ErrorMessage ?? 'no output'}`);
+                return result.Output.Committees.map((c) => c.ID.toLowerCase());
+            };
+            const byStaffA = idsOf(await givenTo(world.StaffA, world.OrgA), "StaffA's committees");
+            Assert(byStaffA.includes(world.CommitteeA.ID.toLowerCase()), 'StaffA is given CommitteeA');
+            Assert(!byStaffA.includes(world.CommitteeB.ID.toLowerCase()), 'StaffA is not given CommitteeB');
+            const byStaffB = idsOf(await givenTo(world.StaffB, world.OrgB), "StaffB's committees");
             // Exactly the committees owned by OrgB's Common organization (CommitteeB, and any a check created for OrgB,
             // such as cred-issue's "Issuance Check Committee B"), never CommitteeA or another organization's.
             const ownedByOrgB = (await FindRows<{ ID: string }>(ctx, COMMITTEES_ENTITY, `OrganizationID = '${world.OrgB.OrganizationID}'`, ['ID']))
                 .map((r) => r.ID.toLowerCase())
                 .sort();
-            Assert(byStaffB.includes(world.CommitteeB.ID.toLowerCase()), 'StaffB reads CommitteeB');
-            Assert(!byStaffB.includes(world.CommitteeA.ID.toLowerCase()), 'StaffB does not read CommitteeA');
-            AssertEqual([...byStaffB].sort().join(', '), ownedByOrgB.join(', '), "committees StaffB reads (exactly OrgB's, never another organization's)");
-            const byNone = await FindRows<{ ID: string }>(ctx, COMMITTEES_ENTITY, '', ['ID'], world.StaffNoMembership);
-            AssertEqual(byNone.length, 0, 'committees StaffNoMembership reads');
+            AssertEqual([...byStaffB].sort().join(', '), ownedByOrgB.join(', '), "committees StaffB is given (exactly OrgB's, never another organization's)");
+            for (const [staff, organization, label] of [
+                [world.StaffA, world.OrgB, "StaffA asking for OrgB's committees"],
+                [world.StaffB, world.OrgA, "StaffB asking for OrgA's committees"],
+                [world.StaffNoMembership, world.OrgA, "StaffNoMembership asking for OrgA's committees"],
+            ] as const) {
+                const refused = await givenTo(staff, organization);
+                Assert(!refused.Success, `${label} is refused`);
+                Assert((refused.ErrorMessage ?? '').includes(NOT_FOUND_REASON), `${label}: the refusal is "${NOT_FOUND_REASON}", got "${refused.ErrorMessage}"`);
+            }
+            // A committee is a subtype of a Collaboration space, read only under the filter the role reads spaces under.
+            const credentialingRoles = [STAFF_ROLE, ADMIN_ROLE, ...EXTERNAL_ROLES].map((r) => `'${Quote(r)}'`).join(', ');
+            const direct = await FindRows<{ RoleName: string }>(ctx, ENTITY_PERMISSIONS_ENTITY, `RoleName IN (${credentialingRoles}) AND Entity = '${Quote(COMMITTEES_ENTITY)}'`, ['RoleName']);
+            AssertEqual(direct.map((p) => p.RoleName).join(', '), '', `Credentialing roles holding a permission on ${COMMITTEES_ENTITY}`);
         },
     },
     {

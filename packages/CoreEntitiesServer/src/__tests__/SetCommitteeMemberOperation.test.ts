@@ -6,6 +6,8 @@ import { MakeUser } from './support/TestDoubles.js';
 const COMMITTEE_ID = 'C0000000-0000-0000-0000-00000000000C';
 const COMMON_ORG_ID = 'D0000000-0000-0000-0000-00000000000D';
 const ORG_ID = 'A0000000-0000-0000-0000-00000000000A';
+const OTHER_ORG_ID = 'A1000000-0000-0000-0000-00000000000A';
+const OTHER_COMMON_ORG_ID = 'D1000000-0000-0000-0000-00000000000D';
 const PERSON_ID = 'B0000000-0000-0000-0000-00000000000B';
 const MEMBER_USER_ID = 'E0000000-0000-0000-0000-00000000000E';
 
@@ -24,8 +26,22 @@ interface CommitteesResult { Success: boolean; ResultCode: string; ErrorMessage?
 
 const INITIAL_COMMITTEES_RESULT: CommitteesResult = { Success: true, ResultCode: 'SUCCESS' };
 
-const state = {
-    committeeReadable: true,
+/** What the caller reads of an accrediting organization. */
+interface OrganizationKey { ID: string; OrganizationID: string }
+
+/** The accrediting organization the staff member belongs to: the one whose Common organization owns the committee. */
+const STAFF_ORGANIZATIONS: OrganizationKey[] = [{ ID: ORG_ID, OrganizationID: COMMON_ORG_ID }];
+
+const state: {
+    committeeExists: boolean;
+    organizations: OrganizationKey[];
+    memberExists: boolean;
+    memberHasPerson: boolean;
+    memberIsInternal: boolean;
+    committeesResult: CommitteesResult;
+} = {
+    committeeExists: true,
+    organizations: STAFF_ORGANIZATIONS,
     memberExists: true,
     memberHasPerson: true,
     memberIsInternal: false,
@@ -125,10 +141,10 @@ vi.mock('../operations/InvitationSupport.js', () => ({
             return params.map((p) => {
                 steps.push(`read ${p.EntityName} as ${user.ID}: ${p.ExtraFilter}`);
                 if (p.EntityName === COMMITTEES) {
-                    return state.committeeReadable ? [{ ID: COMMITTEE_ID, OrganizationID: COMMON_ORG_ID }] : [];
+                    return state.committeeExists ? [{ ID: COMMITTEE_ID, OrganizationID: COMMON_ORG_ID }] : [];
                 }
                 if (p.EntityName === ORGANIZATIONS) {
-                    return [{ ID: ORG_ID }];
+                    return state.organizations;
                 }
                 throw new Error(`unexpected entity ${p.EntityName}`);
             });
@@ -181,12 +197,13 @@ function run(input: Partial<Input>, user: UserInfo = STAFF) {
     );
 }
 
-const COMMITTEE_READ = `read ${COMMITTEES} as ${STAFF.ID}: ID = '${COMMITTEE_ID}'`;
-const ORGANIZATION_READ = `read ${ORGANIZATIONS} as ${STAFF.ID}: OrganizationID = '${COMMON_ORG_ID}'`;
+const COMMITTEE_READ = `read ${COMMITTEES} as ${SYSTEM.ID}: ID = '${COMMITTEE_ID}'`;
+const ORGANIZATION_READ = `read ${ORGANIZATIONS} as ${STAFF.ID}: `;
 const LOCKS = [`lock email casey@example.test as ${STAFF.ID}`, `lock organization ${ORG_ID} as ${STAFF.ID}`];
 
 beforeEach(() => {
-    state.committeeReadable = true;
+    state.committeeExists = true;
+    state.organizations = STAFF_ORGANIZATIONS;
     state.memberExists = true;
     state.memberHasPerson = true;
     state.memberIsInternal = false;
@@ -196,16 +213,16 @@ beforeEach(() => {
 });
 
 describe('SetCommitteeMemberServerOperation', () => {
-    it('reads the committee as the caller, creates the person as the system user, then has Committees add the membership as the caller', async () => {
+    it("reads the caller's accrediting organizations as the caller and then the committee's owner as the system user, creates the person as the system user, then has Committees add the membership as the caller", async () => {
         const result = await run({});
         expect(result.Success).toBe(true);
         expect(steps).toEqual([
-            COMMITTEE_READ,
             ORGANIZATION_READ,
+            COMMITTEE_READ,
             'begin transaction',
             ...LOCKS,
-            COMMITTEE_READ,
             ORGANIZATION_READ,
+            COMMITTEE_READ,
             `ensure user and person casey@example.test as ${SYSTEM.ID}`,
             `grant Credentialing Committee to ${MEMBER_USER_ID} as ${SYSTEM.ID}`,
             `Committees.SetCommitteeMember active as ${STAFF.ID} inside Credentialing's call`,
@@ -255,11 +272,25 @@ describe('SetCommitteeMemberServerOperation', () => {
         expect(committeesCalls).toEqual([]);
     });
 
-    it('refuses a committee the caller cannot read as not found, before any lock or write', async () => {
-        state.committeeReadable = false;
+    it('refuses a committee that does not exist as not found, before any lock or write', async () => {
+        state.committeeExists = false;
         const result = await run({});
         expect(result).toMatchObject({ Success: false, ResultCode: 'REFUSED', ErrorMessage: NOT_FOUND_SENTENCE });
-        expect(steps).toEqual([COMMITTEE_READ, 'roll back']);
+        expect(steps).toEqual([ORGANIZATION_READ, COMMITTEE_READ, 'roll back']);
+    });
+
+    it("refuses a committee of an organization the caller is not staff of exactly as one that does not exist, with the same reads, before any lock or write", async () => {
+        state.organizations = [{ ID: OTHER_ORG_ID, OrganizationID: OTHER_COMMON_ORG_ID }];
+        const result = await run({});
+        expect(result).toMatchObject({ Success: false, ResultCode: 'REFUSED', ErrorMessage: NOT_FOUND_SENTENCE });
+        expect(steps).toEqual([ORGANIZATION_READ, COMMITTEE_READ, 'roll back']);
+    });
+
+    it('refuses a caller who reads no accrediting organization as not found, without reading the committee', async () => {
+        state.organizations = [];
+        const result = await run({});
+        expect(result).toMatchObject({ Success: false, ResultCode: 'REFUSED', ErrorMessage: NOT_FOUND_SENTENCE });
+        expect(steps).toEqual([ORGANIZATION_READ, 'roll back']);
     });
 
     it('refuses a committee ID that is not a UUID as not found, without reading', async () => {

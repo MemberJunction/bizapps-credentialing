@@ -97,6 +97,7 @@ export const OPERATION_CALLERS: Readonly<Record<CredentialingOperationKey, Opera
     [CredentialingOperation.SetSignatory]: STAFF,
     [CredentialingOperation.SendReviewLink]: STAFF,
     [CredentialingOperation.GetPeople]: STAFF,
+    [CredentialingOperation.GetCommittees]: STAFF,
     [CredentialingOperation.AdvanceApplication]: STAFF,
     [CredentialingOperation.RequestInformation]: STAFF,
     [CredentialingOperation.ResumeReview]: STAFF,

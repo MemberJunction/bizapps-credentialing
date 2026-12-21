@@ -42,6 +42,7 @@ import {
     ALREADY_MEMBER_REASON,
     CloneVersionToDraftOperation,
     CreateCommitteeOperation,
+    GetCommitteesOperation,
     CreateOrganizationOperation,
     CreateProgramOperation,
     CredentialingEntity,
@@ -67,7 +68,7 @@ import { CountRows, FindRows, LoadEntity, LoadUserInfo, Quote, RequireDelete, Re
 import { ADMIN_ROLE, COMMITTEE_TYPE_NAME, COMMITTEE_TYPES_ENTITY, COMMITTEES_ENTITY, EnsureUser, GetOrLoadWorld, STAFF_ROLE } from '../world/load-world.js';
 import { SetEvaluationMode } from '../world/evaluation-modes.js';
 import { MakeScratchProgram, type ProgramTree } from '../world/program-tree.js';
-import type { CredentialingWorld } from '../world/world.js';
+import type { CredentialingWorld, WorldOrganization } from '../world/world.js';
 
 type StandardEntity = mjBizAppsCredentialingStandardEntity;
 type AccreditingOrganizationEntity = mjBizAppsCredentialingAccreditingOrganizationEntity;
@@ -395,10 +396,10 @@ function committeesOwnedBy(ctx: IntegrationCheckContext, commonOrganizationID: s
     return CountRows(ctx, COMMITTEES_ENTITY, `OrganizationID = '${Quote(commonOrganizationID)}'`);
 }
 
-/** Whether `asUser` can read the committee through `Committees: Committees` (their row filter applies). */
-async function canReadCommittee(ctx: IntegrationCheckContext, committeeID: string, asUser: UserInfo): Promise<boolean> {
-    const rows = await FindRows<{ ID: string }>(ctx, COMMITTEES_ENTITY, `ID = '${Quote(committeeID)}'`, ['ID'], asUser);
-    return rows.length > 0;
+/** Whether `Credentialing.GetCommittees` gives `asUser` the committee among those of `organization`; a refusal gives none. */
+async function isGivenCommittee(ctx: IntegrationCheckContext, committeeID: string, organization: WorldOrganization, asUser: UserInfo): Promise<boolean> {
+    const result = await new GetCommitteesOperation().Execute({ AccreditingOrganizationID: organization.ID }, { provider: ctx.Provider, user: asUser });
+    return result.Success && result.Output != null && result.Output.Committees.some((c) => UUIDsEqual(c.ID, committeeID));
 }
 
 /** The ID of a committee type from BizApps Committees' own seed data. */
@@ -866,8 +867,9 @@ const checks: NamedCheck[] = [
                 AssertEqual(stored[0].Status, 'Active', 'its status');
                 AssertEqual(stored[0].IsPublic, false, 'it is created private');
                 AssertEqual(await committeesOwnedBy(ctx, world.OrgA.OrganizationID), scratch.OwnedBefore + 1, 'committees of the organization');
-                Assert(await canReadCommittee(ctx, output.CommitteeID, world.StaffA), 'staff of the organization read the committee through Committees: Committees');
-                Assert(!(await canReadCommittee(ctx, output.CommitteeID, world.StaffB)), "another organization's staff do not read it");
+                Assert(await isGivenCommittee(ctx, output.CommitteeID, world.OrgA, world.StaffA), 'staff of the organization are given the committee by Credentialing.GetCommittees');
+                Assert(!(await isGivenCommittee(ctx, output.CommitteeID, world.OrgA, world.StaffB)), "another organization's staff are not given it");
+                Assert(!(await isGivenCommittee(ctx, output.CommitteeID, world.OrgB, world.StaffB)), "it is not among the committees of another organization's staff");
             } finally {
                 await removeCommitteesNamed(ctx, [name]);
             }

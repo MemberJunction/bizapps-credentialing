@@ -327,7 +327,6 @@ How MJ v6.2.2 evaluates them (read from source, then confirmed by `CRD-05`):
 | `Credentialing: Staff Rows By Organization` | Programs, Organization Memberships | `(AccreditingOrganizationID IN (<membership>))` |
 | `Credentialing: Staff Rows By Program` | Program Versions | `(ProgramID IN (SELECT p.ID FROM [__mj_BizAppsCredentialing].[vwPrograms] p WHERE p.AccreditingOrganizationID IN (<membership>)))` |
 | `Credentialing: Staff Rows By Version` | Sections, Standards, Document Requirements | `(ProgramVersionID IN (SELECT v.ID FROM …[vwProgramVersions] v INNER JOIN …[vwPrograms] p ON p.ID = v.ProgramID WHERE p.AccreditingOrganizationID IN (<membership>)))` |
-| `Credentialing: Staff Committees` | `Committees: Committees` | `(OrganizationID IN (SELECT ao.OrganizationID FROM …[vwAccreditingOrganizations] ao INNER JOIN …[vwOrganizationMemberships] m ON m.AccreditingOrganizationID = ao.ID WHERE m.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER)))` |
 | `Credentialing: Own Workspace Items` | MJ: Workspace Items (shell) | `(WorkspaceID IN (SELECT w.ID FROM [__mj].[vwWorkspaces] w WHERE w.UserID = TRY_CAST('{{UserID}}' AS UNIQUEIDENTIFIER)))` |
 | `Credentialing: Shell Empty` | shell entities a role must not read | `(1 = 0)` |
 | `Credentialing: Resource Type Catalog` | MJ: Resource Types (shell) | `(1 = 1)` — type names, not records; present so no grant outside the schema is unfiltered |
@@ -352,7 +351,7 @@ Grants (`Type: Allow`; every granted operation of a filtered row carries the fil
 |---|---|---|
 | Credentialing Staff | Programs, Program Versions, Sections, Standards, Document Requirements | CRUD, filtered |
 | Credentialing Staff | Accrediting Organizations, Organization Memberships | Read, filtered |
-| Credentialing Staff | Committees: Committees | Read, `Credentialing: Staff Committees` (no Create: BizApps Committees' `Committees.CreateCommittee` writes the row, admitting staff through `CredentialingCommitteeAccess`) |
+| Credentialing Staff | Committees: Committees | none. A committee is a subtype of a Collaboration space, and Collaboration lets a role read a subtype only under the row filter it reads spaces under; staff do not hold a seat on every committee of their organization. The committees of the user's organization come from `Credentialing.GetCommittees` (ID, name and status), and BizApps Committees' `Committees.CreateCommittee` writes the row, admitting staff through `CredentialingCommitteeAccess` |
 | Credentialing Staff | Committees: Types | Read, `Credentialing: Committee Type Catalog` (the New committee form lists them) |
 | Credentialing Admin | Accrediting Organizations, Organization Memberships | CRUD, unfiltered |
 | Committee, Reviewer, Applicant | the seven entities | none |
@@ -837,9 +836,9 @@ MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD
 MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-41 - Intake"            # 6 checks (server transport)
 MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-42 - Panel vote"        # 11 checks (server transport)
 MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-43 - Assessment"        # 7 checks (server transport)
-corepack pnpm run test:integration cred-operations-wire                                               # 3 checks, GraphQL
+corepack pnpm run test:integration cred-operations-wire                                               # 4 checks, GraphQL
 corepack pnpm run test:integration cred-invite-wire                                                   # 3 checks, GraphQL
-corepack pnpm run test:integration                                                                    # 23 checks (every client bundle, cred-evidence's 12 included)
+corepack pnpm run test:integration                                                                    # 40 checks (every client bundle, cred-evidence's 12 included)
 corepack pnpm run seed:dev                                                                            # 2 checks (cred-world), GraphQL + sample document uploads
 corepack pnpm run seed:users                                                                          # 1 check (cred-users), GraphQL
 ```
@@ -898,8 +897,8 @@ passed exactly the same with the delete's lock turned into a no-op (negative con
 could not fail and was not kept.
 
 `cred-operations.16`–`.20` call `Credentialing.CreateCommittee` as `StaffA` for a scratch program of
-OrgA: one committee, owned by OrgA's Common organization, `Active` and private, readable by `StaffA`
-through `Committees: Committees` and not by `StaffB` (`.16`); a blank name, an unknown or malformed
+OrgA: one committee, owned by OrgA's Common organization, `Active` and private, given to `StaffA` by
+`Credentialing.GetCommittees` and not to `StaffB` (`.16`); a blank name, an unknown or malformed
 type and a duplicate name (also by case or spaces) each give their sentence and create nothing (`.17`);
 another organization's program, a random program ID and a caller with no membership each give `Record
 not found.` (`.18`); a caller without `Credentialing Staff` gets `FORBIDDEN` (`.19`); two simultaneous
@@ -1021,16 +1020,15 @@ pick the grant up from the cache's shared-store notice, its staleness check
 
 **Committees create committees and memberships.** A version cannot be activated without a deciding
 committee, the picker lists only committees of the program's organization, and `Credentialing Staff`
-cannot open the Committees application (no `UI` role). Program Studio's `New committee` opens BizApps
-Committees' `committee-edit-dialog`, fixed to the program's Common organization, offering the committee
-types Credentialing reads, private by default; the dialog creates through `Committees.CreateCommittee`.
-`Credentialing.CreateCommittee` (input `{ ProgramID, Name, CommitteeTypeID }`) remains for server and
-integration callers: the program is read as the caller (`Record not found.` otherwise), the accrediting
-organization's authoring lock is taken, the organization is read as the caller for its Common
-`OrganizationID`, and `Committees.CreateCommittee` is called in-process as the caller with `IsPublic`
-false. Both paths reach Committees, which admits the caller through `CredentialingCommitteeAccess`
-(registered at priority 10 over Committees' default rule: `Credentialing Staff` with a membership of the
-accrediting organization behind the Common organization), checks the type and the name (unique among
+cannot open the Committees application (no `UI` role). Program Studio's `New committee` opens
+Credentialing's own form (`bizapps-cred-new-committee-form`), offering the committee types Credentialing
+reads, and creates through `Credentialing.CreateCommittee` (input `{ ProgramID, Name, CommitteeTypeID }`):
+the program is read as the caller (`Record not found.` otherwise), the accrediting organization's
+authoring lock is taken, the organization is read as the caller for its Common `OrganizationID`, and
+`Committees.CreateCommittee` is called in-process as the caller with `IsPublic` false. Committees admits
+the caller through `CredentialingCommitteeAccess` (registered at priority 10 over Committees' default
+rule; inside one of Credentialing's own in-process calls it admits `Credentialing Staff` with a membership
+of the accrediting organization behind the Common organization), checks the type and the name (unique among
 the organization's committees that are not Dissolved, under its own organization lock) and saves the
 row as the system user (`docs/isolation-read-paths.md`, "System-user work"). `Credentialing.SetCommitteeMember`
 likewise creates the user and person itself and calls `Committees.SetCommitteeMember` with the person's
@@ -1038,11 +1036,14 @@ ID; Committees creates an Active term named for the years it spans (`2026`, `202
 committee has none, replacing Credentialing's `Current`. `IsPublic` **0**: in BizApps Committees a
 private committee is locked for a user who is neither Committees staff nor a member of it
 (`command-center.component.ts`, `applyLockState`). The change history of the new rows names the system
-user, not the staff member who asked for them; Committees logs the calling user to the server log. Measured over GraphQL as `staff.a@example.test`: the
-call succeeds, the committee is read back through `Committees: Committees` with `IsPublic` false and
-`Organization` `Sample Accrediting Body A`, `staff.b` reads zero rows for its ID, the same name in upper
-case is refused with the duplicate sentence, and a direct entity Create on `Committees: Committees` by
-staff is still refused for want of permission.
+user, not the staff member who asked for them; Committees logs the calling user to the server log. Proved by
+`cred-operations.16` and `.17` on the server transport: the call succeeds as `StaffA`, the stored row has
+`IsPublic` false and the Common organization behind `Sample Accrediting Body A` as its owner,
+`Credentialing.GetCommittees` gives it to `StaffA` and not to `StaffB`, and the same name in upper case is
+refused with the duplicate sentence. `cred-operations-wire.4` proves the read side over GraphQL as
+`staff.a@example.test`: `Credentialing.GetCommittees` gives exactly the committees of the caller's
+organization, another organization's ID answers `Record not found.`, and a direct read of
+`Committees: Committees` is refused for want of permission (no Credentialing role holds one).
 
 **`mj sync validate` does not exit.** `corepack pnpm exec mj sync validate --dir=metadata` prints the
 report (`✓ Validation passed!`) and then stays running; run it under `timeout` and read the report.
@@ -1066,14 +1067,19 @@ running `cred-operations-wire`.
 
 **Loading.** Program Studio reads the program list in one `RunViews` call, then a program in two:
 (1) the program, its versions (entity objects, because settings and status are saved from them) and
-the accrediting organizations the user can read; (2) every version's sections, standards and document
-requirements, the committees owned by the program's Common organization, and the committee types (a
-catalog the New committee form lists; it rides in the second call, so the page still makes two).
-After a committee is created from the Settings tab the page reads the committees alone again (one
-`RunViews` call with one view) and keeps the version objects, so unsaved settings survive. Display rows are
-`simple` with named `Fields`. Measured in the browser on the 12-section placeholder program: opening
-it from the list issues exactly two `RunViewsQuery` requests (the other requests in that window are
-Explorer's own workspace save and cache-invalidation check).
+its outcomes; (2) every version's sections, standards, document requirements, stages and hooks, and the
+catalogs the Settings tab lists (committee types, published intake forms, rubrics). Beside the second
+call it makes one `Credentialing.GetCommittees` call for the committees of the program's accrediting
+organization: no Credentialing role reads `Committees: Committees` in its own right, so the list comes
+from that operation. After a committee is created from the Settings tab the page calls
+`Credentialing.GetCommittees` alone again and keeps the version objects, so unsaved settings survive. Display rows are
+`simple` with named `Fields`. Measured in the browser as `staff.a@example.test` on the 12-section placeholder program: opening
+it from the list issues exactly two `RunViewsQuery` requests (three views, then eight) and one
+`ExecuteRemoteOperation` request for `Credentialing.GetCommittees`; the other requests in that window
+are Explorer's own workspace save, its read of `MJ: Workspaces` after the save, and its
+cache-invalidation check. Creating a committee from the Settings tab issues
+`Credentialing.CreateCommittee` and then `Credentialing.GetCommittees`, and the new committee is
+selected in the deciding-committee list.
 
 **Why two calls and not one.** The first version filtered the tree by
 `ProgramVersionID IN (SELECT … FROM [__mj_BizAppsCredentialing].[vwProgramVersions] …)`. MJAPI refuses
