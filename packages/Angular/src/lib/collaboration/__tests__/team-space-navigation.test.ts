@@ -2,7 +2,7 @@ import '@angular/compiler';
 import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { ApplicationManager, BaseApplication, WorkspaceStateManager } from '@memberjunction/ng-base-application';
 import { NavigationService } from '@memberjunction/ng-shared';
-import { NavigateBackToCredentialing, NavigateToTeamSpace } from '../team-space-navigation';
+import { NavigateBackToCredentialing, NavigateToPipelineSection, NavigateToTeamSpace } from '../team-space-navigation';
 
 /** NavigationService listens for mousedown on `document` when built; these node tests give it a bare event target. */
 beforeAll(() => {
@@ -23,10 +23,10 @@ function managerWithActive(active: BaseApplication): ApplicationManager {
     return appManager;
 }
 
-/** A real NavigationService over `appManager` whose SwitchToApp is a spy that resolves. */
+/** A real NavigationService over `appManager` whose SwitchToApp is a spy that reports the switch as made. */
 function navigationOver(appManager: ApplicationManager): { navigation: NavigationService; switchToApp: MockInstance<NavigationService['SwitchToApp']> } {
     const navigation = new NavigationService(new WorkspaceStateManager(), appManager);
-    const switchToApp = vi.spyOn(navigation, 'SwitchToApp').mockResolvedValue(undefined);
+    const switchToApp = vi.spyOn(navigation, 'SwitchToApp').mockResolvedValue(true);
     return { navigation, switchToApp };
 }
 
@@ -61,5 +61,16 @@ describe('NavigateToTeamSpace', () => {
 
         expect(await NavigateBackToCredentialing(appManager, navigation, 'Reviewer', 'APP-2')).toBe(true);
         expect(switchToApp).toHaveBeenCalledWith('CRED-APP-ID', 'Workspace', { applicationId: 'APP-2' });
+    });
+
+    it('returns false when Explorer reports that it did not make the switch', async () => {
+        const appManager = managerWithActive(credentialingApp());
+        const { navigation, switchToApp } = navigationOver(appManager);
+        switchToApp.mockResolvedValue(false);
+
+        expect(await NavigateToTeamSpace(appManager, navigation, 'SPACE-123')).toBe(false);
+        expect(await NavigateToPipelineSection(appManager, navigation, 'APP-1', 'assign')).toBe(false);
+        expect(await NavigateBackToCredentialing(appManager, navigation, 'Staff', 'APP-1')).toBe(false);
+        expect(switchToApp).toHaveBeenCalledTimes(3);
     });
 });

@@ -21,6 +21,14 @@ function resolveCredentialingApp(appManager: ApplicationManager, appName: string
     return appManager.GetAppById(authorized.ID) ?? authorized;
 }
 
+/**
+ * Whether Explorer made the switch. `SwitchToApp` answers `false` when it did not (the navigation was
+ * refused, or the nav item is gone); the MJ releases before that change answer nothing, which is a switch.
+ */
+function switched(outcome: boolean | void): boolean {
+    return outcome !== false;
+}
+
 /** Switches Explorer to Credentialing's `Team spaces` resource opened to `spaceID` (on tab `tab` when given). */
 export async function NavigateToTeamSpace(
     appManager: ApplicationManager | null,
@@ -40,8 +48,7 @@ export async function NavigateToTeamSpace(
     if (tab && tab.trim().length > 0) {
         params['tab'] = tab.trim();
     }
-    await navigation.SwitchToApp(credApp.ID, intent.NavItemLabel, params);
-    return true;
+    return switched(await navigation.SwitchToApp(credApp.ID, intent.NavItemLabel, params));
 }
 
 /** Opens Credentialing's Pipeline on `applicationID`, with the detail's `section` (`assign` or `decision`) brought forward. */
@@ -59,8 +66,7 @@ export async function NavigateToPipelineSection(
     if (!credApp) {
         return false;
     }
-    await navigation.SwitchToApp(credApp.ID, intent.NavItemLabel, section ? { ...intent.QueryParams, section } : { ...intent.QueryParams });
-    return true;
+    return switched(await navigation.SwitchToApp(credApp.ID, intent.NavItemLabel, section ? { ...intent.QueryParams, section } : { ...intent.QueryParams }));
 }
 
 /** Switches Explorer back to Credentialing's `Pipeline` (staff) or `Workspace` (reviewer) for `applicationID`. */
@@ -78,6 +84,5 @@ export async function NavigateBackToCredentialing(
     if (!credApp) {
         return false;
     }
-    await navigation.SwitchToApp(credApp.ID, intent.NavItemLabel, intent.QueryParams);
-    return true;
+    return switched(await navigation.SwitchToApp(credApp.ID, intent.NavItemLabel, intent.QueryParams));
 }
