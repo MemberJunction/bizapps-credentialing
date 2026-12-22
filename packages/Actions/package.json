@@ -28,23 +28,23 @@
     "zod": "^3.25.76"
   },
   "peerDependencies": {
-    "@memberjunction/actions": "^6.3.0-edge.1",
-    "@memberjunction/actions-base": "^6.3.0-edge.1",
-    "@memberjunction/core": "^6.3.0-edge.1",
-    "@memberjunction/core-entities": "^6.3.0-edge.1",
-    "@memberjunction/global": "^6.3.0-edge.1",
-    "@mj-biz-apps/forms-core-entities-server": ">=1.0.0 <7.0.0",
-    "@mj-biz-apps/forms-entities": ">=1.0.0 <7.0.0"
+    "@memberjunction/actions": "^6.3.0-edge.6",
+    "@memberjunction/actions-base": "^6.3.0-edge.6",
+    "@memberjunction/core": "^6.3.0-edge.6",
+    "@memberjunction/core-entities": "^6.3.0-edge.6",
+    "@memberjunction/global": "^6.3.0-edge.6",
+    "@mj-biz-apps/forms-core-entities-server": ">=7.1.0 <8.0.0",
+    "@mj-biz-apps/forms-entities": ">=7.1.0 <8.0.0"
   },
   "devDependencies": {
-    "@memberjunction/actions": "6.3.0-edge.1",
-    "@memberjunction/actions-base": "6.3.0-edge.1",
-    "@memberjunction/core": "6.3.0-edge.1",
-    "@memberjunction/core-entities": "6.3.0-edge.1",
-    "@memberjunction/global": "6.3.0-edge.1",
-    "@memberjunction/unit-testing": "6.3.0-edge.1",
-    "@mj-biz-apps/forms-core-entities-server": "1.0.0",
-    "@mj-biz-apps/forms-entities": "1.0.0",
+    "@memberjunction/actions": "6.3.0-edge.6",
+    "@memberjunction/actions-base": "6.3.0-edge.6",
+    "@memberjunction/core": "6.3.0-edge.6",
+    "@memberjunction/core-entities": "6.3.0-edge.6",
+    "@memberjunction/global": "6.3.0-edge.6",
+    "@memberjunction/unit-testing": "6.3.0-edge.6",
+    "@mj-biz-apps/forms-core-entities-server": "7.1.0",
+    "@mj-biz-apps/forms-entities": "7.1.0",
     "typescript": "^5.9.3"
   }
 }

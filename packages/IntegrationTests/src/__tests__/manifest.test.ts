@@ -18,24 +18,32 @@ describe('mj-app.json manifest', () => {
     it('pins the dependency floors the layering design requires', () => {
         const manifest = readManifest();
         // MJ 6.3 is the floor. `next` builds on MJ Edge, and a prerelease sorts below its release
-        // (6.3.0-edge.1 < 6.3.0), so the floor is written from the edge build that carries 6.3.
-        expect(manifest.mjVersionRange).toBe('>=6.3.0-edge.1 <7.0.0');
-        expect(manifest.dependencies['mj-bizapps-common'].version).toBe('>=5.66.0 <7.0.0');
-        expect(manifest.dependencies['mj-bizapps-tasks'].version).toBe('>=1.13.0 <7.0.0');
+        // (6.3.0-edge.6 < 6.3.0), so the floor is written from the edge build this app was tested on.
+        expect(manifest.mjVersionRange).toBe('>=6.3.0-edge.6 <7.0.0');
+        expect(manifest.dependencies['mj-bizapps-common'].version).toBe('>=7.1.0 <8.0.0');
+        expect(manifest.dependencies['mj-bizapps-tasks'].version).toBe('>=7.1.0 <8.0.0');
     });
 
-    it('declares Collaboration >=0.1.0 <7.0.0', () => {
+    it('declares Committees >=7.3.0 <8.0.0, the first release with the operations this app calls', () => {
+        const manifest = readManifest();
+        expect(manifest.dependencies['mj-committees']).toEqual({
+            version: '>=7.3.0 <8.0.0',
+            repository: 'https://github.com/MemberJunction/bizapps-committees',
+        });
+    });
+
+    it('declares Collaboration >=7.2.0 <8.0.0, the first release with Space.OrganizationID', () => {
         const manifest = readManifest();
         expect(manifest.dependencies['mj-bizapps-collaboration']).toEqual({
-            version: '>=0.1.0 <7.0.0',
+            version: '>=7.2.0 <8.0.0',
             repository: 'https://github.com/MemberJunction/bizapps-collaboration',
         });
     });
 
-    it('declares Forms >=1.0.0 <7.0.0', () => {
+    it('declares Forms >=7.1.0 <8.0.0', () => {
         const manifest = readManifest();
         expect(manifest.dependencies['mj-bizapps-forms']).toEqual({
-            version: '>=1.0.0 <7.0.0',
+            version: '>=7.1.0 <8.0.0',
             repository: 'https://github.com/MemberJunction/bizapps-forms',
         });
     });

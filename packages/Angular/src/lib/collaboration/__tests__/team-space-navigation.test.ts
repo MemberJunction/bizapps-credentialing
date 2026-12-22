@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi, type Mock } from 'vitest';
 import { ApplicationManager, BaseApplication, WorkspaceStateManager } from '@memberjunction/ng-base-application';
 import { NavigationService } from '@memberjunction/ng-shared';
 import { NavigateBackToCredentialing, NavigateToPipelineSection, NavigateToTeamSpace } from '../team-space-navigation';
@@ -23,10 +23,14 @@ function managerWithActive(active: BaseApplication): ApplicationManager {
     return appManager;
 }
 
-/** A real NavigationService over `appManager` whose SwitchToApp is a spy that reports the switch as made. */
-function navigationOver(appManager: ApplicationManager): { navigation: NavigationService; switchToApp: MockInstance<NavigationService['SwitchToApp']> } {
+/** `SwitchToApp` as MemberJunction answers it now; 6.3.0-edge.6 still declares `Promise<void>`. */
+type SwitchToApp = (...args: Parameters<NavigationService['SwitchToApp']>) => Promise<boolean>;
+
+/** A real NavigationService over `appManager` whose SwitchToApp is a mock that reports the switch as made. */
+function navigationOver(appManager: ApplicationManager): { navigation: NavigationService; switchToApp: Mock<SwitchToApp> } {
     const navigation = new NavigationService(new WorkspaceStateManager(), appManager);
-    const switchToApp = vi.spyOn(navigation, 'SwitchToApp').mockResolvedValue(true);
+    const switchToApp = vi.fn<SwitchToApp>().mockResolvedValue(true);
+    Object.defineProperty(navigation, 'SwitchToApp', { value: switchToApp });
     return { navigation, switchToApp };
 }
 

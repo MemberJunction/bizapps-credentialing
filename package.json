@@ -54,17 +54,17 @@
     "@angular/forms": "21.2.22",
     "@angular/platform-browser": "21.2.22",
     "@changesets/cli": "^2.29.8",
-    "@memberjunction/cli": "6.3.0-edge.1",
-    "@memberjunction/core": "6.3.0-edge.1",
-    "@memberjunction/core-entities": "6.3.0-edge.1",
-    "@memberjunction/global": "6.3.0-edge.1",
-    "@memberjunction/ng-base-forms": "6.3.0-edge.1",
-    "@memberjunction/ng-charts": "6.3.0-edge.1",
-    "@memberjunction/ng-entity-viewer": "6.3.0-edge.1",
-    "@memberjunction/ng-link-directives": "6.3.0-edge.1",
-    "@memberjunction/ng-shared": "6.3.0-edge.1",
-    "@memberjunction/server": "6.3.0-edge.1",
-    "@memberjunction/testing-integration": "6.3.0-edge.1",
+    "@memberjunction/cli": "6.3.0-edge.6",
+    "@memberjunction/core": "6.3.0-edge.6",
+    "@memberjunction/core-entities": "6.3.0-edge.6",
+    "@memberjunction/global": "6.3.0-edge.6",
+    "@memberjunction/ng-base-forms": "6.3.0-edge.6",
+    "@memberjunction/ng-charts": "6.3.0-edge.6",
+    "@memberjunction/ng-entity-viewer": "6.3.0-edge.6",
+    "@memberjunction/ng-link-directives": "6.3.0-edge.6",
+    "@memberjunction/ng-shared": "6.3.0-edge.6",
+    "@memberjunction/server": "6.3.0-edge.6",
+    "@memberjunction/testing-integration": "6.3.0-edge.6",
     "@types/node": "^22.10.0",
     "@vitest/coverage-v8": "^4.0.18",
     "dotenv": "^17.2.4",
@@ -77,8 +77,8 @@
   },
   "pnpm": {
     "overrides": {
-      "@memberjunction/core": "6.3.0-edge.1",
-      "@memberjunction/global": "6.3.0-edge.1"
+      "@memberjunction/core": "6.3.0-edge.6",
+      "@memberjunction/global": "6.3.0-edge.6"
     }
   },
   "engines": {

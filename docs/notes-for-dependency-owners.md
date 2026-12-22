@@ -33,7 +33,7 @@ records as they are, and giving them `UI` would remove the isolation boundaries.
 
 ### How Credentialing uses Committees
 
-Credentialing declares Committees as a dependency app (`mj-committees >=1.5.0 <2.0.0`). It never
+Credentialing declares Committees as a dependency app (`mj-committees >=7.3.0 <8.0.0`). It never
 migrates, generates or alters the Committees schema.
 
 - A program version names the committee that will decide applications to it:
@@ -248,7 +248,7 @@ panel votes are Credentialing's own records), so nothing changed. When it does, 
 
 ### Why Credentialing does not mirror work into BizApps Tasks in v1
 
-Credentialing declares Tasks as a dependency (`mj-bizapps-tasks >=1.13.0 <2.0.0`), but
+Credentialing declares Tasks as a dependency (`mj-bizapps-tasks >=7.1.0 <8.0.0`), but
 **assignments, information requests, and the release queue stay Credentialing's own records and are
 not mirrored into BizApps Tasks in v1**:
 
