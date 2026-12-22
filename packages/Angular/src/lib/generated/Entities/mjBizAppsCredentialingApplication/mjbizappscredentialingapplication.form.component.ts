@@ -20,6 +20,7 @@ export class mjBizAppsCredentialingApplicationFormComponent extends BaseFormComp
             { sectionKey: 'submissionAndIntake', sectionName: 'Submission and Intake', isExpanded: true },
             { sectionKey: 'attestationAndReview', sectionName: 'Attestation and Review', isExpanded: true },
             { sectionKey: 'withdrawalAndClosing', sectionName: 'Withdrawal and Closing', isExpanded: true },
+            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
             { sectionKey: 'spaceDetails', sectionName: 'Space Details', isExpanded: true },
             { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingStandardResponses', sectionName: 'Standard Responses', isExpanded: false },

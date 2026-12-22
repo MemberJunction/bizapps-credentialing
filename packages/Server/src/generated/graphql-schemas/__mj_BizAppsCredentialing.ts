@@ -7,11 +7,11 @@
 *   >>> THE NEXT TIME THIS FILE IS GENERATED
 *
 **********************************************************************************/
-import { Arg, Ctx, Int, Query, Resolver, Field, Float, ObjectType, InputType, Mutation,
-            PubSub, PubSubEngine, ResolverBase, RunViewByIDInput, RunViewByNameInput, RunDynamicViewInput,
+import { Arg, Ctx, Int, Resolver, Field, Float, ObjectType, InputType, Mutation,
+            PubSub, PubSubEngine, ResolverBase,
             AppContext, KeyValuePairInput, DeleteOptionsInput, GraphQLTimestamp as Timestamp,
-            GetReadOnlyProvider, GetReadWriteProvider, RestoreContextInput } from '@memberjunction/server';
-import { Metadata, EntityPermissionType, CompositeKey, UserInfo } from '@memberjunction/core'
+            GetReadWriteProvider, RestoreContextInput } from '@memberjunction/server';
+import { CompositeKey } from '@memberjunction/core'
 
 import { MaxLength } from 'class-validator';
 import * as mj_core_schema_server_object_types from '@memberjunction/server'
@@ -62,64 +62,6 @@ export class mjBizAppsCredentialingvwCredentialRegistry_ {
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
         
-}
-//****************************************************************************
-// RESOLVER for MJ_BizApps_Credentialing: Accredited Credentials
-//****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingvwCredentialRegistryViewResult {
-    @Field(() => [mjBizAppsCredentialingvwCredentialRegistry_])
-    Results: mjBizAppsCredentialingvwCredentialRegistry_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
-@Resolver(mjBizAppsCredentialingvwCredentialRegistry_)
-export class mjBizAppsCredentialingvwCredentialRegistryResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingvwCredentialRegistryViewResult)
-    async RunmjBizAppsCredentialingvwCredentialRegistryViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingvwCredentialRegistryViewResult)
-    async RunmjBizAppsCredentialingvwCredentialRegistryViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingvwCredentialRegistryViewResult)
-    async RunmjBizAppsCredentialingvwCredentialRegistryDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Accredited Credentials';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingvwCredentialRegistry_, { nullable: true })
-    async mjBizAppsCredentialingvwCredentialRegistry(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingvwCredentialRegistry_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Accredited Credentials', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwCredentialRegistry')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Accredited Credentials', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Accredited Credentials', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
 }
 
 //****************************************************************************
@@ -216,60 +158,8 @@ export class UpdatemjBizAppsCredentialingAccreditingOrganizationInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Accrediting Organizations
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingAccreditingOrganizationViewResult {
-    @Field(() => [mjBizAppsCredentialingAccreditingOrganization_])
-    Results: mjBizAppsCredentialingAccreditingOrganization_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingAccreditingOrganization_)
 export class mjBizAppsCredentialingAccreditingOrganizationResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingAccreditingOrganizationViewResult)
-    async RunmjBizAppsCredentialingAccreditingOrganizationViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingAccreditingOrganizationViewResult)
-    async RunmjBizAppsCredentialingAccreditingOrganizationViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingAccreditingOrganizationViewResult)
-    async RunmjBizAppsCredentialingAccreditingOrganizationDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Accrediting Organizations';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingAccreditingOrganization_, { nullable: true })
-    async mjBizAppsCredentialingAccreditingOrganization(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingAccreditingOrganization_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Accrediting Organizations', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwAccreditingOrganizations')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Accrediting Organizations', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Accrediting Organizations', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingAccreditingOrganization_)
     async CreatemjBizAppsCredentialingAccreditingOrganization(
         @Arg('input', () => CreatemjBizAppsCredentialingAccreditingOrganizationInput) input: CreatemjBizAppsCredentialingAccreditingOrganizationInput,
@@ -447,60 +337,8 @@ export class UpdatemjBizAppsCredentialingAgreementStatisticInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Agreement Statistics
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingAgreementStatisticViewResult {
-    @Field(() => [mjBizAppsCredentialingAgreementStatistic_])
-    Results: mjBizAppsCredentialingAgreementStatistic_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingAgreementStatistic_)
 export class mjBizAppsCredentialingAgreementStatisticResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingAgreementStatisticViewResult)
-    async RunmjBizAppsCredentialingAgreementStatisticViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingAgreementStatisticViewResult)
-    async RunmjBizAppsCredentialingAgreementStatisticViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingAgreementStatisticViewResult)
-    async RunmjBizAppsCredentialingAgreementStatisticDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Agreement Statistics';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingAgreementStatistic_, { nullable: true })
-    async mjBizAppsCredentialingAgreementStatistic(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingAgreementStatistic_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Agreement Statistics', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwAgreementStatistics')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Agreement Statistics', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Agreement Statistics', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingAgreementStatistic_)
     async CreatemjBizAppsCredentialingAgreementStatistic(
         @Arg('input', () => CreatemjBizAppsCredentialingAgreementStatisticInput) input: CreatemjBizAppsCredentialingAgreementStatisticInput,
@@ -740,60 +578,8 @@ export class UpdatemjBizAppsCredentialingApplicationCheckInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Application Checks
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingApplicationCheckViewResult {
-    @Field(() => [mjBizAppsCredentialingApplicationCheck_])
-    Results: mjBizAppsCredentialingApplicationCheck_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingApplicationCheck_)
 export class mjBizAppsCredentialingApplicationCheckResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingApplicationCheckViewResult)
-    async RunmjBizAppsCredentialingApplicationCheckViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingApplicationCheckViewResult)
-    async RunmjBizAppsCredentialingApplicationCheckViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingApplicationCheckViewResult)
-    async RunmjBizAppsCredentialingApplicationCheckDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Application Checks';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingApplicationCheck_, { nullable: true })
-    async mjBizAppsCredentialingApplicationCheck(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingApplicationCheck_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Application Checks', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwApplicationChecks')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Application Checks', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Application Checks', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingApplicationCheck_)
     async CreatemjBizAppsCredentialingApplicationCheck(
         @Arg('input', () => CreatemjBizAppsCredentialingApplicationCheckInput) input: CreatemjBizAppsCredentialingApplicationCheckInput,
@@ -957,60 +743,8 @@ export class UpdatemjBizAppsCredentialingApplicationClockPauseInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Application Clock Pauses
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingApplicationClockPauseViewResult {
-    @Field(() => [mjBizAppsCredentialingApplicationClockPause_])
-    Results: mjBizAppsCredentialingApplicationClockPause_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingApplicationClockPause_)
 export class mjBizAppsCredentialingApplicationClockPauseResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingApplicationClockPauseViewResult)
-    async RunmjBizAppsCredentialingApplicationClockPauseViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingApplicationClockPauseViewResult)
-    async RunmjBizAppsCredentialingApplicationClockPauseViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingApplicationClockPauseViewResult)
-    async RunmjBizAppsCredentialingApplicationClockPauseDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Application Clock Pauses';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingApplicationClockPause_, { nullable: true })
-    async mjBizAppsCredentialingApplicationClockPause(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingApplicationClockPause_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Application Clock Pauses', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwApplicationClockPauses')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Application Clock Pauses', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Application Clock Pauses', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingApplicationClockPause_)
     async CreatemjBizAppsCredentialingApplicationClockPause(
         @Arg('input', () => CreatemjBizAppsCredentialingApplicationClockPauseInput) input: CreatemjBizAppsCredentialingApplicationClockPauseInput,
@@ -1162,60 +896,8 @@ export class UpdatemjBizAppsCredentialingApplicationDocumentInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Application Documents
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingApplicationDocumentViewResult {
-    @Field(() => [mjBizAppsCredentialingApplicationDocument_])
-    Results: mjBizAppsCredentialingApplicationDocument_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingApplicationDocument_)
 export class mjBizAppsCredentialingApplicationDocumentResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingApplicationDocumentViewResult)
-    async RunmjBizAppsCredentialingApplicationDocumentViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingApplicationDocumentViewResult)
-    async RunmjBizAppsCredentialingApplicationDocumentViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingApplicationDocumentViewResult)
-    async RunmjBizAppsCredentialingApplicationDocumentDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Application Documents';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingApplicationDocument_, { nullable: true })
-    async mjBizAppsCredentialingApplicationDocument(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingApplicationDocument_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Application Documents', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwApplicationDocuments')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Application Documents', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Application Documents', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingApplicationDocument_)
     async CreatemjBizAppsCredentialingApplicationDocument(
         @Arg('input', () => CreatemjBizAppsCredentialingApplicationDocumentInput) input: CreatemjBizAppsCredentialingApplicationDocumentInput,
@@ -1376,60 +1058,8 @@ export class UpdatemjBizAppsCredentialingApplicationStageChangeInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Application Stage Changes
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingApplicationStageChangeViewResult {
-    @Field(() => [mjBizAppsCredentialingApplicationStageChange_])
-    Results: mjBizAppsCredentialingApplicationStageChange_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingApplicationStageChange_)
 export class mjBizAppsCredentialingApplicationStageChangeResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingApplicationStageChangeViewResult)
-    async RunmjBizAppsCredentialingApplicationStageChangeViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingApplicationStageChangeViewResult)
-    async RunmjBizAppsCredentialingApplicationStageChangeViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingApplicationStageChangeViewResult)
-    async RunmjBizAppsCredentialingApplicationStageChangeDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Application Stage Changes';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingApplicationStageChange_, { nullable: true })
-    async mjBizAppsCredentialingApplicationStageChange(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingApplicationStageChange_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Application Stage Changes', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwApplicationStageChanges')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Application Stage Changes', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Application Stage Changes', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingApplicationStageChange_)
     async CreatemjBizAppsCredentialingApplicationStageChange(
         @Arg('input', () => CreatemjBizAppsCredentialingApplicationStageChangeInput) input: CreatemjBizAppsCredentialingApplicationStageChangeInput,
@@ -1552,60 +1182,8 @@ export class UpdatemjBizAppsCredentialingApplicationStandardScopeInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Application Standard Scopes
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingApplicationStandardScopeViewResult {
-    @Field(() => [mjBizAppsCredentialingApplicationStandardScope_])
-    Results: mjBizAppsCredentialingApplicationStandardScope_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingApplicationStandardScope_)
 export class mjBizAppsCredentialingApplicationStandardScopeResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingApplicationStandardScopeViewResult)
-    async RunmjBizAppsCredentialingApplicationStandardScopeViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingApplicationStandardScopeViewResult)
-    async RunmjBizAppsCredentialingApplicationStandardScopeViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingApplicationStandardScopeViewResult)
-    async RunmjBizAppsCredentialingApplicationStandardScopeDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Application Standard Scopes';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingApplicationStandardScope_, { nullable: true })
-    async mjBizAppsCredentialingApplicationStandardScope(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingApplicationStandardScope_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Application Standard Scopes', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwApplicationStandardScopes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Application Standard Scopes', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Application Standard Scopes', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingApplicationStandardScope_)
     async CreatemjBizAppsCredentialingApplicationStandardScope(
         @Arg('input', () => CreatemjBizAppsCredentialingApplicationStandardScopeInput) input: CreatemjBizAppsCredentialingApplicationStandardScopeInput,
@@ -1820,6 +1398,34 @@ export class mjBizAppsCredentialingApplication_ {
     ImageURL?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(20)
+    PriorityLevel?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(500)
+    ObjectiveSummary?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(500)
+    KpiTargetSummary?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(20)
+    CalendarSyncProvider?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(450)
+    CalendarSyncBindingID?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(20)
+    AssistantIndexingPolicy?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(20)
+    ContactPrivacyLevel?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(36)
     OrganizationID?: string;
         
@@ -2013,6 +1619,27 @@ export class CreatemjBizAppsCredentialingApplicationInput {
     ImageURL: string | null;
 
     @Field({ nullable: true })
+    PriorityLevel?: string;
+
+    @Field({ nullable: true })
+    ObjectiveSummary: string | null;
+
+    @Field({ nullable: true })
+    KpiTargetSummary: string | null;
+
+    @Field({ nullable: true })
+    CalendarSyncProvider?: string;
+
+    @Field({ nullable: true })
+    CalendarSyncBindingID: string | null;
+
+    @Field({ nullable: true })
+    AssistantIndexingPolicy?: string;
+
+    @Field({ nullable: true })
+    ContactPrivacyLevel?: string;
+
+    @Field({ nullable: true })
     OrganizationID: string | null;
 
     @Field(() => RestoreContextInput, { nullable: true })
@@ -2173,6 +1800,27 @@ export class UpdatemjBizAppsCredentialingApplicationInput {
     ImageURL?: string | null;
 
     @Field({ nullable: true })
+    PriorityLevel?: string;
+
+    @Field({ nullable: true })
+    ObjectiveSummary?: string | null;
+
+    @Field({ nullable: true })
+    KpiTargetSummary?: string | null;
+
+    @Field({ nullable: true })
+    CalendarSyncProvider?: string;
+
+    @Field({ nullable: true })
+    CalendarSyncBindingID?: string | null;
+
+    @Field({ nullable: true })
+    AssistantIndexingPolicy?: string;
+
+    @Field({ nullable: true })
+    ContactPrivacyLevel?: string;
+
+    @Field({ nullable: true })
     OrganizationID?: string | null;
 
     @Field(() => [KeyValuePairInput], { nullable: true })
@@ -2185,60 +1833,8 @@ export class UpdatemjBizAppsCredentialingApplicationInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Applications
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingApplicationViewResult {
-    @Field(() => [mjBizAppsCredentialingApplication_])
-    Results: mjBizAppsCredentialingApplication_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingApplication_)
 export class mjBizAppsCredentialingApplicationResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingApplicationViewResult)
-    async RunmjBizAppsCredentialingApplicationViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingApplicationViewResult)
-    async RunmjBizAppsCredentialingApplicationViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingApplicationViewResult)
-    async RunmjBizAppsCredentialingApplicationDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Applications';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingApplication_, { nullable: true })
-    async mjBizAppsCredentialingApplication(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingApplication_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Applications', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwApplications')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Applications', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Applications', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingApplication_)
     async CreatemjBizAppsCredentialingApplication(
         @Arg('input', () => CreatemjBizAppsCredentialingApplicationInput) input: CreatemjBizAppsCredentialingApplicationInput,
@@ -2455,60 +2051,8 @@ export class UpdatemjBizAppsCredentialingAssessmentResultInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Assessment Results
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingAssessmentResultViewResult {
-    @Field(() => [mjBizAppsCredentialingAssessmentResult_])
-    Results: mjBizAppsCredentialingAssessmentResult_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingAssessmentResult_)
 export class mjBizAppsCredentialingAssessmentResultResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingAssessmentResultViewResult)
-    async RunmjBizAppsCredentialingAssessmentResultViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingAssessmentResultViewResult)
-    async RunmjBizAppsCredentialingAssessmentResultViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingAssessmentResultViewResult)
-    async RunmjBizAppsCredentialingAssessmentResultDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Assessment Results';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingAssessmentResult_, { nullable: true })
-    async mjBizAppsCredentialingAssessmentResult(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingAssessmentResult_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Assessment Results', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwAssessmentResults')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Assessment Results', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Assessment Results', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingAssessmentResult_)
     async CreatemjBizAppsCredentialingAssessmentResult(
         @Arg('input', () => CreatemjBizAppsCredentialingAssessmentResultInput) input: CreatemjBizAppsCredentialingAssessmentResultInput,
@@ -2682,60 +2226,8 @@ export class UpdatemjBizAppsCredentialingCommitteeObjectionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Committee Objections
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingCommitteeObjectionViewResult {
-    @Field(() => [mjBizAppsCredentialingCommitteeObjection_])
-    Results: mjBizAppsCredentialingCommitteeObjection_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingCommitteeObjection_)
 export class mjBizAppsCredentialingCommitteeObjectionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingCommitteeObjectionViewResult)
-    async RunmjBizAppsCredentialingCommitteeObjectionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCommitteeObjectionViewResult)
-    async RunmjBizAppsCredentialingCommitteeObjectionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCommitteeObjectionViewResult)
-    async RunmjBizAppsCredentialingCommitteeObjectionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Committee Objections';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingCommitteeObjection_, { nullable: true })
-    async mjBizAppsCredentialingCommitteeObjection(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingCommitteeObjection_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Committee Objections', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwCommitteeObjections')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Committee Objections', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Committee Objections', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingCommitteeObjection_)
     async CreatemjBizAppsCredentialingCommitteeObjection(
         @Arg('input', () => CreatemjBizAppsCredentialingCommitteeObjectionInput) input: CreatemjBizAppsCredentialingCommitteeObjectionInput,
@@ -2877,60 +2369,8 @@ export class UpdatemjBizAppsCredentialingCredentialScopeInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Credential Scopes
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingCredentialScopeViewResult {
-    @Field(() => [mjBizAppsCredentialingCredentialScope_])
-    Results: mjBizAppsCredentialingCredentialScope_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingCredentialScope_)
 export class mjBizAppsCredentialingCredentialScopeResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingCredentialScopeViewResult)
-    async RunmjBizAppsCredentialingCredentialScopeViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCredentialScopeViewResult)
-    async RunmjBizAppsCredentialingCredentialScopeViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCredentialScopeViewResult)
-    async RunmjBizAppsCredentialingCredentialScopeDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Credential Scopes';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingCredentialScope_, { nullable: true })
-    async mjBizAppsCredentialingCredentialScope(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingCredentialScope_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Credential Scopes', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwCredentialScopes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Credential Scopes', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Credential Scopes', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingCredentialScope_)
     async CreatemjBizAppsCredentialingCredentialScope(
         @Arg('input', () => CreatemjBizAppsCredentialingCredentialScopeInput) input: CreatemjBizAppsCredentialingCredentialScopeInput,
@@ -3101,60 +2541,8 @@ export class UpdatemjBizAppsCredentialingCredentialStatusChangeInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Credential Status Changes
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingCredentialStatusChangeViewResult {
-    @Field(() => [mjBizAppsCredentialingCredentialStatusChange_])
-    Results: mjBizAppsCredentialingCredentialStatusChange_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingCredentialStatusChange_)
 export class mjBizAppsCredentialingCredentialStatusChangeResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingCredentialStatusChangeViewResult)
-    async RunmjBizAppsCredentialingCredentialStatusChangeViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCredentialStatusChangeViewResult)
-    async RunmjBizAppsCredentialingCredentialStatusChangeViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCredentialStatusChangeViewResult)
-    async RunmjBizAppsCredentialingCredentialStatusChangeDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Credential Status Changes';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingCredentialStatusChange_, { nullable: true })
-    async mjBizAppsCredentialingCredentialStatusChange(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingCredentialStatusChange_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Credential Status Changes', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwCredentialStatusChanges')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Credential Status Changes', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Credential Status Changes', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingCredentialStatusChange_)
     async CreatemjBizAppsCredentialingCredentialStatusChange(
         @Arg('input', () => CreatemjBizAppsCredentialingCredentialStatusChangeInput) input: CreatemjBizAppsCredentialingCredentialStatusChangeInput,
@@ -3408,60 +2796,8 @@ export class UpdatemjBizAppsCredentialingCredentialInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Credentials
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingCredentialViewResult {
-    @Field(() => [mjBizAppsCredentialingCredential_])
-    Results: mjBizAppsCredentialingCredential_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingCredential_)
 export class mjBizAppsCredentialingCredentialResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingCredentialViewResult)
-    async RunmjBizAppsCredentialingCredentialViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCredentialViewResult)
-    async RunmjBizAppsCredentialingCredentialViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCredentialViewResult)
-    async RunmjBizAppsCredentialingCredentialDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Credentials';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingCredential_, { nullable: true })
-    async mjBizAppsCredentialingCredential(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingCredential_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Credentials', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwCredentials')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Credentials', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Credentials', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingCredential_)
     async CreatemjBizAppsCredentialingCredential(
         @Arg('input', () => CreatemjBizAppsCredentialingCredentialInput) input: CreatemjBizAppsCredentialingCredentialInput,
@@ -3625,60 +2961,8 @@ export class UpdatemjBizAppsCredentialingCycleInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Cycles
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingCycleViewResult {
-    @Field(() => [mjBizAppsCredentialingCycle_])
-    Results: mjBizAppsCredentialingCycle_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingCycle_)
 export class mjBizAppsCredentialingCycleResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingCycleViewResult)
-    async RunmjBizAppsCredentialingCycleViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCycleViewResult)
-    async RunmjBizAppsCredentialingCycleViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCycleViewResult)
-    async RunmjBizAppsCredentialingCycleDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Cycles';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingCycle_, { nullable: true })
-    async mjBizAppsCredentialingCycle(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingCycle_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Cycles', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwCycles')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Cycles', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Cycles', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingCycle_)
     async CreatemjBizAppsCredentialingCycle(
         @Arg('input', () => CreatemjBizAppsCredentialingCycleInput) input: CreatemjBizAppsCredentialingCycleInput,
@@ -3793,60 +3077,8 @@ export class UpdatemjBizAppsCredentialingDecisionConditionStandardInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Decision Condition Standards
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingDecisionConditionStandardViewResult {
-    @Field(() => [mjBizAppsCredentialingDecisionConditionStandard_])
-    Results: mjBizAppsCredentialingDecisionConditionStandard_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingDecisionConditionStandard_)
 export class mjBizAppsCredentialingDecisionConditionStandardResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingDecisionConditionStandardViewResult)
-    async RunmjBizAppsCredentialingDecisionConditionStandardViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingDecisionConditionStandardViewResult)
-    async RunmjBizAppsCredentialingDecisionConditionStandardViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingDecisionConditionStandardViewResult)
-    async RunmjBizAppsCredentialingDecisionConditionStandardDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Decision Condition Standards';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingDecisionConditionStandard_, { nullable: true })
-    async mjBizAppsCredentialingDecisionConditionStandard(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingDecisionConditionStandard_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Decision Condition Standards', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwDecisionConditionStandards')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Decision Condition Standards', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Decision Condition Standards', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingDecisionConditionStandard_)
     async CreatemjBizAppsCredentialingDecisionConditionStandard(
         @Arg('input', () => CreatemjBizAppsCredentialingDecisionConditionStandardInput) input: CreatemjBizAppsCredentialingDecisionConditionStandardInput,
@@ -4038,60 +3270,8 @@ export class UpdatemjBizAppsCredentialingDecisionConditionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Decision Conditions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingDecisionConditionViewResult {
-    @Field(() => [mjBizAppsCredentialingDecisionCondition_])
-    Results: mjBizAppsCredentialingDecisionCondition_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingDecisionCondition_)
 export class mjBizAppsCredentialingDecisionConditionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingDecisionConditionViewResult)
-    async RunmjBizAppsCredentialingDecisionConditionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingDecisionConditionViewResult)
-    async RunmjBizAppsCredentialingDecisionConditionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingDecisionConditionViewResult)
-    async RunmjBizAppsCredentialingDecisionConditionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Decision Conditions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingDecisionCondition_, { nullable: true })
-    async mjBizAppsCredentialingDecisionCondition(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingDecisionCondition_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Decision Conditions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwDecisionConditions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Decision Conditions', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Decision Conditions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingDecisionCondition_)
     async CreatemjBizAppsCredentialingDecisionCondition(
         @Arg('input', () => CreatemjBizAppsCredentialingDecisionConditionInput) input: CreatemjBizAppsCredentialingDecisionConditionInput,
@@ -4224,60 +3404,8 @@ export class UpdatemjBizAppsCredentialingDecisionScopeInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Decision Scopes
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingDecisionScopeViewResult {
-    @Field(() => [mjBizAppsCredentialingDecisionScope_])
-    Results: mjBizAppsCredentialingDecisionScope_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingDecisionScope_)
 export class mjBizAppsCredentialingDecisionScopeResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingDecisionScopeViewResult)
-    async RunmjBizAppsCredentialingDecisionScopeViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingDecisionScopeViewResult)
-    async RunmjBizAppsCredentialingDecisionScopeViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingDecisionScopeViewResult)
-    async RunmjBizAppsCredentialingDecisionScopeDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Decision Scopes';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingDecisionScope_, { nullable: true })
-    async mjBizAppsCredentialingDecisionScope(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingDecisionScope_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Decision Scopes', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwDecisionScopes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Decision Scopes', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Decision Scopes', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingDecisionScope_)
     async CreatemjBizAppsCredentialingDecisionScope(
         @Arg('input', () => CreatemjBizAppsCredentialingDecisionScopeInput) input: CreatemjBizAppsCredentialingDecisionScopeInput,
@@ -4555,60 +3683,8 @@ export class UpdatemjBizAppsCredentialingDecisionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Decisions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingDecisionViewResult {
-    @Field(() => [mjBizAppsCredentialingDecision_])
-    Results: mjBizAppsCredentialingDecision_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingDecision_)
 export class mjBizAppsCredentialingDecisionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingDecisionViewResult)
-    async RunmjBizAppsCredentialingDecisionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingDecisionViewResult)
-    async RunmjBizAppsCredentialingDecisionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingDecisionViewResult)
-    async RunmjBizAppsCredentialingDecisionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Decisions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingDecision_, { nullable: true })
-    async mjBizAppsCredentialingDecision(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingDecision_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Decisions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwDecisions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Decisions', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Decisions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingDecision_)
     async CreatemjBizAppsCredentialingDecision(
         @Arg('input', () => CreatemjBizAppsCredentialingDecisionInput) input: CreatemjBizAppsCredentialingDecisionInput,
@@ -4758,60 +3834,8 @@ export class UpdatemjBizAppsCredentialingDocumentAttestationInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Document Attestations
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingDocumentAttestationViewResult {
-    @Field(() => [mjBizAppsCredentialingDocumentAttestation_])
-    Results: mjBizAppsCredentialingDocumentAttestation_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingDocumentAttestation_)
 export class mjBizAppsCredentialingDocumentAttestationResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingDocumentAttestationViewResult)
-    async RunmjBizAppsCredentialingDocumentAttestationViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingDocumentAttestationViewResult)
-    async RunmjBizAppsCredentialingDocumentAttestationViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingDocumentAttestationViewResult)
-    async RunmjBizAppsCredentialingDocumentAttestationDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Document Attestations';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingDocumentAttestation_, { nullable: true })
-    async mjBizAppsCredentialingDocumentAttestation(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingDocumentAttestation_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Document Attestations', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwDocumentAttestations')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Document Attestations', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Document Attestations', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingDocumentAttestation_)
     async CreatemjBizAppsCredentialingDocumentAttestation(
         @Arg('input', () => CreatemjBizAppsCredentialingDocumentAttestationInput) input: CreatemjBizAppsCredentialingDocumentAttestationInput,
@@ -4953,60 +3977,8 @@ export class UpdatemjBizAppsCredentialingDocumentRequirementInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Document Requirements
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingDocumentRequirementViewResult {
-    @Field(() => [mjBizAppsCredentialingDocumentRequirement_])
-    Results: mjBizAppsCredentialingDocumentRequirement_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingDocumentRequirement_)
 export class mjBizAppsCredentialingDocumentRequirementResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingDocumentRequirementViewResult)
-    async RunmjBizAppsCredentialingDocumentRequirementViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingDocumentRequirementViewResult)
-    async RunmjBizAppsCredentialingDocumentRequirementViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingDocumentRequirementViewResult)
-    async RunmjBizAppsCredentialingDocumentRequirementDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Document Requirements';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingDocumentRequirement_, { nullable: true })
-    async mjBizAppsCredentialingDocumentRequirement(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingDocumentRequirement_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Document Requirements', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwDocumentRequirements')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Document Requirements', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Document Requirements', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingDocumentRequirement_)
     async CreatemjBizAppsCredentialingDocumentRequirement(
         @Arg('input', () => CreatemjBizAppsCredentialingDocumentRequirementInput) input: CreatemjBizAppsCredentialingDocumentRequirementInput,
@@ -5163,60 +4135,8 @@ export class UpdatemjBizAppsCredentialingEvaluationMatchInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Evaluation Matches
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingEvaluationMatchViewResult {
-    @Field(() => [mjBizAppsCredentialingEvaluationMatch_])
-    Results: mjBizAppsCredentialingEvaluationMatch_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingEvaluationMatch_)
 export class mjBizAppsCredentialingEvaluationMatchResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingEvaluationMatchViewResult)
-    async RunmjBizAppsCredentialingEvaluationMatchViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingEvaluationMatchViewResult)
-    async RunmjBizAppsCredentialingEvaluationMatchViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingEvaluationMatchViewResult)
-    async RunmjBizAppsCredentialingEvaluationMatchDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Evaluation Matches';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingEvaluationMatch_, { nullable: true })
-    async mjBizAppsCredentialingEvaluationMatch(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingEvaluationMatch_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Evaluation Matches', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwEvaluationMatches')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Evaluation Matches', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Evaluation Matches', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingEvaluationMatch_)
     async CreatemjBizAppsCredentialingEvaluationMatch(
         @Arg('input', () => CreatemjBizAppsCredentialingEvaluationMatchInput) input: CreatemjBizAppsCredentialingEvaluationMatchInput,
@@ -5409,60 +4329,8 @@ export class UpdatemjBizAppsCredentialingEvaluationRunInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Evaluation Runs
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingEvaluationRunViewResult {
-    @Field(() => [mjBizAppsCredentialingEvaluationRun_])
-    Results: mjBizAppsCredentialingEvaluationRun_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingEvaluationRun_)
 export class mjBizAppsCredentialingEvaluationRunResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingEvaluationRunViewResult)
-    async RunmjBizAppsCredentialingEvaluationRunViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingEvaluationRunViewResult)
-    async RunmjBizAppsCredentialingEvaluationRunViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingEvaluationRunViewResult)
-    async RunmjBizAppsCredentialingEvaluationRunDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Evaluation Runs';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingEvaluationRun_, { nullable: true })
-    async mjBizAppsCredentialingEvaluationRun(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingEvaluationRun_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Evaluation Runs', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwEvaluationRuns')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Evaluation Runs', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Evaluation Runs', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingEvaluationRun_)
     async CreatemjBizAppsCredentialingEvaluationRun(
         @Arg('input', () => CreatemjBizAppsCredentialingEvaluationRunInput) input: CreatemjBizAppsCredentialingEvaluationRunInput,
@@ -5766,60 +4634,8 @@ export class UpdatemjBizAppsCredentialingEvidenceDocumentInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Evidence Documents
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingEvidenceDocumentViewResult {
-    @Field(() => [mjBizAppsCredentialingEvidenceDocument_])
-    Results: mjBizAppsCredentialingEvidenceDocument_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingEvidenceDocument_)
 export class mjBizAppsCredentialingEvidenceDocumentResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingEvidenceDocumentViewResult)
-    async RunmjBizAppsCredentialingEvidenceDocumentViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingEvidenceDocumentViewResult)
-    async RunmjBizAppsCredentialingEvidenceDocumentViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingEvidenceDocumentViewResult)
-    async RunmjBizAppsCredentialingEvidenceDocumentDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Evidence Documents';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingEvidenceDocument_, { nullable: true })
-    async mjBizAppsCredentialingEvidenceDocument(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingEvidenceDocument_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Evidence Documents', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwEvidenceDocuments')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Evidence Documents', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Evidence Documents', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingEvidenceDocument_)
     async CreatemjBizAppsCredentialingEvidenceDocument(
         @Arg('input', () => CreatemjBizAppsCredentialingEvidenceDocumentInput) input: CreatemjBizAppsCredentialingEvidenceDocumentInput,
@@ -6049,60 +4865,8 @@ export class UpdatemjBizAppsCredentialingExtractionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Extractions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingExtractionViewResult {
-    @Field(() => [mjBizAppsCredentialingExtraction_])
-    Results: mjBizAppsCredentialingExtraction_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingExtraction_)
 export class mjBizAppsCredentialingExtractionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingExtractionViewResult)
-    async RunmjBizAppsCredentialingExtractionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingExtractionViewResult)
-    async RunmjBizAppsCredentialingExtractionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingExtractionViewResult)
-    async RunmjBizAppsCredentialingExtractionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Extractions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingExtraction_, { nullable: true })
-    async mjBizAppsCredentialingExtraction(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingExtraction_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Extractions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwExtractions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Extractions', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Extractions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingExtraction_)
     async CreatemjBizAppsCredentialingExtraction(
         @Arg('input', () => CreatemjBizAppsCredentialingExtractionInput) input: CreatemjBizAppsCredentialingExtractionInput,
@@ -6311,60 +5075,8 @@ export class UpdatemjBizAppsCredentialingHookRunInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Hook Runs
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingHookRunViewResult {
-    @Field(() => [mjBizAppsCredentialingHookRun_])
-    Results: mjBizAppsCredentialingHookRun_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingHookRun_)
 export class mjBizAppsCredentialingHookRunResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingHookRunViewResult)
-    async RunmjBizAppsCredentialingHookRunViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingHookRunViewResult)
-    async RunmjBizAppsCredentialingHookRunViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingHookRunViewResult)
-    async RunmjBizAppsCredentialingHookRunDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Hook Runs';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingHookRun_, { nullable: true })
-    async mjBizAppsCredentialingHookRun(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingHookRun_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Hook Runs', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwHookRuns')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Hook Runs', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Hook Runs', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingHookRun_)
     async CreatemjBizAppsCredentialingHookRun(
         @Arg('input', () => CreatemjBizAppsCredentialingHookRunInput) input: CreatemjBizAppsCredentialingHookRunInput,
@@ -6540,60 +5252,8 @@ export class UpdatemjBizAppsCredentialingImportBatchInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Import Batches
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingImportBatchViewResult {
-    @Field(() => [mjBizAppsCredentialingImportBatch_])
-    Results: mjBizAppsCredentialingImportBatch_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingImportBatch_)
 export class mjBizAppsCredentialingImportBatchResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingImportBatchViewResult)
-    async RunmjBizAppsCredentialingImportBatchViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingImportBatchViewResult)
-    async RunmjBizAppsCredentialingImportBatchViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingImportBatchViewResult)
-    async RunmjBizAppsCredentialingImportBatchDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Import Batches';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingImportBatch_, { nullable: true })
-    async mjBizAppsCredentialingImportBatch(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingImportBatch_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Import Batches', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwImportBatches')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Import Batches', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Import Batches', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingImportBatch_)
     async CreatemjBizAppsCredentialingImportBatch(
         @Arg('input', () => CreatemjBizAppsCredentialingImportBatchInput) input: CreatemjBizAppsCredentialingImportBatchInput,
@@ -6740,60 +5400,8 @@ export class UpdatemjBizAppsCredentialingMessageReleaseInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Message Releases
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingMessageReleaseViewResult {
-    @Field(() => [mjBizAppsCredentialingMessageRelease_])
-    Results: mjBizAppsCredentialingMessageRelease_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingMessageRelease_)
 export class mjBizAppsCredentialingMessageReleaseResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingMessageReleaseViewResult)
-    async RunmjBizAppsCredentialingMessageReleaseViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingMessageReleaseViewResult)
-    async RunmjBizAppsCredentialingMessageReleaseViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingMessageReleaseViewResult)
-    async RunmjBizAppsCredentialingMessageReleaseDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Message Releases';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingMessageRelease_, { nullable: true })
-    async mjBizAppsCredentialingMessageRelease(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingMessageRelease_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Message Releases', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwMessageReleases')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Message Releases', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Message Releases', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingMessageRelease_)
     async CreatemjBizAppsCredentialingMessageRelease(
         @Arg('input', () => CreatemjBizAppsCredentialingMessageReleaseInput) input: CreatemjBizAppsCredentialingMessageReleaseInput,
@@ -6954,60 +5562,8 @@ export class UpdatemjBizAppsCredentialingModeChangeInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Mode Changes
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingModeChangeViewResult {
-    @Field(() => [mjBizAppsCredentialingModeChange_])
-    Results: mjBizAppsCredentialingModeChange_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingModeChange_)
 export class mjBizAppsCredentialingModeChangeResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingModeChangeViewResult)
-    async RunmjBizAppsCredentialingModeChangeViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingModeChangeViewResult)
-    async RunmjBizAppsCredentialingModeChangeViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingModeChangeViewResult)
-    async RunmjBizAppsCredentialingModeChangeDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Mode Changes';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingModeChange_, { nullable: true })
-    async mjBizAppsCredentialingModeChange(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingModeChange_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Mode Changes', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwModeChanges')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Mode Changes', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Mode Changes', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingModeChange_)
     async CreatemjBizAppsCredentialingModeChange(
         @Arg('input', () => CreatemjBizAppsCredentialingModeChangeInput) input: CreatemjBizAppsCredentialingModeChangeInput,
@@ -7178,60 +5734,8 @@ export class UpdatemjBizAppsCredentialingNotificationLogInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Notification Logs
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingNotificationLogViewResult {
-    @Field(() => [mjBizAppsCredentialingNotificationLog_])
-    Results: mjBizAppsCredentialingNotificationLog_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingNotificationLog_)
 export class mjBizAppsCredentialingNotificationLogResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingNotificationLogViewResult)
-    async RunmjBizAppsCredentialingNotificationLogViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingNotificationLogViewResult)
-    async RunmjBizAppsCredentialingNotificationLogViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingNotificationLogViewResult)
-    async RunmjBizAppsCredentialingNotificationLogDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Notification Logs';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingNotificationLog_, { nullable: true })
-    async mjBizAppsCredentialingNotificationLog(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingNotificationLog_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Notification Logs', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwNotificationLogs')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Notification Logs', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Notification Logs', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingNotificationLog_)
     async CreatemjBizAppsCredentialingNotificationLog(
         @Arg('input', () => CreatemjBizAppsCredentialingNotificationLogInput) input: CreatemjBizAppsCredentialingNotificationLogInput,
@@ -7382,61 +5886,8 @@ export class UpdatemjBizAppsCredentialingObservationReactionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Observation Reactions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingObservationReactionViewResult {
-    @Field(() => [mjBizAppsCredentialingObservationReaction_])
-    Results: mjBizAppsCredentialingObservationReaction_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingObservationReaction_)
 export class mjBizAppsCredentialingObservationReactionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingObservationReactionViewResult)
-    async RunmjBizAppsCredentialingObservationReactionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingObservationReactionViewResult)
-    async RunmjBizAppsCredentialingObservationReactionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingObservationReactionViewResult)
-    async RunmjBizAppsCredentialingObservationReactionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Observation Reactions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingObservationReaction_, { nullable: true })
-    async mjBizAppsCredentialingObservationReaction(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingObservationReaction_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Observation Reactions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwObservationReactions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Observation Reactions', userPayload, EntityPermissionType.Read, 'AND');
-        this.createRecordAccessAuditLogRecord(provider, userPayload, 'MJ_BizApps_Credentialing: Observation Reactions', ID)
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Observation Reactions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingObservationReaction_)
     async CreatemjBizAppsCredentialingObservationReaction(
         @Arg('input', () => CreatemjBizAppsCredentialingObservationReactionInput) input: CreatemjBizAppsCredentialingObservationReactionInput,
@@ -7631,60 +6082,8 @@ export class UpdatemjBizAppsCredentialingOralBoardSessionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Oral Board Sessions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingOralBoardSessionViewResult {
-    @Field(() => [mjBizAppsCredentialingOralBoardSession_])
-    Results: mjBizAppsCredentialingOralBoardSession_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingOralBoardSession_)
 export class mjBizAppsCredentialingOralBoardSessionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingOralBoardSessionViewResult)
-    async RunmjBizAppsCredentialingOralBoardSessionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingOralBoardSessionViewResult)
-    async RunmjBizAppsCredentialingOralBoardSessionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingOralBoardSessionViewResult)
-    async RunmjBizAppsCredentialingOralBoardSessionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Oral Board Sessions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingOralBoardSession_, { nullable: true })
-    async mjBizAppsCredentialingOralBoardSession(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingOralBoardSession_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Oral Board Sessions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwOralBoardSessions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Oral Board Sessions', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Oral Board Sessions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingOralBoardSession_)
     async CreatemjBizAppsCredentialingOralBoardSession(
         @Arg('input', () => CreatemjBizAppsCredentialingOralBoardSessionInput) input: CreatemjBizAppsCredentialingOralBoardSessionInput,
@@ -7793,60 +6192,8 @@ export class UpdatemjBizAppsCredentialingOrganizationMembershipInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Organization Memberships
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingOrganizationMembershipViewResult {
-    @Field(() => [mjBizAppsCredentialingOrganizationMembership_])
-    Results: mjBizAppsCredentialingOrganizationMembership_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingOrganizationMembership_)
 export class mjBizAppsCredentialingOrganizationMembershipResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingOrganizationMembershipViewResult)
-    async RunmjBizAppsCredentialingOrganizationMembershipViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingOrganizationMembershipViewResult)
-    async RunmjBizAppsCredentialingOrganizationMembershipViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingOrganizationMembershipViewResult)
-    async RunmjBizAppsCredentialingOrganizationMembershipDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Organization Memberships';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingOrganizationMembership_, { nullable: true })
-    async mjBizAppsCredentialingOrganizationMembership(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingOrganizationMembership_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Organization Memberships', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwOrganizationMemberships')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Organization Memberships', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Organization Memberships', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingOrganizationMembership_)
     async CreatemjBizAppsCredentialingOrganizationMembership(
         @Arg('input', () => CreatemjBizAppsCredentialingOrganizationMembershipInput) input: CreatemjBizAppsCredentialingOrganizationMembershipInput,
@@ -7978,60 +6325,8 @@ export class UpdatemjBizAppsCredentialingOrganizationReviewerInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Organization Reviewers
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingOrganizationReviewerViewResult {
-    @Field(() => [mjBizAppsCredentialingOrganizationReviewer_])
-    Results: mjBizAppsCredentialingOrganizationReviewer_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingOrganizationReviewer_)
 export class mjBizAppsCredentialingOrganizationReviewerResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingOrganizationReviewerViewResult)
-    async RunmjBizAppsCredentialingOrganizationReviewerViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingOrganizationReviewerViewResult)
-    async RunmjBizAppsCredentialingOrganizationReviewerViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingOrganizationReviewerViewResult)
-    async RunmjBizAppsCredentialingOrganizationReviewerDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Organization Reviewers';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingOrganizationReviewer_, { nullable: true })
-    async mjBizAppsCredentialingOrganizationReviewer(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingOrganizationReviewer_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Organization Reviewers', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwOrganizationReviewers')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Organization Reviewers', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Organization Reviewers', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingOrganizationReviewer_)
     async CreatemjBizAppsCredentialingOrganizationReviewer(
         @Arg('input', () => CreatemjBizAppsCredentialingOrganizationReviewerInput) input: CreatemjBizAppsCredentialingOrganizationReviewerInput,
@@ -8159,60 +6454,8 @@ export class UpdatemjBizAppsCredentialingOrganizationSignatoryInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Organization Signatories
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingOrganizationSignatoryViewResult {
-    @Field(() => [mjBizAppsCredentialingOrganizationSignatory_])
-    Results: mjBizAppsCredentialingOrganizationSignatory_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingOrganizationSignatory_)
 export class mjBizAppsCredentialingOrganizationSignatoryResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingOrganizationSignatoryViewResult)
-    async RunmjBizAppsCredentialingOrganizationSignatoryViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingOrganizationSignatoryViewResult)
-    async RunmjBizAppsCredentialingOrganizationSignatoryViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingOrganizationSignatoryViewResult)
-    async RunmjBizAppsCredentialingOrganizationSignatoryDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Organization Signatories';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingOrganizationSignatory_, { nullable: true })
-    async mjBizAppsCredentialingOrganizationSignatory(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingOrganizationSignatory_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Organization Signatories', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwOrganizationSignatories')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Organization Signatories', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Organization Signatories', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingOrganizationSignatory_)
     async CreatemjBizAppsCredentialingOrganizationSignatory(
         @Arg('input', () => CreatemjBizAppsCredentialingOrganizationSignatoryInput) input: CreatemjBizAppsCredentialingOrganizationSignatoryInput,
@@ -8326,60 +6569,8 @@ export class UpdatemjBizAppsCredentialingOrganizationTemplateInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Organization Templates
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingOrganizationTemplateViewResult {
-    @Field(() => [mjBizAppsCredentialingOrganizationTemplate_])
-    Results: mjBizAppsCredentialingOrganizationTemplate_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingOrganizationTemplate_)
 export class mjBizAppsCredentialingOrganizationTemplateResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingOrganizationTemplateViewResult)
-    async RunmjBizAppsCredentialingOrganizationTemplateViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingOrganizationTemplateViewResult)
-    async RunmjBizAppsCredentialingOrganizationTemplateViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingOrganizationTemplateViewResult)
-    async RunmjBizAppsCredentialingOrganizationTemplateDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Organization Templates';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingOrganizationTemplate_, { nullable: true })
-    async mjBizAppsCredentialingOrganizationTemplate(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingOrganizationTemplate_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Organization Templates', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwOrganizationTemplates')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Organization Templates', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Organization Templates', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingOrganizationTemplate_)
     async CreatemjBizAppsCredentialingOrganizationTemplate(
         @Arg('input', () => CreatemjBizAppsCredentialingOrganizationTemplateInput) input: CreatemjBizAppsCredentialingOrganizationTemplateInput,
@@ -8536,60 +6727,8 @@ export class UpdatemjBizAppsCredentialingPanelVoteInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Panel Votes
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingPanelVoteViewResult {
-    @Field(() => [mjBizAppsCredentialingPanelVote_])
-    Results: mjBizAppsCredentialingPanelVote_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingPanelVote_)
 export class mjBizAppsCredentialingPanelVoteResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingPanelVoteViewResult)
-    async RunmjBizAppsCredentialingPanelVoteViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingPanelVoteViewResult)
-    async RunmjBizAppsCredentialingPanelVoteViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingPanelVoteViewResult)
-    async RunmjBizAppsCredentialingPanelVoteDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Panel Votes';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingPanelVote_, { nullable: true })
-    async mjBizAppsCredentialingPanelVote(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingPanelVote_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Panel Votes', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwPanelVotes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Panel Votes', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Panel Votes', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingPanelVote_)
     async CreatemjBizAppsCredentialingPanelVote(
         @Arg('input', () => CreatemjBizAppsCredentialingPanelVoteInput) input: CreatemjBizAppsCredentialingPanelVoteInput,
@@ -8751,60 +6890,8 @@ export class UpdatemjBizAppsCredentialingProgramOutcomeInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Program Outcomes
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingProgramOutcomeViewResult {
-    @Field(() => [mjBizAppsCredentialingProgramOutcome_])
-    Results: mjBizAppsCredentialingProgramOutcome_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingProgramOutcome_)
 export class mjBizAppsCredentialingProgramOutcomeResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingProgramOutcomeViewResult)
-    async RunmjBizAppsCredentialingProgramOutcomeViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingProgramOutcomeViewResult)
-    async RunmjBizAppsCredentialingProgramOutcomeViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingProgramOutcomeViewResult)
-    async RunmjBizAppsCredentialingProgramOutcomeDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Program Outcomes';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingProgramOutcome_, { nullable: true })
-    async mjBizAppsCredentialingProgramOutcome(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingProgramOutcome_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Program Outcomes', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwProgramOutcomes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Program Outcomes', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Program Outcomes', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingProgramOutcome_)
     async CreatemjBizAppsCredentialingProgramOutcome(
         @Arg('input', () => CreatemjBizAppsCredentialingProgramOutcomeInput) input: CreatemjBizAppsCredentialingProgramOutcomeInput,
@@ -9004,60 +7091,8 @@ export class UpdatemjBizAppsCredentialingProgramVersionHookInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Program Version Hooks
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingProgramVersionHookViewResult {
-    @Field(() => [mjBizAppsCredentialingProgramVersionHook_])
-    Results: mjBizAppsCredentialingProgramVersionHook_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingProgramVersionHook_)
 export class mjBizAppsCredentialingProgramVersionHookResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingProgramVersionHookViewResult)
-    async RunmjBizAppsCredentialingProgramVersionHookViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingProgramVersionHookViewResult)
-    async RunmjBizAppsCredentialingProgramVersionHookViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingProgramVersionHookViewResult)
-    async RunmjBizAppsCredentialingProgramVersionHookDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Program Version Hooks';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingProgramVersionHook_, { nullable: true })
-    async mjBizAppsCredentialingProgramVersionHook(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingProgramVersionHook_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Program Version Hooks', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwProgramVersionHooks')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Program Version Hooks', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Program Version Hooks', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingProgramVersionHook_)
     async CreatemjBizAppsCredentialingProgramVersionHook(
         @Arg('input', () => CreatemjBizAppsCredentialingProgramVersionHookInput) input: CreatemjBizAppsCredentialingProgramVersionHookInput,
@@ -9171,60 +7206,8 @@ export class UpdatemjBizAppsCredentialingProgramVersionStageInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Program Version Stages
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingProgramVersionStageViewResult {
-    @Field(() => [mjBizAppsCredentialingProgramVersionStage_])
-    Results: mjBizAppsCredentialingProgramVersionStage_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingProgramVersionStage_)
 export class mjBizAppsCredentialingProgramVersionStageResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingProgramVersionStageViewResult)
-    async RunmjBizAppsCredentialingProgramVersionStageViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingProgramVersionStageViewResult)
-    async RunmjBizAppsCredentialingProgramVersionStageViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingProgramVersionStageViewResult)
-    async RunmjBizAppsCredentialingProgramVersionStageDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Program Version Stages';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingProgramVersionStage_, { nullable: true })
-    async mjBizAppsCredentialingProgramVersionStage(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingProgramVersionStage_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Program Version Stages', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwProgramVersionStages')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Program Version Stages', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Program Version Stages', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingProgramVersionStage_)
     async CreatemjBizAppsCredentialingProgramVersionStage(
         @Arg('input', () => CreatemjBizAppsCredentialingProgramVersionStageInput) input: CreatemjBizAppsCredentialingProgramVersionStageInput,
@@ -9583,60 +7566,8 @@ export class UpdatemjBizAppsCredentialingProgramVersionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Program Versions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingProgramVersionViewResult {
-    @Field(() => [mjBizAppsCredentialingProgramVersion_])
-    Results: mjBizAppsCredentialingProgramVersion_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingProgramVersion_)
 export class mjBizAppsCredentialingProgramVersionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingProgramVersionViewResult)
-    async RunmjBizAppsCredentialingProgramVersionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingProgramVersionViewResult)
-    async RunmjBizAppsCredentialingProgramVersionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingProgramVersionViewResult)
-    async RunmjBizAppsCredentialingProgramVersionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Program Versions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingProgramVersion_, { nullable: true })
-    async mjBizAppsCredentialingProgramVersion(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingProgramVersion_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Program Versions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwProgramVersions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Program Versions', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Program Versions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingProgramVersion_)
     async CreatemjBizAppsCredentialingProgramVersion(
         @Arg('input', () => CreatemjBizAppsCredentialingProgramVersionInput) input: CreatemjBizAppsCredentialingProgramVersionInput,
@@ -9814,60 +7745,8 @@ export class UpdatemjBizAppsCredentialingProgramInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Programs
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingProgramViewResult {
-    @Field(() => [mjBizAppsCredentialingProgram_])
-    Results: mjBizAppsCredentialingProgram_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingProgram_)
 export class mjBizAppsCredentialingProgramResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingProgramViewResult)
-    async RunmjBizAppsCredentialingProgramViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingProgramViewResult)
-    async RunmjBizAppsCredentialingProgramViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingProgramViewResult)
-    async RunmjBizAppsCredentialingProgramDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Programs';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingProgram_, { nullable: true })
-    async mjBizAppsCredentialingProgram(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingProgram_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Programs', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwPrograms')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Programs', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Programs', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingProgram_)
     async CreatemjBizAppsCredentialingProgram(
         @Arg('input', () => CreatemjBizAppsCredentialingProgramInput) input: CreatemjBizAppsCredentialingProgramInput,
@@ -10017,60 +7896,8 @@ export class UpdatemjBizAppsCredentialingRecommendationInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Recommendations
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingRecommendationViewResult {
-    @Field(() => [mjBizAppsCredentialingRecommendation_])
-    Results: mjBizAppsCredentialingRecommendation_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingRecommendation_)
 export class mjBizAppsCredentialingRecommendationResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingRecommendationViewResult)
-    async RunmjBizAppsCredentialingRecommendationViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingRecommendationViewResult)
-    async RunmjBizAppsCredentialingRecommendationViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingRecommendationViewResult)
-    async RunmjBizAppsCredentialingRecommendationDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Recommendations';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingRecommendation_, { nullable: true })
-    async mjBizAppsCredentialingRecommendation(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingRecommendation_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Recommendations', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwRecommendations')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Recommendations', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Recommendations', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingRecommendation_)
     async CreatemjBizAppsCredentialingRecommendation(
         @Arg('input', () => CreatemjBizAppsCredentialingRecommendationInput) input: CreatemjBizAppsCredentialingRecommendationInput,
@@ -10221,60 +8048,8 @@ export class UpdatemjBizAppsCredentialingReportResponseInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Report Responses
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingReportResponseViewResult {
-    @Field(() => [mjBizAppsCredentialingReportResponse_])
-    Results: mjBizAppsCredentialingReportResponse_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingReportResponse_)
 export class mjBizAppsCredentialingReportResponseResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingReportResponseViewResult)
-    async RunmjBizAppsCredentialingReportResponseViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReportResponseViewResult)
-    async RunmjBizAppsCredentialingReportResponseViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReportResponseViewResult)
-    async RunmjBizAppsCredentialingReportResponseDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Report Responses';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingReportResponse_, { nullable: true })
-    async mjBizAppsCredentialingReportResponse(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingReportResponse_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Report Responses', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwReportResponses')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Report Responses', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Report Responses', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingReportResponse_)
     async CreatemjBizAppsCredentialingReportResponse(
         @Arg('input', () => CreatemjBizAppsCredentialingReportResponseInput) input: CreatemjBizAppsCredentialingReportResponseInput,
@@ -10450,60 +8225,8 @@ export class UpdatemjBizAppsCredentialingResponseCitationInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Response Citations
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingResponseCitationViewResult {
-    @Field(() => [mjBizAppsCredentialingResponseCitation_])
-    Results: mjBizAppsCredentialingResponseCitation_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingResponseCitation_)
 export class mjBizAppsCredentialingResponseCitationResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingResponseCitationViewResult)
-    async RunmjBizAppsCredentialingResponseCitationViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingResponseCitationViewResult)
-    async RunmjBizAppsCredentialingResponseCitationViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingResponseCitationViewResult)
-    async RunmjBizAppsCredentialingResponseCitationDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Response Citations';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingResponseCitation_, { nullable: true })
-    async mjBizAppsCredentialingResponseCitation(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingResponseCitation_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Response Citations', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwResponseCitations')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Response Citations', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Response Citations', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingResponseCitation_)
     async CreatemjBizAppsCredentialingResponseCitation(
         @Arg('input', () => CreatemjBizAppsCredentialingResponseCitationInput) input: CreatemjBizAppsCredentialingResponseCitationInput,
@@ -10737,60 +8460,8 @@ export class UpdatemjBizAppsCredentialingResponseSourceInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Response Sources
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingResponseSourceViewResult {
-    @Field(() => [mjBizAppsCredentialingResponseSource_])
-    Results: mjBizAppsCredentialingResponseSource_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingResponseSource_)
 export class mjBizAppsCredentialingResponseSourceResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingResponseSourceViewResult)
-    async RunmjBizAppsCredentialingResponseSourceViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingResponseSourceViewResult)
-    async RunmjBizAppsCredentialingResponseSourceViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingResponseSourceViewResult)
-    async RunmjBizAppsCredentialingResponseSourceDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Response Sources';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingResponseSource_, { nullable: true })
-    async mjBizAppsCredentialingResponseSource(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingResponseSource_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Response Sources', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwResponseSources')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Response Sources', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Response Sources', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingResponseSource_)
     async CreatemjBizAppsCredentialingResponseSource(
         @Arg('input', () => CreatemjBizAppsCredentialingResponseSourceInput) input: CreatemjBizAppsCredentialingResponseSourceInput,
@@ -10909,60 +8580,8 @@ export class UpdatemjBizAppsCredentialingReviewAssignmentSectionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Review Assignment Sections
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingReviewAssignmentSectionViewResult {
-    @Field(() => [mjBizAppsCredentialingReviewAssignmentSection_])
-    Results: mjBizAppsCredentialingReviewAssignmentSection_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingReviewAssignmentSection_)
 export class mjBizAppsCredentialingReviewAssignmentSectionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingReviewAssignmentSectionViewResult)
-    async RunmjBizAppsCredentialingReviewAssignmentSectionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewAssignmentSectionViewResult)
-    async RunmjBizAppsCredentialingReviewAssignmentSectionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewAssignmentSectionViewResult)
-    async RunmjBizAppsCredentialingReviewAssignmentSectionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Review Assignment Sections';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingReviewAssignmentSection_, { nullable: true })
-    async mjBizAppsCredentialingReviewAssignmentSection(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingReviewAssignmentSection_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Review Assignment Sections', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwReviewAssignmentSections')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Review Assignment Sections', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Review Assignment Sections', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingReviewAssignmentSection_)
     async CreatemjBizAppsCredentialingReviewAssignmentSection(
         @Arg('input', () => CreatemjBizAppsCredentialingReviewAssignmentSectionInput) input: CreatemjBizAppsCredentialingReviewAssignmentSectionInput,
@@ -11169,61 +8788,8 @@ export class UpdatemjBizAppsCredentialingReviewAssignmentInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Review Assignments
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingReviewAssignmentViewResult {
-    @Field(() => [mjBizAppsCredentialingReviewAssignment_])
-    Results: mjBizAppsCredentialingReviewAssignment_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingReviewAssignment_)
 export class mjBizAppsCredentialingReviewAssignmentResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingReviewAssignmentViewResult)
-    async RunmjBizAppsCredentialingReviewAssignmentViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewAssignmentViewResult)
-    async RunmjBizAppsCredentialingReviewAssignmentViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewAssignmentViewResult)
-    async RunmjBizAppsCredentialingReviewAssignmentDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Review Assignments';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingReviewAssignment_, { nullable: true })
-    async mjBizAppsCredentialingReviewAssignment(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingReviewAssignment_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Review Assignments', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwReviewAssignments')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Review Assignments', userPayload, EntityPermissionType.Read, 'AND');
-        this.createRecordAccessAuditLogRecord(provider, userPayload, 'MJ_BizApps_Credentialing: Review Assignments', ID)
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Review Assignments', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingReviewAssignment_)
     async CreatemjBizAppsCredentialingReviewAssignment(
         @Arg('input', () => CreatemjBizAppsCredentialingReviewAssignmentInput) input: CreatemjBizAppsCredentialingReviewAssignmentInput,
@@ -11465,60 +9031,8 @@ export class UpdatemjBizAppsCredentialingReviewMessageInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Review Messages
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingReviewMessageViewResult {
-    @Field(() => [mjBizAppsCredentialingReviewMessage_])
-    Results: mjBizAppsCredentialingReviewMessage_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingReviewMessage_)
 export class mjBizAppsCredentialingReviewMessageResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingReviewMessageViewResult)
-    async RunmjBizAppsCredentialingReviewMessageViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewMessageViewResult)
-    async RunmjBizAppsCredentialingReviewMessageViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewMessageViewResult)
-    async RunmjBizAppsCredentialingReviewMessageDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Review Messages';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingReviewMessage_, { nullable: true })
-    async mjBizAppsCredentialingReviewMessage(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingReviewMessage_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Review Messages', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwReviewMessages')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Review Messages', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Review Messages', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingReviewMessage_)
     async CreatemjBizAppsCredentialingReviewMessage(
         @Arg('input', () => CreatemjBizAppsCredentialingReviewMessageInput) input: CreatemjBizAppsCredentialingReviewMessageInput,
@@ -11926,60 +9440,8 @@ export class UpdatemjBizAppsCredentialingReviewObservationInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Review Observations
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingReviewObservationViewResult {
-    @Field(() => [mjBizAppsCredentialingReviewObservation_])
-    Results: mjBizAppsCredentialingReviewObservation_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingReviewObservation_)
 export class mjBizAppsCredentialingReviewObservationResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingReviewObservationViewResult)
-    async RunmjBizAppsCredentialingReviewObservationViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewObservationViewResult)
-    async RunmjBizAppsCredentialingReviewObservationViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewObservationViewResult)
-    async RunmjBizAppsCredentialingReviewObservationDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Review Observations';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingReviewObservation_, { nullable: true })
-    async mjBizAppsCredentialingReviewObservation(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingReviewObservation_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Review Observations', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwReviewObservations')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Review Observations', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Review Observations', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingReviewObservation_)
     async CreatemjBizAppsCredentialingReviewObservation(
         @Arg('input', () => CreatemjBizAppsCredentialingReviewObservationInput) input: CreatemjBizAppsCredentialingReviewObservationInput,
@@ -12112,60 +9574,8 @@ export class UpdatemjBizAppsCredentialingReviewRunStandardInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Review Run Standards
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingReviewRunStandardViewResult {
-    @Field(() => [mjBizAppsCredentialingReviewRunStandard_])
-    Results: mjBizAppsCredentialingReviewRunStandard_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingReviewRunStandard_)
 export class mjBizAppsCredentialingReviewRunStandardResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingReviewRunStandardViewResult)
-    async RunmjBizAppsCredentialingReviewRunStandardViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewRunStandardViewResult)
-    async RunmjBizAppsCredentialingReviewRunStandardViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewRunStandardViewResult)
-    async RunmjBizAppsCredentialingReviewRunStandardDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Review Run Standards';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingReviewRunStandard_, { nullable: true })
-    async mjBizAppsCredentialingReviewRunStandard(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingReviewRunStandard_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Review Run Standards', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwReviewRunStandards')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Review Run Standards', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Review Run Standards', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingReviewRunStandard_)
     async CreatemjBizAppsCredentialingReviewRunStandard(
         @Arg('input', () => CreatemjBizAppsCredentialingReviewRunStandardInput) input: CreatemjBizAppsCredentialingReviewRunStandardInput,
@@ -12461,60 +9871,8 @@ export class UpdatemjBizAppsCredentialingReviewRunInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Review Runs
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingReviewRunViewResult {
-    @Field(() => [mjBizAppsCredentialingReviewRun_])
-    Results: mjBizAppsCredentialingReviewRun_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingReviewRun_)
 export class mjBizAppsCredentialingReviewRunResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingReviewRunViewResult)
-    async RunmjBizAppsCredentialingReviewRunViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewRunViewResult)
-    async RunmjBizAppsCredentialingReviewRunViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewRunViewResult)
-    async RunmjBizAppsCredentialingReviewRunDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Review Runs';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingReviewRun_, { nullable: true })
-    async mjBizAppsCredentialingReviewRun(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingReviewRun_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Review Runs', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwReviewRuns')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Review Runs', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Review Runs', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingReviewRun_)
     async CreatemjBizAppsCredentialingReviewRun(
         @Arg('input', () => CreatemjBizAppsCredentialingReviewRunInput) input: CreatemjBizAppsCredentialingReviewRunInput,
@@ -12636,6 +9994,34 @@ export class mjBizAppsCredentialingReviewTeam_ {
     ImageURL?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(20)
+    PriorityLevel?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(500)
+    ObjectiveSummary?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(500)
+    KpiTargetSummary?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(20)
+    CalendarSyncProvider?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(450)
+    CalendarSyncBindingID?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(20)
+    AssistantIndexingPolicy?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(20)
+    ContactPrivacyLevel?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(36)
     OrganizationID?: string;
         
@@ -12724,6 +10110,27 @@ export class CreatemjBizAppsCredentialingReviewTeamInput {
     ImageURL: string | null;
 
     @Field({ nullable: true })
+    PriorityLevel?: string;
+
+    @Field({ nullable: true })
+    ObjectiveSummary: string | null;
+
+    @Field({ nullable: true })
+    KpiTargetSummary: string | null;
+
+    @Field({ nullable: true })
+    CalendarSyncProvider?: string;
+
+    @Field({ nullable: true })
+    CalendarSyncBindingID: string | null;
+
+    @Field({ nullable: true })
+    AssistantIndexingPolicy?: string;
+
+    @Field({ nullable: true })
+    ContactPrivacyLevel?: string;
+
+    @Field({ nullable: true })
     OrganizationID: string | null;
 
     @Field(() => RestoreContextInput, { nullable: true })
@@ -12803,6 +10210,27 @@ export class UpdatemjBizAppsCredentialingReviewTeamInput {
     ImageURL?: string | null;
 
     @Field({ nullable: true })
+    PriorityLevel?: string;
+
+    @Field({ nullable: true })
+    ObjectiveSummary?: string | null;
+
+    @Field({ nullable: true })
+    KpiTargetSummary?: string | null;
+
+    @Field({ nullable: true })
+    CalendarSyncProvider?: string;
+
+    @Field({ nullable: true })
+    CalendarSyncBindingID?: string | null;
+
+    @Field({ nullable: true })
+    AssistantIndexingPolicy?: string;
+
+    @Field({ nullable: true })
+    ContactPrivacyLevel?: string;
+
+    @Field({ nullable: true })
     OrganizationID?: string | null;
 
     @Field(() => [KeyValuePairInput], { nullable: true })
@@ -12815,60 +10243,8 @@ export class UpdatemjBizAppsCredentialingReviewTeamInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Review Teams
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingReviewTeamViewResult {
-    @Field(() => [mjBizAppsCredentialingReviewTeam_])
-    Results: mjBizAppsCredentialingReviewTeam_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingReviewTeam_)
 export class mjBizAppsCredentialingReviewTeamResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingReviewTeamViewResult)
-    async RunmjBizAppsCredentialingReviewTeamViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewTeamViewResult)
-    async RunmjBizAppsCredentialingReviewTeamViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingReviewTeamViewResult)
-    async RunmjBizAppsCredentialingReviewTeamDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Review Teams';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingReviewTeam_, { nullable: true })
-    async mjBizAppsCredentialingReviewTeam(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingReviewTeam_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Review Teams', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwReviewTeams')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Review Teams', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Review Teams', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingReviewTeam_)
     async CreatemjBizAppsCredentialingReviewTeam(
         @Arg('input', () => CreatemjBizAppsCredentialingReviewTeamInput) input: CreatemjBizAppsCredentialingReviewTeamInput,
@@ -13001,60 +10377,8 @@ export class UpdatemjBizAppsCredentialingSectionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Sections
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingSectionViewResult {
-    @Field(() => [mjBizAppsCredentialingSection_])
-    Results: mjBizAppsCredentialingSection_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingSection_)
 export class mjBizAppsCredentialingSectionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingSectionViewResult)
-    async RunmjBizAppsCredentialingSectionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingSectionViewResult)
-    async RunmjBizAppsCredentialingSectionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingSectionViewResult)
-    async RunmjBizAppsCredentialingSectionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Sections';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingSection_, { nullable: true })
-    async mjBizAppsCredentialingSection(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingSection_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Sections', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwSections')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Sections', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Sections', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingSection_)
     async CreatemjBizAppsCredentialingSection(
         @Arg('input', () => CreatemjBizAppsCredentialingSectionInput) input: CreatemjBizAppsCredentialingSectionInput,
@@ -13249,60 +10573,8 @@ export class UpdatemjBizAppsCredentialingSiteVisitInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Site Visits
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingSiteVisitViewResult {
-    @Field(() => [mjBizAppsCredentialingSiteVisit_])
-    Results: mjBizAppsCredentialingSiteVisit_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingSiteVisit_)
 export class mjBizAppsCredentialingSiteVisitResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingSiteVisitViewResult)
-    async RunmjBizAppsCredentialingSiteVisitViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingSiteVisitViewResult)
-    async RunmjBizAppsCredentialingSiteVisitViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingSiteVisitViewResult)
-    async RunmjBizAppsCredentialingSiteVisitDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Site Visits';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingSiteVisit_, { nullable: true })
-    async mjBizAppsCredentialingSiteVisit(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingSiteVisit_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Site Visits', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwSiteVisits')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Site Visits', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Site Visits', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingSiteVisit_)
     async CreatemjBizAppsCredentialingSiteVisit(
         @Arg('input', () => CreatemjBizAppsCredentialingSiteVisitInput) input: CreatemjBizAppsCredentialingSiteVisitInput,
@@ -13495,60 +10767,8 @@ export class UpdatemjBizAppsCredentialingStaffTaskInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Staff Tasks
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingStaffTaskViewResult {
-    @Field(() => [mjBizAppsCredentialingStaffTask_])
-    Results: mjBizAppsCredentialingStaffTask_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingStaffTask_)
 export class mjBizAppsCredentialingStaffTaskResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingStaffTaskViewResult)
-    async RunmjBizAppsCredentialingStaffTaskViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingStaffTaskViewResult)
-    async RunmjBizAppsCredentialingStaffTaskViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingStaffTaskViewResult)
-    async RunmjBizAppsCredentialingStaffTaskDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Staff Tasks';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingStaffTask_, { nullable: true })
-    async mjBizAppsCredentialingStaffTask(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingStaffTask_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Staff Tasks', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwStaffTasks')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Staff Tasks', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Staff Tasks', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingStaffTask_)
     async CreatemjBizAppsCredentialingStaffTask(
         @Arg('input', () => CreatemjBizAppsCredentialingStaffTaskInput) input: CreatemjBizAppsCredentialingStaffTaskInput,
@@ -13813,60 +11033,8 @@ export class UpdatemjBizAppsCredentialingStandardResponseInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Standard Responses
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingStandardResponseViewResult {
-    @Field(() => [mjBizAppsCredentialingStandardResponse_])
-    Results: mjBizAppsCredentialingStandardResponse_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingStandardResponse_)
 export class mjBizAppsCredentialingStandardResponseResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingStandardResponseViewResult)
-    async RunmjBizAppsCredentialingStandardResponseViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingStandardResponseViewResult)
-    async RunmjBizAppsCredentialingStandardResponseViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingStandardResponseViewResult)
-    async RunmjBizAppsCredentialingStandardResponseDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Standard Responses';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingStandardResponse_, { nullable: true })
-    async mjBizAppsCredentialingStandardResponse(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingStandardResponse_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Standard Responses', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwStandardResponses')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Standard Responses', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Standard Responses', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingStandardResponse_)
     async CreatemjBizAppsCredentialingStandardResponse(
         @Arg('input', () => CreatemjBizAppsCredentialingStandardResponseInput) input: CreatemjBizAppsCredentialingStandardResponseInput,
@@ -14121,60 +11289,8 @@ export class UpdatemjBizAppsCredentialingStandardInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Standards
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingStandardViewResult {
-    @Field(() => [mjBizAppsCredentialingStandard_])
-    Results: mjBizAppsCredentialingStandard_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingStandard_)
 export class mjBizAppsCredentialingStandardResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingStandardViewResult)
-    async RunmjBizAppsCredentialingStandardViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingStandardViewResult)
-    async RunmjBizAppsCredentialingStandardViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingStandardViewResult)
-    async RunmjBizAppsCredentialingStandardDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Standards';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingStandard_, { nullable: true })
-    async mjBizAppsCredentialingStandard(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingStandard_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Standards', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwStandards')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Standards', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Standards', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingStandard_)
     async CreatemjBizAppsCredentialingStandard(
         @Arg('input', () => CreatemjBizAppsCredentialingStandardInput) input: CreatemjBizAppsCredentialingStandardInput,
@@ -14316,60 +11432,8 @@ export class UpdatemjBizAppsCredentialingSubjectContactInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Subject Contacts
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingSubjectContactViewResult {
-    @Field(() => [mjBizAppsCredentialingSubjectContact_])
-    Results: mjBizAppsCredentialingSubjectContact_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingSubjectContact_)
 export class mjBizAppsCredentialingSubjectContactResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingSubjectContactViewResult)
-    async RunmjBizAppsCredentialingSubjectContactViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingSubjectContactViewResult)
-    async RunmjBizAppsCredentialingSubjectContactViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingSubjectContactViewResult)
-    async RunmjBizAppsCredentialingSubjectContactDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Subject Contacts';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingSubjectContact_, { nullable: true })
-    async mjBizAppsCredentialingSubjectContact(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingSubjectContact_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Subject Contacts', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwSubjectContacts')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Subject Contacts', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Subject Contacts', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingSubjectContact_)
     async CreatemjBizAppsCredentialingSubjectContact(
         @Arg('input', () => CreatemjBizAppsCredentialingSubjectContactInput) input: CreatemjBizAppsCredentialingSubjectContactInput,
@@ -14552,60 +11616,8 @@ export class UpdatemjBizAppsCredentialingSubjectInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Subjects
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingSubjectViewResult {
-    @Field(() => [mjBizAppsCredentialingSubject_])
-    Results: mjBizAppsCredentialingSubject_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingSubject_)
 export class mjBizAppsCredentialingSubjectResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingSubjectViewResult)
-    async RunmjBizAppsCredentialingSubjectViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingSubjectViewResult)
-    async RunmjBizAppsCredentialingSubjectViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingSubjectViewResult)
-    async RunmjBizAppsCredentialingSubjectDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Subjects';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingSubject_, { nullable: true })
-    async mjBizAppsCredentialingSubject(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingSubject_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Subjects', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwSubjects')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Subjects', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Subjects', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingSubject_)
     async CreatemjBizAppsCredentialingSubject(
         @Arg('input', () => CreatemjBizAppsCredentialingSubjectInput) input: CreatemjBizAppsCredentialingSubjectInput,
@@ -14744,60 +11756,8 @@ export class UpdatemjBizAppsCredentialingSweepRunInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Sweep Runs
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingSweepRunViewResult {
-    @Field(() => [mjBizAppsCredentialingSweepRun_])
-    Results: mjBizAppsCredentialingSweepRun_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingSweepRun_)
 export class mjBizAppsCredentialingSweepRunResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingSweepRunViewResult)
-    async RunmjBizAppsCredentialingSweepRunViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingSweepRunViewResult)
-    async RunmjBizAppsCredentialingSweepRunViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingSweepRunViewResult)
-    async RunmjBizAppsCredentialingSweepRunDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Sweep Runs';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingSweepRun_, { nullable: true })
-    async mjBizAppsCredentialingSweepRun(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingSweepRun_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Sweep Runs', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwSweepRuns')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Sweep Runs', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Sweep Runs', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingSweepRun_)
     async CreatemjBizAppsCredentialingSweepRun(
         @Arg('input', () => CreatemjBizAppsCredentialingSweepRunInput) input: CreatemjBizAppsCredentialingSweepRunInput,
@@ -14925,60 +11885,8 @@ export class UpdatemjBizAppsCredentialingTeamReportFindingInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Team Report Findings
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingTeamReportFindingViewResult {
-    @Field(() => [mjBizAppsCredentialingTeamReportFinding_])
-    Results: mjBizAppsCredentialingTeamReportFinding_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingTeamReportFinding_)
 export class mjBizAppsCredentialingTeamReportFindingResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingTeamReportFindingViewResult)
-    async RunmjBizAppsCredentialingTeamReportFindingViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingTeamReportFindingViewResult)
-    async RunmjBizAppsCredentialingTeamReportFindingViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingTeamReportFindingViewResult)
-    async RunmjBizAppsCredentialingTeamReportFindingDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Team Report Findings';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingTeamReportFinding_, { nullable: true })
-    async mjBizAppsCredentialingTeamReportFinding(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingTeamReportFinding_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Team Report Findings', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwTeamReportFindings')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Team Report Findings', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Team Report Findings', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingTeamReportFinding_)
     async CreatemjBizAppsCredentialingTeamReportFinding(
         @Arg('input', () => CreatemjBizAppsCredentialingTeamReportFindingInput) input: CreatemjBizAppsCredentialingTeamReportFindingInput,
@@ -15166,60 +12074,8 @@ export class UpdatemjBizAppsCredentialingTeamReportInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Credentialing: Team Reports
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingTeamReportViewResult {
-    @Field(() => [mjBizAppsCredentialingTeamReport_])
-    Results: mjBizAppsCredentialingTeamReport_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingTeamReport_)
 export class mjBizAppsCredentialingTeamReportResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingTeamReportViewResult)
-    async RunmjBizAppsCredentialingTeamReportViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingTeamReportViewResult)
-    async RunmjBizAppsCredentialingTeamReportViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingTeamReportViewResult)
-    async RunmjBizAppsCredentialingTeamReportDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Credentialing: Team Reports';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingTeamReport_, { nullable: true })
-    async mjBizAppsCredentialingTeamReport(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingTeamReport_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Credentialing: Team Reports', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialing', 'vwTeamReports')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Credentialing: Team Reports', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Credentialing: Team Reports', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingTeamReport_)
     async CreatemjBizAppsCredentialingTeamReport(
         @Arg('input', () => CreatemjBizAppsCredentialingTeamReportInput) input: CreatemjBizAppsCredentialingTeamReportInput,

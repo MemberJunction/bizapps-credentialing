@@ -1,10 +1,23 @@
 import { z } from "zod";
 
+/**
+ * Keep a regular ZodObject while deferring field construction. Memoize the
+ * shape because Zod can invoke its factory again on every .shape access.
+ */
+function deferredEntitySchema<Fields extends z.ZodRawShape>(build: () => ReturnType<typeof z.object<Fields>>) {
+  type Schema = ReturnType<typeof build>;
+  // Hosts without Zod 3's late.object keep ordinary eager construction.
+  const lazyCreate = (z.ZodObject as typeof z.ZodObject & { lazycreate?: (shape: () => Fields) => Schema }).lazycreate;
+  let fields: Fields | undefined;
+  return lazyCreate ? lazyCreate(() => fields ??= build().shape) : build();
+}
+
 
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Accredited Credentials
  */
-export const mjBizAppsCredentialingvwCredentialRegistrySchema = z.object({
+export const mjBizAppsCredentialingvwCredentialRegistrySchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * SQL Data Type: uniqueidentifier
@@ -49,6 +62,7 @@ export const mjBizAppsCredentialingvwCredentialRegistrySchema = z.object({
         * * Display Name: Expires At
         * * SQL Data Type: date
         * * Description: Date on which the current credential term expires.`),
+  });
 });
 
 export type mjBizAppsCredentialingvwCredentialRegistryEntityType = z.infer<typeof mjBizAppsCredentialingvwCredentialRegistrySchema>;
@@ -56,7 +70,8 @@ export type mjBizAppsCredentialingvwCredentialRegistryEntityType = z.infer<typeo
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Accrediting Organizations
  */
-export const mjBizAppsCredentialingAccreditingOrganizationSchema = z.object({
+export const mjBizAppsCredentialingAccreditingOrganizationSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -102,6 +117,7 @@ export const mjBizAppsCredentialingAccreditingOrganizationSchema = z.object({
         * * Field Name: Organization
         * * Display Name: Organization
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingAccreditingOrganizationEntityType = z.infer<typeof mjBizAppsCredentialingAccreditingOrganizationSchema>;
@@ -109,7 +125,8 @@ export type mjBizAppsCredentialingAccreditingOrganizationEntityType = z.infer<ty
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Agreement Statistics
  */
-export const mjBizAppsCredentialingAgreementStatisticSchema = z.object({
+export const mjBizAppsCredentialingAgreementStatisticSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -180,6 +197,7 @@ export const mjBizAppsCredentialingAgreementStatisticSchema = z.object({
         * * Field Name: Program
         * * Display Name: Program Name
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingAgreementStatisticEntityType = z.infer<typeof mjBizAppsCredentialingAgreementStatisticSchema>;
@@ -187,7 +205,8 @@ export type mjBizAppsCredentialingAgreementStatisticEntityType = z.infer<typeof 
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Application Checks
  */
-export const mjBizAppsCredentialingApplicationCheckSchema = z.object({
+export const mjBizAppsCredentialingApplicationCheckSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -311,6 +330,7 @@ export const mjBizAppsCredentialingApplicationCheckSchema = z.object({
         * * Field Name: OverriddenByUser
         * * Display Name: Overridden By User Name
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingApplicationCheckEntityType = z.infer<typeof mjBizAppsCredentialingApplicationCheckSchema>;
@@ -318,7 +338,8 @@ export type mjBizAppsCredentialingApplicationCheckEntityType = z.infer<typeof mj
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Application Clock Pauses
  */
-export const mjBizAppsCredentialingApplicationClockPauseSchema = z.object({
+export const mjBizAppsCredentialingApplicationClockPauseSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -389,6 +410,7 @@ export const mjBizAppsCredentialingApplicationClockPauseSchema = z.object({
         * * Field Name: ResumedByUser
         * * Display Name: Resumed By User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingApplicationClockPauseEntityType = z.infer<typeof mjBizAppsCredentialingApplicationClockPauseSchema>;
@@ -396,7 +418,8 @@ export type mjBizAppsCredentialingApplicationClockPauseEntityType = z.infer<type
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Application Documents
  */
-export const mjBizAppsCredentialingApplicationDocumentSchema = z.object({
+export const mjBizAppsCredentialingApplicationDocumentSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -459,6 +482,7 @@ export const mjBizAppsCredentialingApplicationDocumentSchema = z.object({
         * * Field Name: EvidenceDocument
         * * Display Name: Evidence Document
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingApplicationDocumentEntityType = z.infer<typeof mjBizAppsCredentialingApplicationDocumentSchema>;
@@ -466,7 +490,8 @@ export type mjBizAppsCredentialingApplicationDocumentEntityType = z.infer<typeof
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Application Stage Changes
  */
-export const mjBizAppsCredentialingApplicationStageChangeSchema = z.object({
+export const mjBizAppsCredentialingApplicationStageChangeSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -532,6 +557,7 @@ export const mjBizAppsCredentialingApplicationStageChangeSchema = z.object({
         * * Field Name: ChangedByUser
         * * Display Name: Changed By User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingApplicationStageChangeEntityType = z.infer<typeof mjBizAppsCredentialingApplicationStageChangeSchema>;
@@ -539,7 +565,8 @@ export type mjBizAppsCredentialingApplicationStageChangeEntityType = z.infer<typ
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Application Standard Scopes
  */
-export const mjBizAppsCredentialingApplicationStandardScopeSchema = z.object({
+export const mjBizAppsCredentialingApplicationStandardScopeSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -586,6 +613,7 @@ export const mjBizAppsCredentialingApplicationStandardScopeSchema = z.object({
         * * Field Name: Standard
         * * Display Name: Standard
         * * SQL Data Type: nvarchar(50)`),
+  });
 });
 
 export type mjBizAppsCredentialingApplicationStandardScopeEntityType = z.infer<typeof mjBizAppsCredentialingApplicationStandardScopeSchema>;
@@ -593,7 +621,8 @@ export type mjBizAppsCredentialingApplicationStandardScopeEntityType = z.infer<t
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Applications
  */
-export const mjBizAppsCredentialingApplicationSchema = z.object({
+export const mjBizAppsCredentialingApplicationSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -873,6 +902,34 @@ export const mjBizAppsCredentialingApplicationSchema = z.object({
         * * Field Name: ImageURL
         * * Display Name: Image URL
         * * SQL Data Type: nvarchar(MAX)`),
+    PriorityLevel: z.string().describe(`
+        * * Field Name: PriorityLevel
+        * * Display Name: Priority Level
+        * * SQL Data Type: nvarchar(20)`),
+    ObjectiveSummary: z.string().nullable().describe(`
+        * * Field Name: ObjectiveSummary
+        * * Display Name: Objective Summary
+        * * SQL Data Type: nvarchar(500)`),
+    KpiTargetSummary: z.string().nullable().describe(`
+        * * Field Name: KpiTargetSummary
+        * * Display Name: Kpi Target Summary
+        * * SQL Data Type: nvarchar(500)`),
+    CalendarSyncProvider: z.string().describe(`
+        * * Field Name: CalendarSyncProvider
+        * * Display Name: Calendar Sync Provider
+        * * SQL Data Type: nvarchar(20)`),
+    CalendarSyncBindingID: z.string().nullable().describe(`
+        * * Field Name: CalendarSyncBindingID
+        * * Display Name: Calendar Sync Binding
+        * * SQL Data Type: nvarchar(450)`),
+    AssistantIndexingPolicy: z.string().describe(`
+        * * Field Name: AssistantIndexingPolicy
+        * * Display Name: Assistant Indexing Policy
+        * * SQL Data Type: nvarchar(20)`),
+    ContactPrivacyLevel: z.string().describe(`
+        * * Field Name: ContactPrivacyLevel
+        * * Display Name: Contact Privacy Level
+        * * SQL Data Type: nvarchar(20)`),
     OrganizationID: z.string().nullable().describe(`
         * * Field Name: OrganizationID
         * * Display Name: Organization
@@ -910,6 +967,7 @@ export const mjBizAppsCredentialingApplicationSchema = z.object({
         * * Field Name: IntakeFormResponse
         * * Display Name: Intake Form Response Details
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingApplicationEntityType = z.infer<typeof mjBizAppsCredentialingApplicationSchema>;
@@ -917,7 +975,8 @@ export type mjBizAppsCredentialingApplicationEntityType = z.infer<typeof mjBizAp
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Assessment Results
  */
-export const mjBizAppsCredentialingAssessmentResultSchema = z.object({
+export const mjBizAppsCredentialingAssessmentResultSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -1023,6 +1082,7 @@ export const mjBizAppsCredentialingAssessmentResultSchema = z.object({
         * * Field Name: HookRun
         * * Display Name: Hook Run
         * * SQL Data Type: nvarchar(200)`),
+  });
 });
 
 export type mjBizAppsCredentialingAssessmentResultEntityType = z.infer<typeof mjBizAppsCredentialingAssessmentResultSchema>;
@@ -1030,7 +1090,8 @@ export type mjBizAppsCredentialingAssessmentResultEntityType = z.infer<typeof mj
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Committee Objections
  */
-export const mjBizAppsCredentialingCommitteeObjectionSchema = z.object({
+export const mjBizAppsCredentialingCommitteeObjectionSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -1111,6 +1172,7 @@ export const mjBizAppsCredentialingCommitteeObjectionSchema = z.object({
         * * Field Name: ResolvedByUser
         * * Display Name: Resolved By User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingCommitteeObjectionEntityType = z.infer<typeof mjBizAppsCredentialingCommitteeObjectionSchema>;
@@ -1118,7 +1180,8 @@ export type mjBizAppsCredentialingCommitteeObjectionEntityType = z.infer<typeof 
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Credential Scopes
  */
-export const mjBizAppsCredentialingCredentialScopeSchema = z.object({
+export const mjBizAppsCredentialingCredentialScopeSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -1175,6 +1238,7 @@ export const mjBizAppsCredentialingCredentialScopeSchema = z.object({
         * * Field Name: Organization
         * * Display Name: Organization
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingCredentialScopeEntityType = z.infer<typeof mjBizAppsCredentialingCredentialScopeSchema>;
@@ -1182,7 +1246,8 @@ export type mjBizAppsCredentialingCredentialScopeEntityType = z.infer<typeof mjB
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Credential Status Changes
  */
-export const mjBizAppsCredentialingCredentialStatusChangeSchema = z.object({
+export const mjBizAppsCredentialingCredentialStatusChangeSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -1258,6 +1323,7 @@ export const mjBizAppsCredentialingCredentialStatusChangeSchema = z.object({
         * * Field Name: ChangedByUser
         * * Display Name: Changed By User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingCredentialStatusChangeEntityType = z.infer<typeof mjBizAppsCredentialingCredentialStatusChangeSchema>;
@@ -1265,7 +1331,8 @@ export type mjBizAppsCredentialingCredentialStatusChangeEntityType = z.infer<typ
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Credentials
  */
-export const mjBizAppsCredentialingCredentialSchema = z.object({
+export const mjBizAppsCredentialingCredentialSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -1400,6 +1467,7 @@ export const mjBizAppsCredentialingCredentialSchema = z.object({
         * * Field Name: ImportBatch
         * * Display Name: Import Batch
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingCredentialEntityType = z.infer<typeof mjBizAppsCredentialingCredentialSchema>;
@@ -1407,7 +1475,8 @@ export type mjBizAppsCredentialingCredentialEntityType = z.infer<typeof mjBizApp
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Cycles
  */
-export const mjBizAppsCredentialingCycleSchema = z.object({
+export const mjBizAppsCredentialingCycleSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -1479,6 +1548,7 @@ export const mjBizAppsCredentialingCycleSchema = z.object({
         * * Field Name: Subject
         * * Display Name: Subject
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingCycleEntityType = z.infer<typeof mjBizAppsCredentialingCycleSchema>;
@@ -1486,7 +1556,8 @@ export type mjBizAppsCredentialingCycleEntityType = z.infer<typeof mjBizAppsCred
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Decision Condition Standards
  */
-export const mjBizAppsCredentialingDecisionConditionStandardSchema = z.object({
+export const mjBizAppsCredentialingDecisionConditionStandardSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -1524,6 +1595,7 @@ export const mjBizAppsCredentialingDecisionConditionStandardSchema = z.object({
         * * Field Name: Subject
         * * Display Name: Subject
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingDecisionConditionStandardEntityType = z.infer<typeof mjBizAppsCredentialingDecisionConditionStandardSchema>;
@@ -1531,7 +1603,8 @@ export type mjBizAppsCredentialingDecisionConditionStandardEntityType = z.infer<
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Decision Conditions
  */
-export const mjBizAppsCredentialingDecisionConditionSchema = z.object({
+export const mjBizAppsCredentialingDecisionConditionSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -1627,6 +1700,7 @@ export const mjBizAppsCredentialingDecisionConditionSchema = z.object({
         * * Field Name: ResolvedByUser
         * * Display Name: Resolved By User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingDecisionConditionEntityType = z.infer<typeof mjBizAppsCredentialingDecisionConditionSchema>;
@@ -1634,7 +1708,8 @@ export type mjBizAppsCredentialingDecisionConditionEntityType = z.infer<typeof m
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Decision Scopes
  */
-export const mjBizAppsCredentialingDecisionScopeSchema = z.object({
+export const mjBizAppsCredentialingDecisionScopeSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -1686,6 +1761,7 @@ export const mjBizAppsCredentialingDecisionScopeSchema = z.object({
         * * Field Name: Organization
         * * Display Name: Organization
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingDecisionScopeEntityType = z.infer<typeof mjBizAppsCredentialingDecisionScopeSchema>;
@@ -1693,7 +1769,8 @@ export type mjBizAppsCredentialingDecisionScopeEntityType = z.infer<typeof mjBiz
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Decisions
  */
-export const mjBizAppsCredentialingDecisionSchema = z.object({
+export const mjBizAppsCredentialingDecisionSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -1841,6 +1918,7 @@ export const mjBizAppsCredentialingDecisionSchema = z.object({
         * * Field Name: ProgramOutcome
         * * Display Name: Program Outcome
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingDecisionEntityType = z.infer<typeof mjBizAppsCredentialingDecisionSchema>;
@@ -1848,7 +1926,8 @@ export type mjBizAppsCredentialingDecisionEntityType = z.infer<typeof mjBizAppsC
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Document Attestations
  */
-export const mjBizAppsCredentialingDocumentAttestationSchema = z.object({
+export const mjBizAppsCredentialingDocumentAttestationSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -1910,6 +1989,7 @@ export const mjBizAppsCredentialingDocumentAttestationSchema = z.object({
         * * Field Name: AttestedByUser
         * * Display Name: Attested By User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingDocumentAttestationEntityType = z.infer<typeof mjBizAppsCredentialingDocumentAttestationSchema>;
@@ -1917,7 +1997,8 @@ export type mjBizAppsCredentialingDocumentAttestationEntityType = z.infer<typeof
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Document Requirements
  */
-export const mjBizAppsCredentialingDocumentRequirementSchema = z.object({
+export const mjBizAppsCredentialingDocumentRequirementSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -1975,6 +2056,7 @@ export const mjBizAppsCredentialingDocumentRequirementSchema = z.object({
         * * Field Name: ProgramVersion
         * * Display Name: Program Version Name
         * * SQL Data Type: nvarchar(50)`),
+  });
 });
 
 export type mjBizAppsCredentialingDocumentRequirementEntityType = z.infer<typeof mjBizAppsCredentialingDocumentRequirementSchema>;
@@ -1982,7 +2064,8 @@ export type mjBizAppsCredentialingDocumentRequirementEntityType = z.infer<typeof
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Evaluation Matches
  */
-export const mjBizAppsCredentialingEvaluationMatchSchema = z.object({
+export const mjBizAppsCredentialingEvaluationMatchSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -2053,6 +2136,7 @@ export const mjBizAppsCredentialingEvaluationMatchSchema = z.object({
         * * Field Name: JudgePromptRun
         * * Display Name: Judge Prompt Run
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingEvaluationMatchEntityType = z.infer<typeof mjBizAppsCredentialingEvaluationMatchSchema>;
@@ -2060,7 +2144,8 @@ export type mjBizAppsCredentialingEvaluationMatchEntityType = z.infer<typeof mjB
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Evaluation Runs
  */
-export const mjBizAppsCredentialingEvaluationRunSchema = z.object({
+export const mjBizAppsCredentialingEvaluationRunSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -2152,6 +2237,7 @@ export const mjBizAppsCredentialingEvaluationRunSchema = z.object({
         * * Field Name: StartedByUser
         * * Display Name: Started By User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingEvaluationRunEntityType = z.infer<typeof mjBizAppsCredentialingEvaluationRunSchema>;
@@ -2159,7 +2245,8 @@ export type mjBizAppsCredentialingEvaluationRunEntityType = z.infer<typeof mjBiz
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Evidence Documents
  */
-export const mjBizAppsCredentialingEvidenceDocumentSchema = z.object({
+export const mjBizAppsCredentialingEvidenceDocumentSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -2329,6 +2416,7 @@ export const mjBizAppsCredentialingEvidenceDocumentSchema = z.object({
         * * Field Name: UploadedByUser
         * * Display Name: Uploaded By User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingEvidenceDocumentEntityType = z.infer<typeof mjBizAppsCredentialingEvidenceDocumentSchema>;
@@ -2336,7 +2424,8 @@ export type mjBizAppsCredentialingEvidenceDocumentEntityType = z.infer<typeof mj
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Extractions
  */
-export const mjBizAppsCredentialingExtractionSchema = z.object({
+export const mjBizAppsCredentialingExtractionSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -2449,6 +2538,7 @@ export const mjBizAppsCredentialingExtractionSchema = z.object({
         * * Field Name: AIPromptRun
         * * Display Name: AI Prompt Run
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingExtractionEntityType = z.infer<typeof mjBizAppsCredentialingExtractionSchema>;
@@ -2456,7 +2546,8 @@ export type mjBizAppsCredentialingExtractionEntityType = z.infer<typeof mjBizApp
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Hook Runs
  */
-export const mjBizAppsCredentialingHookRunSchema = z.object({
+export const mjBizAppsCredentialingHookRunSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -2562,6 +2653,7 @@ export const mjBizAppsCredentialingHookRunSchema = z.object({
         * * Field Name: ParentTask
         * * Display Name: Parent Task Name
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingHookRunEntityType = z.infer<typeof mjBizAppsCredentialingHookRunSchema>;
@@ -2569,7 +2661,8 @@ export type mjBizAppsCredentialingHookRunEntityType = z.infer<typeof mjBizAppsCr
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Import Batches
  */
-export const mjBizAppsCredentialingImportBatchSchema = z.object({
+export const mjBizAppsCredentialingImportBatchSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -2645,6 +2738,7 @@ export const mjBizAppsCredentialingImportBatchSchema = z.object({
         * * Field Name: ImportedByUser
         * * Display Name: Imported By User Name
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingImportBatchEntityType = z.infer<typeof mjBizAppsCredentialingImportBatchSchema>;
@@ -2652,7 +2746,8 @@ export type mjBizAppsCredentialingImportBatchEntityType = z.infer<typeof mjBizAp
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Message Releases
  */
-export const mjBizAppsCredentialingMessageReleaseSchema = z.object({
+export const mjBizAppsCredentialingMessageReleaseSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -2714,6 +2809,7 @@ export const mjBizAppsCredentialingMessageReleaseSchema = z.object({
         * * Field Name: DecidedByUser
         * * Display Name: Decided By User Name
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingMessageReleaseEntityType = z.infer<typeof mjBizAppsCredentialingMessageReleaseSchema>;
@@ -2721,7 +2817,8 @@ export type mjBizAppsCredentialingMessageReleaseEntityType = z.infer<typeof mjBi
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Mode Changes
  */
-export const mjBizAppsCredentialingModeChangeSchema = z.object({
+export const mjBizAppsCredentialingModeChangeSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -2787,6 +2884,7 @@ export const mjBizAppsCredentialingModeChangeSchema = z.object({
         * * Field Name: ChangedByUser
         * * Display Name: Changed By User Name
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingModeChangeEntityType = z.infer<typeof mjBizAppsCredentialingModeChangeSchema>;
@@ -2794,7 +2892,8 @@ export type mjBizAppsCredentialingModeChangeEntityType = z.infer<typeof mjBizApp
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Notification Logs
  */
-export const mjBizAppsCredentialingNotificationLogSchema = z.object({
+export const mjBizAppsCredentialingNotificationLogSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -2861,6 +2960,7 @@ export const mjBizAppsCredentialingNotificationLogSchema = z.object({
         * * Field Name: User
         * * Display Name: User Name
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingNotificationLogEntityType = z.infer<typeof mjBizAppsCredentialingNotificationLogSchema>;
@@ -2868,7 +2968,8 @@ export type mjBizAppsCredentialingNotificationLogEntityType = z.infer<typeof mjB
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Observation Reactions
  */
-export const mjBizAppsCredentialingObservationReactionSchema = z.object({
+export const mjBizAppsCredentialingObservationReactionSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -2935,6 +3036,7 @@ export const mjBizAppsCredentialingObservationReactionSchema = z.object({
         * * Field Name: ReviewerUser
         * * Display Name: Reviewer User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingObservationReactionEntityType = z.infer<typeof mjBizAppsCredentialingObservationReactionSchema>;
@@ -2942,7 +3044,8 @@ export type mjBizAppsCredentialingObservationReactionEntityType = z.infer<typeof
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Oral Board Sessions
  */
-export const mjBizAppsCredentialingOralBoardSessionSchema = z.object({
+export const mjBizAppsCredentialingOralBoardSessionSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -3042,6 +3145,7 @@ export const mjBizAppsCredentialingOralBoardSessionSchema = z.object({
         * * Field Name: __mj_Longitude
         * * Display Name: Mj Longitude
         * * SQL Data Type: decimal(10, 6)`),
+  });
 });
 
 export type mjBizAppsCredentialingOralBoardSessionEntityType = z.infer<typeof mjBizAppsCredentialingOralBoardSessionSchema>;
@@ -3049,7 +3153,8 @@ export type mjBizAppsCredentialingOralBoardSessionEntityType = z.infer<typeof mj
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Organization Memberships
  */
-export const mjBizAppsCredentialingOrganizationMembershipSchema = z.object({
+export const mjBizAppsCredentialingOrganizationMembershipSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -3085,6 +3190,7 @@ export const mjBizAppsCredentialingOrganizationMembershipSchema = z.object({
         * * Field Name: User
         * * Display Name: User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingOrganizationMembershipEntityType = z.infer<typeof mjBizAppsCredentialingOrganizationMembershipSchema>;
@@ -3092,7 +3198,8 @@ export type mjBizAppsCredentialingOrganizationMembershipEntityType = z.infer<typ
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Organization Reviewers
  */
-export const mjBizAppsCredentialingOrganizationReviewerSchema = z.object({
+export const mjBizAppsCredentialingOrganizationReviewerSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -3144,6 +3251,7 @@ export const mjBizAppsCredentialingOrganizationReviewerSchema = z.object({
         * * Field Name: InvitedByUser
         * * Display Name: Invited By User Name
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingOrganizationReviewerEntityType = z.infer<typeof mjBizAppsCredentialingOrganizationReviewerSchema>;
@@ -3151,7 +3259,8 @@ export type mjBizAppsCredentialingOrganizationReviewerEntityType = z.infer<typeo
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Organization Signatories
  */
-export const mjBizAppsCredentialingOrganizationSignatorySchema = z.object({
+export const mjBizAppsCredentialingOrganizationSignatorySchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -3198,6 +3307,7 @@ export const mjBizAppsCredentialingOrganizationSignatorySchema = z.object({
         * * Field Name: User
         * * Display Name: User Name
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingOrganizationSignatoryEntityType = z.infer<typeof mjBizAppsCredentialingOrganizationSignatorySchema>;
@@ -3205,7 +3315,8 @@ export type mjBizAppsCredentialingOrganizationSignatoryEntityType = z.infer<type
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Organization Templates
  */
-export const mjBizAppsCredentialingOrganizationTemplateSchema = z.object({
+export const mjBizAppsCredentialingOrganizationTemplateSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -3245,6 +3356,7 @@ export const mjBizAppsCredentialingOrganizationTemplateSchema = z.object({
         * * Field Name: AccreditingOrganization
         * * Display Name: Accrediting Organization Name
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingOrganizationTemplateEntityType = z.infer<typeof mjBizAppsCredentialingOrganizationTemplateSchema>;
@@ -3252,7 +3364,8 @@ export type mjBizAppsCredentialingOrganizationTemplateEntityType = z.infer<typeo
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Panel Votes
  */
-export const mjBizAppsCredentialingPanelVoteSchema = z.object({
+export const mjBizAppsCredentialingPanelVoteSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -3323,6 +3436,7 @@ export const mjBizAppsCredentialingPanelVoteSchema = z.object({
         * * Field Name: Subject
         * * Display Name: Subject
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingPanelVoteEntityType = z.infer<typeof mjBizAppsCredentialingPanelVoteSchema>;
@@ -3330,7 +3444,8 @@ export type mjBizAppsCredentialingPanelVoteEntityType = z.infer<typeof mjBizApps
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Program Outcomes
  */
-export const mjBizAppsCredentialingProgramOutcomeSchema = z.object({
+export const mjBizAppsCredentialingProgramOutcomeSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -3405,6 +3520,7 @@ export const mjBizAppsCredentialingProgramOutcomeSchema = z.object({
         * * Field Name: Program
         * * Display Name: Program Name
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingProgramOutcomeEntityType = z.infer<typeof mjBizAppsCredentialingProgramOutcomeSchema>;
@@ -3412,7 +3528,8 @@ export type mjBizAppsCredentialingProgramOutcomeEntityType = z.infer<typeof mjBi
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Program Version Hooks
  */
-export const mjBizAppsCredentialingProgramVersionHookSchema = z.object({
+export const mjBizAppsCredentialingProgramVersionHookSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -3528,6 +3645,7 @@ export const mjBizAppsCredentialingProgramVersionHookSchema = z.object({
         * * Field Name: Agent
         * * Display Name: Agent Name
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingProgramVersionHookEntityType = z.infer<typeof mjBizAppsCredentialingProgramVersionHookSchema>;
@@ -3535,7 +3653,8 @@ export type mjBizAppsCredentialingProgramVersionHookEntityType = z.infer<typeof 
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Program Version Stages
  */
-export const mjBizAppsCredentialingProgramVersionStageSchema = z.object({
+export const mjBizAppsCredentialingProgramVersionStageSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -3579,6 +3698,7 @@ export const mjBizAppsCredentialingProgramVersionStageSchema = z.object({
         * * Field Name: ProgramVersion
         * * Display Name: Program Version
         * * SQL Data Type: nvarchar(50)`),
+  });
 });
 
 export type mjBizAppsCredentialingProgramVersionStageEntityType = z.infer<typeof mjBizAppsCredentialingProgramVersionStageSchema>;
@@ -3586,7 +3706,8 @@ export type mjBizAppsCredentialingProgramVersionStageEntityType = z.infer<typeof
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Program Versions
  */
-export const mjBizAppsCredentialingProgramVersionSchema = z.object({
+export const mjBizAppsCredentialingProgramVersionSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -3800,6 +3921,7 @@ export const mjBizAppsCredentialingProgramVersionSchema = z.object({
         * * Field Name: IntakeForm
         * * Display Name: Intake Form Name
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingProgramVersionEntityType = z.infer<typeof mjBizAppsCredentialingProgramVersionSchema>;
@@ -3807,7 +3929,8 @@ export type mjBizAppsCredentialingProgramVersionEntityType = z.infer<typeof mjBi
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Programs
  */
-export const mjBizAppsCredentialingProgramSchema = z.object({
+export const mjBizAppsCredentialingProgramSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -3893,6 +4016,7 @@ export const mjBizAppsCredentialingProgramSchema = z.object({
         * * Field Name: HostEntity
         * * Display Name: Host Entity
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingProgramEntityType = z.infer<typeof mjBizAppsCredentialingProgramSchema>;
@@ -3900,7 +4024,8 @@ export type mjBizAppsCredentialingProgramEntityType = z.infer<typeof mjBizAppsCr
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Recommendations
  */
-export const mjBizAppsCredentialingRecommendationSchema = z.object({
+export const mjBizAppsCredentialingRecommendationSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -3963,6 +4088,7 @@ export const mjBizAppsCredentialingRecommendationSchema = z.object({
         * * Field Name: SourceObservation
         * * Display Name: Source Observation
         * * SQL Data Type: nvarchar(20)`),
+  });
 });
 
 export type mjBizAppsCredentialingRecommendationEntityType = z.infer<typeof mjBizAppsCredentialingRecommendationSchema>;
@@ -3970,7 +4096,8 @@ export type mjBizAppsCredentialingRecommendationEntityType = z.infer<typeof mjBi
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Report Responses
  */
-export const mjBizAppsCredentialingReportResponseSchema = z.object({
+export const mjBizAppsCredentialingReportResponseSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -4033,6 +4160,7 @@ export const mjBizAppsCredentialingReportResponseSchema = z.object({
         * * Field Name: SubmittedByUser
         * * Display Name: Submitted By User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingReportResponseEntityType = z.infer<typeof mjBizAppsCredentialingReportResponseSchema>;
@@ -4040,7 +4168,8 @@ export type mjBizAppsCredentialingReportResponseEntityType = z.infer<typeof mjBi
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Response Citations
  */
-export const mjBizAppsCredentialingResponseCitationSchema = z.object({
+export const mjBizAppsCredentialingResponseCitationSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -4113,6 +4242,7 @@ export const mjBizAppsCredentialingResponseCitationSchema = z.object({
         * * Field Name: EvidenceDocument
         * * Display Name: Evidence Document Name
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingResponseCitationEntityType = z.infer<typeof mjBizAppsCredentialingResponseCitationSchema>;
@@ -4120,7 +4250,8 @@ export type mjBizAppsCredentialingResponseCitationEntityType = z.infer<typeof mj
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Response Sources
  */
-export const mjBizAppsCredentialingResponseSourceSchema = z.object({
+export const mjBizAppsCredentialingResponseSourceSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -4249,6 +4380,7 @@ export const mjBizAppsCredentialingResponseSourceSchema = z.object({
         * * Field Name: Query
         * * Display Name: Query Definition
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingResponseSourceEntityType = z.infer<typeof mjBizAppsCredentialingResponseSourceSchema>;
@@ -4256,7 +4388,8 @@ export type mjBizAppsCredentialingResponseSourceEntityType = z.infer<typeof mjBi
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Review Assignment Sections
  */
-export const mjBizAppsCredentialingReviewAssignmentSectionSchema = z.object({
+export const mjBizAppsCredentialingReviewAssignmentSectionSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -4298,6 +4431,7 @@ export const mjBizAppsCredentialingReviewAssignmentSectionSchema = z.object({
         * * Field Name: Subject
         * * Display Name: Subject
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingReviewAssignmentSectionEntityType = z.infer<typeof mjBizAppsCredentialingReviewAssignmentSectionSchema>;
@@ -4305,7 +4439,8 @@ export type mjBizAppsCredentialingReviewAssignmentSectionEntityType = z.infer<ty
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Review Assignments
  */
-export const mjBizAppsCredentialingReviewAssignmentSchema = z.object({
+export const mjBizAppsCredentialingReviewAssignmentSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -4415,6 +4550,7 @@ export const mjBizAppsCredentialingReviewAssignmentSchema = z.object({
         * * Field Name: ReviewTeam
         * * Display Name: Review Team Info
         * * SQL Data Type: nvarchar(200)`),
+  });
 });
 
 export type mjBizAppsCredentialingReviewAssignmentEntityType = z.infer<typeof mjBizAppsCredentialingReviewAssignmentSchema>;
@@ -4422,7 +4558,8 @@ export type mjBizAppsCredentialingReviewAssignmentEntityType = z.infer<typeof mj
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Review Messages
  */
-export const mjBizAppsCredentialingReviewMessageSchema = z.object({
+export const mjBizAppsCredentialingReviewMessageSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -4567,6 +4704,7 @@ export const mjBizAppsCredentialingReviewMessageSchema = z.object({
         * * Field Name: AIPromptRun
         * * Display Name: AI Prompt Run
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingReviewMessageEntityType = z.infer<typeof mjBizAppsCredentialingReviewMessageSchema>;
@@ -4574,7 +4712,8 @@ export type mjBizAppsCredentialingReviewMessageEntityType = z.infer<typeof mjBiz
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Review Observations
  */
-export const mjBizAppsCredentialingReviewObservationSchema = z.object({
+export const mjBizAppsCredentialingReviewObservationSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -4826,6 +4965,7 @@ export const mjBizAppsCredentialingReviewObservationSchema = z.object({
         * * Field Name: EvidenceDocument
         * * Display Name: Evidence Document
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingReviewObservationEntityType = z.infer<typeof mjBizAppsCredentialingReviewObservationSchema>;
@@ -4833,7 +4973,8 @@ export type mjBizAppsCredentialingReviewObservationEntityType = z.infer<typeof m
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Review Run Standards
  */
-export const mjBizAppsCredentialingReviewRunStandardSchema = z.object({
+export const mjBizAppsCredentialingReviewRunStandardSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -4889,6 +5030,7 @@ export const mjBizAppsCredentialingReviewRunStandardSchema = z.object({
         * * Field Name: Subject
         * * Display Name: Subject
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingReviewRunStandardEntityType = z.infer<typeof mjBizAppsCredentialingReviewRunStandardSchema>;
@@ -4896,7 +5038,8 @@ export type mjBizAppsCredentialingReviewRunStandardEntityType = z.infer<typeof m
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Review Runs
  */
-export const mjBizAppsCredentialingReviewRunSchema = z.object({
+export const mjBizAppsCredentialingReviewRunSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -5062,6 +5205,7 @@ export const mjBizAppsCredentialingReviewRunSchema = z.object({
         * * Field Name: RequestedByUser
         * * Display Name: Requested By User Name
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingReviewRunEntityType = z.infer<typeof mjBizAppsCredentialingReviewRunSchema>;
@@ -5069,7 +5213,8 @@ export type mjBizAppsCredentialingReviewRunEntityType = z.infer<typeof mjBizApps
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Review Teams
  */
-export const mjBizAppsCredentialingReviewTeamSchema = z.object({
+export const mjBizAppsCredentialingReviewTeamSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -5192,6 +5337,34 @@ export const mjBizAppsCredentialingReviewTeamSchema = z.object({
         * * Field Name: ImageURL
         * * Display Name: Image URL
         * * SQL Data Type: nvarchar(MAX)`),
+    PriorityLevel: z.string().describe(`
+        * * Field Name: PriorityLevel
+        * * Display Name: Priority Level
+        * * SQL Data Type: nvarchar(20)`),
+    ObjectiveSummary: z.string().nullable().describe(`
+        * * Field Name: ObjectiveSummary
+        * * Display Name: Objective Summary
+        * * SQL Data Type: nvarchar(500)`),
+    KpiTargetSummary: z.string().nullable().describe(`
+        * * Field Name: KpiTargetSummary
+        * * Display Name: Kpi Target Summary
+        * * SQL Data Type: nvarchar(500)`),
+    CalendarSyncProvider: z.string().describe(`
+        * * Field Name: CalendarSyncProvider
+        * * Display Name: Calendar Sync Provider
+        * * SQL Data Type: nvarchar(20)`),
+    CalendarSyncBindingID: z.string().nullable().describe(`
+        * * Field Name: CalendarSyncBindingID
+        * * Display Name: Calendar Sync Binding
+        * * SQL Data Type: nvarchar(450)`),
+    AssistantIndexingPolicy: z.string().describe(`
+        * * Field Name: AssistantIndexingPolicy
+        * * Display Name: Assistant Indexing Policy
+        * * SQL Data Type: nvarchar(20)`),
+    ContactPrivacyLevel: z.string().describe(`
+        * * Field Name: ContactPrivacyLevel
+        * * Display Name: Contact Privacy Level
+        * * SQL Data Type: nvarchar(20)`),
     OrganizationID: z.string().nullable().describe(`
         * * Field Name: OrganizationID
         * * Display Name: Organization
@@ -5205,6 +5378,7 @@ export const mjBizAppsCredentialingReviewTeamSchema = z.object({
         * * Field Name: Subject
         * * Display Name: Subject
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingReviewTeamEntityType = z.infer<typeof mjBizAppsCredentialingReviewTeamSchema>;
@@ -5212,7 +5386,8 @@ export type mjBizAppsCredentialingReviewTeamEntityType = z.infer<typeof mjBizApp
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Sections
  */
-export const mjBizAppsCredentialingSectionSchema = z.object({
+export const mjBizAppsCredentialingSectionSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -5259,6 +5434,7 @@ export const mjBizAppsCredentialingSectionSchema = z.object({
         * * Field Name: ProgramVersion
         * * Display Name: Program Version
         * * SQL Data Type: nvarchar(50)`),
+  });
 });
 
 export type mjBizAppsCredentialingSectionEntityType = z.infer<typeof mjBizAppsCredentialingSectionSchema>;
@@ -5266,7 +5442,8 @@ export type mjBizAppsCredentialingSectionEntityType = z.infer<typeof mjBizAppsCr
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Site Visits
  */
-export const mjBizAppsCredentialingSiteVisitSchema = z.object({
+export const mjBizAppsCredentialingSiteVisitSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -5368,6 +5545,7 @@ export const mjBizAppsCredentialingSiteVisitSchema = z.object({
         * * Field Name: __mj_Longitude
         * * Display Name: Mj Longitude
         * * SQL Data Type: decimal(10, 6)`),
+  });
 });
 
 export type mjBizAppsCredentialingSiteVisitEntityType = z.infer<typeof mjBizAppsCredentialingSiteVisitSchema>;
@@ -5375,7 +5553,8 @@ export type mjBizAppsCredentialingSiteVisitEntityType = z.infer<typeof mjBizApps
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Staff Tasks
  */
-export const mjBizAppsCredentialingStaffTaskSchema = z.object({
+export const mjBizAppsCredentialingStaffTaskSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -5469,6 +5648,7 @@ export const mjBizAppsCredentialingStaffTaskSchema = z.object({
         * * Field Name: CompletedByUser
         * * Display Name: Completed By User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingStaffTaskEntityType = z.infer<typeof mjBizAppsCredentialingStaffTaskSchema>;
@@ -5476,7 +5656,8 @@ export type mjBizAppsCredentialingStaffTaskEntityType = z.infer<typeof mjBizApps
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Standard Responses
  */
-export const mjBizAppsCredentialingStandardResponseSchema = z.object({
+export const mjBizAppsCredentialingStandardResponseSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -5627,6 +5808,7 @@ export const mjBizAppsCredentialingStandardResponseSchema = z.object({
         * * Field Name: ConfirmedByUser
         * * Display Name: Confirmed By User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingStandardResponseEntityType = z.infer<typeof mjBizAppsCredentialingStandardResponseSchema>;
@@ -5634,7 +5816,8 @@ export type mjBizAppsCredentialingStandardResponseEntityType = z.infer<typeof mj
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Standards
  */
-export const mjBizAppsCredentialingStandardSchema = z.object({
+export const mjBizAppsCredentialingStandardSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -5778,6 +5961,7 @@ export const mjBizAppsCredentialingStandardSchema = z.object({
         * * Field Name: Rubric
         * * Display Name: Rubric Name
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingStandardEntityType = z.infer<typeof mjBizAppsCredentialingStandardSchema>;
@@ -5785,7 +5969,8 @@ export type mjBizAppsCredentialingStandardEntityType = z.infer<typeof mjBizAppsC
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Subject Contacts
  */
-export const mjBizAppsCredentialingSubjectContactSchema = z.object({
+export const mjBizAppsCredentialingSubjectContactSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -5846,6 +6031,7 @@ export const mjBizAppsCredentialingSubjectContactSchema = z.object({
         * * Field Name: InvitedByUser
         * * Display Name: Invited By User
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingSubjectContactEntityType = z.infer<typeof mjBizAppsCredentialingSubjectContactSchema>;
@@ -5853,7 +6039,8 @@ export type mjBizAppsCredentialingSubjectContactEntityType = z.infer<typeof mjBi
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Subjects
  */
-export const mjBizAppsCredentialingSubjectSchema = z.object({
+export const mjBizAppsCredentialingSubjectSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -5938,6 +6125,7 @@ export const mjBizAppsCredentialingSubjectSchema = z.object({
         * * Field Name: ImportBatch
         * * Display Name: Import Batch
         * * SQL Data Type: nvarchar(255)`),
+  });
 });
 
 export type mjBizAppsCredentialingSubjectEntityType = z.infer<typeof mjBizAppsCredentialingSubjectSchema>;
@@ -5945,7 +6133,8 @@ export type mjBizAppsCredentialingSubjectEntityType = z.infer<typeof mjBizAppsCr
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Sweep Runs
  */
-export const mjBizAppsCredentialingSweepRunSchema = z.object({
+export const mjBizAppsCredentialingSweepRunSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -5991,6 +6180,7 @@ export const mjBizAppsCredentialingSweepRunSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
+  });
 });
 
 export type mjBizAppsCredentialingSweepRunEntityType = z.infer<typeof mjBizAppsCredentialingSweepRunSchema>;
@@ -5998,7 +6188,8 @@ export type mjBizAppsCredentialingSweepRunEntityType = z.infer<typeof mjBizAppsC
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Team Report Findings
  */
-export const mjBizAppsCredentialingTeamReportFindingSchema = z.object({
+export const mjBizAppsCredentialingTeamReportFindingSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -6047,6 +6238,7 @@ export const mjBizAppsCredentialingTeamReportFindingSchema = z.object({
         * * Field Name: ReviewObservation
         * * Display Name: Review Observation
         * * SQL Data Type: nvarchar(20)`),
+  });
 });
 
 export type mjBizAppsCredentialingTeamReportFindingEntityType = z.infer<typeof mjBizAppsCredentialingTeamReportFindingSchema>;
@@ -6054,7 +6246,8 @@ export type mjBizAppsCredentialingTeamReportFindingEntityType = z.infer<typeof m
 /**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Team Reports
  */
-export const mjBizAppsCredentialingTeamReportSchema = z.object({
+export const mjBizAppsCredentialingTeamReportSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -6147,6 +6340,7 @@ export const mjBizAppsCredentialingTeamReportSchema = z.object({
         * * Field Name: ReleasedByUser
         * * Display Name: Released By User Name
         * * SQL Data Type: nvarchar(100)`),
+  });
 });
 
 export type mjBizAppsCredentialingTeamReportEntityType = z.infer<typeof mjBizAppsCredentialingTeamReportSchema>;

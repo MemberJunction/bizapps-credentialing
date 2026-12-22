@@ -415,6 +415,21 @@ async function readsNothingFromAll(session, entityNames) {
 }
 
 /**
+ * One record through MJAPI's generic single-record query, or null when the caller cannot read it.
+ * @param {Session} session
+ * @param {string} entityName
+ * @param {string} id
+ * @returns {Promise<{ EntityName: string, Data: string } | null>}
+ */
+async function gqlEntityRecord(session, entityName, id) {
+  const result = await session.ExecuteGQL(
+    'query ($entity: String!, $key: [KeyValuePairInputType!]!) { GetEntityRecord(EntityName: $entity, PrimaryKey: $key) { EntityName Data } }',
+    { entity: entityName, key: [{ FieldName: 'ID', Value: id }] },
+  );
+  return result?.GetEntityRecord ?? null;
+}
+
+/**
  * The message a raw GraphQL request was refused with, or null when it succeeded.
  * @param {Session} session
  * @param {string} gql
@@ -1127,22 +1142,16 @@ async function caseForeignSingleRecordLoad(id, persona, foreign) {
         label: 'application',
         entity: CredentialingEntity.Application,
         realID: foreign.ApplicationID,
-        gql: 'query ($id: String!) { mjBizAppsCredentialingApplication(ID: $id) { ID } }',
-        field: 'mjBizAppsCredentialingApplication',
       },
       {
         label: 'response',
         entity: CredentialingEntity.StandardResponse,
         realID: foreign.ResponseIDs[0],
-        gql: 'query ($id: String!) { mjBizAppsCredentialingStandardResponse(ID: $id) { ID } }',
-        field: 'mjBizAppsCredentialingStandardResponse',
       },
       {
         label: 'document',
         entity: CredentialingEntity.EvidenceDocument,
         realID: foreign.Document.ID,
-        gql: 'query ($id: String!) { mjBizAppsCredentialingEvidenceDocument(ID: $id) { ID } }',
-        field: 'mjBizAppsCredentialingEvidenceDocument',
       },
     ];
     const problems = [];
@@ -1152,10 +1161,10 @@ async function caseForeignSingleRecordLoad(id, persona, foreign) {
       const loaded = await ent.InnerLoad(CompositeKey.FromID(t.realID));
       if (loaded) problems.push(`InnerLoad(${t.label}) RETURNED THE RECORD`);
 
-      const realGql = await session.ExecuteGQL(t.gql, { id: t.realID });
-      const randGql = await session.ExecuteGQL(t.gql, { id: randID });
-      if (realGql?.[t.field] != null) problems.push(`GraphQL(${t.label}) RETURNED ${JSON.stringify(realGql[t.field])}`);
-      if (JSON.stringify(realGql?.[t.field] ?? null) !== JSON.stringify(randGql?.[t.field] ?? null)) {
+      const realRecord = await gqlEntityRecord(session, t.entity, t.realID);
+      const randRecord = await gqlEntityRecord(session, t.entity, randID);
+      if (realRecord != null) problems.push(`GraphQL(${t.label}) RETURNED ${JSON.stringify(realRecord)}`);
+      if (JSON.stringify(realRecord) !== JSON.stringify(randRecord)) {
         problems.push(`GraphQL(${t.label}) differed from random ID`);
       }
 

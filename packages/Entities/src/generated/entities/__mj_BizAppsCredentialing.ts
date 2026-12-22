@@ -2397,6 +2397,97 @@ export class mjBizAppsCredentialingApplicationEntity extends BaseEntity<mjBizApp
     }
 
     /**
+    * * Field Name: PriorityLevel
+    * * Display Name: Priority Level
+    * * SQL Data Type: nvarchar(20)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get PriorityLevel(): string {
+        return this.Get('PriorityLevel');
+    }
+    set PriorityLevel(value: string) {
+        this.Set('PriorityLevel', value);
+    }
+
+    /**
+    * * Field Name: ObjectiveSummary
+    * * Display Name: Objective Summary
+    * * SQL Data Type: nvarchar(500)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get ObjectiveSummary(): string | null {
+        return this.Get('ObjectiveSummary');
+    }
+    set ObjectiveSummary(value: string | null) {
+        this.Set('ObjectiveSummary', value);
+    }
+
+    /**
+    * * Field Name: KpiTargetSummary
+    * * Display Name: Kpi Target Summary
+    * * SQL Data Type: nvarchar(500)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get KpiTargetSummary(): string | null {
+        return this.Get('KpiTargetSummary');
+    }
+    set KpiTargetSummary(value: string | null) {
+        this.Set('KpiTargetSummary', value);
+    }
+
+    /**
+    * * Field Name: CalendarSyncProvider
+    * * Display Name: Calendar Sync Provider
+    * * SQL Data Type: nvarchar(20)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get CalendarSyncProvider(): string {
+        return this.Get('CalendarSyncProvider');
+    }
+    set CalendarSyncProvider(value: string) {
+        this.Set('CalendarSyncProvider', value);
+    }
+
+    /**
+    * * Field Name: CalendarSyncBindingID
+    * * Display Name: Calendar Sync Binding
+    * * SQL Data Type: nvarchar(450)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get CalendarSyncBindingID(): string | null {
+        return this.Get('CalendarSyncBindingID');
+    }
+    set CalendarSyncBindingID(value: string | null) {
+        this.Set('CalendarSyncBindingID', value);
+    }
+
+    /**
+    * * Field Name: AssistantIndexingPolicy
+    * * Display Name: Assistant Indexing Policy
+    * * SQL Data Type: nvarchar(20)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get AssistantIndexingPolicy(): string {
+        return this.Get('AssistantIndexingPolicy');
+    }
+    set AssistantIndexingPolicy(value: string) {
+        this.Set('AssistantIndexingPolicy', value);
+    }
+
+    /**
+    * * Field Name: ContactPrivacyLevel
+    * * Display Name: Contact Privacy Level
+    * * SQL Data Type: nvarchar(20)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get ContactPrivacyLevel(): string {
+        return this.Get('ContactPrivacyLevel');
+    }
+    set ContactPrivacyLevel(value: string) {
+        this.Set('ContactPrivacyLevel', value);
+    }
+
+    /**
     * * Field Name: OrganizationID
     * * Display Name: Organization
     * * SQL Data Type: uniqueidentifier
@@ -13366,6 +13457,97 @@ export class mjBizAppsCredentialingReviewTeamEntity extends BaseEntity<mjBizApps
     }
     set ImageURL(value: string | null) {
         this.Set('ImageURL', value);
+    }
+
+    /**
+    * * Field Name: PriorityLevel
+    * * Display Name: Priority Level
+    * * SQL Data Type: nvarchar(20)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get PriorityLevel(): string {
+        return this.Get('PriorityLevel');
+    }
+    set PriorityLevel(value: string) {
+        this.Set('PriorityLevel', value);
+    }
+
+    /**
+    * * Field Name: ObjectiveSummary
+    * * Display Name: Objective Summary
+    * * SQL Data Type: nvarchar(500)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get ObjectiveSummary(): string | null {
+        return this.Get('ObjectiveSummary');
+    }
+    set ObjectiveSummary(value: string | null) {
+        this.Set('ObjectiveSummary', value);
+    }
+
+    /**
+    * * Field Name: KpiTargetSummary
+    * * Display Name: Kpi Target Summary
+    * * SQL Data Type: nvarchar(500)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get KpiTargetSummary(): string | null {
+        return this.Get('KpiTargetSummary');
+    }
+    set KpiTargetSummary(value: string | null) {
+        this.Set('KpiTargetSummary', value);
+    }
+
+    /**
+    * * Field Name: CalendarSyncProvider
+    * * Display Name: Calendar Sync Provider
+    * * SQL Data Type: nvarchar(20)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get CalendarSyncProvider(): string {
+        return this.Get('CalendarSyncProvider');
+    }
+    set CalendarSyncProvider(value: string) {
+        this.Set('CalendarSyncProvider', value);
+    }
+
+    /**
+    * * Field Name: CalendarSyncBindingID
+    * * Display Name: Calendar Sync Binding
+    * * SQL Data Type: nvarchar(450)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get CalendarSyncBindingID(): string | null {
+        return this.Get('CalendarSyncBindingID');
+    }
+    set CalendarSyncBindingID(value: string | null) {
+        this.Set('CalendarSyncBindingID', value);
+    }
+
+    /**
+    * * Field Name: AssistantIndexingPolicy
+    * * Display Name: Assistant Indexing Policy
+    * * SQL Data Type: nvarchar(20)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get AssistantIndexingPolicy(): string {
+        return this.Get('AssistantIndexingPolicy');
+    }
+    set AssistantIndexingPolicy(value: string) {
+        this.Set('AssistantIndexingPolicy', value);
+    }
+
+    /**
+    * * Field Name: ContactPrivacyLevel
+    * * Display Name: Contact Privacy Level
+    * * SQL Data Type: nvarchar(20)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get ContactPrivacyLevel(): string {
+        return this.Get('ContactPrivacyLevel');
+    }
+    set ContactPrivacyLevel(value: string) {
+        this.Set('ContactPrivacyLevel', value);
     }
 
     /**
