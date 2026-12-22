@@ -1,5 +1,5 @@
 import { RunView, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
-import { TERMINAL_TASK_GRAPH_STATUSES } from '@memberjunction/ai-core-plus';
+import { TERMINAL_PARENT_STATUSES } from '@memberjunction/task-graph';
 import { IsValidUUID } from '@memberjunction/global';
 import type { CredentialingTopic } from './CredentialingWorkQueue.js';
 
@@ -60,7 +60,7 @@ export class LiveWork {
      */
     public static async Graphs(workflowNames: readonly string[], provider: IMetadataProvider, user: UserInfo): Promise<Set<string>> {
         const live = new Set<string>();
-        const terminal = TERMINAL_TASK_GRAPH_STATUSES.map((s) => quoted(s)).join(', ');
+        const terminal = TERMINAL_PARENT_STATUSES.map((s) => quoted(s)).join(', ');
         for (const names of chunks(workflowNames)) {
             const result = await RunView.FromMetadataProvider(provider).RunView<{ Name: string }>(
                 {

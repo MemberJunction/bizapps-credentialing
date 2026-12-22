@@ -119,8 +119,8 @@ vi.mock('@memberjunction/generic-database-provider', () => ({
 }));
 
 // The outbox publishes each new row to MJ's work queue in the operation's transaction; this test checks the rows.
-// LiveWork reads MJ's terminal graph statuses from ai-core-plus, which would load core-entities over the core mock above.
-vi.mock('@memberjunction/ai-core-plus', () => ({ TERMINAL_TASK_GRAPH_STATUSES: ['Complete', 'Failed', 'Cancelled', 'Skipped', 'Blocked'] }));
+// LiveWork reads MJ's terminal graph statuses from task-graph, which would load core-entities over the core mock above.
+vi.mock('@memberjunction/task-graph', () => ({ TERMINAL_PARENT_STATUSES: ['Complete', 'Failed', 'Cancelled', 'Skipped', 'Blocked'] }));
 
 vi.mock('../queue/CredentialingWorkQueue.js', () => ({
     CREDENTIALING_TOPICS: { Notifications: 'credentialing.notifications', Reading: 'credentialing.reading', ReviewRuns: 'credentialing.review-runs' },
