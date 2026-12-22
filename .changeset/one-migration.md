@@ -6,7 +6,7 @@
 "@mj-biz-apps/credentialing-integration-tests": patch
 ---
 
-One migration for everything after v0.1.x. The twenty unreleased migrations labelled `v0.2.x` to `v0.10.x`, nine of them dated in the future, are replaced by `V202612140900__v6.3.x__Review_To_Credential_And_Spaces.sql`: the hand-written DDL in eleven sections, then the SQL from three consecutive CodeGen runs on a clean database, unedited and in the order they ran, so the generated block sits in the migration that needs it. The fourth run emitted no SQL. A clean replay followed by CodeGen emits no SQL.
+One migration for everything after v0.1.x. The twenty unreleased migrations labelled `v0.2.x` to `v0.10.x`, nine of them dated in the future, are replaced by `V202612140900__v6.3.x__Review_To_Credential_And_Spaces.sql`: the hand-written DDL in eleven sections, then the SQL from four CodeGen runs on a clean database, unedited and in the order they ran, so the generated block sits in the migration that needs it. The fourth is on Collaboration 7.2.0, whose Space gained seven columns; the run after it emitted no SQL. A clean replay followed by CodeGen emits no SQL.
 
 What changed in the DDL on the way:
 
