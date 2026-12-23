@@ -96,6 +96,7 @@ export class AssessmentPanelComponent extends BaseAngularComponent {
         this.cdr.markForCheck();
     }
 
+    /** Also runs when the browser closes the dialog itself: a second Escape cannot be stopped. */
     public Close(): void {
         if (this.FrameUrl == null) {
             return;

@@ -11,7 +11,7 @@
     <mj-alert Variant="error" [Message]="ErrorMessage"></mj-alert>
 }
 
-<dialog #panel class="cred-assessment__panel" [attr.aria-labelledby]="'cred-assessment-title-' + StandardID" (cancel)="AskToClose($event)">
+<dialog #panel class="cred-assessment__panel" [attr.aria-labelledby]="'cred-assessment-title-' + StandardID" (cancel)="AskToClose($event)" (close)="Close()">
     <header class="cred-assessment__head">
         <h3 class="cred-assessment__title" [id]="'cred-assessment-title-' + StandardID">Interview for {{ Title }}</h3>
         @if (IsAskingToClose) {
