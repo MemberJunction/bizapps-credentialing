@@ -189,22 +189,49 @@ export function PlanPendingInvites(
     return plan;
 }
 
+/** The subject a Caliber invite is minted against. */
+export interface InviteSubject {
+    EntityName: string;
+    ID: string;
+}
+
+/** Input for building `Caliber: Mint Widget Invite` parameters for any subject entity. */
+export interface MintInviteRequest {
+    StepID: string;
+    Subject: InviteSubject;
+    Label: string;
+    TTLHours: number | null;
+}
+
+/**
+ * The input parameters of `Caliber: Mint Widget Invite` for any subject. Parameters are plain values
+ * (`TTLHours` may be fractional and is omitted when null so the Step's own lifetime applies).
+ */
+export function BuildMintParamsFor(request: MintInviteRequest): ActionParam[] {
+    const params: ActionParam[] = [
+        { Name: 'StepID', Type: 'Input', Value: request.StepID },
+        { Name: 'SubjectEntityName', Type: 'Input', Value: request.Subject.EntityName },
+        { Name: 'SubjectID', Type: 'Input', Value: request.Subject.ID },
+        { Name: 'Label', Type: 'Input', Value: request.Label },
+    ];
+    if (request.TTLHours != null) {
+        params.push({ Name: 'TTLHours', Type: 'Input', Value: request.TTLHours });
+    }
+    return params;
+}
+
 /**
  * The input parameters of `Caliber: Mint Widget Invite` for one target. The subject is the application, so the
  * Caliber invite scope (and every session started on it) carries the application's ID. The label names the
  * standard code only: Caliber shows it to operators, and it never carries the applicant's name.
  */
 export function BuildMintParams(target: InviteTarget, applicationID: string): ActionParam[] {
-    const params: ActionParam[] = [
-        { Name: 'StepID', Type: 'Input', Value: target.CaliberStepID },
-        { Name: 'SubjectEntityName', Type: 'Input', Value: APPLICATIONS_ENTITY },
-        { Name: 'SubjectID', Type: 'Input', Value: applicationID },
-        { Name: 'Label', Type: 'Input', Value: `Credentialing assessment ${target.StandardCode}` },
-    ];
-    if (target.InviteTTLHours != null) {
-        params.push({ Name: 'TTLHours', Type: 'Input', Value: target.InviteTTLHours });
-    }
-    return params;
+    return BuildMintParamsFor({
+        StepID: target.CaliberStepID,
+        Subject: { EntityName: APPLICATIONS_ENTITY, ID: applicationID },
+        Label: `Credentialing assessment ${target.StandardCode}`,
+        TTLHours: target.InviteTTLHours,
+    });
 }
 
 function outputValue(params: readonly ActionParam[], name: string): unknown {
@@ -300,6 +327,77 @@ export function ResolveRecipients(contactEmails: readonly (string | null)[], pri
 
 function escapeHtml(text: string): string {
     return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function oneLine(text: string): string {
+    return text.replace(/[\r\n]+/g, ' ').trim();
+}
+
+const UTC_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+const UTC_MONTHS = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+] as const;
+
+/** Formats a due date in UTC like `Friday, January 15, 2027 at 5:00 PM UTC`, independent of host locale or time zone. */
+export function FormatVisitDueAtUTC(dueAt: Date): string {
+    const weekday = UTC_WEEKDAYS[dueAt.getUTCDay()];
+    const month = UTC_MONTHS[dueAt.getUTCMonth()];
+    const day = dueAt.getUTCDate();
+    const year = dueAt.getUTCFullYear();
+    const hours24 = dueAt.getUTCHours();
+    const period = hours24 >= 12 ? 'PM' : 'AM';
+    const hours12 = hours24 % 12 || 12;
+    const minutes = String(dueAt.getUTCMinutes()).padStart(2, '0');
+    return `${weekday}, ${month} ${day}, ${year} at ${hours12}:${minutes} ${period} UTC`;
+}
+
+/** The invitation email for one staff interview that is part of a site visit. */
+export function ComposeVisitInvitationEmail(input: {
+    Organization: string;
+    Applicant: string;
+    Program: string;
+    StandardStatement: string;
+    MaxDurationSeconds: number | null;
+    DueAt: Date;
+    Link: string;
+    InviteToken?: string;
+}): InvitationEmail {
+    const organization = oneLine(input.Organization);
+    const applicant = oneLine(input.Applicant);
+    const program = oneLine(input.Program);
+    const statement = input.StandardStatement.trim();
+    const due = FormatVisitDueAtUTC(input.DueAt);
+    const minutes = input.MaxDurationSeconds != null && input.MaxDurationSeconds > 0
+        ? Math.ceil(input.MaxDurationSeconds / 60)
+        : null;
+    const timingLine = minutes != null
+        ? `It takes up to ${minutes} minute${minutes === 1 ? '' : 's'}. Please finish by ${due}.`
+        : `Please finish by ${due}.`;
+
+    const subject = `${organization} would like to interview you`;
+    const body = [
+        `${organization} is visiting ${applicant} for ${program}. As part of the visit, you are invited to an interview with an AI interviewer.`,
+        '',
+        `It is about: ${statement}`,
+        timingLine,
+        '',
+        `Start here: ${input.Link}`,
+        '',
+        'Your answers are scored by AI and read by a person. Your employer can see whether you finished, but not your answers. The visiting team may use what it learns in its report. This link is only for you.',
+    ].join('\n');
+    const html = [
+        `<p>${escapeHtml(organization)} is visiting ${escapeHtml(applicant)} for ${escapeHtml(program)}. As part of the visit, you are invited to an interview with an AI interviewer.</p>`,
+        `<p>It is about: ${escapeHtml(statement)}<br>${escapeHtml(timingLine)}</p>`,
+        `<p>Start here: <a href="${escapeHtml(input.Link)}">Start the interview</a></p>`,
+        '<p>Your answers are scored by AI and read by a person. Your employer can see whether you finished, but not your answers. The visiting team may use what it learns in its report. This link is only for you.</p>',
+    ].join('\n');
+
+    const withheld: string[] = [input.Link, escapeHtml(input.Link)];
+    if (input.InviteToken != null && input.InviteToken.length > 0) {
+        withheld.push(input.InviteToken, escapeHtml(input.InviteToken));
+    }
+    return { Subject: subject, Body: body, HTMLBody: html, WithheldFromLog: withheld };
 }
 
 /** The invitation email for one standard. The link is the only place the invite credential appears. */

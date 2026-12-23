@@ -13,6 +13,12 @@ export const CALIBER_INVITE_SCOPE_ENTITY = 'Caliber: Invite Scopes';
 export const CALIBER_ASSESSMENT_ENTITY = 'Caliber: Assessments';
 export const CALIBER_ASSESSMENT_SESSION_ENTITY = 'Caliber: Assessment Sessions';
 
+/** Core MemberJunction rubric entities this add-on reads for site visit interview answers. */
+export const RUBRIC_EVALUATION_ENTITY = 'MJ: Rubric Evaluations';
+export const RUBRIC_EVALUATION_SCORE_ENTITY = 'MJ: Rubric Evaluation Scores';
+export const RUBRIC_CRITERION_ENTITY = 'MJ: Rubric Criteria';
+export const RUBRIC_SCALE_LEVEL_ENTITY = 'MJ: Rubric Scale Levels';
+
 /** The add-on's Actions (their `DriverClass` equals their name). */
 export const SEND_INTERVIEW_INVITE_ACTION = 'Credentialing Caliber: Send Interview Invite';
 export const SEND_PRE_SUBMISSION_INVITES_ACTION = 'Credentialing Caliber: Send Pre-Submission Invites';
