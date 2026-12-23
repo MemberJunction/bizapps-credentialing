@@ -55,6 +55,7 @@ export * from './rules/SpaceRules.js';
 export * from './rules/RosterRules.js';
 export * from './rules/ReviewTeamRules.js';
 export * from './rules/SiteVisitRules.js';
+export * from './rules/VisitInterviewRules.js';
 export * from './rules/OralBoardSessionRules.js';
 export * from './rules/TeamReportRules.js';
 export * from './rules/ConflictRules.js';
