@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TestBed, getTestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi, type Mock } from 'vitest';
 import { StartAssessmentOperation } from '@mj-biz-apps/credentialing-core';
 import { AssessmentPanelComponent } from '../assessment-panel.component';
 
@@ -34,7 +34,14 @@ beforeEach(() => {
 });
 afterEach(() => { TestBed.resetTestingModule(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it('ends the interview when the browser closes the dialog itself, as it does on a second Escape, and can start again', async () => {
+interface OpenPanel {
+    Element: HTMLElement;
+    Closed: Mock;
+    Start: () => Promise<void>;
+    Show: () => void;
+}
+
+function render(): OpenPanel {
     const fixture = TestBed.createComponent(AssessmentPanelComponent);
     fixture.componentRef.setInput('ApplicationID', 'app');
     fixture.componentRef.setInput('StandardID', 'std');
@@ -43,22 +50,34 @@ it('ends the interview when the browser closes the dialog itself, as it does on 
     fixture.detectChanges();
     const closed = vi.fn();
     fixture.componentInstance.Closed.subscribe(closed);
-    const element: HTMLElement = fixture.nativeElement;
-    const start = async (): Promise<void> => {
-        await fixture.componentInstance.Start();
-        fixture.changeDetectorRef.markForCheck();
-        fixture.detectChanges();
-    };
+    const show = (): void => { fixture.changeDetectorRef.markForCheck(); fixture.detectChanges(); };
+    return { Element: fixture.nativeElement, Closed: closed, Show: show, Start: async () => { await fixture.componentInstance.Start(); show(); } };
+}
 
-    await start();
-    const dialog = element.querySelector('dialog');
-    expect(element.querySelector('iframe')).not.toBeNull();
+it('ends the interview when the browser closes the dialog itself, as it does on a second Escape, and can start again', async () => {
+    const panel = render();
+    await panel.Start();
+    const dialog = panel.Element.querySelector('dialog');
+    expect(panel.Element.querySelector('iframe')).not.toBeNull();
     dialog?.close();
-    fixture.detectChanges();
-    expect(element.querySelector('iframe')).toBeNull();
-    expect(closed).toHaveBeenCalledTimes(1);
+    panel.Show();
+    expect(panel.Element.querySelector('iframe')).toBeNull();
+    expect(panel.Closed).toHaveBeenCalledTimes(1);
 
-    await start();
+    await panel.Start();
     expect(dialog?.open).toBe(true);
-    expect(element.querySelector('iframe')).not.toBeNull();
+    expect(panel.Element.querySelector('iframe')).not.toBeNull();
+});
+
+it('keeps the keyboard in the heading when Escape asks to close, and after Stay', async () => {
+    const panel = render();
+    document.body.append(panel.Element);
+    await panel.Start();
+    panel.Element.querySelector('dialog')?.dispatchEvent(new Event('cancel', { cancelable: true }));
+    panel.Show();
+    expect(document.activeElement?.textContent?.trim()).toBe('Stay');
+    panel.Element.querySelector<HTMLButtonElement>('header button')?.click();
+    panel.Show();
+    expect(document.activeElement?.textContent?.trim()).toBe('Close');
+    panel.Element.remove();
 });

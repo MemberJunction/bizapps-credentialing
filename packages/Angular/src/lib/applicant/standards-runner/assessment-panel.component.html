@@ -17,11 +17,11 @@
         @if (IsAskingToClose) {
             <div class="cred-assessment__ask" role="alert">
                 <span>Close the interview? If you have not finished, come back soon to continue.</span>
-                <button mjButton Variant="primary" type="button" (click)="KeepGoing()">Stay</button>
+                <button #heading mjButton Variant="primary" type="button" (click)="KeepGoing()">Stay</button>
                 <button mjButton Variant="outline" type="button" (click)="Close()">Close</button>
             </div>
         } @else {
-            <button mjButton Variant="outline" type="button" (click)="AskToClose()">Close</button>
+            <button #heading mjButton Variant="outline" type="button" (click)="AskToClose()">Close</button>
         }
     </header>
     @if (FrameUrl) {

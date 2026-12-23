@@ -49,6 +49,13 @@ export class AssessmentPanelComponent extends BaseAngularComponent {
 
     @ViewChild('panel') public PanelRef?: ElementRef<HTMLDialogElement>;
 
+    /** The heading's first button. Asking to close replaces it, so the keyboard moves to the new one. */
+    @ViewChild('heading', { read: ElementRef }) public set HeadingButton(button: ElementRef<HTMLButtonElement> | undefined) {
+        if (this.FrameUrl != null) {
+            button?.nativeElement.focus();
+        }
+    }
+
     @Input({ required: true }) public ApplicationID!: string;
     @Input({ required: true }) public StandardID!: string;
     /** Names the assessment in the panel's heading: the standard's code. */
