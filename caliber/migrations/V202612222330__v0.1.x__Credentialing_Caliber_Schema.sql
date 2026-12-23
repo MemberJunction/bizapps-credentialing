@@ -6,6 +6,10 @@
 -- which application, so a Caliber review decision can be recorded on the right standard. The invite
 -- token is never stored here (nor anywhere in Credentialing): only the scope's ID.
 --
+-- An invitation is recorded before it is minted and mailed: a run inserts a pending row per standard (InviteScopeID and
+-- SentAt NULL) under the application's lock, then mints, mails and marks the row sent. A standard with any row is not
+-- invited again; UQ_InterviewInvite_ApplicationID_StandardID makes that hold even without the lock.
+--
 -- References into Credentialing (__mj_BizAppsCredentialing) and Caliber (__mj_BizAppsCaliber) are
 -- loose UNIQUEIDENTIFIER columns, documented below, not foreign keys: those schemas belong to their
 -- apps, whose migrations this add-on never orders against.
@@ -26,18 +30,17 @@ CREATE TABLE ${flyway:defaultSchema}.[InterviewInvite] (
     [ID] UNIQUEIDENTIFIER NOT NULL CONSTRAINT [PK_InterviewInvite] PRIMARY KEY CONSTRAINT [DF_InterviewInvite_ID] DEFAULT (NEWSEQUENTIALID()),
     [ApplicationID] UNIQUEIDENTIFIER NOT NULL,
     [StandardID] UNIQUEIDENTIFIER NOT NULL,
-    [InviteScopeID] UNIQUEIDENTIFIER NOT NULL,
+    [InviteScopeID] UNIQUEIDENTIFIER NULL,
     [CaliberStepID] UNIQUEIDENTIFIER NOT NULL,
-    [SentAt] DATETIMEOFFSET NOT NULL CONSTRAINT [DF_InterviewInvite_SentAt] DEFAULT (SYSDATETIMEOFFSET())
+    [SentAt] DATETIMEOFFSET NULL,
+    CONSTRAINT [UQ_InterviewInvite_ApplicationID_StandardID] UNIQUE ([ApplicationID], [StandardID]),
+    CONSTRAINT [CK_InterviewInvite_Sent] CHECK (([SentAt] IS NULL AND [InviteScopeID] IS NULL) OR ([SentAt] IS NOT NULL AND [InviteScopeID] IS NOT NULL))
 );
 GO
 
--- Lookups by the loose references (not foreign keys, so CodeGen creates no index for them).
+-- Lookup by a loose reference (not a foreign key, so CodeGen creates no index for it).
 CREATE INDEX [IX_InterviewInvite_InviteScopeID] ON ${flyway:defaultSchema}.[InterviewInvite] ([InviteScopeID], [SentAt] DESC);
 GO
-CREATE INDEX [IX_InterviewInvite_ApplicationID_StandardID] ON ${flyway:defaultSchema}.[InterviewInvite] ([ApplicationID], [StandardID]);
-GO
-
 EXEC sp_addextendedproperty @name = N'MS_Description', @value = N'Maps a Credentialing Assessment standard to the Caliber Step whose interview satisfies it. One mapping per standard.',
     @level0type = N'SCHEMA', @level0name = N'${flyway:defaultSchema}', @level1type = N'TABLE', @level1name = N'InterviewStandard';
 GO
@@ -50,7 +53,7 @@ GO
 EXEC sp_addextendedproperty @name = N'MS_Description', @value = N'Lifetime of the invite in hours, or NULL to use the Caliber Step''s own invite lifetime.',
     @level0type = N'SCHEMA', @level0name = N'${flyway:defaultSchema}', @level1type = N'TABLE', @level1name = N'InterviewStandard', @level2type = N'COLUMN', @level2name = N'InviteTTLHours';
 GO
-EXEC sp_addextendedproperty @name = N'MS_Description', @value = N'One Caliber interview invitation sent for one assessment standard of one application. Holds the invite scope, never the invite token.',
+EXEC sp_addextendedproperty @name = N'MS_Description', @value = N'One Caliber interview invitation for one assessment standard of one application: pending (InviteScopeID and SentAt NULL) while it is minted and mailed, then sent. Holds the invite scope, never the invite token. At most one per application and standard.',
     @level0type = N'SCHEMA', @level0name = N'${flyway:defaultSchema}', @level1type = N'TABLE', @level1name = N'InterviewInvite';
 GO
 EXEC sp_addextendedproperty @name = N'MS_Description', @value = N'The Credentialing application invited (MJ_BizApps_Credentialing: Applications.ID; a loose reference). Also the Caliber subject ID of the invite.',
@@ -59,16 +62,15 @@ GO
 EXEC sp_addextendedproperty @name = N'MS_Description', @value = N'The Assessment standard the interview result is recorded on (MJ_BizApps_Credentialing: Standards.ID; a loose reference).',
     @level0type = N'SCHEMA', @level0name = N'${flyway:defaultSchema}', @level1type = N'TABLE', @level1name = N'InterviewInvite', @level2type = N'COLUMN', @level2name = N'StandardID';
 GO
-EXEC sp_addextendedproperty @name = N'MS_Description', @value = N'The Caliber invite scope the invitation was minted on (Caliber: Invite Scopes.ID; a loose reference). The review driver finds this row from the session''s scope.',
+EXEC sp_addextendedproperty @name = N'MS_Description', @value = N'The Caliber invite scope the invitation was minted on (Caliber: Invite Scopes.ID; a loose reference), or NULL while the invitation is pending. The review driver finds this row from the session''s scope.',
     @level0type = N'SCHEMA', @level0name = N'${flyway:defaultSchema}', @level1type = N'TABLE', @level1name = N'InterviewInvite', @level2type = N'COLUMN', @level2name = N'InviteScopeID';
 GO
 EXEC sp_addextendedproperty @name = N'MS_Description', @value = N'The Caliber Step the invitation is for (Caliber: Steps.ID; a loose reference).',
     @level0type = N'SCHEMA', @level0name = N'${flyway:defaultSchema}', @level1type = N'TABLE', @level1name = N'InterviewInvite', @level2type = N'COLUMN', @level2name = N'CaliberStepID';
 GO
-EXEC sp_addextendedproperty @name = N'MS_Description', @value = N'When the invitation was mailed.',
+EXEC sp_addextendedproperty @name = N'MS_Description', @value = N'When the invitation was mailed, or NULL while it is pending (recorded, not yet minted and mailed).',
     @level0type = N'SCHEMA', @level0name = N'${flyway:defaultSchema}', @level1type = N'TABLE', @level1name = N'InterviewInvite', @level2type = N'COLUMN', @level2name = N'SentAt';
 GO
-
 
 
 
@@ -126,12 +128,8 @@ GO
 /* ============================================================================================
    ==== CODEGEN OUTPUT — DO NOT EDIT BELOW THIS LINE ====
    Generated by MemberJunction CodeGen (includeSchemas: ['__mj_BizAppsCredentialingCaliber']).
-   Contains entity, field and permission metadata for Credentialing Caliber: Interview Standards and
-   Credentialing Caliber: Interview Invites, system columns, base views, and CRUD stored procedures
-   with their grants. Never edit by hand: if the DDL above changes, re-run `mj codegen` and replace
-   this whole section.
+   Never edit by hand: if the DDL above changes, re-run `mj codegen` and replace this whole section.
    ============================================================================================ */
-
 /* SQL generated to create new entity Credentialing Caliber: Interview Standards */
 
       INSERT INTO [${mjSchema}].[Entity] (
@@ -158,7 +156,7 @@ GO
          , [__mj_UpdatedAt]
       )
       VALUES (
-         'e2d25438-fabb-4ba6-b916-cf9e46364f70',
+         'b47c1a30-d914-4e19-82ba-d4b272f501c1',
          'Credentialing Caliber: Interview Standards',
          'Interview Standards',
          'Maps a Credentialing Assessment standard to the Caliber Step whose interview satisfies it. One mapping per standard.',
@@ -184,19 +182,19 @@ GO
 /* SQL generated to add new permission for entity Credentialing Caliber: Interview Standards for role Developer */
 INSERT INTO [${mjSchema}].[EntityPermission]
                 ([EntityID], [RoleID], [Type], [CanRead], [CanCreate], [CanUpdate], [CanDelete], [__mj_CreatedAt], [__mj_UpdatedAt])
-              SELECT CAST('e2d25438-fabb-4ba6-b916-cf9e46364f70' AS uniqueidentifier), CAST('DEAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier), 'Allow', 1, 1, 1, 1, GETUTCDATE(), GETUTCDATE()
+              SELECT CAST('b47c1a30-d914-4e19-82ba-d4b272f501c1' AS uniqueidentifier), CAST('DEAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier), 'Allow', 1, 1, 1, 1, GETUTCDATE(), GETUTCDATE()
               WHERE NOT EXISTS (
                 SELECT 1 FROM [${mjSchema}].[EntityPermission]
-                WHERE [EntityID] = CAST('e2d25438-fabb-4ba6-b916-cf9e46364f70' AS uniqueidentifier) AND [RoleID] = CAST('DEAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier) AND [Type] = 'Allow'
+                WHERE [EntityID] = CAST('b47c1a30-d914-4e19-82ba-d4b272f501c1' AS uniqueidentifier) AND [RoleID] = CAST('DEAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier) AND [Type] = 'Allow'
               );
 
 /* SQL generated to add new permission for entity Credentialing Caliber: Interview Standards for role Integration */
 INSERT INTO [${mjSchema}].[EntityPermission]
                 ([EntityID], [RoleID], [Type], [CanRead], [CanCreate], [CanUpdate], [CanDelete], [__mj_CreatedAt], [__mj_UpdatedAt])
-              SELECT CAST('e2d25438-fabb-4ba6-b916-cf9e46364f70' AS uniqueidentifier), CAST('DFAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier), 'Allow', 1, 1, 1, 1, GETUTCDATE(), GETUTCDATE()
+              SELECT CAST('b47c1a30-d914-4e19-82ba-d4b272f501c1' AS uniqueidentifier), CAST('DFAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier), 'Allow', 1, 1, 1, 1, GETUTCDATE(), GETUTCDATE()
               WHERE NOT EXISTS (
                 SELECT 1 FROM [${mjSchema}].[EntityPermission]
-                WHERE [EntityID] = CAST('e2d25438-fabb-4ba6-b916-cf9e46364f70' AS uniqueidentifier) AND [RoleID] = CAST('DFAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier) AND [Type] = 'Allow'
+                WHERE [EntityID] = CAST('b47c1a30-d914-4e19-82ba-d4b272f501c1' AS uniqueidentifier) AND [RoleID] = CAST('DFAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier) AND [Type] = 'Allow'
               );
 
 /* SQL generated to create new entity Credentialing Caliber: Interview Invites */
@@ -225,10 +223,10 @@ INSERT INTO [${mjSchema}].[EntityPermission]
          , [__mj_UpdatedAt]
       )
       VALUES (
-         'c88777bd-3e3e-4213-bfb6-2eb9f0dc45f5',
+         'ac3f52f5-4739-4033-92c7-010216d2897d',
          'Credentialing Caliber: Interview Invites',
          'Interview Invites',
-         'One Caliber interview invitation sent for one assessment standard of one application. Holds the invite scope, never the invite token.',
+         'One Caliber interview invitation for one assessment standard of one application: pending (InviteScopeID and SentAt NULL) while it is minted and mailed, then sent. Holds the invite scope, never the invite token. At most one per application and standard.',
          NULL,
          'InterviewInvite',
          'vwInterviewInvites',
@@ -251,23 +249,20 @@ INSERT INTO [${mjSchema}].[EntityPermission]
 /* SQL generated to add new permission for entity Credentialing Caliber: Interview Invites for role Developer */
 INSERT INTO [${mjSchema}].[EntityPermission]
                 ([EntityID], [RoleID], [Type], [CanRead], [CanCreate], [CanUpdate], [CanDelete], [__mj_CreatedAt], [__mj_UpdatedAt])
-              SELECT CAST('c88777bd-3e3e-4213-bfb6-2eb9f0dc45f5' AS uniqueidentifier), CAST('DEAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier), 'Allow', 1, 1, 1, 1, GETUTCDATE(), GETUTCDATE()
+              SELECT CAST('ac3f52f5-4739-4033-92c7-010216d2897d' AS uniqueidentifier), CAST('DEAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier), 'Allow', 1, 1, 1, 1, GETUTCDATE(), GETUTCDATE()
               WHERE NOT EXISTS (
                 SELECT 1 FROM [${mjSchema}].[EntityPermission]
-                WHERE [EntityID] = CAST('c88777bd-3e3e-4213-bfb6-2eb9f0dc45f5' AS uniqueidentifier) AND [RoleID] = CAST('DEAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier) AND [Type] = 'Allow'
+                WHERE [EntityID] = CAST('ac3f52f5-4739-4033-92c7-010216d2897d' AS uniqueidentifier) AND [RoleID] = CAST('DEAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier) AND [Type] = 'Allow'
               );
 
 /* SQL generated to add new permission for entity Credentialing Caliber: Interview Invites for role Integration */
 INSERT INTO [${mjSchema}].[EntityPermission]
                 ([EntityID], [RoleID], [Type], [CanRead], [CanCreate], [CanUpdate], [CanDelete], [__mj_CreatedAt], [__mj_UpdatedAt])
-              SELECT CAST('c88777bd-3e3e-4213-bfb6-2eb9f0dc45f5' AS uniqueidentifier), CAST('DFAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier), 'Allow', 1, 1, 1, 1, GETUTCDATE(), GETUTCDATE()
+              SELECT CAST('ac3f52f5-4739-4033-92c7-010216d2897d' AS uniqueidentifier), CAST('DFAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier), 'Allow', 1, 1, 1, 1, GETUTCDATE(), GETUTCDATE()
               WHERE NOT EXISTS (
                 SELECT 1 FROM [${mjSchema}].[EntityPermission]
-                WHERE [EntityID] = CAST('c88777bd-3e3e-4213-bfb6-2eb9f0dc45f5' AS uniqueidentifier) AND [RoleID] = CAST('DFAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier) AND [Type] = 'Allow'
+                WHERE [EntityID] = CAST('ac3f52f5-4739-4033-92c7-010216d2897d' AS uniqueidentifier) AND [RoleID] = CAST('DFAFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier) AND [Type] = 'Allow'
               );
-
-/* SQL text to update existing entities from schema */
-EXEC [${mjSchema}].[spUpdateExistingEntitiesFromSchema] @ExcludedSchemaNames='sys,staging,dbo,${mjSchema},__mj_BizAppsCommon,__mj_BizAppsTasks,__mj_BizAppsCommittees,__mj_BizAppsCollaboration,__mj_BizAppsForms,__mj_BizAppsCredentialing,__mj_BizAppsVoting,__mj_BizAppsCaliber', @IncludedSchemaNames='${flyway:defaultSchema}';
 
 /* SQL text to add special date field __mj_CreatedAt to entity ${flyway:defaultSchema}.InterviewInvite */
 ALTER TABLE [${flyway:defaultSchema}].[InterviewInvite] ADD [__mj_CreatedAt] DATETIMEOFFSET NULL;
@@ -335,7 +330,7 @@ GO
 
 /* SQL text to insert 14 new entity field(s) */
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '3038e1bb-e3c8-41f5-8a2d-521a8935613c' OR (EntityID = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5' AND Name = 'ID')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = 'a9886107-ee2a-4eb7-9c06-f2c12a4dc297' OR (EntityID = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND Name = 'ID')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -368,9 +363,9 @@ GO
          )
          VALUES
          (
-            '3038e1bb-e3c8-41f5-8a2d-521a8935613c',
-            'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5', -- Entity: Credentialing Caliber: Interview Invites
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5'),
+            'a9886107-ee2a-4eb7-9c06-f2c12a4dc297',
+            'AC3F52F5-4739-4033-92C7-010216D2897D', -- Entity: Credentialing Caliber: Interview Invites
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D'),
             'ID',
             'ID',
             NULL,
@@ -398,7 +393,7 @@ GO
          )
       END;
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = 'fb3531dc-5c7f-47c5-be35-5398b88f4815' OR (EntityID = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5' AND Name = 'ApplicationID')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = 'a18b6148-5a62-4f93-9d58-0abb49a063d3' OR (EntityID = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND Name = 'ApplicationID')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -431,9 +426,9 @@ GO
          )
          VALUES
          (
-            'fb3531dc-5c7f-47c5-be35-5398b88f4815',
-            'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5', -- Entity: Credentialing Caliber: Interview Invites
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5'),
+            'a18b6148-5a62-4f93-9d58-0abb49a063d3',
+            'AC3F52F5-4739-4033-92C7-010216D2897D', -- Entity: Credentialing Caliber: Interview Invites
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D'),
             'ApplicationID',
             'Application ID',
             'The Credentialing application invited (MJ_BizApps_Credentialing: Applications.ID; a loose reference). Also the Caliber subject ID of the invite.',
@@ -461,7 +456,7 @@ GO
          )
       END;
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '65509038-37fa-419f-a87d-bffd67d74a3e' OR (EntityID = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5' AND Name = 'StandardID')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '6ce35490-2742-4cd0-b082-ff87eeae4c19' OR (EntityID = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND Name = 'StandardID')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -494,9 +489,9 @@ GO
          )
          VALUES
          (
-            '65509038-37fa-419f-a87d-bffd67d74a3e',
-            'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5', -- Entity: Credentialing Caliber: Interview Invites
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5'),
+            '6ce35490-2742-4cd0-b082-ff87eeae4c19',
+            'AC3F52F5-4739-4033-92C7-010216D2897D', -- Entity: Credentialing Caliber: Interview Invites
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D'),
             'StandardID',
             'Standard ID',
             'The Assessment standard the interview result is recorded on (MJ_BizApps_Credentialing: Standards.ID; a loose reference).',
@@ -524,7 +519,7 @@ GO
          )
       END;
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '24b178cc-9946-4041-80f5-ca81cab06415' OR (EntityID = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5' AND Name = 'InviteScopeID')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = 'a944d08e-6832-409b-9c74-de64c8579ec4' OR (EntityID = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND Name = 'InviteScopeID')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -557,17 +552,17 @@ GO
          )
          VALUES
          (
-            '24b178cc-9946-4041-80f5-ca81cab06415',
-            'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5', -- Entity: Credentialing Caliber: Interview Invites
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5'),
+            'a944d08e-6832-409b-9c74-de64c8579ec4',
+            'AC3F52F5-4739-4033-92C7-010216D2897D', -- Entity: Credentialing Caliber: Interview Invites
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D'),
             'InviteScopeID',
             'Invite Scope ID',
-            'The Caliber invite scope the invitation was minted on (Caliber: Invite Scopes.ID; a loose reference). The review driver finds this row from the session''s scope.',
+            'The Caliber invite scope the invitation was minted on (Caliber: Invite Scopes.ID; a loose reference), or NULL while the invitation is pending. The review driver finds this row from the session''s scope.',
             'uniqueidentifier',
             16,
             0,
             0,
-            0,
+            1,
             NULL,
             0,
             1,
@@ -587,7 +582,7 @@ GO
          )
       END;
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = 'c430fbd1-cf8b-44f8-8711-92804da73244' OR (EntityID = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5' AND Name = 'CaliberStepID')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '64655ade-86a2-46c4-841f-ab4e092db1a0' OR (EntityID = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND Name = 'CaliberStepID')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -620,9 +615,9 @@ GO
          )
          VALUES
          (
-            'c430fbd1-cf8b-44f8-8711-92804da73244',
-            'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5', -- Entity: Credentialing Caliber: Interview Invites
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5'),
+            '64655ade-86a2-46c4-841f-ab4e092db1a0',
+            'AC3F52F5-4739-4033-92C7-010216D2897D', -- Entity: Credentialing Caliber: Interview Invites
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D'),
             'CaliberStepID',
             'Caliber Step ID',
             'The Caliber Step the invitation is for (Caliber: Steps.ID; a loose reference).',
@@ -650,7 +645,7 @@ GO
          )
       END;
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '39db3299-e798-4d2e-96d7-4b8b4be398b6' OR (EntityID = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5' AND Name = 'SentAt')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '9e7e9320-cfdf-4a66-97b0-7428b093039b' OR (EntityID = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND Name = 'SentAt')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -683,18 +678,18 @@ GO
          )
          VALUES
          (
-            '39db3299-e798-4d2e-96d7-4b8b4be398b6',
-            'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5', -- Entity: Credentialing Caliber: Interview Invites
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5'),
+            '9e7e9320-cfdf-4a66-97b0-7428b093039b',
+            'AC3F52F5-4739-4033-92C7-010216D2897D', -- Entity: Credentialing Caliber: Interview Invites
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D'),
             'SentAt',
             'Sent At',
-            'When the invitation was mailed.',
+            'When the invitation was mailed, or NULL while it is pending (recorded, not yet minted and mailed).',
             'datetimeoffset',
             10,
             34,
             7,
-            0,
-            'sysdatetimeoffset()',
+            1,
+            NULL,
             0,
             1,
             0,
@@ -713,7 +708,7 @@ GO
          )
       END;
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = 'd4bcc5d5-2aa2-4019-b79a-de0e39fc51e9' OR (EntityID = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5' AND Name = '__mj_CreatedAt')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '4cc285a9-deac-48a0-a2fc-c6e274dd84cc' OR (EntityID = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND Name = '__mj_CreatedAt')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -746,9 +741,9 @@ GO
          )
          VALUES
          (
-            'd4bcc5d5-2aa2-4019-b79a-de0e39fc51e9',
-            'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5', -- Entity: Credentialing Caliber: Interview Invites
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5'),
+            '4cc285a9-deac-48a0-a2fc-c6e274dd84cc',
+            'AC3F52F5-4739-4033-92C7-010216D2897D', -- Entity: Credentialing Caliber: Interview Invites
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D'),
             '__mj_CreatedAt',
             'Created At',
             NULL,
@@ -776,7 +771,7 @@ GO
          )
       END;
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '7517c3dd-47c7-4aac-a1a6-77174e931b89' OR (EntityID = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5' AND Name = '__mj_UpdatedAt')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '569886ca-500d-45f1-938f-df057c08c7de' OR (EntityID = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND Name = '__mj_UpdatedAt')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -809,9 +804,9 @@ GO
          )
          VALUES
          (
-            '7517c3dd-47c7-4aac-a1a6-77174e931b89',
-            'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5', -- Entity: Credentialing Caliber: Interview Invites
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5'),
+            '569886ca-500d-45f1-938f-df057c08c7de',
+            'AC3F52F5-4739-4033-92C7-010216D2897D', -- Entity: Credentialing Caliber: Interview Invites
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D'),
             '__mj_UpdatedAt',
             'Updated At',
             NULL,
@@ -839,7 +834,7 @@ GO
          )
       END;
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = 'd32c4292-2185-4aac-8c3c-470cdc775d9d' OR (EntityID = 'E2D25438-FABB-4BA6-B916-CF9E46364F70' AND Name = 'ID')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '2cb8aa7e-7530-45ad-a7ed-b5a959c5c7a8' OR (EntityID = 'B47C1A30-D914-4E19-82BA-D4B272F501C1' AND Name = 'ID')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -872,9 +867,9 @@ GO
          )
          VALUES
          (
-            'd32c4292-2185-4aac-8c3c-470cdc775d9d',
-            'E2D25438-FABB-4BA6-B916-CF9E46364F70', -- Entity: Credentialing Caliber: Interview Standards
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'E2D25438-FABB-4BA6-B916-CF9E46364F70'),
+            '2cb8aa7e-7530-45ad-a7ed-b5a959c5c7a8',
+            'B47C1A30-D914-4E19-82BA-D4B272F501C1', -- Entity: Credentialing Caliber: Interview Standards
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1'),
             'ID',
             'ID',
             NULL,
@@ -902,7 +897,7 @@ GO
          )
       END;
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '5ac17f8d-ea53-4ebc-836e-94ef6cb051fe' OR (EntityID = 'E2D25438-FABB-4BA6-B916-CF9E46364F70' AND Name = 'StandardID')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '63298f01-9e87-4681-af06-feb0dc9b55b7' OR (EntityID = 'B47C1A30-D914-4E19-82BA-D4B272F501C1' AND Name = 'StandardID')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -935,9 +930,9 @@ GO
          )
          VALUES
          (
-            '5ac17f8d-ea53-4ebc-836e-94ef6cb051fe',
-            'E2D25438-FABB-4BA6-B916-CF9E46364F70', -- Entity: Credentialing Caliber: Interview Standards
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'E2D25438-FABB-4BA6-B916-CF9E46364F70'),
+            '63298f01-9e87-4681-af06-feb0dc9b55b7',
+            'B47C1A30-D914-4E19-82BA-D4B272F501C1', -- Entity: Credentialing Caliber: Interview Standards
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1'),
             'StandardID',
             'Standard ID',
             'The Credentialing Assessment standard (MJ_BizApps_Credentialing: Standards.ID; a loose reference, not a foreign key).',
@@ -965,7 +960,7 @@ GO
          )
       END;
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '438883f9-0da5-443a-954d-d84b67f2db9a' OR (EntityID = 'E2D25438-FABB-4BA6-B916-CF9E46364F70' AND Name = 'CaliberStepID')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '692de099-7cef-4300-8ddf-45697b0dd155' OR (EntityID = 'B47C1A30-D914-4E19-82BA-D4B272F501C1' AND Name = 'CaliberStepID')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -998,9 +993,9 @@ GO
          )
          VALUES
          (
-            '438883f9-0da5-443a-954d-d84b67f2db9a',
-            'E2D25438-FABB-4BA6-B916-CF9E46364F70', -- Entity: Credentialing Caliber: Interview Standards
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'E2D25438-FABB-4BA6-B916-CF9E46364F70'),
+            '692de099-7cef-4300-8ddf-45697b0dd155',
+            'B47C1A30-D914-4E19-82BA-D4B272F501C1', -- Entity: Credentialing Caliber: Interview Standards
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1'),
             'CaliberStepID',
             'Caliber Step ID',
             'The Caliber Step whose interview the applicant is invited to (Caliber: Steps.ID; a loose reference, not a foreign key). The Step selects the Credentialing review driver in its DriverOverrides.',
@@ -1028,7 +1023,7 @@ GO
          )
       END;
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '574db63b-421e-47a3-83ee-4e3de7816b60' OR (EntityID = 'E2D25438-FABB-4BA6-B916-CF9E46364F70' AND Name = 'InviteTTLHours')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '65f9bd05-3d10-4680-bc91-10c1a392ce6e' OR (EntityID = 'B47C1A30-D914-4E19-82BA-D4B272F501C1' AND Name = 'InviteTTLHours')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -1061,9 +1056,9 @@ GO
          )
          VALUES
          (
-            '574db63b-421e-47a3-83ee-4e3de7816b60',
-            'E2D25438-FABB-4BA6-B916-CF9E46364F70', -- Entity: Credentialing Caliber: Interview Standards
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'E2D25438-FABB-4BA6-B916-CF9E46364F70'),
+            '65f9bd05-3d10-4680-bc91-10c1a392ce6e',
+            'B47C1A30-D914-4E19-82BA-D4B272F501C1', -- Entity: Credentialing Caliber: Interview Standards
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1'),
             'InviteTTLHours',
             'Invite TTL Hours',
             'Lifetime of the invite in hours, or NULL to use the Caliber Step''s own invite lifetime.',
@@ -1091,7 +1086,7 @@ GO
          )
       END;
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = 'b21a363a-70c4-4976-888e-e5559ef83703' OR (EntityID = 'E2D25438-FABB-4BA6-B916-CF9E46364F70' AND Name = '__mj_CreatedAt')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = 'bdb47db7-91df-48dc-8b70-aca685c543c8' OR (EntityID = 'B47C1A30-D914-4E19-82BA-D4B272F501C1' AND Name = '__mj_CreatedAt')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -1124,9 +1119,9 @@ GO
          )
          VALUES
          (
-            'b21a363a-70c4-4976-888e-e5559ef83703',
-            'E2D25438-FABB-4BA6-B916-CF9E46364F70', -- Entity: Credentialing Caliber: Interview Standards
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'E2D25438-FABB-4BA6-B916-CF9E46364F70'),
+            'bdb47db7-91df-48dc-8b70-aca685c543c8',
+            'B47C1A30-D914-4E19-82BA-D4B272F501C1', -- Entity: Credentialing Caliber: Interview Standards
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1'),
             '__mj_CreatedAt',
             'Created At',
             NULL,
@@ -1154,7 +1149,7 @@ GO
          )
       END;
 
-      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '602d56da-9918-441a-a871-61514726e0a2' OR (EntityID = 'E2D25438-FABB-4BA6-B916-CF9E46364F70' AND Name = '__mj_UpdatedAt')) BEGIN
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = '865ada25-aed6-4288-a959-6fc1fc1c9823' OR (EntityID = 'B47C1A30-D914-4E19-82BA-D4B272F501C1' AND Name = '__mj_UpdatedAt')) BEGIN
          INSERT INTO [${mjSchema}].[EntityField]
          (
             [ID],
@@ -1187,9 +1182,9 @@ GO
          )
          VALUES
          (
-            '602d56da-9918-441a-a871-61514726e0a2',
-            'E2D25438-FABB-4BA6-B916-CF9E46364F70', -- Entity: Credentialing Caliber: Interview Standards
-            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'E2D25438-FABB-4BA6-B916-CF9E46364F70'),
+            '865ada25-aed6-4288-a959-6fc1fc1c9823',
+            'B47C1A30-D914-4E19-82BA-D4B272F501C1', -- Entity: Credentialing Caliber: Interview Standards
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1'),
             '__mj_UpdatedAt',
             'Updated At',
             NULL,
@@ -1217,14 +1212,23 @@ GO
          )
       END;
 
-/* SQL text to update existing entity fields from schema */
-EXEC [${mjSchema}].[spUpdateExistingEntityFieldsFromSchema] @ExcludedSchemaNames='sys,staging,dbo,${mjSchema},__mj_BizAppsCommon,__mj_BizAppsTasks,__mj_BizAppsCommittees,__mj_BizAppsCollaboration,__mj_BizAppsForms,__mj_BizAppsCredentialing,__mj_BizAppsVoting,__mj_BizAppsCaliber', @IncludedSchemaNames='${flyway:defaultSchema}';
+/* SQL text to sync entity unique keys (2 added, 0 updated, 0 removed) */
+INSERT INTO [${mjSchema}].[EntityUniqueKey] ([ID], [EntityID], [Name], [FieldNames], [FilterDefinition]) VALUES ('07167d67-fb3f-4daa-9f80-6bf959ffe0b9', 'AC3F52F5-4739-4033-92C7-010216D2897D', 'UQ_InterviewInvite_ApplicationID_StandardID', 'ApplicationID,StandardID', NULL);
+INSERT INTO [${mjSchema}].[EntityUniqueKey] ([ID], [EntityID], [Name], [FieldNames], [FilterDefinition]) VALUES ('44758952-ee43-44c8-bc96-f1be859f5458', 'B47C1A30-D914-4E19-82BA-D4B272F501C1', 'UQ_InterviewStandard_StandardID', 'StandardID', NULL);
 
-/* SQL text to sync entity unique keys (1 added, 0 updated, 0 removed) */
-INSERT INTO [${mjSchema}].[EntityUniqueKey] ([ID], [EntityID], [Name], [FieldNames], [FilterDefinition]) VALUES ('185553fb-65e5-44b7-98c9-f0f3d8d9e10d', 'E2D25438-FABB-4BA6-B916-CF9E46364F70', 'UQ_InterviewStandard_StandardID', 'StandardID', NULL);
-
-/* SQL text to set default column width where needed */
-EXEC [${mjSchema}].[spSetDefaultColumnWidthWhereNeeded] @ExcludedSchemaNames='sys,staging,dbo,${mjSchema},__mj_BizAppsCommon,__mj_BizAppsTasks,__mj_BizAppsCommittees,__mj_BizAppsCollaboration,__mj_BizAppsForms,__mj_BizAppsCredentialing,__mj_BizAppsVoting,__mj_BizAppsCaliber', @IncludedSchemaNames='${flyway:defaultSchema}';
+/* SQL text to sync entity indexes (5 added, 0 updated, 0 removed) */
+INSERT INTO [${mjSchema}].[EntityIndex] ([ID], [EntityID], [Name], [IndexType], [NativeType], [IsUnique], [IsPrimaryKey], [IsClustered], [FilterDefinition], [HasExpressions], [Source], [Status], [Description]) SELECT '2f0eb179-c52d-464b-9b13-955d9e3b8c4b', 'AC3F52F5-4739-4033-92C7-010216D2897D', 'IX_InterviewInvite_InviteScopeID', 'BTree', 'NONCLUSTERED', 0, 0, 0, NULL, 0, 'Database', 'Active', NULL WHERE NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndex] existing WHERE existing.[EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND existing.[Name] = 'IX_InterviewInvite_InviteScopeID');
+INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT 'c334dcdd-1ca8-4f93-a8e4-1485947008ce', ei.[ID], 'A944D08E-6832-409B-9C74-DE64C8579EC4', NULL, 1, 'Key', 'ASC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND ei.[Name] = 'IX_InterviewInvite_InviteScopeID' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 1);
+INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT 'bcba2b28-561c-4f64-b08f-86df424e9f1c', ei.[ID], '9E7E9320-CFDF-4A66-97B0-7428B093039B', NULL, 2, 'Key', 'DESC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND ei.[Name] = 'IX_InterviewInvite_InviteScopeID' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 2);
+INSERT INTO [${mjSchema}].[EntityIndex] ([ID], [EntityID], [Name], [IndexType], [NativeType], [IsUnique], [IsPrimaryKey], [IsClustered], [FilterDefinition], [HasExpressions], [Source], [Status], [Description]) SELECT 'd2827f20-9af7-4653-9aa1-2d12e94999e4', 'AC3F52F5-4739-4033-92C7-010216D2897D', 'PK_InterviewInvite', 'BTree', 'CLUSTERED', 1, 1, 1, NULL, 0, 'Database', 'Active', NULL WHERE NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndex] existing WHERE existing.[EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND existing.[Name] = 'PK_InterviewInvite');
+INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT '0839c744-22db-44b8-bd2f-befb3513d340', ei.[ID], 'A9886107-EE2A-4EB7-9C06-F2C12A4DC297', NULL, 1, 'Key', 'ASC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND ei.[Name] = 'PK_InterviewInvite' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 1);
+INSERT INTO [${mjSchema}].[EntityIndex] ([ID], [EntityID], [Name], [IndexType], [NativeType], [IsUnique], [IsPrimaryKey], [IsClustered], [FilterDefinition], [HasExpressions], [Source], [Status], [Description]) SELECT '543f8576-378c-4db0-a745-1dff9be68196', 'AC3F52F5-4739-4033-92C7-010216D2897D', 'UQ_InterviewInvite_ApplicationID_StandardID', 'BTree', 'NONCLUSTERED', 1, 0, 0, NULL, 0, 'Database', 'Active', NULL WHERE NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndex] existing WHERE existing.[EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND existing.[Name] = 'UQ_InterviewInvite_ApplicationID_StandardID');
+INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT 'e522dbcd-1712-4350-ae5a-5dca3385ff87', ei.[ID], 'A18B6148-5A62-4F93-9D58-0ABB49A063D3', NULL, 1, 'Key', 'ASC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND ei.[Name] = 'UQ_InterviewInvite_ApplicationID_StandardID' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 1);
+INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT '27fd75ed-4aea-49d6-b6f9-13adfe57167e', ei.[ID], '6CE35490-2742-4CD0-B082-FF87EEAE4C19', NULL, 2, 'Key', 'ASC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND ei.[Name] = 'UQ_InterviewInvite_ApplicationID_StandardID' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 2);
+INSERT INTO [${mjSchema}].[EntityIndex] ([ID], [EntityID], [Name], [IndexType], [NativeType], [IsUnique], [IsPrimaryKey], [IsClustered], [FilterDefinition], [HasExpressions], [Source], [Status], [Description]) SELECT '1741e6c4-d169-4c75-8372-373d7bffa316', 'B47C1A30-D914-4E19-82BA-D4B272F501C1', 'PK_InterviewStandard', 'BTree', 'CLUSTERED', 1, 1, 1, NULL, 0, 'Database', 'Active', NULL WHERE NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndex] existing WHERE existing.[EntityID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1' AND existing.[Name] = 'PK_InterviewStandard');
+INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT '9e2c5ba0-2649-414c-9167-28ccf9540700', ei.[ID], '2CB8AA7E-7530-45AD-A7ED-B5A959C5C7A8', NULL, 1, 'Key', 'ASC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1' AND ei.[Name] = 'PK_InterviewStandard' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 1);
+INSERT INTO [${mjSchema}].[EntityIndex] ([ID], [EntityID], [Name], [IndexType], [NativeType], [IsUnique], [IsPrimaryKey], [IsClustered], [FilterDefinition], [HasExpressions], [Source], [Status], [Description]) SELECT '52aa05a7-3b17-4246-859e-5adf7886c5a9', 'B47C1A30-D914-4E19-82BA-D4B272F501C1', 'UQ_InterviewStandard_StandardID', 'BTree', 'NONCLUSTERED', 1, 0, 0, NULL, 0, 'Database', 'Active', NULL WHERE NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndex] existing WHERE existing.[EntityID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1' AND existing.[Name] = 'UQ_InterviewStandard_StandardID');
+INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT 'f909262b-da55-4297-9228-40d2d55d1d70', ei.[ID], '63298F01-9E87-4681-AF06-FEB0DC9B55B7', NULL, 1, 'Key', 'ASC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1' AND ei.[Name] = 'UQ_InterviewStandard_StandardID' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 1);
 
 /* Deterministic search-flag hygiene — clear AllowUserSearchAPI */
 
@@ -1245,9 +1249,6 @@ EXEC [${mjSchema}].[spSetDefaultColumnWidthWhereNeeded] @ExcludedSchemaNames='sy
                  AND f2.[IncludeInUserSearchAPI] = 1
             )
          );
-
-/* SQL text to sync schema info from database schemas */
-EXEC [${mjSchema}].[spUpdateSchemaInfoFromDatabase] @ExcludedSchemaNames='sys,staging,dbo,${mjSchema},__mj_BizAppsCommon,__mj_BizAppsTasks,__mj_BizAppsCommittees,__mj_BizAppsCollaboration,__mj_BizAppsForms,__mj_BizAppsCredentialing,__mj_BizAppsVoting,__mj_BizAppsCaliber', @IncludedSchemaNames='${flyway:defaultSchema}';
 
 /* Index for Foreign Keys for InterviewInvite */
 -----------------------------------------------------------------
@@ -1321,8 +1322,10 @@ CREATE PROCEDURE [${flyway:defaultSchema}].[spCreateInterviewInvite]
     @ID uniqueidentifier = NULL,
     @ApplicationID uniqueidentifier,
     @StandardID uniqueidentifier,
-    @InviteScopeID uniqueidentifier,
+    @InviteScopeID_Clear bit = 0,
+    @InviteScopeID uniqueidentifier = NULL,
     @CaliberStepID uniqueidentifier,
+    @SentAt_Clear bit = 0,
     @SentAt datetimeoffset = NULL
 AS
 BEGIN
@@ -1347,9 +1350,9 @@ BEGIN
                 @ID,
                 @ApplicationID,
                 @StandardID,
-                @InviteScopeID,
+                CASE WHEN @InviteScopeID_Clear = 1 THEN NULL ELSE ISNULL(@InviteScopeID, NULL) END,
                 @CaliberStepID,
-                ISNULL(@SentAt, sysdatetimeoffset())
+                CASE WHEN @SentAt_Clear = 1 THEN NULL ELSE ISNULL(@SentAt, NULL) END
             )
     END
     ELSE
@@ -1368,13 +1371,14 @@ BEGIN
             (
                 @ApplicationID,
                 @StandardID,
-                @InviteScopeID,
+                CASE WHEN @InviteScopeID_Clear = 1 THEN NULL ELSE ISNULL(@InviteScopeID, NULL) END,
                 @CaliberStepID,
-                ISNULL(@SentAt, sysdatetimeoffset())
+                CASE WHEN @SentAt_Clear = 1 THEN NULL ELSE ISNULL(@SentAt, NULL) END
             )
     END
     -- return the new record from the base view, which might have some calculated fields
-    SELECT * FROM [${flyway:defaultSchema}].[vwInterviewInvites] WHERE [ID] = (SELECT [ID] FROM @InsertedRow)
+    DECLARE @__mj_InsertedID UNIQUEIDENTIFIER = (SELECT TOP (1) [ID] FROM @InsertedRow);
+    SELECT * FROM [${flyway:defaultSchema}].[vwInterviewInvites] WHERE [ID] = @__mj_InsertedID
 END
 GO
 GRANT EXECUTE ON [${flyway:defaultSchema}].[spCreateInterviewInvite] TO [cdp_Developer], [cdp_Integration];
@@ -1404,8 +1408,10 @@ CREATE PROCEDURE [${flyway:defaultSchema}].[spUpdateInterviewInvite]
     @ID uniqueidentifier,
     @ApplicationID uniqueidentifier = NULL,
     @StandardID uniqueidentifier = NULL,
+    @InviteScopeID_Clear bit = 0,
     @InviteScopeID uniqueidentifier = NULL,
     @CaliberStepID uniqueidentifier = NULL,
+    @SentAt_Clear bit = 0,
     @SentAt datetimeoffset = NULL
 AS
 BEGIN
@@ -1415,9 +1421,9 @@ BEGIN
     SET
         [ApplicationID] = ISNULL(@ApplicationID, [ApplicationID]),
         [StandardID] = ISNULL(@StandardID, [StandardID]),
-        [InviteScopeID] = ISNULL(@InviteScopeID, [InviteScopeID]),
+        [InviteScopeID] = CASE WHEN @InviteScopeID_Clear = 1 THEN NULL ELSE ISNULL(@InviteScopeID, [InviteScopeID]) END,
         [CaliberStepID] = ISNULL(@CaliberStepID, [CaliberStepID]),
-        [SentAt] = ISNULL(@SentAt, [SentAt]),
+        [SentAt] = CASE WHEN @SentAt_Clear = 1 THEN NULL ELSE ISNULL(@SentAt, [SentAt]) END,
         [__mj_UpdatedAt] = GETUTCDATE()
     WHERE
         [ID] = @ID
@@ -1630,7 +1636,8 @@ BEGIN
             )
     END
     -- return the new record from the base view, which might have some calculated fields
-    SELECT * FROM [${flyway:defaultSchema}].[vwInterviewStandards] WHERE [ID] = (SELECT [ID] FROM @InsertedRow)
+    DECLARE @__mj_InsertedID UNIQUEIDENTIFIER = (SELECT TOP (1) [ID] FROM @InsertedRow);
+    SELECT * FROM [${flyway:defaultSchema}].[vwInterviewStandards] WHERE [ID] = @__mj_InsertedID
 END
 GO
 GRANT EXECUTE ON [${flyway:defaultSchema}].[spCreateInterviewStandard] TO [cdp_Developer], [cdp_Integration];
@@ -1767,138 +1774,17 @@ GRANT EXECUTE ON [${flyway:defaultSchema}].[spDeleteInterviewStandard] TO [cdp_D
 
 GRANT EXECUTE ON [${flyway:defaultSchema}].[spDeleteInterviewStandard] TO [cdp_Developer], [cdp_Integration];
 
-/* SQL text to delete unneeded entity fields */
-EXEC [${mjSchema}].[spDeleteUnneededEntityFields] @ExcludedSchemaNames='sys,staging,dbo,${mjSchema},__mj_BizAppsCommon,__mj_BizAppsTasks,__mj_BizAppsCommittees,__mj_BizAppsCollaboration,__mj_BizAppsForms,__mj_BizAppsCredentialing,__mj_BizAppsVoting,__mj_BizAppsCaliber', @IncludedSchemaNames='${flyway:defaultSchema}';
-
-/* SQL text to update existing entity fields from schema (2 scoped entities) */
-EXEC [${mjSchema}].[spUpdateExistingEntityFieldsFromSchema] @ExcludedSchemaNames='sys,staging,dbo,${mjSchema},__mj_BizAppsCommon,__mj_BizAppsTasks,__mj_BizAppsCommittees,__mj_BizAppsCollaboration,__mj_BizAppsForms,__mj_BizAppsCredentialing,__mj_BizAppsVoting,__mj_BizAppsCaliber', @EntityIDs='E2D25438-FABB-4BA6-B916-CF9E46364F70,C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5', @IncludedSchemaNames='${flyway:defaultSchema}';
-
-/* SQL text to set default column width where needed */
-EXEC [${mjSchema}].[spSetDefaultColumnWidthWhereNeeded] @ExcludedSchemaNames='sys,staging,dbo,${mjSchema},__mj_BizAppsCommon,__mj_BizAppsTasks,__mj_BizAppsCommittees,__mj_BizAppsCollaboration,__mj_BizAppsForms,__mj_BizAppsCredentialing,__mj_BizAppsVoting,__mj_BizAppsCaliber', @IncludedSchemaNames='${flyway:defaultSchema}';
-
 /* Set field properties for entity */
 
                UPDATE [${mjSchema}].[EntityField]
                SET DefaultInView = 1
-               WHERE ID = '3038E1BB-E3C8-41F5-8A2D-521A8935613C'
+               WHERE ID = 'A9886107-EE2A-4EB7-9C06-F2C12A4DC297'
                AND AutoUpdateDefaultInView = 1;
 
                UPDATE [${mjSchema}].[EntityField]
                SET DefaultInView = 1
-               WHERE ID = '39DB3299-E798-4D2E-96D7-4B8B4BE398B6'
+               WHERE ID = '9E7E9320-CFDF-4A66-97B0-7428B093039B'
                AND AutoUpdateDefaultInView = 1;
-
-/* Set categories for 8 fields */
-
--- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.ID 
-UPDATE [${mjSchema}].[EntityField]
-SET 
-   Category = 'System Metadata',
-   GeneratedFormSection = 'Category'
-WHERE 
-   ID = '3038E1BB-E3C8-41F5-8A2D-521A8935613C';
-
--- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.ApplicationID 
-UPDATE [${mjSchema}].[EntityField]
-SET 
-   Category = 'Interview Details',
-   GeneratedFormSection = 'Category',
-   DisplayName = 'Application'
-WHERE 
-   ID = 'FB3531DC-5C7F-47C5-BE35-5398B88F4815';
-
--- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.StandardID 
-UPDATE [${mjSchema}].[EntityField]
-SET 
-   Category = 'Interview Details',
-   GeneratedFormSection = 'Category',
-   DisplayName = 'Standard'
-WHERE 
-   ID = '65509038-37FA-419F-A87D-BFFD67D74A3E';
-
--- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.InviteScopeID 
-UPDATE [${mjSchema}].[EntityField]
-SET 
-   Category = 'Interview Details',
-   GeneratedFormSection = 'Category',
-   DisplayName = 'Invite Scope'
-WHERE 
-   ID = '24B178CC-9946-4041-80F5-CA81CAB06415';
-
--- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.CaliberStepID 
-UPDATE [${mjSchema}].[EntityField]
-SET 
-   Category = 'Interview Details',
-   GeneratedFormSection = 'Category',
-   DisplayName = 'Caliber Step'
-WHERE 
-   ID = 'C430FBD1-CF8B-44F8-8711-92804DA73244';
-
--- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.SentAt 
-UPDATE [${mjSchema}].[EntityField]
-SET 
-   Category = 'Interview Details',
-   GeneratedFormSection = 'Category'
-WHERE 
-   ID = '39DB3299-E798-4D2E-96D7-4B8B4BE398B6';
-
--- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.__mj_CreatedAt 
-UPDATE [${mjSchema}].[EntityField]
-SET 
-   Category = 'System Metadata',
-   GeneratedFormSection = 'Category'
-WHERE 
-   ID = 'D4BCC5D5-2AA2-4019-B79A-DE0E39FC51E9';
-
--- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.__mj_UpdatedAt 
-UPDATE [${mjSchema}].[EntityField]
-SET 
-   Category = 'System Metadata',
-   GeneratedFormSection = 'Category'
-WHERE 
-   ID = '7517C3DD-47C7-4AAC-A1A6-77174E931B89';
-
-/* Set entity icon to fa fa-envelope-open-text */
-
-               UPDATE [${mjSchema}].[Entity]
-               SET [Icon] = 'fa fa-envelope-open-text', [__mj_UpdatedAt] = GETUTCDATE()
-               WHERE [ID] = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5';
-
-/* Insert FieldCategoryInfo setting for entity */
-IF NOT EXISTS (
-      SELECT 1 FROM [${mjSchema}].[EntitySetting] WHERE [EntityID] = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5' AND [Name] = 'FieldCategoryInfo'
-   )
-   BEGIN
-      INSERT INTO [${mjSchema}].[EntitySetting] ([ID], [EntityID], [Name], [Value], [__mj_CreatedAt], [__mj_UpdatedAt])
-               VALUES ('30438c94-e646-5da6-b7f6-f42e0a568203', 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5', 'FieldCategoryInfo', '{
-  "Interview Details": {
-    "description": "Details regarding the interview invitation, standard, and scope references",
-    "icon": "fa fa-envelope"
-  },
-  "System Metadata": {
-    "description": "System-managed audit and tracking fields",
-    "icon": "fa fa-cog"
-  }
-}', GETUTCDATE(), GETUTCDATE())
-   END;
-
-/* Insert FieldCategoryIcons setting (legacy) */
-IF NOT EXISTS (
-      SELECT 1 FROM [${mjSchema}].[EntitySetting] WHERE [EntityID] = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5' AND [Name] = 'FieldCategoryIcons'
-   )
-   BEGIN
-      INSERT INTO [${mjSchema}].[EntitySetting] ([ID], [EntityID], [Name], [Value], [__mj_CreatedAt], [__mj_UpdatedAt])
-               VALUES ('5d75497c-81bc-5bde-8049-a85d323b8b26', 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5', 'FieldCategoryIcons', '{
-  "Interview Details": "fa fa-envelope",
-  "System Metadata": "fa fa-cog"
-}', GETUTCDATE(), GETUTCDATE())
-   END;
-
-/* Set DefaultForNewUser=false for NEW entity (category: supporting, confidence: high) */
-
-         UPDATE [${mjSchema}].[ApplicationEntity]
-         SET [DefaultForNewUser] = 0, [__mj_UpdatedAt] = GETUTCDATE()
-         WHERE [EntityID] = 'C88777BD-3E3E-4213-BFB6-2EB9F0DC45F5';
 
 /* Set categories for 6 fields */
 
@@ -1908,7 +1794,7 @@ SET
    Category = 'System Metadata',
    GeneratedFormSection = 'Category'
 WHERE 
-   ID = 'D32C4292-2185-4AAC-8C3C-470CDC775D9D';
+   ID = '2CB8AA7E-7530-45AD-A7ED-B5A959C5C7A8';
 
 -- UPDATE Entity Field Category Info Credentialing Caliber: Interview Standards.StandardID 
 UPDATE [${mjSchema}].[EntityField]
@@ -1917,7 +1803,7 @@ SET
    GeneratedFormSection = 'Category',
    DisplayName = 'Standard'
 WHERE 
-   ID = '5AC17F8D-EA53-4EBC-836E-94EF6CB051FE';
+   ID = '63298F01-9E87-4681-AF06-FEB0DC9B55B7';
 
 -- UPDATE Entity Field Category Info Credentialing Caliber: Interview Standards.CaliberStepID 
 UPDATE [${mjSchema}].[EntityField]
@@ -1926,16 +1812,15 @@ SET
    GeneratedFormSection = 'Category',
    DisplayName = 'Caliber Step'
 WHERE 
-   ID = '438883F9-0DA5-443A-954D-D84B67F2DB9A';
+   ID = '692DE099-7CEF-4300-8DDF-45697B0DD155';
 
 -- UPDATE Entity Field Category Info Credentialing Caliber: Interview Standards.InviteTTLHours 
 UPDATE [${mjSchema}].[EntityField]
 SET 
    Category = 'Mapping Configuration',
-   GeneratedFormSection = 'Category',
-   DisplayName = 'Invite TTL (Hours)'
+   GeneratedFormSection = 'Category'
 WHERE 
-   ID = '574DB63B-421E-47A3-83EE-4E3DE7816B60';
+   ID = '65F9BD05-3D10-4680-BC91-10C1A392CE6E';
 
 -- UPDATE Entity Field Category Info Credentialing Caliber: Interview Standards.__mj_CreatedAt 
 UPDATE [${mjSchema}].[EntityField]
@@ -1943,7 +1828,7 @@ SET
    Category = 'System Metadata',
    GeneratedFormSection = 'Category'
 WHERE 
-   ID = 'B21A363A-70C4-4976-888E-E5559EF83703';
+   ID = 'BDB47DB7-91DF-48DC-8B70-ACA685C543C8';
 
 -- UPDATE Entity Field Category Info Credentialing Caliber: Interview Standards.__mj_UpdatedAt 
 UPDATE [${mjSchema}].[EntityField]
@@ -1951,24 +1836,24 @@ SET
    Category = 'System Metadata',
    GeneratedFormSection = 'Category'
 WHERE 
-   ID = '602D56DA-9918-441A-A871-61514726E0A2';
+   ID = '865ADA25-AED6-4288-A959-6FC1FC1C9823';
 
 /* Set entity icon to fa fa-tasks */
 
                UPDATE [${mjSchema}].[Entity]
                SET [Icon] = 'fa fa-tasks', [__mj_UpdatedAt] = GETUTCDATE()
-               WHERE [ID] = 'E2D25438-FABB-4BA6-B916-CF9E46364F70';
+               WHERE [ID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1';
 
 /* Insert FieldCategoryInfo setting for entity */
 IF NOT EXISTS (
-      SELECT 1 FROM [${mjSchema}].[EntitySetting] WHERE [EntityID] = 'E2D25438-FABB-4BA6-B916-CF9E46364F70' AND [Name] = 'FieldCategoryInfo'
+      SELECT 1 FROM [${mjSchema}].[EntitySetting] WHERE [EntityID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1' AND [Name] = 'FieldCategoryInfo'
    )
    BEGIN
       INSERT INTO [${mjSchema}].[EntitySetting] ([ID], [EntityID], [Name], [Value], [__mj_CreatedAt], [__mj_UpdatedAt])
-               VALUES ('d4c3ee34-5164-59e6-b111-a86b7b1a9ff8', 'E2D25438-FABB-4BA6-B916-CF9E46364F70', 'FieldCategoryInfo', '{
+               VALUES ('5a86844e-abc5-5489-838b-7d6146cc9b8b', 'B47C1A30-D914-4E19-82BA-D4B272F501C1', 'FieldCategoryInfo', '{
   "Mapping Configuration": {
-    "description": "Links credentialing assessment standards to interview steps and configures invite parameters",
-    "icon": "fa fa-link"
+    "description": "Configuration mapping credentialing standards to interview steps and settings",
+    "icon": "fa fa-sliders-h"
   },
   "System Metadata": {
     "description": "System-managed audit and tracking fields",
@@ -1979,12 +1864,12 @@ IF NOT EXISTS (
 
 /* Insert FieldCategoryIcons setting (legacy) */
 IF NOT EXISTS (
-      SELECT 1 FROM [${mjSchema}].[EntitySetting] WHERE [EntityID] = 'E2D25438-FABB-4BA6-B916-CF9E46364F70' AND [Name] = 'FieldCategoryIcons'
+      SELECT 1 FROM [${mjSchema}].[EntitySetting] WHERE [EntityID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1' AND [Name] = 'FieldCategoryIcons'
    )
    BEGIN
       INSERT INTO [${mjSchema}].[EntitySetting] ([ID], [EntityID], [Name], [Value], [__mj_CreatedAt], [__mj_UpdatedAt])
-               VALUES ('79abdded-32fa-568f-a618-dd65ebcb2f00', 'E2D25438-FABB-4BA6-B916-CF9E46364F70', 'FieldCategoryIcons', '{
-  "Mapping Configuration": "fa fa-link",
+               VALUES ('7258485f-9f12-59f7-8c9a-6c814fc34c24', 'B47C1A30-D914-4E19-82BA-D4B272F501C1', 'FieldCategoryIcons', '{
+  "Mapping Configuration": "fa fa-sliders-h",
   "System Metadata": "fa fa-cog"
 }', GETUTCDATE(), GETUTCDATE())
    END;
@@ -1993,16 +1878,154 @@ IF NOT EXISTS (
 
          UPDATE [${mjSchema}].[ApplicationEntity]
          SET [DefaultForNewUser] = 0, [__mj_UpdatedAt] = GETUTCDATE()
-         WHERE [EntityID] = 'E2D25438-FABB-4BA6-B916-CF9E46364F70';
+         WHERE [EntityID] = 'B47C1A30-D914-4E19-82BA-D4B272F501C1';
+
+/* Set categories for 8 fields */
+
+-- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.ID 
+UPDATE [${mjSchema}].[EntityField]
+SET 
+   Category = 'System Metadata',
+   GeneratedFormSection = 'Category'
+WHERE 
+   ID = 'A9886107-EE2A-4EB7-9C06-F2C12A4DC297';
+
+-- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.ApplicationID 
+UPDATE [${mjSchema}].[EntityField]
+SET 
+   Category = 'Interview Context',
+   GeneratedFormSection = 'Category',
+   DisplayName = 'Application'
+WHERE 
+   ID = 'A18B6148-5A62-4F93-9D58-0ABB49A063D3';
+
+-- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.StandardID 
+UPDATE [${mjSchema}].[EntityField]
+SET 
+   Category = 'Interview Context',
+   GeneratedFormSection = 'Category',
+   DisplayName = 'Standard'
+WHERE 
+   ID = '6CE35490-2742-4CD0-B082-FF87EEAE4C19';
+
+-- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.InviteScopeID 
+UPDATE [${mjSchema}].[EntityField]
+SET 
+   Category = 'Invitation Tracking',
+   GeneratedFormSection = 'Category',
+   DisplayName = 'Invite Scope'
+WHERE 
+   ID = 'A944D08E-6832-409B-9C74-DE64C8579EC4';
+
+-- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.CaliberStepID 
+UPDATE [${mjSchema}].[EntityField]
+SET 
+   Category = 'Interview Context',
+   GeneratedFormSection = 'Category',
+   DisplayName = 'Caliber Step'
+WHERE 
+   ID = '64655ADE-86A2-46C4-841F-AB4E092DB1A0';
+
+-- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.SentAt 
+UPDATE [${mjSchema}].[EntityField]
+SET 
+   Category = 'Invitation Tracking',
+   GeneratedFormSection = 'Category'
+WHERE 
+   ID = '9E7E9320-CFDF-4A66-97B0-7428B093039B';
+
+-- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.__mj_CreatedAt 
+UPDATE [${mjSchema}].[EntityField]
+SET 
+   Category = 'System Metadata',
+   GeneratedFormSection = 'Category'
+WHERE 
+   ID = '4CC285A9-DEAC-48A0-A2FC-C6E274DD84CC';
+
+-- UPDATE Entity Field Category Info Credentialing Caliber: Interview Invites.__mj_UpdatedAt 
+UPDATE [${mjSchema}].[EntityField]
+SET 
+   Category = 'System Metadata',
+   GeneratedFormSection = 'Category'
+WHERE 
+   ID = '569886CA-500D-45F1-938F-DF057C08C7DE';
+
+/* Set entity icon to fa fa-envelope-open-text */
+
+               UPDATE [${mjSchema}].[Entity]
+               SET [Icon] = 'fa fa-envelope-open-text', [__mj_UpdatedAt] = GETUTCDATE()
+               WHERE [ID] = 'AC3F52F5-4739-4033-92C7-010216D2897D';
+
+/* Insert FieldCategoryInfo setting for entity */
+IF NOT EXISTS (
+      SELECT 1 FROM [${mjSchema}].[EntitySetting] WHERE [EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND [Name] = 'FieldCategoryInfo'
+   )
+   BEGIN
+      INSERT INTO [${mjSchema}].[EntitySetting] ([ID], [EntityID], [Name], [Value], [__mj_CreatedAt], [__mj_UpdatedAt])
+               VALUES ('11e34561-f775-5d84-a777-65d00906882c', 'AC3F52F5-4739-4033-92C7-010216D2897D', 'FieldCategoryInfo', '{
+  "Interview Context": {
+    "description": "Core context associating the invite with applications, standards, and steps",
+    "icon": "fa fa-clipboard-list"
+  },
+  "Invitation Tracking": {
+    "description": "Tracking details regarding scopes, minting status, and delivery timestamps",
+    "icon": "fa fa-paper-plane"
+  },
+  "System Metadata": {
+    "description": "System-managed audit and tracking fields",
+    "icon": "fa fa-cog"
+  }
+}', GETUTCDATE(), GETUTCDATE())
+   END;
+
+/* Insert FieldCategoryIcons setting (legacy) */
+IF NOT EXISTS (
+      SELECT 1 FROM [${mjSchema}].[EntitySetting] WHERE [EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND [Name] = 'FieldCategoryIcons'
+   )
+   BEGIN
+      INSERT INTO [${mjSchema}].[EntitySetting] ([ID], [EntityID], [Name], [Value], [__mj_CreatedAt], [__mj_UpdatedAt])
+               VALUES ('46b6f14f-c95c-509d-af6d-844e5aadb2a3', 'AC3F52F5-4739-4033-92C7-010216D2897D', 'FieldCategoryIcons', '{
+  "Interview Context": "fa fa-clipboard-list",
+  "Invitation Tracking": "fa fa-paper-plane",
+  "System Metadata": "fa fa-cog"
+}', GETUTCDATE(), GETUTCDATE())
+   END;
+
+/* Set DefaultForNewUser=false for NEW entity (category: supporting, confidence: high) */
+
+         UPDATE [${mjSchema}].[ApplicationEntity]
+         SET [DefaultForNewUser] = 0, [__mj_UpdatedAt] = GETUTCDATE()
+         WHERE [EntityID] = 'AC3F52F5-4739-4033-92C7-010216D2897D';
+
+/* Generated Validation Functions for Credentialing Caliber: Interview Invites */
+-- CHECK constraint for Credentialing Caliber: Interview Invites @ Table Level was newly set or modified since the last generation of the validation function, the code was regenerated and updating the GeneratedCode table with the new generated validation function
+IF NOT EXISTS (
+      SELECT 1 FROM [${mjSchema}].[GeneratedCode] WHERE [CategoryID] = (SELECT [ID] FROM [${mjSchema}].[vwGeneratedCodeCategories] WHERE [Name]='CodeGen: Validators') AND [LinkedEntityID] = 'E0238F34-2837-EF11-86D4-6045BDEE16E6' AND [LinkedRecordPrimaryKey] = 'AC3F52F5-4739-4033-92C7-010216D2897D' AND [Name] = 'ValidateSentAtAndInviteScopeIDPresence'
+   )
+   BEGIN
+      INSERT INTO [${mjSchema}].[GeneratedCode] ([ID], [CategoryID], [GeneratedByModelID], [GeneratedAt], [Language], [Status], [Source], [Code], [Description], [Name], [LinkedEntityID], [LinkedRecordPrimaryKey])
+VALUES ('dffb1dc6-c921-4d7e-aeb9-c37d4cc96920', (SELECT [ID] FROM [${mjSchema}].[vwGeneratedCodeCategories] WHERE [Name]='CodeGen: Validators'), '18A12ED9-DABD-4432-85DC-08FEFD58B917', GETUTCDATE(), 'TypeScript', 'Approved', '([SentAt] IS NULL AND [InviteScopeID] IS NULL OR [SentAt] IS NOT NULL AND [InviteScopeID] IS NOT NULL)', 'public ValidateSentAtAndInviteScopeIDPresence(result: ValidationResult) {
+	const hasSentAt = this.SentAt != null;
+	const hasInviteScope = this.InviteScopeID != null;
+	if (hasSentAt !== hasInviteScope) {
+		result.Errors.push(new ValidationErrorInfo(
+			"SentAt",
+			"SentAt and InviteScopeID must either both be provided or both be empty.",
+			this.SentAt,
+			ValidationErrorType.Failure
+		));
+	}
+}', 'SentAt and InviteScopeID must either both be provided or both be empty, ensuring that a sent timestamp is always paired with an invite scope', 'ValidateSentAtAndInviteScopeIDPresence', 'E0238F34-2837-EF11-86D4-6045BDEE16E6', 'AC3F52F5-4739-4033-92C7-010216D2897D')
+   END;
 
 /* Generated Validation Functions for Credentialing Caliber: Interview Standards */
 -- CHECK constraint for Credentialing Caliber: Interview Standards: Field: InviteTTLHours was newly set or modified since the last generation of the validation function, the code was regenerated and updating the GeneratedCode table with the new generated validation function
 IF NOT EXISTS (
-      SELECT 1 FROM [${mjSchema}].[GeneratedCode] WHERE [CategoryID] = (SELECT [ID] FROM [${mjSchema}].[vwGeneratedCodeCategories] WHERE [Name]='CodeGen: Validators') AND [LinkedEntityID] = 'DF238F34-2837-EF11-86D4-6045BDEE16E6' AND [LinkedRecordPrimaryKey] = '574DB63B-421E-47A3-83EE-4E3DE7816B60'
+      SELECT 1 FROM [${mjSchema}].[GeneratedCode] WHERE [CategoryID] = (SELECT [ID] FROM [${mjSchema}].[vwGeneratedCodeCategories] WHERE [Name]='CodeGen: Validators') AND [LinkedEntityID] = 'DF238F34-2837-EF11-86D4-6045BDEE16E6' AND [LinkedRecordPrimaryKey] = '65F9BD05-3D10-4680-BC91-10C1A392CE6E'
    )
    BEGIN
       INSERT INTO [${mjSchema}].[GeneratedCode] ([ID], [CategoryID], [GeneratedByModelID], [GeneratedAt], [Language], [Status], [Source], [Code], [Description], [Name], [LinkedEntityID], [LinkedRecordPrimaryKey])
-VALUES ('72471c95-ed60-4278-925f-23456517ff12', (SELECT [ID] FROM [${mjSchema}].[vwGeneratedCodeCategories] WHERE [Name]='CodeGen: Validators'), '4B500A24-0259-4EFF-9E34-24E9F5EC9DAB', GETUTCDATE(), 'TypeScript', 'Approved', '([InviteTTLHours] IS NULL OR [InviteTTLHours]>(0))', 'public ValidateInviteTTLHoursPositive(result: ValidationResult) {
+VALUES ('0e4a86fe-36c2-4f65-866a-03d1c24f60c9', (SELECT [ID] FROM [${mjSchema}].[vwGeneratedCodeCategories] WHERE [Name]='CodeGen: Validators'), '18A12ED9-DABD-4432-85DC-08FEFD58B917', GETUTCDATE(), 'TypeScript', 'Approved', '([InviteTTLHours] IS NULL OR [InviteTTLHours]>(0))', 'public ValidateInviteTTLHoursPositive(result: ValidationResult) {
 	if (this.InviteTTLHours != null && this.InviteTTLHours <= 0) {
 		result.Errors.push(new ValidationErrorInfo(
 			"InviteTTLHours",
@@ -2011,6 +2034,5 @@ VALUES ('72471c95-ed60-4278-925f-23456517ff12', (SELECT [ID] FROM [${mjSchema}].
 			ValidationErrorType.Failure
 		));
 	}
-}', 'Invite TTL hours must be greater than zero when provided.', 'ValidateInviteTTLHoursPositive', 'DF238F34-2837-EF11-86D4-6045BDEE16E6', '574DB63B-421E-47A3-83EE-4E3DE7816B60')
+}', 'Invite TTL hours must be greater than 0 when specified', 'ValidateInviteTTLHoursPositive', 'DF238F34-2837-EF11-86D4-6045BDEE16E6', '65F9BD05-3D10-4680-BC91-10C1A392CE6E')
    END;
-

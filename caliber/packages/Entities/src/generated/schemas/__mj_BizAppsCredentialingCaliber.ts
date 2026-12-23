@@ -1,10 +1,23 @@
 import { z } from "zod";
 
+/**
+ * Keep a regular ZodObject while deferring field construction. Memoize the
+ * shape because Zod can invoke its factory again on every .shape access.
+ */
+function deferredEntitySchema<Fields extends z.ZodRawShape>(build: () => ReturnType<typeof z.object<Fields>>) {
+  type Schema = ReturnType<typeof build>;
+  // Hosts without Zod 3's late.object keep ordinary eager construction.
+  const lazyCreate = (z.ZodObject as typeof z.ZodObject & { lazycreate?: (shape: () => Fields) => Schema }).lazycreate;
+  let fields: Fields | undefined;
+  return lazyCreate ? lazyCreate(() => fields ??= build().shape) : build();
+}
+
 
 /**
  * zod schema definition for the entity Credentialing Caliber: Interview Invites
  */
-export const mjBizAppsCredentialingCaliberInterviewInviteSchema = z.object({
+export const mjBizAppsCredentialingCaliberInterviewInviteSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -45,6 +58,7 @@ export const mjBizAppsCredentialingCaliberInterviewInviteSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
+  });
 });
 
 export type mjBizAppsCredentialingCaliberInterviewInviteEntityType = z.infer<typeof mjBizAppsCredentialingCaliberInterviewInviteSchema>;
@@ -52,7 +66,8 @@ export type mjBizAppsCredentialingCaliberInterviewInviteEntityType = z.infer<typ
 /**
  * zod schema definition for the entity Credentialing Caliber: Interview Standards
  */
-export const mjBizAppsCredentialingCaliberInterviewStandardSchema = z.object({
+export const mjBizAppsCredentialingCaliberInterviewStandardSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
     ID: z.string().describe(`
         * * Field Name: ID
         * * Display Name: ID
@@ -70,7 +85,7 @@ export const mjBizAppsCredentialingCaliberInterviewStandardSchema = z.object({
         * * Description: The Caliber Step whose interview the applicant is invited to (Caliber: Steps.ID; a loose reference, not a foreign key). The Step selects the Credentialing review driver in its DriverOverrides.`),
     InviteTTLHours: z.number().nullable().describe(`
         * * Field Name: InviteTTLHours
-        * * Display Name: Invite TTL (Hours)
+        * * Display Name: Invite TTL Hours
         * * SQL Data Type: int
         * * Description: Lifetime of the invite in hours, or NULL to use the Caliber Step's own invite lifetime.`),
     __mj_CreatedAt: z.date().describe(`
@@ -83,6 +98,7 @@ export const mjBizAppsCredentialingCaliberInterviewStandardSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
+  });
 });
 
 export type mjBizAppsCredentialingCaliberInterviewStandardEntityType = z.infer<typeof mjBizAppsCredentialingCaliberInterviewStandardSchema>;

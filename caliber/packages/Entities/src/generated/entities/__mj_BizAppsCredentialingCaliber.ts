@@ -38,33 +38,32 @@ export class mjBizAppsCredentialingCaliberInterviewInviteEntity extends BaseEnti
 
     /**
     * Validate() method override for Credentialing Caliber: Interview Invites entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * Table-Level: Sent date and invite scope must either both be provided or both be empty.
+    * * Table-Level: SentAt and InviteScopeID must either both be provided or both be empty, ensuring that a sent timestamp is always paired with an invite scope
     * @public
     * @method
     * @override
     */
     public override Validate(): ValidationResult {
         const result = super.Validate();
-        this.ValidateSentAtAndInviteScopeIDCoexistence(result);
+        this.ValidateSentAtAndInviteScopeIDPresence(result);
         result.Success = result.Success && (result.Errors.length === 0);
 
         return result;
     }
 
     /**
-    * Sent date and invite scope must either both be provided or both be empty.
+    * SentAt and InviteScopeID must either both be provided or both be empty, ensuring that a sent timestamp is always paired with an invite scope
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateSentAtAndInviteScopeIDCoexistence(result: ValidationResult) {
+    public ValidateSentAtAndInviteScopeIDPresence(result: ValidationResult) {
     	const hasSentAt = this.SentAt != null;
-    	const hasInviteScopeID = this.InviteScopeID != null;
-    
-    	if (hasSentAt !== hasInviteScopeID) {
+    	const hasInviteScope = this.InviteScopeID != null;
+    	if (hasSentAt !== hasInviteScope) {
     		result.Errors.push(new ValidationErrorInfo(
     			"SentAt",
-    			"Sent date and invite scope must either both be set or both be left empty.",
+    			"SentAt and InviteScopeID must either both be provided or both be empty.",
     			this.SentAt,
     			ValidationErrorType.Failure
     		));
@@ -203,7 +202,7 @@ export class mjBizAppsCredentialingCaliberInterviewStandardEntity extends BaseEn
 
     /**
     * Validate() method override for Credentialing Caliber: Interview Standards entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * InviteTTLHours: Invite TTL hours must be greater than zero when provided.
+    * * InviteTTLHours: Invite TTL hours must be greater than 0 when specified
     * @public
     * @method
     * @override
@@ -217,7 +216,7 @@ export class mjBizAppsCredentialingCaliberInterviewStandardEntity extends BaseEn
     }
 
     /**
-    * Invite TTL hours must be greater than zero when provided.
+    * Invite TTL hours must be greater than 0 when specified
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
@@ -274,7 +273,7 @@ export class mjBizAppsCredentialingCaliberInterviewStandardEntity extends BaseEn
 
     /**
     * * Field Name: InviteTTLHours
-    * * Display Name: Invite TTL (Hours)
+    * * Display Name: Invite TTL Hours
     * * SQL Data Type: int
     * * Description: Lifetime of the invite in hours, or NULL to use the Caliber Step's own invite lifetime.
     */

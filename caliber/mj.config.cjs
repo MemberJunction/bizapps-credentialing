@@ -61,7 +61,8 @@ module.exports = {
     folderPath: './migrations/codegen/',
     appendToFile: false,
     convertCoreSchemaToFlywayMigrationFile: true,
-    omitRecurringScriptsFromLog: false,
+    // true: spDeleteUnneededEntityFields must never be captured into a versioned migration (the CI no-prune check).
+    omitRecurringScriptsFromLog: true,
     schemaPlaceholders: [
       // More specific first (greedy sequential substitution).
       { schema: '__mj_BizAppsCredentialingCaliber', placeholder: '${flyway:defaultSchema}' },

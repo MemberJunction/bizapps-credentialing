@@ -7,11 +7,11 @@
 *   >>> THE NEXT TIME THIS FILE IS GENERATED
 *
 **********************************************************************************/
-import { Arg, Ctx, Int, Query, Resolver, Field, Float, ObjectType, InputType, Mutation,
-            PubSub, PubSubEngine, ResolverBase, RunViewByIDInput, RunViewByNameInput, RunDynamicViewInput,
+import { Arg, Ctx, Int, Resolver, Field, Float, ObjectType, InputType, Mutation,
+            PubSub, PubSubEngine, ResolverBase,
             AppContext, KeyValuePairInput, DeleteOptionsInput, GraphQLTimestamp as Timestamp,
-            GetReadOnlyProvider, GetReadWriteProvider, RestoreContextInput } from '@memberjunction/server';
-import { Metadata, EntityPermissionType, CompositeKey, UserInfo } from '@memberjunction/core'
+            GetReadWriteProvider, RestoreContextInput } from '@memberjunction/server';
+import { CompositeKey } from '@memberjunction/core'
 
 import { MaxLength } from 'class-validator';
 import * as mj_core_schema_server_object_types from '@memberjunction/server'
@@ -120,60 +120,8 @@ export class UpdatemjBizAppsCredentialingCaliberInterviewInviteInput {
 //****************************************************************************
 // RESOLVER for Credentialing Caliber: Interview Invites
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingCaliberInterviewInviteViewResult {
-    @Field(() => [mjBizAppsCredentialingCaliberInterviewInvite_])
-    Results: mjBizAppsCredentialingCaliberInterviewInvite_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingCaliberInterviewInvite_)
 export class mjBizAppsCredentialingCaliberInterviewInviteResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingCaliberInterviewInviteViewResult)
-    async RunmjBizAppsCredentialingCaliberInterviewInviteViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCaliberInterviewInviteViewResult)
-    async RunmjBizAppsCredentialingCaliberInterviewInviteViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCaliberInterviewInviteViewResult)
-    async RunmjBizAppsCredentialingCaliberInterviewInviteDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Credentialing Caliber: Interview Invites';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingCaliberInterviewInvite_, { nullable: true })
-    async mjBizAppsCredentialingCaliberInterviewInvite(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingCaliberInterviewInvite_ | null> {
-        this.CheckUserReadPermissions('Credentialing Caliber: Interview Invites', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialingCaliber', 'vwInterviewInvites')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Credentialing Caliber: Interview Invites', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Credentialing Caliber: Interview Invites', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingCaliberInterviewInvite_)
     async CreatemjBizAppsCredentialingCaliberInterviewInvite(
         @Arg('input', () => CreatemjBizAppsCredentialingCaliberInterviewInviteInput) input: CreatemjBizAppsCredentialingCaliberInterviewInviteInput,
@@ -283,60 +231,8 @@ export class UpdatemjBizAppsCredentialingCaliberInterviewStandardInput {
 //****************************************************************************
 // RESOLVER for Credentialing Caliber: Interview Standards
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCredentialingCaliberInterviewStandardViewResult {
-    @Field(() => [mjBizAppsCredentialingCaliberInterviewStandard_])
-    Results: mjBizAppsCredentialingCaliberInterviewStandard_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCredentialingCaliberInterviewStandard_)
 export class mjBizAppsCredentialingCaliberInterviewStandardResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCredentialingCaliberInterviewStandardViewResult)
-    async RunmjBizAppsCredentialingCaliberInterviewStandardViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCaliberInterviewStandardViewResult)
-    async RunmjBizAppsCredentialingCaliberInterviewStandardViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCredentialingCaliberInterviewStandardViewResult)
-    async RunmjBizAppsCredentialingCaliberInterviewStandardDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Credentialing Caliber: Interview Standards';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCredentialingCaliberInterviewStandard_, { nullable: true })
-    async mjBizAppsCredentialingCaliberInterviewStandard(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCredentialingCaliberInterviewStandard_ | null> {
-        this.CheckUserReadPermissions('Credentialing Caliber: Interview Standards', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCredentialingCaliber', 'vwInterviewStandards')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Credentialing Caliber: Interview Standards', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Credentialing Caliber: Interview Standards', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCredentialingCaliberInterviewStandard_)
     async CreatemjBizAppsCredentialingCaliberInterviewStandard(
         @Arg('input', () => CreatemjBizAppsCredentialingCaliberInterviewStandardInput) input: CreatemjBizAppsCredentialingCaliberInterviewStandardInput,
