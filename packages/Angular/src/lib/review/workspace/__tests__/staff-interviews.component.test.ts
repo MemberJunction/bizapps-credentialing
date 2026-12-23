@@ -749,6 +749,17 @@ describe('ReviewWorkspacePage hosting StaffInterviewsComponent', () => {
         expect(el.querySelector<HTMLTextAreaElement>('textarea[id="cred-si-note-STD-42"]')?.value).toBe(
             'Half-written note',
         );
+
+        // Reloading the tab reads the interviews again and still keeps the note.
+        fixture.componentRef.setInput('RefreshKey', 1);
+        fixture.componentRef.setInput('RefreshKey', 2);
+        fixture.detectChanges();
+        await flushMicrotasks();
+        fixture.detectChanges();
+        expect(interviewsSpy).toHaveBeenCalledTimes(2);
+        expect(el.querySelector<HTMLTextAreaElement>('textarea[id="cred-si-note-STD-42"]')?.value).toBe(
+            'Half-written note',
+        );
     });
 
     it('never calls GetVisitInterviews for Committee, Signatory, or unattested Reviewer', async () => {

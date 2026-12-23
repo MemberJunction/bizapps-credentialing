@@ -160,7 +160,7 @@ export class StaffInterviewsComponent extends BaseAngularComponent implements On
                 return;
             }
             this.LoadError = '';
-            this.setInterviews(res.Output.Interviews ?? []);
+            this.setInterviews(res.Output.Interviews);
         } catch (err: unknown) {
             if (appEpoch !== this.appEpoch || loadEpoch !== this.loadEpoch) {
                 return;

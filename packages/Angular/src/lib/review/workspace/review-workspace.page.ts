@@ -253,6 +253,7 @@ export class ReviewWorkspacePage extends BaseAngularComponent implements OnInit 
         if (previous != null && value !== previous && this.loaded && this._applicationID) {
             this.teamSpacesApplicationID = null;
             void this.Load(this.CurrentSectionID);
+            void this.staffInterviewsComponent?.ReloadInterviews();
         }
     }
 
@@ -354,7 +355,7 @@ export class ReviewWorkspacePage extends BaseAngularComponent implements OnInit 
             this.staffInterviewsApplicationID = this._applicationID;
             this.staffInterviewsAudience = ws.Header.Audience;
             this.staffInterviewsNeedsAttestation = this.NeedsAttestation;
-            this.StaffInterviewsCanNote = Boolean(ws.Header.CanPost);
+            this.StaffInterviewsCanNote = ws.Header.CanPost;
 
             if (
                 (ws.Header.Audience === 'Staff' || ws.Header.Audience === 'Reviewer') &&
