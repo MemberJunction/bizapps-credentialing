@@ -17,5 +17,24 @@
     "primaryKey": {
       "ID": "B6028CBC-FFFC-4992-9D38-84C6380C0458"
     }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing Caliber: Turn Off Cancelled Visit Links",
+      "Description": "Every five minutes, turns off every interview link that is still on although its site visit interview was cancelled. Runs as the Credentialing Caliber service user.",
+      "JobTypeID": "@lookup:MJ: Scheduled Job Types.DriverClass=ActionScheduledJobDriver",
+      "CronExpression": "0 */5 * * * *",
+      "Timezone": "UTC",
+      "Status": "Active",
+      "ConcurrencyMode": "Skip",
+      "OwnerUserID": "@lookup:MJ: Users.Email=credentialing.caliber@memberjunction.local",
+      "Configuration": {
+        "ActionID": "@lookup:MJ: Actions.Name=Credentialing Caliber: Turn Off Cancelled Visit Links",
+        "Params": []
+      }
+    },
+    "primaryKey": {
+      "ID": "D71F95B0-0F55-4E51-BB9B-64841AF5BDB0"
+    }
   }
 ]

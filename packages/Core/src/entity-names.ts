@@ -53,6 +53,7 @@ export const CredentialingEntity = {
     StaffTask: 'MJ_BizApps_Credentialing: Staff Tasks',
     ReviewTeam: 'MJ_BizApps_Credentialing: Review Teams',
     SiteVisit: 'MJ_BizApps_Credentialing: Site Visits',
+    SiteVisitInterview: 'MJ_BizApps_Credentialing: Site Visit Interviews',
     OralBoardSession: 'MJ_BizApps_Credentialing: Oral Board Sessions',
     TeamReport: 'MJ_BizApps_Credentialing: Team Reports',
     TeamReportFinding: 'MJ_BizApps_Credentialing: Team Report Findings',

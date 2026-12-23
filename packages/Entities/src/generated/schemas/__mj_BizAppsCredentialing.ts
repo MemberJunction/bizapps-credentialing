@@ -5440,6 +5440,118 @@ export const mjBizAppsCredentialingSectionSchema = /* @__PURE__ */ deferredEntit
 export type mjBizAppsCredentialingSectionEntityType = z.infer<typeof mjBizAppsCredentialingSectionSchema>;
 
 /**
+ * zod schema definition for the entity MJ_BizApps_Credentialing: Site Visit Interviews
+ */
+export const mjBizAppsCredentialingSiteVisitInterviewSchema = /* @__PURE__ */ deferredEntitySchema(() => {
+  return z.object({
+    ID: z.string().describe(`
+        * * Field Name: ID
+        * * Display Name: ID
+        * * SQL Data Type: uniqueidentifier
+        * * Default Value: newsequentialid()
+        * * Description: Unique identifier for the site visit interview.`),
+    ApplicationID: z.string().describe(`
+        * * Field Name: ApplicationID
+        * * Display Name: Application ID
+        * * SQL Data Type: uniqueidentifier
+        * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
+        * * Description: The application being visited, set from the review team.`),
+    SubjectID: z.string().describe(`
+        * * Field Name: SubjectID
+        * * Display Name: Subject ID
+        * * SQL Data Type: uniqueidentifier
+        * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
+        * * Description: The subject of the application, server-set.`),
+    ReviewTeamID: z.string().describe(`
+        * * Field Name: ReviewTeamID
+        * * Display Name: Review Team ID
+        * * SQL Data Type: uniqueidentifier
+        * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Teams (vwReviewTeams.ID)
+        * * Description: The Site Visit review team that requested this interview.`),
+    StandardID: z.string().describe(`
+        * * Field Name: StandardID
+        * * Display Name: Standard ID
+        * * SQL Data Type: uniqueidentifier
+        * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Standards (vwStandards.ID)
+        * * Description: The standard the interview is about.`),
+    PersonName: z.string().describe(`
+        * * Field Name: PersonName
+        * * Display Name: Person Name
+        * * SQL Data Type: nvarchar(200)
+        * * Description: Full name of the person asked to be interviewed.`),
+    PersonTitle: z.string().nullable().describe(`
+        * * Field Name: PersonTitle
+        * * Display Name: Person Title
+        * * SQL Data Type: nvarchar(200)
+        * * Description: Optional job title or role of the person interviewed.`),
+    PersonEmail: z.string().describe(`
+        * * Field Name: PersonEmail
+        * * Display Name: Person Email
+        * * SQL Data Type: nvarchar(255)
+        * * Description: Email address where the interview invitation is sent.`),
+    DueAt: z.date().describe(`
+        * * Field Name: DueAt
+        * * Display Name: Due At
+        * * SQL Data Type: datetimeoffset
+        * * Description: When the interview is due; the interview link stops working then.`),
+    Status: z.union([z.literal('Cancelled'), z.literal('Open'), z.literal('Read')]).describe(`
+        * * Field Name: Status
+        * * Display Name: Status
+        * * SQL Data Type: nvarchar(20)
+        * * Default Value: Open
+    * * Value List Type: List
+    * * Possible Values 
+    *   * Cancelled
+    *   * Open
+    *   * Read
+        * * Description: Whether staff still wait for it (Open), a person has read it (Read), or it was cancelled; whether it was sent, is in progress or finished is read live from the interview system.`),
+    ReadByUserID: z.string().nullable().describe(`
+        * * Field Name: ReadByUserID
+        * * Display Name: Read By User ID
+        * * SQL Data Type: uniqueidentifier
+        * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
+        * * Description: The user who marked this interview as read; set only when Status is Read.`),
+    ReadAt: z.date().nullable().describe(`
+        * * Field Name: ReadAt
+        * * Display Name: Read At
+        * * SQL Data Type: datetimeoffset
+        * * Description: When this interview was marked as read; set only when Status is Read.`),
+    __mj_CreatedAt: z.date().describe(`
+        * * Field Name: __mj_CreatedAt
+        * * Display Name: Created At
+        * * SQL Data Type: datetimeoffset
+        * * Default Value: getutcdate()`),
+    __mj_UpdatedAt: z.date().describe(`
+        * * Field Name: __mj_UpdatedAt
+        * * Display Name: Updated At
+        * * SQL Data Type: datetimeoffset
+        * * Default Value: getutcdate()`),
+    Application: z.string().nullable().describe(`
+        * * Field Name: Application
+        * * Display Name: Application
+        * * SQL Data Type: nvarchar(200)`),
+    Subject: z.string().nullable().describe(`
+        * * Field Name: Subject
+        * * Display Name: Subject
+        * * SQL Data Type: nvarchar(255)`),
+    ReviewTeam: z.string().nullable().describe(`
+        * * Field Name: ReviewTeam
+        * * Display Name: Review Team
+        * * SQL Data Type: nvarchar(200)`),
+    Standard: z.string().nullable().describe(`
+        * * Field Name: Standard
+        * * Display Name: Standard
+        * * SQL Data Type: nvarchar(50)`),
+    ReadByUser: z.string().nullable().describe(`
+        * * Field Name: ReadByUser
+        * * Display Name: Read By User
+        * * SQL Data Type: nvarchar(100)`),
+  });
+});
+
+export type mjBizAppsCredentialingSiteVisitInterviewEntityType = z.infer<typeof mjBizAppsCredentialingSiteVisitInterviewSchema>;
+
+/**
  * zod schema definition for the entity MJ_BizApps_Credentialing: Site Visits
  */
 export const mjBizAppsCredentialingSiteVisitSchema = /* @__PURE__ */ deferredEntitySchema(() => {
@@ -5478,16 +5590,15 @@ export const mjBizAppsCredentialingSiteVisitSchema = /* @__PURE__ */ deferredEnt
         * * Display Name: Ends At
         * * SQL Data Type: datetimeoffset
         * * Description: Scheduled end timestamp of the site visit.`),
-    Format: z.union([z.literal('Hybrid'), z.literal('On Site'), z.literal('Virtual')]).describe(`
+    Format: z.union([z.literal('On Site'), z.literal('Virtual')]).describe(`
         * * Field Name: Format
         * * Display Name: Format
         * * SQL Data Type: nvarchar(20)
     * * Value List Type: List
     * * Possible Values 
-    *   * Hybrid
     *   * On Site
     *   * Virtual
-        * * Description: Visit format: On Site, Virtual, or Hybrid.`),
+        * * Description: Visit format: On Site or Virtual.`),
     Location: z.string().nullable().describe(`
         * * Field Name: Location
         * * Display Name: Location
