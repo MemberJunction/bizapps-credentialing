@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RunActionParams } from '@memberjunction/actions-base';
 import type { UserInfo } from '@memberjunction/core';
+import { EntitiesOnlyProvider } from '@memberjunction/unit-testing';
 import { NOT_FOUND_REASON } from '@mj-biz-apps/credentialing-core';
 import { ActionParamsFor, TestUser } from './support/TestDoubles.js';
 
@@ -22,7 +23,7 @@ vi.mock('@mj-biz-apps/credentialing-core-entities-server', async (importOriginal
 const { NotifyOverdueConditionAction } = await import('../NotifyOverdueConditionAction.js');
 
 function paramsFor(user: UserInfo, conditionID: string): RunActionParams {
-    return ActionParamsFor(user, [{ Name: 'DecisionConditionID', Value: conditionID, Type: 'Input' }]);
+    return ActionParamsFor(user, [{ Name: 'DecisionConditionID', Value: conditionID, Type: 'Input' }], new EntitiesOnlyProvider([]));
 }
 
 describe('NotifyOverdueConditionAction', () => {

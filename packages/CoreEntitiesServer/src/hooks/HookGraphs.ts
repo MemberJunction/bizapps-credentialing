@@ -15,6 +15,8 @@ export const NO_WORKFLOW_DISPATCHER_REASON = 'This server has no workflow dispat
 /** Hook specification augmented with the resolved target name for graph construction. */
 export type BuildHookGraphSpecInput = HookSpec & {
     TargetName?: string;
+    /** Whether the target is a `Flow` agent (a customer workflow). */
+    TargetIsFlow: boolean;
 };
 
 /** Run identity and payload context passed to a hook target node. */
@@ -46,6 +48,9 @@ export class HookGraphs {
      * Constructs a two-or-three node durable workflow:
      *   target (Action or Agent) ─[succeeded === true]─> Finish Hook Run (Complete)
      *                            └[failed === true]────> Finish Hook Run (Failed)
+     *
+     * A Flow agent target runs through `Credentialing: Run Workflow Agent`. As an Agent node it would hand its
+     * steps to a second graph and succeed at once, so the run would finish before the workflow had.
      */
     public static BuildSpec(hook: BuildHookGraphSpecInput, run: BuildHookGraphRunInput): TaskGraphSpec {
         const targetInput: Record<string, unknown> = {
@@ -61,7 +66,7 @@ export class HookGraphs {
         const targetName = (hook.TargetName ?? hook.TargetID).trim();
 
         const targetNode: TaskGraphSpecNode =
-            hook.TargetKind === 'Agent'
+            hook.TargetKind === 'Agent' && !hook.TargetIsFlow
                 ? TaskNode.Agent(
                       {
                           tempId: 'target',
@@ -77,12 +82,12 @@ export class HookGraphs {
                       {
                           tempId: 'target',
                           name: hook.Name,
-                          description: `Execute hook action "${targetName}" for hook "${hook.Name}".`,
+                          description: `Execute hook ${hook.TargetIsFlow ? 'workflow' : 'action'} "${targetName}" for hook "${hook.Name}".`,
                           dependsOn: [],
                           inputPayload: targetInput,
                           ...(policy ? { policy } : {}),
                       },
-                      { actionName: targetName },
+                      { actionName: hook.TargetIsFlow ? 'Credentialing: Run Workflow Agent' : targetName },
                   );
 
         const finishComplete = TaskNode.Action(

@@ -1,5 +1,6 @@
 import { BaseAction } from '@memberjunction/actions';
 import type { ActionResultSimple, RunActionParams } from '@memberjunction/actions-base';
+import type { IMetadataProvider } from '@memberjunction/core';
 import { IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import { NOT_FOUND_REASON } from '@mj-biz-apps/credentialing-core';
 import {
@@ -7,6 +8,7 @@ import {
     OperationSupport,
     SystemUser,
 } from '@mj-biz-apps/credentialing-core-entities-server';
+import { OwnProviderAction } from './OwnProviderAction.js';
 import { HookActionSupport } from './HookActionSupport.js';
 
 /**
@@ -17,10 +19,10 @@ import { HookActionSupport } from './HookActionSupport.js';
  * `SystemUser` or `Developer`.
  */
 @RegisterClass(BaseAction, 'Credentialing: Notify Overdue Condition')
-export class NotifyOverdueConditionAction extends BaseAction {
+export class NotifyOverdueConditionAction extends OwnProviderAction {
     public static readonly AuthorizesCaller = true;
 
-    protected override async InternalRunAction(params: RunActionParams): Promise<ActionResultSimple> {
+    protected override async RunOn(params: RunActionParams, provider: IMetadataProvider): Promise<ActionResultSimple> {
         try {
             const caller = HookActionSupport.CallerFor(params);
             const system = SystemUser.Get('Notifying overdue decision condition');
@@ -35,7 +37,6 @@ export class NotifyOverdueConditionAction extends BaseAction {
                 OperationSupport.Refuse(NOT_FOUND_REASON);
             }
 
-            const provider = HookActionSupport.ProviderFor(params);
             const result = await ConditionOverdueNotifier.Notify(conditionID, provider);
 
             return {

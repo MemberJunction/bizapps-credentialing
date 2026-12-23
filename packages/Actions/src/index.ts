@@ -13,6 +13,7 @@ import { RecordCheckResultAction } from './RecordCheckResultAction.js';
 import { RecordAssessmentResultAction } from './RecordAssessmentResultAction.js';
 import { StartHooksAction } from './StartHooksAction.js';
 import { FinishHookRunAction } from './FinishHookRunAction.js';
+import { RunWorkflowAgentAction } from './RunWorkflowAgentAction.js';
 import { CleanUpAfterWithdrawalAction } from './CleanUpAfterWithdrawalAction.js';
 import { SignalStaffTaskAction } from './SignalStaffTaskAction.js';
 import { ReconcileTeamSpacesAction } from './ReconcileTeamSpacesAction.js';
@@ -37,6 +38,7 @@ export { RecordAssessmentResultAction } from './RecordAssessmentResultAction.js'
 export { PostObservationHookAction } from './PostObservationHookAction.js';
 export { StartHooksAction } from './StartHooksAction.js';
 export { FinishHookRunAction } from './FinishHookRunAction.js';
+export { RunWorkflowAgentAction } from './RunWorkflowAgentAction.js';
 export { CleanUpAfterWithdrawalAction } from './CleanUpAfterWithdrawalAction.js';
 export { SignalStaffTaskAction } from './SignalStaffTaskAction.js';
 export { ReconcileTeamSpacesAction } from './ReconcileTeamSpacesAction.js';
@@ -61,6 +63,7 @@ export function LoadBizAppsCredentialingActions(): void {
         PostObservationHookAction,
         StartHooksAction,
         FinishHookRunAction,
+        RunWorkflowAgentAction,
         CleanUpAfterWithdrawalAction,
         SignalStaffTaskAction,
         ReconcileTeamSpacesAction,

@@ -1,6 +1,6 @@
 import { BaseAction } from '@memberjunction/actions';
 import type { ActionResultSimple, RunActionParams } from '@memberjunction/actions-base';
-import { RunView } from '@memberjunction/core';
+import { RunView, type IMetadataProvider } from '@memberjunction/core';
 import { EscapeSQLString, IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import {
     CredentialingEntity,
@@ -23,6 +23,7 @@ import {
     type ActionDataProvider,
     type FormResponseContextResult,
 } from '@mj-biz-apps/forms-core-entities-server';
+import { OwnProviderAction } from './OwnProviderAction.js';
 import { HookActionSupport } from './HookActionSupport.js';
 
 const NO_PROGRAM_REASON = 'No program takes applications from this form.';
@@ -72,11 +73,11 @@ export interface SendIntakeInvitationSeams {
  * Draft application for that respondent, queueing the applicant invitation until after commit.
  */
 @RegisterClass(BaseAction, 'Credentialing: Create Application From Intake')
-export class CreateApplicationFromIntakeAction extends BaseAction {
+export class CreateApplicationFromIntakeAction extends OwnProviderAction {
     public static readonly AuthorizesCaller = true;
     public static readonly Seams: CreateApplicationFromIntakeSeams = {};
 
-    protected override async InternalRunAction(params: RunActionParams): Promise<ActionResultSimple> {
+    protected override async RunOn(params: RunActionParams, provider: IMetadataProvider): Promise<ActionResultSimple> {
         try {
             const caller = HookActionSupport.CallerFor(params);
             const system = SystemUser.Get('Creating application from intake');
@@ -94,7 +95,6 @@ export class CreateApplicationFromIntakeAction extends BaseAction {
                 OperationSupport.Refuse(NOT_FOUND_REASON);
             }
 
-            const provider = HookActionSupport.ProviderFor(params);
             const loadContext = CreateApplicationFromIntakeAction.Seams.LoadContext;
             const actionProvider: ActionDataProvider = isActionDataProvider(provider)
                 ? provider
@@ -206,11 +206,11 @@ export class CreateApplicationFromIntakeAction extends BaseAction {
  * applicant magic-link invitation is issued and sent strictly after the application write commits.
  */
 @RegisterClass(BaseAction, 'Credentialing: Send Intake Invitation')
-export class SendIntakeInvitationAction extends BaseAction {
+export class SendIntakeInvitationAction extends OwnProviderAction {
     public static readonly AuthorizesCaller = true;
     public static readonly Seams: SendIntakeInvitationSeams = {};
 
-    protected override async InternalRunAction(params: RunActionParams): Promise<ActionResultSimple> {
+    protected override async RunOn(params: RunActionParams, provider: IMetadataProvider): Promise<ActionResultSimple> {
         try {
             const caller = HookActionSupport.CallerFor(params);
             const system = SystemUser.Get('Sending intake application invitation');
@@ -225,7 +225,6 @@ export class SendIntakeInvitationAction extends BaseAction {
                 OperationSupport.Refuse(NOT_FOUND_REASON);
             }
 
-            const provider = HookActionSupport.ProviderFor(params);
             const rv = RunView.FromMetadataProvider(provider);
             const appResult = await rv.RunView<IntakeApplicationRow>(
                 {

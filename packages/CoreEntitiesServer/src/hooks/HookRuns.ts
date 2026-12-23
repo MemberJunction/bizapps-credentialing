@@ -1,4 +1,4 @@
-import { RunView, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
+import { LogError, RunView, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { UserCache } from '@memberjunction/generic-database-provider';
 import { IsValidUUID, UUIDsEqual } from '@memberjunction/global';
 import {
@@ -24,6 +24,7 @@ import { QuoteSql } from '../operations/WorkspaceSupport.js';
 import { SubjectAccess } from '../guards/SubjectAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { OperationSupport } from '../operations/OperationSupport.js';
+import { ParseDateOrNull } from '../operations/PipelineSupport.js';
 import { PanelVotes } from '../panel/PanelVotes.js';
 import {
     HookGraphSubmitRefusalError,
@@ -434,6 +435,93 @@ export class HookRuns {
             await scope.Save(run);
             return { AlreadyTerminal: false };
         });
+    }
+
+    /**
+     * Ends every running hook run that has passed its hook's `TimeoutHours` at `now`; returns how many it ended.
+     * MemberJunction stores a step's time limit but does not enforce it, so this is what makes the limit hold.
+     * One run that cannot be ended is logged and tried again by the next sweep; it never holds up the others.
+     */
+    public static async EndOverdue(provider: IMetadataProvider, now: Date): Promise<number> {
+        const system = SystemUser.Get('Finding hook runs past their time limit');
+        const rv = RunView.FromMetadataProvider(provider);
+        const running = await rv.RunView<Pick<HookRunEntity, 'ID' | 'ProgramVersionHookID' | 'StartedAt'>>(
+            {
+                EntityName: CredentialingEntity.HookRun,
+                ExtraFilter: `Status = 'Running'`,
+                Fields: ['ID', 'ProgramVersionHookID', 'StartedAt'],
+                IgnoreMaxRows: true,
+                ResultType: 'simple',
+                BypassCache: true,
+            },
+            system,
+        );
+        if (!running.Success) {
+            throw new Error(`Could not load the running hook runs: ${running.ErrorMessage ?? 'unknown error'}`);
+        }
+        if (running.Results.length === 0) {
+            return 0;
+        }
+        const hookIDs = [...new Set(running.Results.map((r) => r.ProgramVersionHookID.toLowerCase()))];
+        const limited = await rv.RunView<Pick<ProgramVersionHookEntity, 'ID' | 'TimeoutHours'>>(
+            {
+                EntityName: CredentialingEntity.ProgramVersionHook,
+                ExtraFilter: `TimeoutHours IS NOT NULL AND ID IN (${hookIDs.map((id) => `'${QuoteSql(id)}'`).join(', ')})`,
+                Fields: ['ID', 'TimeoutHours'],
+                IgnoreMaxRows: true,
+                ResultType: 'simple',
+                BypassCache: true,
+            },
+            system,
+        );
+        if (!limited.Success) {
+            throw new Error(`Could not load the hooks' time limits: ${limited.ErrorMessage ?? 'unknown error'}`);
+        }
+        const hoursByHook = new Map(limited.Results.map((h) => [h.ID.toLowerCase(), h.TimeoutHours]));
+
+        let ended = 0;
+        for (const run of running.Results) {
+            const hours = hoursByHook.get(run.ProgramVersionHookID.toLowerCase()) ?? null;
+            if (!HookRules.IsOverdue(ParseDateOrNull(run.StartedAt), hours, now)) {
+                continue;
+            }
+            try {
+                if (await HookRuns.EndIfOverdue(run.ID, provider, now)) {
+                    ended++;
+                }
+            } catch (err: unknown) {
+                LogError(`[HookRuns] Could not end overdue hook run ${run.ID}: ${err instanceof Error ? err.message : String(err)}`);
+            }
+        }
+        return ended;
+    }
+
+    /**
+     * Ends one running hook run as `Failed` under its hook's `OnFailure` policy when it has passed the hook's
+     * `TimeoutHours` at `now`, and cancels its task graph. Returns whether it ended the run.
+     */
+    public static async EndIfOverdue(hookRunID: string, provider: IMetadataProvider, now: Date): Promise<boolean> {
+        const system = SystemUser.Get('Ending a hook run past its time limit');
+        const run = await HookRuns.loadHookRunHeader(hookRunID, provider, system);
+        if (run == null || run.Status !== 'Running') {
+            return false;
+        }
+        const hook = await HookRuns.loadVersionHookHeader(run.ProgramVersionHookID, provider, system);
+        if (hook == null || hook.TimeoutHours == null || !HookRules.IsOverdue(ParseDateOrNull(run.StartedAt), hook.TimeoutHours, now)) {
+            return false;
+        }
+        const finished = await HookRuns.Finish(
+            { HookRunID: run.ID, Outcome: 'Failed', Error: HookRules.OverdueReason(hook.Name, hook.TimeoutHours) },
+            provider,
+            system,
+        );
+        if (finished.AlreadyTerminal) {
+            return false;
+        }
+        if (run.ParentTaskID != null) {
+            await HookGraphs.Cancel(run.ParentTaskID, provider, system);
+        }
+        return true;
     }
 
     /**
@@ -895,17 +983,17 @@ export class HookRuns {
                   )
                 : Promise.resolve({ Success: true, Results: [] as Array<{ ID: string; Name: string; Status: string }> }),
             agentIDs.length > 0
-                ? rv.RunView<{ ID: string; Name: string; Status: string }>(
+                ? rv.RunView<{ ID: string; Name: string; Status: string; Type: string | null }>(
                       {
                           EntityName: 'MJ: AI Agents',
                           ExtraFilter: `ID IN (${agentIDs.map((v) => `'${QuoteSql(v)}'`).join(',')})`,
-                          Fields: ['ID', 'Name', 'Status'],
+                          Fields: ['ID', 'Name', 'Status', 'Type'],
                           ResultType: 'simple',
                           BypassCache: true,
                       },
                       system,
                   )
-                : Promise.resolve({ Success: true, Results: [] as Array<{ ID: string; Name: string; Status: string }> }),
+                : Promise.resolve({ Success: true, Results: [] as Array<{ ID: string; Name: string; Status: string; Type: string | null }> }),
         ]);
 
         const actionMap = new Map((actionsRes.Results ?? []).map((a) => [a.ID.toLowerCase(), a]));
@@ -924,6 +1012,7 @@ export class HookRuns {
                 TargetID: targetID,
                 TargetName: resolved?.Name,
                 TargetIsActive: resolved?.Status === 'Active',
+                TargetIsFlow: row.TargetKind === 'Agent' && (agentMap.get(targetID.toLowerCase())?.Type ?? '').trim().toLowerCase() === 'flow',
                 IsBlocking: Boolean(row.IsBlocking),
                 TimeoutHours: row.TimeoutHours,
                 OnFailure: row.OnFailure,
@@ -1133,12 +1222,12 @@ export class HookRuns {
         hookRunID: string,
         provider: IMetadataProvider,
         system: UserInfo,
-    ): Promise<StoredHookRunRecord | null> {
-        const res = await RunView.FromMetadataProvider(provider).RunView<StoredHookRunRecord>(
+    ): Promise<(StoredHookRunRecord & Pick<HookRunEntity, 'StartedAt'>) | null> {
+        const res = await RunView.FromMetadataProvider(provider).RunView<StoredHookRunRecord & Pick<HookRunEntity, 'StartedAt'>>(
             {
                 EntityName: CredentialingEntity.HookRun,
                 ExtraFilter: `ID = '${QuoteSql(hookRunID)}'`,
-                Fields: ['ID', 'ProgramVersionHookID', 'ApplicationID', 'SubjectID', 'Status', 'ParentTaskID'],
+                Fields: ['ID', 'ProgramVersionHookID', 'ApplicationID', 'SubjectID', 'Status', 'ParentTaskID', 'StartedAt'],
                 MaxRows: 1,
                 ResultType: 'simple',
                 BypassCache: true,
@@ -1176,14 +1265,14 @@ export class HookRuns {
         hookID: string,
         provider: IMetadataProvider,
         system: UserInfo,
-    ): Promise<Pick<HookSpec, 'ID' | 'Name' | 'HookPoint' | 'StageCode' | 'OnFailure'> | null> {
+    ): Promise<Pick<HookSpec, 'ID' | 'Name' | 'HookPoint' | 'StageCode' | 'OnFailure' | 'TimeoutHours'> | null> {
         const res = await RunView.FromMetadataProvider(provider).RunView<
-            Pick<HookSpec, 'ID' | 'Name' | 'HookPoint' | 'StageCode' | 'OnFailure'>
+            Pick<HookSpec, 'ID' | 'Name' | 'HookPoint' | 'StageCode' | 'OnFailure' | 'TimeoutHours'>
         >(
             {
                 EntityName: CredentialingEntity.ProgramVersionHook,
                 ExtraFilter: `ID = '${QuoteSql(hookID)}'`,
-                Fields: ['ID', 'Name', 'HookPoint', 'StageCode', 'OnFailure'],
+                Fields: ['ID', 'Name', 'HookPoint', 'StageCode', 'OnFailure', 'TimeoutHours'],
                 MaxRows: 1,
                 ResultType: 'simple',
                 BypassCache: true,

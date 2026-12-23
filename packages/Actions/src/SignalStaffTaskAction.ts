@@ -1,8 +1,10 @@
 import { BaseAction } from '@memberjunction/actions';
 import type { ActionResultSimple, RunActionParams } from '@memberjunction/actions-base';
+import type { IMetadataProvider } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
 import { NOT_FOUND_REASON } from '@mj-biz-apps/credentialing-core';
 import { StaffTasks } from '@mj-biz-apps/credentialing-core-entities-server';
+import { OwnProviderAction } from './OwnProviderAction.js';
 import { HookActionSupport } from './HookActionSupport.js';
 
 /**
@@ -14,12 +16,11 @@ import { HookActionSupport } from './HookActionSupport.js';
  * and records the refusal reason on `StaffTask.Note`.
  */
 @RegisterClass(BaseAction, 'Credentialing: Signal Staff Task')
-export class SignalStaffTaskAction extends BaseAction {
+export class SignalStaffTaskAction extends OwnProviderAction {
     public static readonly AuthorizesCaller = true;
 
-    protected override async InternalRunAction(params: RunActionParams): Promise<ActionResultSimple> {
+    protected override async RunOn(params: RunActionParams, provider: IMetadataProvider): Promise<ActionResultSimple> {
         try {
-            const provider = HookActionSupport.ProviderFor(params);
             const caller = HookActionSupport.CallerFor(params);
             const staffTaskID = HookActionSupport.RequiredStringParam(params, 'StaffTaskID', NOT_FOUND_REASON);
 

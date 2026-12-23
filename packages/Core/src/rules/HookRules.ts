@@ -36,6 +36,7 @@ export const CREDENTIALING_INTERNAL_ACTION_NAMES: readonly string[] = [
     'Credentialing: Post Observation',
     'Credentialing: Start Hooks',
     'Credentialing: Finish Hook Run',
+    'Credentialing: Run Workflow Agent',
     'Credentialing: Clean Up After Withdrawal',
     'Credentialing: Signal Staff Task',
     'Credentialing: Open Panel Vote',
@@ -124,6 +125,20 @@ export class HookRules {
                     Summary: `The automation could not finish: ${detail}`,
                 };
         }
+    }
+
+    /** Whether a run started at `startedAt` has used up its hook's `timeoutHours` at `now`. A hook without a limit never does. */
+    public static IsOverdue(startedAt: Date | null, timeoutHours: number | null, now: Date): boolean {
+        if (startedAt == null || timeoutHours == null || timeoutHours <= 0) {
+            return false;
+        }
+        return now.getTime() - startedAt.getTime() >= timeoutHours * 3_600_000;
+    }
+
+    /** What a run ended at its time limit records on itself and on its gate check. */
+    public static OverdueReason(hookName: string, timeoutHours: number): string {
+        const limit = `${timeoutHours} ${timeoutHours === 1 ? 'hour' : 'hours'}`;
+        return `"${hookName}" did not finish within its time limit of ${limit}, so it was ended. Work it had already started may still complete.`;
     }
 
     /**

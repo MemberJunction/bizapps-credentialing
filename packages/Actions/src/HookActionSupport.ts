@@ -1,5 +1,5 @@
 import type { ActionParam, ActionResultSimple, RunActionParams } from '@memberjunction/actions-base';
-import { CompositeKey, Metadata, RemoteOperationError, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
+import { CompositeKey, RemoteOperationError, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { IsValidUUID } from '@memberjunction/global';
 import {
     CredentialingEntity,
@@ -190,11 +190,6 @@ export class HookActionSupport {
         }
         const param: ActionParam = { Name: name, Type: 'Output', Value: value };
         params.Params.push(param);
-    }
-
-    /** Returns the action's provider, falling back to the global `Metadata.Provider`. */
-    public static ProviderFor(params: RunActionParams): IMetadataProvider {
-        return params.Provider ?? Metadata.Provider;
     }
 
     /** Returns the calling user from `params`, refusing with `Record not found.` when missing. */

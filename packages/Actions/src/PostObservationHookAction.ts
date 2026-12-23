@@ -1,6 +1,6 @@
 import { BaseAction } from '@memberjunction/actions';
 import type { ActionResultSimple, RunActionParams } from '@memberjunction/actions-base';
-import { RunView } from '@memberjunction/core';
+import { RunView, type IMetadataProvider } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
 import { CredentialingEntity, NOT_FOUND_REASON } from '@mj-biz-apps/credentialing-core';
 import {
@@ -12,6 +12,7 @@ import {
     QuoteSql,
     SystemUser,
 } from '@mj-biz-apps/credentialing-core-entities-server';
+import { OwnProviderAction } from './OwnProviderAction.js';
 import { HookActionSupport } from './HookActionSupport.js';
 
 /**
@@ -21,12 +22,11 @@ import { HookActionSupport } from './HookActionSupport.js';
  * with `AgentName` set to the hook's `Name`, bound to a live `Running` application hook run.
  */
 @RegisterClass(BaseAction, 'Credentialing: Post Observation')
-export class PostObservationHookAction extends BaseAction {
+export class PostObservationHookAction extends OwnProviderAction {
     public static readonly AuthorizesCaller = true;
 
-    protected override async InternalRunAction(params: RunActionParams): Promise<ActionResultSimple> {
+    protected override async RunOn(params: RunActionParams, provider: IMetadataProvider): Promise<ActionResultSimple> {
         try {
-            const provider = HookActionSupport.ProviderFor(params);
             const caller = HookActionSupport.CallerFor(params);
             const hookRunID = HookActionSupport.RequiredStringParam(params, 'HookRunID', NOT_FOUND_REASON);
             const expectedAppID = HookActionSupport.OptionalStringParam(params, 'ApplicationID');

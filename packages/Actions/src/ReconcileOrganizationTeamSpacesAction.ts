@@ -1,5 +1,6 @@
 import { BaseAction } from '@memberjunction/actions';
 import type { ActionResultSimple, RunActionParams } from '@memberjunction/actions-base';
+import type { IMetadataProvider } from '@memberjunction/core';
 import { IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import { NOT_FOUND_REASON } from '@mj-biz-apps/credentialing-core';
 import {
@@ -8,6 +9,7 @@ import {
     OperationSupport,
     SystemUser,
 } from '@mj-biz-apps/credentialing-core-entities-server';
+import { OwnProviderAction } from './OwnProviderAction.js';
 import { HookActionSupport } from './HookActionSupport.js';
 
 /**
@@ -19,10 +21,10 @@ import { HookActionSupport } from './HookActionSupport.js';
 const RECONCILE_ORGANIZATION_ACTION = 'Credentialing: Reconcile Organization Team Spaces';
 
 @RegisterClass(BaseAction, RECONCILE_ORGANIZATION_ACTION)
-export class ReconcileOrganizationTeamSpacesAction extends BaseAction {
+export class ReconcileOrganizationTeamSpacesAction extends OwnProviderAction {
     public static readonly AuthorizesCaller = true;
 
-    protected override async InternalRunAction(params: RunActionParams): Promise<ActionResultSimple> {
+    protected override async RunOn(params: RunActionParams, provider: IMetadataProvider): Promise<ActionResultSimple> {
         try {
             const caller = HookActionSupport.CallerFor(params);
             const system = SystemUser.Get('Reconciling organization team spaces');
@@ -44,7 +46,6 @@ export class ReconcileOrganizationTeamSpacesAction extends BaseAction {
             // A newer identical reconcile is queued, or started after this one: it reads every change this one
             // would, so running both only repeats the work under the same locks (see DurableSteps.IsSuperseded).
             // The walk asks again as it goes, so an older walk stops once a newer one has started.
-            const provider = HookActionSupport.ProviderFor(params);
             const enqueuedAt = HookActionSupport.OptionalStringParam(params, 'EnqueuedAt');
             const superseded = (): Promise<boolean> =>
                 DurableSteps.IsSuperseded(RECONCILE_ORGANIZATION_ACTION, { AccreditingOrganizationID: organizationID }, provider, system, enqueuedAt);

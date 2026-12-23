@@ -19,6 +19,7 @@ function makeHook(overrides: Partial<BuildHookGraphSpecInput> = {}): BuildHookGr
         TargetKind: 'Action',
         TargetID: 'ACT-1',
         TargetName: 'Customer: Verify License',
+        TargetIsFlow: false,
         IsBlocking: true,
         TimeoutHours: null,
         OnFailure: 'Hold',
@@ -82,6 +83,19 @@ describe('HookGraphs.BuildSpec', () => {
             SubjectID: 'SUB-2',
             StageCode: null,
         });
+    });
+
+    it('runs a Flow agent target through Run Workflow Agent, keeping its timeout, so the run ends with the workflow', () => {
+        const spec = HookGraphs.BuildSpec(makeHook({ TargetKind: 'Agent', TargetName: 'Residency Workflow', TargetIsFlow: true, TimeoutHours: 2 }), {
+            HookRunID: 'RUN-1',
+            ApplicationID: 'APP-1',
+            SubjectID: 'SUB-1',
+            StageCode: 'In Review',
+        });
+        expect(spec.tasks[0].kind).toBe('Action');
+        expect(spec.tasks[0].configuration).toEqual({ actionName: 'Credentialing: Run Workflow Agent' });
+        expect(spec.tasks[0].inputPayload).toEqual({ HookRunID: 'RUN-1', ApplicationID: 'APP-1', SubjectID: 'SUB-1', StageCode: 'In Review' });
+        expect(spec.tasks[0].policy?.timeoutSeconds).toBe(2 * 3600);
     });
 
     it('sets policy.timeoutSeconds from TimeoutHours when specified', () => {

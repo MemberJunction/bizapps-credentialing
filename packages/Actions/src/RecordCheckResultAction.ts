@@ -1,6 +1,6 @@
 import { BaseAction } from '@memberjunction/actions';
 import type { ActionResultSimple, RunActionParams } from '@memberjunction/actions-base';
-import { CompositeKey, RunView } from '@memberjunction/core';
+import { CompositeKey, RunView, type IMetadataProvider } from '@memberjunction/core';
 import { RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import { CredentialingEntity, NOT_FOUND_REASON } from '@mj-biz-apps/credentialing-core';
 import {
@@ -15,6 +15,7 @@ import type {
     mjBizAppsCredentialingApplicationCheckEntity,
     mjBizAppsCredentialingEvidenceDocumentEntity,
 } from '@mj-biz-apps/credentialing-entities';
+import { OwnProviderAction } from './OwnProviderAction.js';
 import { HookActionSupport } from './HookActionSupport.js';
 
 type ApplicationCheckEntity = mjBizAppsCredentialingApplicationCheckEntity;
@@ -28,12 +29,11 @@ type EvidenceDocumentEntity = mjBizAppsCredentialingEvidenceDocumentEntity;
  * is the only writer of a run's final status.
  */
 @RegisterClass(BaseAction, 'Credentialing: Record Check Result')
-export class RecordCheckResultAction extends BaseAction {
+export class RecordCheckResultAction extends OwnProviderAction {
     public static readonly AuthorizesCaller = true;
 
-    protected override async InternalRunAction(params: RunActionParams): Promise<ActionResultSimple> {
+    protected override async RunOn(params: RunActionParams, provider: IMetadataProvider): Promise<ActionResultSimple> {
         try {
-            const provider = HookActionSupport.ProviderFor(params);
             const caller = HookActionSupport.CallerFor(params);
             const hookRunID = HookActionSupport.RequiredStringParam(params, 'HookRunID', NOT_FOUND_REASON);
             const expectedAppID = HookActionSupport.OptionalStringParam(params, 'ApplicationID');

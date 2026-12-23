@@ -153,4 +153,25 @@ describe('HookRules', () => {
             ).toBe(false);
         });
     });
+
+    describe('IsOverdue', () => {
+        const started = new Date('2026-01-10T08:00:00Z');
+
+        it('is overdue once the whole limit has passed, not a moment before', () => {
+            expect(HookRules.IsOverdue(started, 2, new Date('2026-01-10T09:59:59.999Z'))).toBe(false);
+            expect(HookRules.IsOverdue(started, 2, new Date('2026-01-10T10:00:00Z'))).toBe(true);
+        });
+
+        it('never ends a run whose hook has no limit or whose start is unknown', () => {
+            const muchLater = new Date('2027-01-10T08:00:00Z');
+            expect(HookRules.IsOverdue(started, null, muchLater)).toBe(false);
+            expect(HookRules.IsOverdue(started, 0, muchLater)).toBe(false);
+            expect(HookRules.IsOverdue(null, 2, muchLater)).toBe(false);
+        });
+    });
+
+    it('names the hook and its limit in the reason an overdue run records', () => {
+        expect(HookRules.OverdueReason('Sanctions screen', 1)).toContain('"Sanctions screen" did not finish within its time limit of 1 hour,');
+        expect(HookRules.OverdueReason('Sanctions screen', 24)).toContain('24 hours');
+    });
 });

@@ -132,11 +132,21 @@
   {
     "fields": {
       "Name": "Credentialing: Automation Actions",
-      "Description": "Limits Credentialing Automation's read of MJ: Actions to the Credentialing hook actions and any Action bound to an Active or Retired ProgramVersionHook.",
-      "FilterText": "(Name IN (N'Credentialing: Get Hook Context', N'Credentialing: Record Check Result', N'Credentialing: Record Assessment Result', N'Credentialing: Post Observation', N'Credentialing: Start Hooks', N'Credentialing: Finish Hook Run') OR ID IN (SELECT h.ActionID FROM [__mj_BizAppsCredentialing].[vwProgramVersionHooks] h INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ID = h.ProgramVersionID WHERE h.ActionID IS NOT NULL AND v.Status IN (N'Active', N'Retired')))"
+      "Description": "Limits Credentialing Automation's read of MJ: Actions to the Credentialing hook actions, any Action bound to an Active or Retired ProgramVersionHook, and the Actions the agents bound to one use.",
+      "FilterText": "(Name IN (N'Credentialing: Get Hook Context', N'Credentialing: Record Check Result', N'Credentialing: Record Assessment Result', N'Credentialing: Post Observation', N'Credentialing: Start Hooks', N'Credentialing: Finish Hook Run', N'Credentialing: Run Workflow Agent') OR ID IN (SELECT h.ActionID FROM [__mj_BizAppsCredentialing].[vwProgramVersionHooks] h INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ID = h.ProgramVersionID WHERE h.ActionID IS NOT NULL AND v.Status IN (N'Active', N'Retired')) OR ID IN (SELECT x.ActionID FROM [__mj].[vwAIAgentSteps] x INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersionHooks] h ON h.AgentID = x.AgentID INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ID = h.ProgramVersionID WHERE x.ActionID IS NOT NULL AND v.Status IN (N'Active', N'Retired')) OR ID IN (SELECT x.ActionID FROM [__mj].[vwAIAgentActions] x INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersionHooks] h ON h.AgentID = x.AgentID INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ID = h.ProgramVersionID WHERE x.ActionID IS NOT NULL AND v.Status IN (N'Active', N'Retired')))"
     },
     "primaryKey": {
       "ID": "6F4AF7D7-197B-40D1-8C0E-F6B822496DEC"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Automation Action Authorizations",
+      "Description": "Limits Credentialing Automation's read of MJ: Action Authorizations to the authorizations of the actions Credentialing: Automation Actions admits. MemberJunction reads them to decide whether the automation user may run an action.",
+      "FilterText": "(Action IN (N'Credentialing: Get Hook Context', N'Credentialing: Record Check Result', N'Credentialing: Record Assessment Result', N'Credentialing: Post Observation', N'Credentialing: Start Hooks', N'Credentialing: Finish Hook Run', N'Credentialing: Run Workflow Agent') OR ActionID IN (SELECT h.ActionID FROM [__mj_BizAppsCredentialing].[vwProgramVersionHooks] h INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ID = h.ProgramVersionID WHERE h.ActionID IS NOT NULL AND v.Status IN (N'Active', N'Retired')) OR ActionID IN (SELECT x.ActionID FROM [__mj].[vwAIAgentSteps] x INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersionHooks] h ON h.AgentID = x.AgentID INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ID = h.ProgramVersionID WHERE x.ActionID IS NOT NULL AND v.Status IN (N'Active', N'Retired')) OR ActionID IN (SELECT x.ActionID FROM [__mj].[vwAIAgentActions] x INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersionHooks] h ON h.AgentID = x.AgentID INNER JOIN [__mj_BizAppsCredentialing].[vwProgramVersions] v ON v.ID = h.ProgramVersionID WHERE x.ActionID IS NOT NULL AND v.Status IN (N'Active', N'Retired')))"
+    },
+    "primaryKey": {
+      "ID": "BC718A81-34FF-44F5-8CE0-3309D07B3F98"
     }
   },
   {

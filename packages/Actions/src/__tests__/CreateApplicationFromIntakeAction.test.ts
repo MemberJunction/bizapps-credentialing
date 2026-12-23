@@ -19,7 +19,7 @@ vi.mock('@mj-biz-apps/credentialing-core-entities-server', async (importOriginal
 
 const { CreateApplicationFromIntakeAction, SendIntakeInvitationAction } = await import('../CreateApplicationFromIntakeAction.js');
 
-function makeParams(entries: Record<string, unknown>, caller?: UserInfo, provider?: IMetadataProvider): RunActionParams {
+function makeParams(entries: Record<string, unknown>, caller?: UserInfo, provider: IMetadataProvider = new EntitiesOnlyProvider([])): RunActionParams {
     const Params: ActionParam[] = Object.entries(entries).map(([Name, Value]) => ({
         Name,
         Type: 'Input',

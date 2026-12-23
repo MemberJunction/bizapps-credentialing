@@ -114,6 +114,7 @@ import { EndHookRunServerOperation } from './operations/EndHookRunServerOperatio
 import { OverrideCheckServerOperation } from './operations/OverrideCheckServerOperation.js';
 import { CompleteStaffTaskServerOperation } from './operations/CompleteStaffTaskServerOperation.js';
 import { CredentialingHumanTaskProvider } from './hooks/CredentialingHumanTaskProvider.js';
+import { HookRuns } from './hooks/HookRuns.js';
 import { ApplicationSpaceSeats } from './collaboration/ApplicationSpaceSeats.js';
 import { CredentialingSpaceServerDriver } from './collaboration/CredentialingSpaceServerDriver.js';
 import { GetMySubjectsServerOperation } from './operations/GetMySubjectsServerOperation.js';
@@ -998,6 +999,13 @@ export function LoadBizAppsCredentialingEntitiesServer(): void {
             if (CredentialingServices.IsRegistered('Store') && CredentialingServices.IsRegistered('Documents')) {
                 await SignAndIssue.CompleteLetters();
             }
+        },
+    });
+    CredentialingServices.AddSweepStep({
+        Name: 'HookRuns.EndOverdue',
+        Phase: 'AfterQueue',
+        Run: async () => {
+            await CredentialingServices.InBackground((provider) => HookRuns.EndOverdue(provider, new Date()));
         },
     });
     // Applications that existed before applications became Collaboration spaces have a backfilled Space and no seats.

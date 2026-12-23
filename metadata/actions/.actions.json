@@ -530,6 +530,119 @@
   },
   {
     "fields": {
+      "Name": "Credentialing: Run Workflow Agent",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Runs the workflow agent a live Credentialing HookRun is bound to and ends when the workflow ends.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Run Workflow Agent",
+      "IconClass": "fa-solid fa-diagram-project",
+      "UserPrompt": "Run the workflow bound to a Credentialing hook.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": false,
+      "MaxExecutionTimeMS": 2147483647
+    },
+    "primaryKey": {
+      "ID": "847FD660-66AF-4ABC-B6B4-7FF0C7C6956D"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "HookRunID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the live HookRun whose workflow to run."
+          },
+          "primaryKey": {
+            "ID": "22816DAF-A3F7-45EA-9060-192D749CA5C2"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "ApplicationID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "ID of the application the run is about, when it has one."
+          },
+          "primaryKey": {
+            "ID": "AD5F73D8-97B4-4192-8B8B-C103C393D39B"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "SubjectID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "ID of the subject the run is about."
+          },
+          "primaryKey": {
+            "ID": "EBB67E71-BEA3-442A-918A-146322CB97F9"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "StageCode",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "Stage the hook ran for, when it has one."
+          },
+          "primaryKey": {
+            "ID": "1CBA7235-9C26-4F92-8317-68D59071676E"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "The workflow ended, or a workflow with a pausing step started."
+          },
+          "primaryKey": {
+            "ID": "ADC2882B-7DB4-44A0-9AA6-C1C24D9DB20A"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or HookRun failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "EE442C5E-406B-453D-91D2-181670E2E255"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "The workflow failed."
+          },
+          "primaryKey": {
+            "ID": "DBBBF8A8-04BE-4DAC-97DA-523178404EC3"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
       "Name": "Credentialing: Clean Up After Withdrawal",
       "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
       "Description": "Supersedes live Running HookRuns for a withdrawn or closed application and cancels their durable task graphs.",

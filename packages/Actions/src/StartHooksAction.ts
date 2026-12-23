@@ -1,5 +1,6 @@
 import { BaseAction } from '@memberjunction/actions';
 import type { ActionResultSimple, RunActionParams } from '@memberjunction/actions-base';
+import type { IMetadataProvider } from '@memberjunction/core';
 import { IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import { CREDENTIALING_AUTOMATION_ROLE, NOT_FOUND_REASON } from '@mj-biz-apps/credentialing-core';
 import {
@@ -9,6 +10,7 @@ import {
     type HookTriggerEntity,
     type HookTriggerPoint,
 } from '@mj-biz-apps/credentialing-core-entities-server';
+import { OwnProviderAction } from './OwnProviderAction.js';
 import { HookActionSupport } from './HookActionSupport.js';
 
 const VALID_ENTITIES = new Set<HookTriggerEntity>(['Application Stage Changes', 'Decisions', 'Credentials', 'Cycles']);
@@ -21,12 +23,11 @@ const VALID_POINTS = new Set<HookTriggerPoint>(['On Enter', 'On Signed', 'On Iss
  * the `Credentialing Automation` principal. Only callable by `SystemUser` or `Credentialing Automation`.
  */
 @RegisterClass(BaseAction, 'Credentialing: Start Hooks')
-export class StartHooksAction extends BaseAction {
+export class StartHooksAction extends OwnProviderAction {
     public static readonly AuthorizesCaller = true;
 
-    protected override async InternalRunAction(params: RunActionParams): Promise<ActionResultSimple> {
+    protected override async RunOn(params: RunActionParams, provider: IMetadataProvider): Promise<ActionResultSimple> {
         try {
-            const provider = HookActionSupport.ProviderFor(params);
             const caller = HookActionSupport.CallerFor(params);
             const system = SystemUser.Get('Starting stage automations');
             const allowed =

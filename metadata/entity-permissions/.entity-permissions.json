@@ -1218,6 +1218,21 @@
   },
   {
     "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Action Authorizations",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Automation",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Automation Action Authorizations"
+    },
+    "primaryKey": {
+      "ID": "17BBA615-F1D9-4D55-865C-536E46D20167"
+    }
+  },
+  {
+    "fields": {
       "EntityID": "@lookup:MJ: Entities.Name=MJ: AI Agents",
       "RoleID": "@lookup:MJ: Roles.Name=Credentialing Automation",
       "Type": "Allow",

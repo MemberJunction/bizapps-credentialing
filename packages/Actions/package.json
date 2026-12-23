@@ -30,6 +30,8 @@
   "peerDependencies": {
     "@memberjunction/actions": "^6.3.0-edge.6",
     "@memberjunction/actions-base": "^6.3.0-edge.6",
+    "@memberjunction/ai-agents": "^6.3.0-edge.6",
+    "@memberjunction/aiengine": "^6.3.0-edge.6",
     "@memberjunction/core": "^6.3.0-edge.6",
     "@memberjunction/core-entities": "^6.3.0-edge.6",
     "@memberjunction/global": "^6.3.0-edge.6",
@@ -39,6 +41,8 @@
   "devDependencies": {
     "@memberjunction/actions": "6.3.0-edge.6",
     "@memberjunction/actions-base": "6.3.0-edge.6",
+    "@memberjunction/ai-agents": "6.3.0-edge.6",
+    "@memberjunction/aiengine": "6.3.0-edge.6",
     "@memberjunction/core": "6.3.0-edge.6",
     "@memberjunction/core-entities": "6.3.0-edge.6",
     "@memberjunction/global": "6.3.0-edge.6",

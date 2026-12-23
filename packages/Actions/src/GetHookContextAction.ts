@@ -1,8 +1,10 @@
 import { BaseAction } from '@memberjunction/actions';
 import type { ActionResultSimple, RunActionParams } from '@memberjunction/actions-base';
+import type { IMetadataProvider } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
 import { NOT_FOUND_REASON } from '@mj-biz-apps/credentialing-core';
 import { HookRunAccess } from '@mj-biz-apps/credentialing-core-entities-server';
+import { OwnProviderAction } from './OwnProviderAction.js';
 import { HookActionSupport } from './HookActionSupport.js';
 
 /**
@@ -13,12 +15,11 @@ import { HookActionSupport } from './HookActionSupport.js';
  * reviewer, committee, or staff identities.
  */
 @RegisterClass(BaseAction, 'Credentialing: Get Hook Context')
-export class GetHookContextAction extends BaseAction {
+export class GetHookContextAction extends OwnProviderAction {
     public static readonly AuthorizesCaller = true;
 
-    protected override async InternalRunAction(params: RunActionParams): Promise<ActionResultSimple> {
+    protected override async RunOn(params: RunActionParams, provider: IMetadataProvider): Promise<ActionResultSimple> {
         try {
-            const provider = HookActionSupport.ProviderFor(params);
             const caller = HookActionSupport.CallerFor(params);
             const hookRunID = HookActionSupport.RequiredStringParam(params, 'HookRunID', NOT_FOUND_REASON);
             const applicationID = HookActionSupport.OptionalStringParam(params, 'ApplicationID');
