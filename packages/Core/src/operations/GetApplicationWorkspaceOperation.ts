@@ -1,6 +1,6 @@
 import { BaseRemotableOperation } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
-import type { AssessmentTiming } from '../rules/AssessmentRules.js';
+import type { AssessmentSessionState, AssessmentTiming } from '../rules/AssessmentRules.js';
 import type { ResponseStatus, SelfAssessment } from '../rules/ResponseRules.js';
 import type { MyApplication } from './GetMySubjectsOperation.js';
 import { CredentialingOperation } from './OperationKeys.js';
@@ -72,6 +72,8 @@ export interface WorkspaceAssessmentState {
     Source: string | null;
     RecordedAt: string | null;
     Score: number | null;
+    /** Set when the applicant can take, or has taken, this assessment online and it has no result yet. */
+    Session: AssessmentSessionState | null;
 }
 
 /** Whitelisted standard fields plus its response for the applicant workspace (Decision 3). */

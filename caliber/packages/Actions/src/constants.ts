@@ -28,8 +28,8 @@ export const MINT_WIDGET_INVITE_ACTION = 'Caliber: Mint Widget Invite';
 export const SERVICE_USER_ID = 'BC14E836-589C-4434-AE6D-39885DF956B5';
 export const SERVICE_USER_EMAIL = 'credentialing.caliber@memberjunction.local';
 
-/** `AssessmentResult.Source` for a result recorded from a Caliber review. */
-export const ASSESSMENT_SOURCE = 'Caliber';
+/** `AssessmentResult.Source` for a result recorded from a Caliber review. People read it, so it says what the assessment was. */
+export const ASSESSMENT_SOURCE = 'Interview';
 
 /** The gate summary the hook target records while the interview is outstanding. */
 export const INVITATION_SENT_SUMMARY = 'Interview invitation sent.';

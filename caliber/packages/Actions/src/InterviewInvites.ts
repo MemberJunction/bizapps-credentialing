@@ -4,7 +4,7 @@ import { CompositeKey, DatabaseProviderBase, LogError, LogStatus, RunInEntityTra
 import { UserCache } from '@memberjunction/generic-database-provider';
 import { EscapeSQLString } from '@memberjunction/global';
 import { ComposeSubjectLink, getSessionHostConfig, ORIGINAL_HOST_ROUTE } from '@mj-biz-apps/caliber-server';
-import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
+import { CredentialingEntity, type StartAssessmentOutput } from '@mj-biz-apps/credentialing-core';
 import { ApplicationScopeSupport, QuoteSql, SystemUser } from '@mj-biz-apps/credentialing-core-entities-server';
 import type { mjBizAppsCredentialingCaliberInterviewInviteEntity } from '@mj-biz-apps/credentialing-caliber-entities';
 import type { mjBizAppsCredentialingApplicationEntity } from '@mj-biz-apps/credentialing-entities';
@@ -151,10 +151,7 @@ export class InterviewInvites {
         if (targets.length === 0) {
             return { Context: context, Sent: [] };
         }
-        const base = (InterviewInvites.Seams.InviteBase ?? InterviewInvites.inviteBase)();
-        if (base == null) {
-            throw new Error('MJAPI_PUBLIC_URL is not set, so no interview link can be composed for the invitation.');
-        }
+        const base = InterviewInvites.requiredBase();
         const principal = (InterviewInvites.Seams.ServicePrincipal ?? InterviewInvites.ServicePrincipal)();
         const claim = InterviewInvites.Seams.ClaimPending ?? InterviewInvites.claimPending;
         const sent: SentInvite[] = [];
@@ -227,16 +224,9 @@ export class InterviewInvites {
         let invite: MintedInvite;
         let outcome: MailOutcome;
         try {
-            const run = InterviewInvites.Seams.RunAction ?? InterviewInvites.runAction;
-            const minted = await run(MINT_WIDGET_INVITE_ACTION, BuildMintParams(target, context.ApplicationID), principal, provider);
-            if (!minted.Success) {
-                throw new Error(`Caliber did not mint an interview invite for assessment ${target.StandardCode}: ${minted.Message ?? 'no reason was given'}`);
-            }
-            invite = ReadMintOutput(minted.Params);
-            const link = ComposeSubjectLink(base, target.CaliberStepID, invite.InviteToken);
-            if (link == null) {
-                throw new Error('No interview link could be composed for the invitation.');
-            }
+            const minted = await InterviewInvites.mint(target, context.ApplicationID, base, principal, provider);
+            invite = minted.Invite;
+            const link = minted.Link;
             const email = ComposeInvitationEmail({
                 ProgramName: context.ProgramName,
                 StandardCode: target.StandardCode,
@@ -266,6 +256,46 @@ export class InterviewInvites {
             InterviewInviteID: p.InterviewInviteID,
             DryRun: outcome.DryRun,
         }));
+    }
+
+    /**
+     * A new link to an already invited standard's interview, for the applicant's own screen: no mail, and no new
+     * `InterviewInvite` row. The returned `Url` holds the token; the caller hands it to the applicant and keeps nothing.
+     */
+    public static async MintLink(target: InviteTarget, applicationID: string, provider: IMetadataProvider): Promise<StartAssessmentOutput> {
+        const base = InterviewInvites.requiredBase();
+        const principal = (InterviewInvites.Seams.ServicePrincipal ?? InterviewInvites.ServicePrincipal)();
+        const { Invite, Link } = await InterviewInvites.mint(target, applicationID, base, principal, provider);
+        return { Url: Link, ExpiresAt: Invite.ExpiresAt.toISOString() };
+    }
+
+    /** Mints one invite for `target` with the application as its subject, and composes its link. */
+    private static async mint(
+        target: InviteTarget,
+        applicationID: string,
+        base: string,
+        principal: UserInfo,
+        provider: IMetadataProvider,
+    ): Promise<{ Invite: MintedInvite; Link: string }> {
+        const run = InterviewInvites.Seams.RunAction ?? InterviewInvites.runAction;
+        const minted = await run(MINT_WIDGET_INVITE_ACTION, BuildMintParams(target, applicationID), principal, provider);
+        if (!minted.Success) {
+            throw new Error(`Caliber did not mint an interview invite for assessment ${target.StandardCode}: ${minted.Message ?? 'no reason was given'}`);
+        }
+        const invite = ReadMintOutput(minted.Params);
+        const link = ComposeSubjectLink(base, target.CaliberStepID, invite.InviteToken);
+        if (link == null) {
+            throw new Error('No interview link could be composed for the invitation.');
+        }
+        return { Invite: invite, Link: link };
+    }
+
+    private static requiredBase(): string {
+        const base = (InterviewInvites.Seams.InviteBase ?? InterviewInvites.inviteBase)();
+        if (base == null) {
+            throw new Error('MJAPI_PUBLIC_URL is not set, so no interview link can be composed for the invitation.');
+        }
+        return base;
     }
 
     private static async releaseQuietly(pending: readonly PendingInvite[], principal: UserInfo, provider: IMetadataProvider): Promise<void> {

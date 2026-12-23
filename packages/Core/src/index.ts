@@ -183,5 +183,6 @@ export * from './operations/GetTeamSpacesOperation.js';
 export * from './operations/StartFollowUpApplicationOperation.js';
 export * from './operations/ResolveFollowUpOperation.js';
 export * from './operations/RecordAssessmentResultOperation.js';
+export * from './operations/StartAssessmentOperation.js';
 export * from './operations/SubmitOralBoardScoreOperation.js';
 export * from './operations/CloseOralBoardOperation.js';

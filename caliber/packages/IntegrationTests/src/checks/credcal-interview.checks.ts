@@ -280,7 +280,7 @@ const checks: NamedCheck[] = [
                 ['Passed', 'Source', 'Score', 'RubricEvaluationID', 'ExternalReference', 'StandardID'], Sys());
             AssertEqual(results.length, 1, 'one current AssessmentResult');
             Assert(Boolean(results[0].Passed), 'the result passed');
-            AssertEqual(results[0].Source, 'Caliber', 'the result source is Caliber');
+            AssertEqual(results[0].Source, 'Interview', 'the result source is Interview');
             Assert(UUIDsEqual(results[0].StandardID, program.AssessmentStandardID), 'on the assessment standard');
             Assert(UUIDsEqual(results[0].RubricEvaluationID, assessment.RubricEvaluationID), 'citing the rubric evaluation');
             Assert(UUIDsEqual(results[0].ExternalReference, assessment.ID), 'referencing the Caliber assessment');

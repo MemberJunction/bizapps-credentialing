@@ -104,6 +104,31 @@ describe('AssessmentRules', () => {
         });
     });
 
+    describe('CanTake', () => {
+        const take = (over: Partial<Parameters<typeof AssessmentRules.CanTake>[0]> = {}) =>
+            AssessmentRules.CanTake({ ApplicationStatus: 'In Review', IsHistorical: false, Timing: 'During Review', HasResult: false, ...over });
+        const closed = { Allowed: false, Reason: 'This assessment is not open at this stage of the application.' };
+
+        it('opens a Before Submission assessment only on a Draft', () => {
+            expect(take({ Timing: 'Before Submission', ApplicationStatus: 'Draft' })).toEqual({ Allowed: true });
+            for (const status of ['Submitted', 'In Review', 'Committee', 'Withdrawn'] as const) {
+                expect(take({ Timing: 'Before Submission', ApplicationStatus: status })).toEqual(closed);
+            }
+        });
+
+        it('opens a During Review assessment only in In Review', () => {
+            expect(take()).toEqual({ Allowed: true });
+            for (const status of ['Draft', 'Submitted', 'Screening', 'Info Requested', 'Committee', 'Decided'] as const) {
+                expect(take({ ApplicationStatus: status })).toEqual(closed);
+            }
+        });
+
+        it('refuses an assessment that has a result, and an imported application', () => {
+            expect(take({ HasResult: true })).toEqual({ Allowed: false, Reason: 'This assessment already has a result.' });
+            expect(take({ IsHistorical: true })).toEqual({ Allowed: false, Reason: 'Imported records cannot be changed.' });
+        });
+    });
+
     describe('OralBoard', () => {
         it('allows active Oral Board Chair or Member to score, and refuses Observer, Trainee, other teams, or non-oral standards', () => {
             expect(

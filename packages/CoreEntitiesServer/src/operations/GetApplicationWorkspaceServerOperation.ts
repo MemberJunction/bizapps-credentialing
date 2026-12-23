@@ -15,6 +15,8 @@ import {
     GetApplicationWorkspaceOperation,
     NOT_FOUND_REASON,
     type ApplicationWorkspace,
+    AssessmentRules,
+    type AssessmentSessionState,
     type AssessmentTiming,
     type GetApplicationWorkspaceInput,
     type WorkspaceAssessmentState,
@@ -23,6 +25,7 @@ import {
     type WorkspaceStandard,
 } from '@mj-biz-apps/credentialing-core';
 import type { mjBizAppsCredentialingApplicationEntity } from '@mj-biz-apps/credentialing-entities';
+import { AssessmentSessions } from '../assessments/BaseAssessmentSessionProvider.js';
 import { SubjectAccess } from '../guards/SubjectAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { ApplicantFlagsParams, ApplicantMessageCountParams, CountApplicantMessages, ProjectApplicantFlags, type ApplicantFlagRow, type ApplicantMessageRow } from './ApplicantFlags.js';
@@ -255,12 +258,15 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
         const rawExtractions = (callerResults[2] ?? []) as RawExtractionRow[];
 
         // A first application reads nothing more; a renewal or follow-up reads its banner in one batch.
-        const [banners, followUpInfo] = await Promise.all([
+        const [banners, followUpInfo, sessions] = await Promise.all([
             RenewalBanners.For(
                 [{ ID: application.ID, SubjectID: application.SubjectID, ProgramVersionID: application.ProgramVersionID, CycleID: application.CycleID, Status: application.Status, CreatedAt: application.__mj_CreatedAt }],
                 provider,
             ),
             ApplicationScopeSupport.LoadFollowUpInfo(application, program.ID, provider),
+            rawStandards.some((st) => st.ResponseType === 'Assessment')
+                ? AssessmentSessions.StatesForScreen(application.ID, provider)
+                : new Map<string, AssessmentSessionState>(),
         ]);
         return this.assembleWorkspace(
             banners.get(application.ID.toLowerCase()) ?? null,
@@ -278,6 +284,7 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
             flaggedStandards,
             messageCounts,
             rawAssessmentResults,
+            sessions,
         );
     }
 
@@ -297,6 +304,7 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
         flaggedStandards: ReadonlySet<string>,
         messageCounts: ReadonlyMap<string, number>,
         rawAssessmentResults: readonly RawAssessmentResultRow[],
+        sessions: ReadonlyMap<string, AssessmentSessionState>,
     ): ApplicationWorkspace {
         const assessmentsByStandard = new Map<string, RawAssessmentResultRow>(
             rawAssessmentResults.map((ar) => [ar.StandardID.toLowerCase(), ar]),
@@ -358,6 +366,7 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
                     messageCounts.get(st.ID.toLowerCase()) ?? 0,
                     assessmentsByStandard.get(st.ID.toLowerCase()) ?? null,
                     canSeeScore,
+                    this.sessionFor(st, application, assessmentsByStandard.has(st.ID.toLowerCase()), sessions),
                 ),
             );
             const workspaceSection: WorkspaceSection = {
@@ -406,6 +415,21 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
         };
     }
 
+    private sessionFor(
+        st: RawStandardRow,
+        application: mjBizAppsCredentialingApplicationEntity,
+        hasResult: boolean,
+        sessions: ReadonlyMap<string, AssessmentSessionState>,
+    ): AssessmentSessionState | null {
+        const allowed = AssessmentRules.CanTake({
+            ApplicationStatus: application.Status,
+            IsHistorical: Boolean(application.IsHistorical),
+            Timing: st.AssessmentTiming ?? 'Before Submission',
+            HasResult: hasResult,
+        });
+        return allowed.Allowed ? (sessions.get(st.ID.toLowerCase()) ?? null) : null;
+    }
+
     private projectStandard(
         st: RawStandardRow,
         resp: RawResponseRow | undefined,
@@ -416,6 +440,7 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
         messageCount: number,
         assessmentResult: RawAssessmentResultRow | null,
         canSeeScore: boolean,
+        session: AssessmentSessionState | null,
     ): WorkspaceStandard {
         const respCitations = resp ? (citationsByResponse.get(resp.ID.toLowerCase()) ?? []) : [];
         const response: WorkspaceStandard['Response'] = resp
@@ -446,6 +471,7 @@ export class GetApplicationWorkspaceServerOperation extends GetApplicationWorksp
                 Source: assessmentResult?.Source ?? null,
                 RecordedAt: ToIsoString(assessmentResult?.RecordedAt),
                 Score: canSeeScore && assessmentResult?.Score != null ? Number(assessmentResult.Score) : null,
+                Session: session,
             };
         }
 

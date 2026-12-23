@@ -126,6 +126,7 @@ const {
   RefreshPrefillsOperation,
   GetSubmissionGateOperation,
   SubmitApplicationOperation,
+  StartAssessmentOperation,
   InviteReviewerOperation,
   SetCommitteeMemberOperation,
   SetSignatoryOperation,
@@ -1477,6 +1478,14 @@ async function caseB2Operations(id, persona, actorKind, appTargets, reviewTarget
         }, { provider }),
       },
       {
+        key: CredentialingOperation.StartAssessment,
+        expected: applicantOnlyExpected,
+        call: (f) => new StartAssessmentOperation().Execute({
+          ApplicationID: f ? foreign.ApplicationID : randomUUID().toUpperCase(),
+          StandardID: randomUUID().toUpperCase(),
+        }, { provider }),
+      },
+      {
         key: CredentialingOperation.ConfirmDocumentCurrent,
         expected: applicantOnlyExpected,
         call: (f) => new ConfirmDocumentCurrentOperation().Execute({
@@ -2753,6 +2762,7 @@ const APPLICANT_WRITES = new Set([
   CredentialingOperation.RequeueReading,
   CredentialingOperation.RefreshPrefills,
   CredentialingOperation.SubmitReportResponse,
+  CredentialingOperation.StartAssessment,
 ]);
 
 /**
@@ -2770,6 +2780,7 @@ async function captureApplicantWrites(applicant, ids, ledger) {
     [CredentialingOperation.AttestInLieu, { SubjectID: ids.SubjectID, DocumentRequirementID: randomUUID().toUpperCase(), Statement: 'We attest.' }],
     [CredentialingOperation.WithdrawApplication, { ApplicationID: ids.ApplicationID, Reason: 'Probe withdrawal of a decided application.' }],
     [CredentialingOperation.SubmitReportResponse, { ApplicationID: ids.ApplicationID, Body: 'Probe response to report.', DocumentIDs: [] }],
+    [CredentialingOperation.StartAssessment, { ApplicationID: ids.ApplicationID, StandardID: randomUUID().toUpperCase() }],
   ];
   const outputs = [];
   for (const [key, input] of calls) {

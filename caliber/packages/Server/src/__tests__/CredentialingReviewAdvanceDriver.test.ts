@@ -32,9 +32,9 @@ describe('ReviewResultMapping', () => {
         expect(DecisionEffectOf('Escalate')).toBe('none');
     });
 
-    it('records Advance as a passed Caliber result with the evaluation, the assessment as reference and a 4-place score', () => {
+    it('records Advance as a passed interview result with the evaluation, the assessment as reference and a 4-place score', () => {
         expect(MapReviewToResults(facts(), 'Advance')).toEqual<RecordAssessmentInput[]>([{
-            ApplicationID: APP, StandardID: STD, Passed: true, Score: 0.8312, Source: 'Caliber',
+            ApplicationID: APP, StandardID: STD, Passed: true, Score: 0.8312, Source: 'Interview',
             ExternalReference: 'assess-1', RubricEvaluationID: EVAL,
         }]);
     });

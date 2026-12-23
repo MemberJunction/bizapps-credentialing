@@ -41,7 +41,7 @@ const NOTHING_MOVED: ReviewAdvanceResult = { entityName: null, recordId: null, o
  * invited, it finds the `InterviewInvite` rows of the session's invite scopes (the scopes Caliber minted for the
  * session's Step and subject — the application; one row per standard mapped to that Step, which all share the one
  * interview) and records the decision as each standard's `AssessmentResult`
- * through `Assessments.RecordResult` (`Source: 'Caliber'`, `Passed` from `Advance`, the assessment's
+ * through `Assessments.RecordResult` (`Source: 'Interview'`, `Passed` from `Advance`, the assessment's
  * `RubricEvaluationID` and `OverallScore`). It calls the server helper, not the hook-bound Action: the hook run
  * finished when the invitation was sent, long before a human reviews the interview.
  *

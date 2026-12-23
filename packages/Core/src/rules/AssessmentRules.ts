@@ -5,6 +5,9 @@ import type { RuleResult } from './RuleResult.js';
 /** Timing values for Assessment standards derived from the generated Standard entity. */
 export type AssessmentTiming = NonNullable<mjBizAppsCredentialingStandardEntity['AssessmentTiming']>;
 
+/** Where an applicant is with an assessment taken online: it can be started, or it is finished and staff are reviewing it. */
+export type AssessmentSessionState = 'Ready' | 'Awaiting Review';
+
 const RECORDABLE_STATUSES: ReadonlySet<ApplicationStatus> = new Set<ApplicationStatus>([
     'Draft',
     'Submitted',
@@ -77,6 +80,23 @@ export class AssessmentRules {
             };
         }
         return { Allowed: true };
+    }
+
+    /** Whether the applicant may take an assessment now: a `Before Submission` one on a Draft, a `During Review` one in review. */
+    public static CanTake(input: {
+        ApplicationStatus: ApplicationStatus;
+        IsHistorical: boolean;
+        Timing: AssessmentTiming;
+        HasResult: boolean;
+    }): RuleResult {
+        if (input.IsHistorical) {
+            return { Allowed: false, Reason: 'Imported records cannot be changed.' };
+        }
+        if (input.HasResult) {
+            return { Allowed: false, Reason: 'This assessment already has a result.' };
+        }
+        const open = input.Timing === 'Before Submission' ? input.ApplicationStatus === 'Draft' : input.ApplicationStatus === 'In Review';
+        return open ? { Allowed: true } : { Allowed: false, Reason: 'This assessment is not open at this stage of the application.' };
     }
 
     /** Validates whether a reviewer is eligible to submit an oral board score on a standard. */

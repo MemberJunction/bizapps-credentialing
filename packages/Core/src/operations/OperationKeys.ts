@@ -127,6 +127,7 @@ export const CredentialingOperation = {
     StartFollowUpApplication: 'Credentialing.StartFollowUpApplication',
     ResolveFollowUp: 'Credentialing.ResolveFollowUp',
     RecordAssessmentResult: 'Credentialing.RecordAssessmentResult',
+    StartAssessment: 'Credentialing.StartAssessment',
     SubmitOralBoardScore: 'Credentialing.SubmitOralBoardScore',
     CloseOralBoard: 'Credentialing.CloseOralBoard',
 } as const;

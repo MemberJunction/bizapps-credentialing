@@ -220,6 +220,7 @@ import { GetTeamSpacesServerOperation } from './operations/GetTeamSpacesServerOp
 import { StartFollowUpApplicationServerOperation } from './operations/StartFollowUpApplicationServerOperation.js';
 import { ResolveFollowUpServerOperation } from './operations/ResolveFollowUpServerOperation.js';
 import { RecordAssessmentResultServerOperation } from './operations/RecordAssessmentResultServerOperation.js';
+import { StartAssessmentServerOperation } from './operations/StartAssessmentServerOperation.js';
 import { SubmitOralBoardScoreServerOperation } from './operations/SubmitOralBoardScoreServerOperation.js';
 import { CloseOralBoardServerOperation } from './operations/CloseOralBoardServerOperation.js';
 import { SignAndIssue } from './decisions/SignAndIssue.js';
@@ -949,6 +950,7 @@ export function LoadBizAppsCredentialingEntitiesServer(): void {
         GetDecisionModesServerOperation,
         GetPanelRosterServerOperation,
         RecordAssessmentResultServerOperation,
+        StartAssessmentServerOperation,
         SubmitOralBoardScoreServerOperation,
         CloseOralBoardServerOperation,
     ];
@@ -1115,6 +1117,8 @@ export { GetDecisionModesServerOperation } from './operations/GetDecisionModesSe
 export { GetPanelRosterServerOperation } from './operations/GetPanelRosterServerOperation.js';
 export { Assessments, type RecordAssessmentInput, type WriteAssessmentSpec } from './assessments/Assessments.js';
 export { OralBoardScoring } from './assessments/OralBoardScoring.js';
+export { ASSESSMENT_SESSION_KEY, AssessmentSessions, BaseAssessmentSessionProvider } from './assessments/BaseAssessmentSessionProvider.js';
 export { RecordAssessmentResultServerOperation } from './operations/RecordAssessmentResultServerOperation.js';
+export { StartAssessmentServerOperation } from './operations/StartAssessmentServerOperation.js';
 export { SubmitOralBoardScoreServerOperation } from './operations/SubmitOralBoardScoreServerOperation.js';
 export { CloseOralBoardServerOperation } from './operations/CloseOralBoardServerOperation.js';

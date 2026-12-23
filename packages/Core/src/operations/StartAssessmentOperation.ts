@@ -1,0 +1,25 @@
+import { BaseRemotableOperation } from '@memberjunction/core';
+import { RegisterClass } from '@memberjunction/global';
+import { CredentialingOperation } from './OperationKeys.js';
+
+/** Input for `Credentialing.StartAssessment`. */
+export interface StartAssessmentInput {
+    ApplicationID: string;
+    StandardID: string;
+}
+
+/** Where the applicant takes the assessment. `Url` carries a one-time credential: never store or log it. */
+export interface StartAssessmentOutput {
+    Url: string;
+    ExpiresAt: string;
+}
+
+/**
+ * Starts (or returns to) an online assessment for the applicant's own application, for the screen to show in place.
+ *
+ * Contract only; server body lives in `@mj-biz-apps/credentialing-core-entities-server`.
+ */
+@RegisterClass(BaseRemotableOperation, CredentialingOperation.StartAssessment)
+export class StartAssessmentOperation extends BaseRemotableOperation<StartAssessmentInput, StartAssessmentOutput> {
+    public readonly OperationKey: string = CredentialingOperation.StartAssessment;
+}

@@ -1028,6 +1028,7 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
                                   Source: ar?.Source ?? null,
                                   RecordedAt: IsoStringOrNull(ar?.RecordedAt),
                                   Score: ar?.Score != null ? Number(ar.Score) : null,
+                                  Session: null,
                               }
                             : null,
                     Flags: flags.get(st.ID.toLowerCase()) ?? [],
