@@ -73,6 +73,7 @@ import { APPLICANT_ROLE, EnsureUser, GetOrLoadWorld } from '../world/load-world.
 import { EnsureProgramTree, type ProgramTree } from '../world/program-tree.js';
 import { EnsureCommitteeMembership } from '../world/review-world.js';
 import type { CredentialingWorld, WorldCommittee } from '../world/world.js';
+import { AvoidCommitteeSchedule } from '../committee-schedule.js';
 import { LeaksIn } from './anonymity.js';
 
 type ApplicationEntity = mjBizAppsCredentialingApplicationEntity;
@@ -198,6 +199,9 @@ async function scratchApplication(
     subjectNameOverride?: string,
 ): Promise<ScratchApp> {
     const h = hex();
+    if (status === 'Committee') {
+        await AvoidCommitteeSchedule();
+    }
     const applicant = await EnsureUser(ctx, `decision.app.${h}@example.test`, `DecApp${h}`, [APPLICANT_ROLE], 'Decision');
     const person = await newRecord<mjBizAppsCommonPersonEntity>(ctx, PEOPLE_ENTITY, ctx.User);
     person.FirstName = 'Decision';

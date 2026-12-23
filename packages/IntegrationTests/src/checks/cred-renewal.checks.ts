@@ -58,6 +58,7 @@ import { FindRows, Quote } from '../wire.js';
 import { APPLICANT_ROLE, COMMITTEE_TYPE_NAME, COMMITTEE_TYPES_ENTITY, COMMITTEES_ENTITY, EnsureUser, GetOrLoadWorld } from '../world/load-world.js';
 import { EnsureProgramTree, type ProgramTree } from '../world/program-tree.js';
 import type { CredentialingWorld } from '../world/world.js';
+import { AvoidCommitteeSchedule } from '../committee-schedule.js';
 
 type ApplicationEntity = mjBizAppsCredentialingApplicationEntity;
 type CredentialEntity = mjBizAppsCredentialingCredentialEntity;
@@ -252,6 +253,7 @@ async function draftDecision(ctx: IntegrationCheckContext, applicationID: string
  */
 async function issue(ctx: IntegrationCheckContext, world: CredentialingWorld, tree: ProgramTree): Promise<Issued> {
     const h = hex();
+    await AvoidCommitteeSchedule();
     const applicant = await EnsureUser(ctx, `renewal.app.${h}@example.test`, `RenewalApp${h}`, [APPLICANT_ROLE], 'Renewal');
     const created = await OperationWrite.Run(ctx.Provider, async (scope) => {
         const subject = await newRecord<mjBizAppsCredentialingSubjectEntity>(ctx, CredentialingEntity.Subject, system());

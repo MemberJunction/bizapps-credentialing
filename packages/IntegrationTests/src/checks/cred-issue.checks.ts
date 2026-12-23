@@ -70,6 +70,7 @@ import { FindRows, Quote, RequireSave } from '../wire.js';
 import { APPLICANT_ROLE, COMMITTEE_TYPE_NAME, COMMITTEE_TYPES_ENTITY, COMMITTEES_ENTITY, EnsureUser, GetOrLoadWorld } from '../world/load-world.js';
 import { EnsureProgramTree, type ProgramTree } from '../world/program-tree.js';
 import type { CredentialingWorld } from '../world/world.js';
+import { AvoidCommitteeSchedule } from '../committee-schedule.js';
 import { LeaksIn } from './anonymity.js';
 
 type ApplicationEntity = mjBizAppsCredentialingApplicationEntity;
@@ -219,6 +220,9 @@ async function scratchApplicant(ctx: IntegrationCheckContext): Promise<UserInfo>
 
 /** A subject (unless `SubjectID` is given) with an application at `Status` whose committee window closed yesterday. */
 async function scratchApplication(ctx: IntegrationCheckContext, tree: ProgramTree, orgID: string, opts: AppOpts): Promise<ScratchApp> {
+    if (opts.Status === 'Committee') {
+        await AvoidCommitteeSchedule();
+    }
     const applicant = opts.SubjectID == null && opts.WithContact !== false ? await scratchApplicant(ctx) : null;
     const sys = system();
     return OperationWrite.Run(ctx.Provider, async (scope) => {
