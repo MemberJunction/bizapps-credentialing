@@ -687,7 +687,7 @@
                         (Changed)="OnTeamsChanged()">
                     </bizapps-cred-teams-panel>
 
-                    @if (detail.Application.SiteVisitEnabled || (detail.SiteVisits?.length ?? 0) > 0) {
+                    @if (detail.Application.SiteVisitEnabled || (detail.SiteVisits?.length ?? 0) > 0 || detail.VisitInterviews.length > 0) {
                         <bizapps-cred-site-visit-panel
                             [Provider]="ProviderToUse"
                             [ApplicationID]="detail.Application.ApplicationID"
@@ -695,6 +695,8 @@
                             [SiteVisitEnabled]="detail.Application.SiteVisitEnabled ?? false"
                             [Teams]="detail.Teams ?? []"
                             [SiteVisits]="detail.SiteVisits ?? []"
+                            [Interviews]="detail.VisitInterviews"
+                            [Topics]="detail.VisitInterviewTopics"
                             (Changed)="OnTeamsChanged()">
                         </bizapps-cred-site-visit-panel>
                     }

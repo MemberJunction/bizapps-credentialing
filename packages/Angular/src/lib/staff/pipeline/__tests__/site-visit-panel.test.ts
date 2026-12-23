@@ -1,6 +1,11 @@
+// @vitest-environment jsdom
 import '@angular/compiler';
-import { ChangeDetectorRef, Injector, runInInjectionContext } from '@angular/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { TestBed, getTestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     CancelSiteVisitOperation,
     CompleteSiteVisitOperation,
@@ -8,15 +13,22 @@ import {
     UpdateSiteVisitOperation,
     type DetailReviewTeamView,
     type DetailSiteVisitView,
+    type VisitInterviewTopic,
+    type VisitInterviewView,
 } from '@mj-biz-apps/credentialing-core';
 import { SiteVisitPanelComponent } from '../site-visit-panel.component';
 import { SiteVisitPanelModel } from '../site-visit-panel.model';
+import { VisitInterviewsComponent } from '../visit-interviews.component';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const PANEL_TEMPLATE = resolve(HERE, '../site-visit-panel.component.html');
+const INTERVIEWS_TEMPLATE = resolve(HERE, '../visit-interviews.component.html');
 
 function makeTeam(overrides: Partial<DetailReviewTeamView> = {}): DetailReviewTeamView {
     return {
         ReviewTeamID: 'TEAM-SV-1',
         Kind: 'Site Visit',
-        Name: 'West Coast Visit Team',
+        Name: 'Cedar Grove site visit',
         Status: 'Active',
         Members: [],
         ...overrides,
@@ -27,11 +39,11 @@ function makeVisit(overrides: Partial<DetailSiteVisitView> = {}): DetailSiteVisi
     return {
         SiteVisitID: 'SV-1',
         ReviewTeamID: 'TEAM-SV-1',
-        ReviewTeamName: 'West Coast Visit Team',
+        ReviewTeamName: 'Cedar Grove site visit',
         StartsAt: '2027-03-10T14:00:00.000Z',
         EndsAt: '2027-03-10T17:00:00.000Z',
         Format: 'On Site',
-        Location: '123 Main St',
+        Location: '1840 Alder Street',
         Agenda: 'Morning tour',
         Status: 'Planned',
         CompletedAt: null,
@@ -39,16 +51,35 @@ function makeVisit(overrides: Partial<DetailSiteVisitView> = {}): DetailSiteVisi
     };
 }
 
-function createComponent(): SiteVisitPanelComponent {
-    const cdr: ChangeDetectorRef = {
-        markForCheck: vi.fn(),
-        detach: vi.fn(),
-        detectChanges: vi.fn(),
-        checkNoChanges: vi.fn(),
-        reattach: vi.fn(),
+function makeInterview(overrides: Partial<VisitInterviewView> = {}): VisitInterviewView {
+    return {
+        SiteVisitInterviewID: 'INT-1',
+        ReviewTeamID: 'TEAM-SV-1',
+        StandardID: 'STD-42',
+        StandardCode: '4.2',
+        PersonName: 'Rosa Diaz',
+        PersonTitle: 'Nurse',
+        DueAt: '2027-03-12T22:00:00.000Z',
+        Label: 'Sent',
+        ...overrides,
     };
-    const injector = Injector.create({ providers: [{ provide: ChangeDetectorRef, useValue: cdr }] });
-    return runInInjectionContext(injector, () => new SiteVisitPanelComponent());
+}
+
+function makeTopic(overrides: Partial<VisitInterviewTopic> = {}): VisitInterviewTopic {
+    return {
+        StandardID: 'STD-42',
+        Code: '4.2',
+        Statement: 'Emergency drills',
+        ...overrides,
+    };
+}
+
+function initEnv(): void {
+    try {
+        getTestBed().initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+    } catch {
+        // Already initialized in this worker.
+    }
 }
 
 describe('SiteVisitPanelModel', () => {
@@ -79,7 +110,7 @@ describe('SiteVisitPanelModel', () => {
         expect(SiteVisitPanelModel.CanManage('Committee', true)).toBe(false);
     });
 
-    it('formats local input strings and validates end after start', () => {
+    it('validates schedule form and refuses Hybrid with On Site or Virtual message', () => {
         expect(
             SiteVisitPanelModel.ValidateScheduleForm({
                 ReviewTeamID: 'TEAM-SV-1',
@@ -97,36 +128,205 @@ describe('SiteVisitPanelModel', () => {
                 Format: 'On Site',
             }),
         ).toBe('Choose a Site Visit team.');
+
+        expect(
+            SiteVisitPanelModel.ValidateScheduleForm({
+                ReviewTeamID: 'TEAM-SV-1',
+                StartsAtLocal: '2027-03-10T10:00',
+                EndsAtLocal: '2027-03-10T12:00',
+                Format: 'Hybrid' as 'On Site',
+            }),
+        ).toBe('Choose On Site or Virtual.');
+    });
+
+    it('groups visits and interviews by team, active first, keeping dissolved and orphan teams', () => {
+        const cards = SiteVisitPanelModel.GroupByTeam(
+            [
+                makeTeam({ ReviewTeamID: 'T-DIS-EMPTY', Name: 'Empty Dissolved', Status: 'Dissolved' }),
+                makeTeam({ ReviewTeamID: 'T-DIS-WITH-VISIT', Name: 'Old Visit Team', Status: 'Dissolved' }),
+                makeTeam({ ReviewTeamID: 'T-DESK', Name: 'Desk Team', Kind: 'Desk Review', Status: 'Active' }),
+                makeTeam({ ReviewTeamID: 'T-ACT', Name: 'Active Team', Status: 'Active' }),
+                makeTeam({ ReviewTeamID: 'T-DIS-WITH-INT', Name: 'Old Interview Team', Status: 'Dissolved' }),
+            ],
+            [
+                makeVisit({ SiteVisitID: 'V1', ReviewTeamID: 'T-ACT', Format: 'On Site' }),
+                makeVisit({ SiteVisitID: 'V2', ReviewTeamID: 't-act', Format: 'Virtual' }),
+                makeVisit({ SiteVisitID: 'V3', ReviewTeamID: 'T-DIS-WITH-VISIT', Format: 'On Site' }),
+                makeVisit({ SiteVisitID: 'V-ORPHAN', ReviewTeamID: 'T-MISSING-V', ReviewTeamName: 'Archived Visit Team', Format: 'Virtual' }),
+            ],
+            [
+                makeInterview({ SiteVisitInterviewID: 'I1', ReviewTeamID: 'T-DIS-WITH-INT' }),
+                makeInterview({ SiteVisitInterviewID: 'I2', ReviewTeamID: 'T-MISSING-I' }),
+            ],
+        );
+
+        expect(cards.map((c) => c.ReviewTeamID)).toEqual([
+            'T-ACT',
+            'T-DIS-WITH-VISIT',
+            'T-DIS-WITH-INT',
+            'T-MISSING-V',
+            'T-MISSING-I',
+        ]);
+        expect(cards[0].IsActive).toBe(true);
+        expect(cards[0].OnSiteVisits.map((v) => v.SiteVisitID)).toEqual(['V1']);
+        expect(cards[0].VirtualVisits.map((v) => v.SiteVisitID)).toEqual(['V2']);
+        expect(cards[0].Interviews).toEqual([]);
+        expect(cards[1].IsActive).toBe(false);
+        expect(cards[1].OnSiteVisits.map((v) => v.SiteVisitID)).toEqual(['V3']);
+        expect(cards[2].IsActive).toBe(false);
+        expect(cards[2].Interviews.map((i) => i.SiteVisitInterviewID)).toEqual(['I1']);
+        expect(cards[3].IsActive).toBe(false);
+        expect(cards[3].TeamName).toBe('Archived Visit Team');
+        expect(cards[3].VirtualVisits.map((v) => v.SiteVisitID)).toEqual(['V-ORPHAN']);
+        expect(cards[4].IsActive).toBe(false);
+        expect(cards[4].Interviews.map((i) => i.SiteVisitInterviewID)).toEqual(['I2']);
     });
 });
 
 describe('SiteVisitPanelComponent', () => {
-    afterEach(() => {
-        vi.restoreAllMocks();
+    beforeAll(() => {
+        initEnv();
     });
 
-    it('schedules a site visit and emits Changed', async () => {
+    beforeEach(() => {
+        TestBed.overrideComponent(SiteVisitPanelComponent, {
+            set: { template: readFileSync(PANEL_TEMPLATE, 'utf8'), templateUrl: undefined, styles: [], styleUrls: undefined },
+        });
+        TestBed.overrideComponent(VisitInterviewsComponent, {
+            set: { template: readFileSync(INTERVIEWS_TEMPLATE, 'utf8'), templateUrl: undefined, styles: [], styleUrls: undefined },
+        });
+    });
+
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+        document.body.innerHTML = '';
+    });
+
+    function render(inputs: {
+        ApplicationID?: string;
+        ApplicationStatus?: SiteVisitPanelComponent['ApplicationStatus'];
+        SiteVisitEnabled?: boolean;
+        Teams?: readonly DetailReviewTeamView[];
+        SiteVisits?: readonly DetailSiteVisitView[];
+        Interviews?: readonly VisitInterviewView[];
+        Topics?: readonly VisitInterviewTopic[];
+    } = {}) {
+        const fixture = TestBed.createComponent(SiteVisitPanelComponent);
+        const ref = fixture.componentRef;
+        ref.setInput('ApplicationID', inputs.ApplicationID ?? 'APP-1');
+        ref.setInput('ApplicationStatus', inputs.ApplicationStatus ?? 'Site Visit');
+        ref.setInput('SiteVisitEnabled', inputs.SiteVisitEnabled ?? true);
+        ref.setInput('Teams', inputs.Teams ?? [makeTeam()]);
+        ref.setInput('SiteVisits', inputs.SiteVisits ?? []);
+        ref.setInput('Interviews', inputs.Interviews ?? []);
+        ref.setInput('Topics', inputs.Topics ?? [makeTopic()]);
+        fixture.detectChanges();
+        document.body.append(fixture.nativeElement);
+        const show = (): void => {
+            fixture.changeDetectorRef.markForCheck();
+            fixture.detectChanges();
+        };
+        return { fixture, comp: fixture.componentInstance, el: fixture.nativeElement as HTMLElement, show };
+    }
+
+    it('renders title "Site visit", team card heading, and hides empty groups and Hybrid everywhere', () => {
+        const { el } = render({
+            Teams: [makeTeam({ Name: 'Cedar Grove site visit' })],
+            SiteVisits: [makeVisit({ Format: 'On Site' })],
+            Interviews: [],
+            Topics: [makeTopic()],
+        });
+
+        expect(el.querySelector('h3')?.textContent?.trim()).toBe('Site visit');
+        expect(el.textContent).toContain('Site visit: Cedar Grove site visit');
+        expect(el.textContent).toContain('On site');
+        expect(el.textContent).not.toContain('Virtual');
+        expect(el.textContent).not.toContain('Staff interviews');
+        expect(el.textContent).not.toContain('Hybrid');
+        expect(el.textContent).toContain('Add on-site time');
+        expect(el.textContent).toContain('Add a call');
+        expect(el.textContent).toContain('Interview staff');
+    });
+
+    it('keeps the empty-team sentence when there are no teams, visits, or interviews', () => {
+        const { el } = render({ Teams: [], SiteVisits: [], Interviews: [], Topics: [] });
+        expect(el.textContent).toContain('Create an active Site Visit review team first to schedule a site visit.');
+    });
+
+    it('renders a dissolved team card with its parts and no buttons', () => {
+        const { el } = render({
+            Teams: [makeTeam({ ReviewTeamID: 'T-DIS', Name: 'Old Team', Status: 'Dissolved' })],
+            SiteVisits: [makeVisit({ ReviewTeamID: 'T-DIS', ReviewTeamName: 'Old Team', Format: 'Virtual', Status: 'Completed' })],
+            Interviews: [makeInterview({ ReviewTeamID: 'T-DIS', PersonName: 'Sam Lee', Label: 'Read' })],
+        });
+
+        expect(el.textContent).toContain('Site visit: Old Team');
+        expect(el.textContent).toContain('Virtual');
+        expect(el.textContent).toContain('Staff interviews');
+        expect(el.textContent).toContain('Sam Lee');
+        expect(el.querySelectorAll('button').length).toBe(0);
+    });
+
+    it('opens Add on-site time and Add a call inside the card without team or format fields, moving and restoring focus', async () => {
+        const { comp, el, show } = render({
+            Teams: [makeTeam({ ReviewTeamID: 'T1', Name: 'Team One' }), makeTeam({ ReviewTeamID: 'T2', Name: 'Team Two' })],
+        });
+        const buttons = Array.from(el.querySelectorAll('button'));
+        const addCallBtn = buttons.find((b) => b.textContent?.trim() === 'Add a call')!;
+        addCallBtn.focus();
+        addCallBtn.click();
+        show();
+        await Promise.resolve();
+
+        expect(comp.NewTeamID).toBe('T1');
+        expect(comp.NewFormat).toBe('Virtual');
+        const form = el.querySelector('form')!;
+        expect(form).not.toBeNull();
+        expect(form.querySelector('select[name="NewTeamID"]')).toBeNull();
+        expect(form.querySelector('select[name="NewFormat"]')).toBeNull();
+        expect(document.activeElement).toBe(form.querySelector('input[type="datetime-local"]'));
+
+        const addOnSiteSecond = Array.from(el.querySelectorAll('button')).filter(
+            (b) => b.textContent?.trim() === 'Add on-site time',
+        )[1];
+        addOnSiteSecond.click();
+        show();
+        await Promise.resolve();
+
+        expect(el.querySelectorAll('form').length).toBe(1);
+        expect(comp.NewTeamID).toBe('T2');
+        expect(comp.NewFormat).toBe('On Site');
+
+        const cancelBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('form button')).find((b) => b.textContent?.trim() === 'Cancel')!;
+        cancelBtn.click();
+        show();
+        await Promise.resolve();
+
+        expect(el.querySelector('form')).toBeNull();
+        expect(document.activeElement).toBe(addOnSiteSecond);
+    });
+
+    it('schedules a site visit using the format set by the button and emits Changed', async () => {
         const spy = vi.spyOn(ScheduleSiteVisitOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
             ResultCode: 'OK',
             Output: { SiteVisitID: 'SV-NEW' },
         });
-        const comp = createComponent();
-        comp.ApplicationID = 'APP-1';
-        comp.ApplicationStatus = 'In Review';
-        comp.SiteVisitEnabled = true;
-        comp.Teams = [makeTeam()];
-        comp.NewTeamID = 'TEAM-SV-1';
-        comp.NewStartsAtLocal = '2027-03-10T10:00';
-        comp.NewEndsAtLocal = '2027-03-10T13:00';
-        comp.NewFormat = 'Hybrid';
-        comp.NewLocation = '  Main Campus  ';
-        comp.NewAgenda = '  Opening meeting  ';
-
+        const { comp, el, show } = render({ Teams: [makeTeam({ ReviewTeamID: 'TEAM-SV-1' })] });
         let changed = 0;
         comp.Changed.subscribe(() => {
             changed += 1;
         });
+
+        const addVirtual = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Add a call')!;
+        addVirtual.click();
+        show();
+
+        comp.NewStartsAtLocal = '2027-03-10T10:00';
+        comp.NewEndsAtLocal = '2027-03-10T13:00';
+        comp.NewLocation = '  Video link  ';
+        comp.NewAgenda = '  Opening meeting  ';
 
         await comp.ScheduleVisit();
 
@@ -136,8 +336,8 @@ describe('SiteVisitPanelComponent', () => {
                 ReviewTeamID: 'TEAM-SV-1',
                 StartsAt: new Date('2027-03-10T10:00').toISOString(),
                 EndsAt: new Date('2027-03-10T13:00').toISOString(),
-                Format: 'Hybrid',
-                Location: 'Main Campus',
+                Format: 'Virtual',
+                Location: 'Video link',
                 Agenda: 'Opening meeting',
             },
             expect.anything(),
@@ -146,7 +346,7 @@ describe('SiteVisitPanelComponent', () => {
         expect(changed).toBe(1);
     });
 
-    it('updates, completes, and cancels a site visit', async () => {
+    it('updates (keeping Format with two options), completes, and cancels a site visit', async () => {
         const updateSpy = vi.spyOn(UpdateSiteVisitOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
             ResultCode: 'OK',
@@ -163,32 +363,27 @@ describe('SiteVisitPanelComponent', () => {
         const completeSpy = vi.spyOn(CompleteSiteVisitOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
             ResultCode: 'OK',
-            Output: {
-                SiteVisitID: 'SV-1',
-                Status: 'Completed',
-                CompletedAt: '2027-03-11T17:00:00.000Z',
-            },
+            Output: { SiteVisitID: 'SV-1', Status: 'Completed', CompletedAt: '2027-03-11T17:00:00.000Z' },
         });
         const cancelSpy = vi.spyOn(CancelSiteVisitOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
             ResultCode: 'OK',
-            Output: {
-                SiteVisitID: 'SV-1',
-                Status: 'Cancelled',
-            },
+            Output: { SiteVisitID: 'SV-1', Status: 'Cancelled' },
         });
 
-        const comp = createComponent();
-        comp.ApplicationID = 'APP-1';
-        comp.ApplicationStatus = 'Site Visit';
-        comp.SiteVisitEnabled = true;
         const visit = makeVisit();
+        const { comp, el, show } = render({ SiteVisits: [visit] });
         let changed = 0;
         comp.Changed.subscribe(() => {
             changed += 1;
         });
 
         comp.BeginEdit(visit);
+        show();
+        const formatSelect = el.querySelector<HTMLSelectElement>('select[name="EditFormat"]')!;
+        expect(formatSelect).not.toBeNull();
+        expect(Array.from(formatSelect.options).map((o) => o.value)).toEqual(['On Site', 'Virtual']);
+
         comp.EditStartsAtLocal = '2027-03-11T14:00';
         comp.EditEndsAtLocal = '2027-03-11T16:00';
         comp.EditFormat = 'Virtual';
@@ -208,5 +403,74 @@ describe('SiteVisitPanelComponent', () => {
         await comp.CancelVisit(visit);
         expect(cancelSpy).toHaveBeenCalledWith({ SiteVisitID: 'SV-1' }, expect.anything());
         expect(changed).toBe(3);
+    });
+
+    it('disables every control across visits and interviews while a request runs', async () => {
+        let resolveComplete!: (value: { Success: boolean; ResultCode: string; Output: { SiteVisitID: string; Status: 'Completed'; CompletedAt: string } }) => void;
+        vi.spyOn(CompleteSiteVisitOperation.prototype, 'Execute').mockReturnValue(
+            new Promise((r) => {
+                resolveComplete = r;
+            }),
+        );
+        const { comp, el, show } = render({
+            SiteVisits: [makeVisit()],
+            Interviews: [makeInterview({ Label: 'Sent' })],
+        });
+
+        const pending = comp.CompleteVisit(makeVisit());
+        show();
+
+        const buttons = Array.from(el.querySelectorAll('button'));
+        expect(buttons.length).toBeGreaterThan(0);
+        for (const btn of buttons) {
+            expect(btn.disabled).toBe(true);
+        }
+
+        resolveComplete({
+            Success: true,
+            ResultCode: 'OK',
+            Output: { SiteVisitID: 'SV-1', Status: 'Completed', CompletedAt: '2027-03-11T17:00:00.000Z' },
+        });
+        await pending;
+        show();
+    });
+
+    it('keeps a result message visible after parent inputs reload until dismissed', () => {
+        const { fixture, comp, el, show } = render({ Interviews: [makeInterview()] });
+        comp.OnInterviewResultMessage({
+            Variant: 'warning',
+            Message: 'The interview is cancelled. Its link is still being turned off.',
+        });
+        show();
+        expect(el.textContent).toContain('The interview is cancelled. Its link is still being turned off.');
+
+        fixture.componentRef.setInput('Interviews', [makeInterview({ Label: 'Cancelled' })]);
+        fixture.detectChanges();
+        expect(el.textContent).toContain('The interview is cancelled. Its link is still being turned off.');
+
+        comp.DismissNotice();
+        show();
+        expect(el.textContent).not.toContain('The interview is cancelled. Its link is still being turned off.');
+    });
+
+    it('closes an open interview form when opening a visit form in another card', () => {
+        const { comp, el, show } = render({
+            Teams: [makeTeam({ ReviewTeamID: 'T1', Name: 'One' }), makeTeam({ ReviewTeamID: 'T2', Name: 'Two' })],
+            Interviews: [makeInterview({ ReviewTeamID: 'T1' })],
+        });
+
+        const interviewBtn = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Interview staff')!;
+        interviewBtn.click();
+        show();
+        expect(el.textContent).toContain('Each person gets an email');
+
+        const addOnSiteSecond = Array.from(el.querySelectorAll('button')).filter(
+            (b) => b.textContent?.trim() === 'Add on-site time',
+        )[1];
+        addOnSiteSecond.click();
+        show();
+
+        expect(comp.ActiveFormKey).toBe('add-onsite:T2');
+        expect(el.textContent).not.toContain('Each person gets an email');
     });
 });

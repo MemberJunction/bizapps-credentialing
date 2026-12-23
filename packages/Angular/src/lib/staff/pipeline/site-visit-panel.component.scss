@@ -27,6 +27,63 @@
     color: var(--mj-text-secondary);
 }
 
+.cred-site-visit-panel__cards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-3, 0.75rem);
+}
+
+.cred-sv-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-3, 0.75rem);
+    padding: var(--mj-space-3, 0.75rem);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-md, 6px);
+    background: var(--mj-bg-surface);
+}
+
+.cred-sv-card--inactive {
+    background: var(--mj-bg-surface-sunken, var(--mj-bg-surface));
+}
+
+.cred-sv-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mj-space-2, 0.5rem);
+}
+
+.cred-sv-card__title {
+    margin: 0;
+    font-size: var(--mj-text-sm, 0.875rem);
+    font-weight: var(--mj-font-semibold, 600);
+    color: var(--mj-text-primary);
+}
+
+.cred-sv-card__group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-2, 0.5rem);
+}
+
+.cred-sv-card__group-title {
+    margin: 0;
+    font-size: var(--mj-text-xs, 0.75rem);
+    font-weight: var(--mj-font-semibold, 600);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--mj-text-secondary);
+}
+
+.cred-sv-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mj-space-2, 0.5rem);
+}
+
 .cred-site-visit-panel__list {
     list-style: none;
     margin: 0;
@@ -40,8 +97,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--mj-space-2, 0.5rem);
-    padding: var(--mj-space-3, 0.75rem);
-    border: 1px solid var(--mj-border-default);
+    padding: var(--mj-space-2, 0.5rem) var(--mj-space-3, 0.75rem);
+    border: 1px solid var(--mj-border-subtle);
     border-radius: var(--mj-radius-md, 6px);
     background: var(--mj-bg-surface);
 }
@@ -66,11 +123,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--mj-space-2, 0.5rem);
-}
-
-.cred-site-visit-panel__team {
-    font-size: var(--mj-text-sm, 0.875rem);
-    font-weight: var(--mj-font-semibold, 600);
 }
 
 .cred-site-visit-panel__badge {
@@ -127,6 +179,7 @@
 
 .cred-site-visit-panel__field .mj-input,
 .cred-site-visit-panel__item-actions button,
-.cred-site-visit-panel__form-actions button {
+.cred-site-visit-panel__form-actions button,
+.cred-sv-card__actions button {
     min-height: 44px;
 }

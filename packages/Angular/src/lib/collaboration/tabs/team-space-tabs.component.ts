@@ -76,7 +76,7 @@ const TEAM_ONLY_MESSAGE = 'This tab is for the program staff.';
                     [Reviewers]="staff.Detail.Reviewers"
                     (Changed)="Reload()">
                 </bizapps-cred-teams-panel>
-                @if (staff.Detail.Application.SiteVisitEnabled || (staff.Detail.SiteVisits?.length ?? 0) > 0) {
+                @if (staff.Detail.Application.SiteVisitEnabled || (staff.Detail.SiteVisits?.length ?? 0) > 0 || staff.Detail.VisitInterviews.length > 0) {
                     <bizapps-cred-site-visit-panel
                         [Provider]="ProviderToUse"
                         [ApplicationID]="staff.Detail.Application.ApplicationID"
@@ -84,6 +84,8 @@ const TEAM_ONLY_MESSAGE = 'This tab is for the program staff.';
                         [SiteVisitEnabled]="staff.Detail.Application.SiteVisitEnabled ?? false"
                         [Teams]="staff.Detail.Teams ?? []"
                         [SiteVisits]="staff.Detail.SiteVisits ?? []"
+                        [Interviews]="staff.Detail.VisitInterviews"
+                        [Topics]="staff.Detail.VisitInterviewTopics"
                         (Changed)="Reload()">
                     </bizapps-cred-site-visit-panel>
                 }

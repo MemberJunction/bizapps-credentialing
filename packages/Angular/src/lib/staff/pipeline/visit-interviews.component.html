@@ -1,0 +1,258 @@
+@if (ErrorMessage && !ManagedMessages) {
+    <mj-alert
+        Variant="error"
+        Role="alert"
+        [Message]="ErrorMessage"
+        [Dismissible]="true"
+        (Dismissed)="DismissError()">
+    </mj-alert>
+}
+
+@if (NoticeMessage && !ManagedMessages) {
+    <mj-alert
+        Variant="warning"
+        Role="alert"
+        [Message]="NoticeMessage"
+        [Dismissible]="true"
+        (Dismissed)="DismissNotice()">
+    </mj-alert>
+}
+
+@if (Groups.length > 0) {
+    <div class="cred-vi" aria-label="Staff interviews">
+        <h5 class="cred-vi__heading" data-role="vi-heading" tabindex="-1">Staff interviews</h5>
+
+        @for (group of Groups; track group.Key) {
+            <div class="cred-vi__group">
+                <div class="cred-vi__group-head">
+                    <span class="cred-vi__group-title">
+                        <strong>{{ group.StandardCode }}</strong>
+                        @if (group.Statement) {
+                            <span> {{ group.Statement }}</span>
+                        }
+                        <span class="cred-vi__muted">, due {{ group.DueLabel }}</span>
+                    </span>
+                    <span class="cred-vi__count">{{ group.CountLabel }}</span>
+                </div>
+
+                <ul class="cred-vi__list">
+                    @for (person of group.People; track person.SiteVisitInterviewID) {
+                        @let actions = ActionsFor(person);
+                        <li
+                            class="cred-vi__person"
+                            [class.cred-vi__person--muted]="person.Label === 'Cancelled'">
+                            <div class="cred-vi__person-head">
+                                <div class="cred-vi__person-meta">
+                                    <span class="cred-vi__person-name">{{ person.PersonName }}</span>
+                                    @if (person.PersonTitle) {
+                                        <span class="cred-vi__muted"> · {{ person.PersonTitle }}</span>
+                                    }
+                                    <span
+                                        class="cred-vi__badge"
+                                        [class.cred-vi__badge--muted]="person.Label === 'Cancelled'">
+                                        {{ person.Label }}
+                                    </span>
+                                </div>
+
+                                @if (actions.CanSend || actions.CanCancel) {
+                                    <div class="cred-vi__person-actions">
+                                        @if (actions.CanSend && actions.SendLabel) {
+                                            <button
+                                                mjButton
+                                                Variant="outline"
+                                                type="button"
+                                                [disabled]="IsBusy"
+                                                (click)="OpenResendForm(person, $event)">
+                                                {{ actions.SendLabel }}
+                                            </button>
+                                        }
+                                        @if (actions.CanCancel) {
+                                            <button
+                                                mjButton
+                                                Variant="outline"
+                                                type="button"
+                                                [disabled]="IsBusy"
+                                                (click)="RequestCancel(person, $event)">
+                                                Cancel
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+
+                            @if (IsResending(person.SiteVisitInterviewID)) {
+                                <form class="cred-vi__form" (ngSubmit)="SubmitResend()">
+                                    <div class="cred-vi__field">
+                                        <label
+                                            [for]="'cred-vi-resend-due-' + person.SiteVisitInterviewID"
+                                            class="cred-vi__label">
+                                            Due date and time for {{ person.PersonName }}
+                                        </label>
+                                        <input
+                                            [id]="'cred-vi-resend-due-' + person.SiteVisitInterviewID"
+                                            name="ResendDueAtLocal"
+                                            type="datetime-local"
+                                            class="mj-input"
+                                            [disabled]="IsBusy"
+                                            [(ngModel)]="ResendDueAtLocal" />
+                                        <span class="cred-vi__hint">Times are in your time zone ({{ TimeZoneName }}).</span>
+                                    </div>
+                                    <div class="cred-vi__form-actions">
+                                        <button mjButton Variant="primary" type="submit" [disabled]="IsBusy">
+                                            {{ LocalBusyKey === 'resend:' + person.SiteVisitInterviewID ? 'Sending…' : (actions.SendLabel ?? 'Send again') }}
+                                        </button>
+                                        <button
+                                            mjButton
+                                            Variant="outline"
+                                            type="button"
+                                            [disabled]="IsBusy"
+                                            (click)="CloseResendForm()">
+                                            Cancel
+                                        </button>
+                                    </div>
+                                </form>
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+}
+
+@if (CanAsk && !AskFormOpen) {
+    <div class="cred-vi__trigger">
+        <button
+            mjButton
+            Variant="outline"
+            type="button"
+            [disabled]="IsBusy"
+            (click)="OpenAskForm($event)">
+            Interview staff
+        </button>
+    </div>
+}
+
+@if (CanAsk && AskFormOpen) {
+    <form class="cred-vi__form" (ngSubmit)="SubmitAsk()" aria-label="Interview staff">
+        <p class="cred-vi__explanation">{{ AskExplanation }}</p>
+
+        <div class="cred-vi__top-fields">
+            <div class="cred-vi__field">
+                <label [for]="'cred-vi-std-' + ReviewTeamID" class="cred-vi__label">Standard</label>
+                <select
+                    [id]="'cred-vi-std-' + ReviewTeamID"
+                    name="SelectedStandardID"
+                    class="mj-input"
+                    [disabled]="IsBusy"
+                    [(ngModel)]="SelectedStandardID">
+                    @for (topic of Topics; track topic.StandardID) {
+                        <option [value]="topic.StandardID">{{ topic.Code }} — {{ topic.Statement }}</option>
+                    }
+                </select>
+            </div>
+
+            <div class="cred-vi__field">
+                <label [for]="'cred-vi-due-' + ReviewTeamID" class="cred-vi__label">Due date and time</label>
+                <input
+                    [id]="'cred-vi-due-' + ReviewTeamID"
+                    name="DueAtLocal"
+                    type="datetime-local"
+                    class="mj-input"
+                    [disabled]="IsBusy"
+                    [(ngModel)]="DueAtLocal" />
+                <span class="cred-vi__hint">Times are in your time zone ({{ TimeZoneName }}).</span>
+            </div>
+        </div>
+
+        <div class="cred-vi__people">
+            @for (person of People; track person.Key; let i = $index) {
+                <fieldset class="cred-vi__person-row">
+                    <legend class="cred-vi__sr-only">Person {{ i + 1 }}</legend>
+                    <div class="cred-vi__field">
+                        <label [for]="'cred-vi-name-' + person.Key" class="cred-vi__label">Person {{ i + 1 }} name</label>
+                        <input
+                            [id]="'cred-vi-name-' + person.Key"
+                            [name]="'PersonName' + person.Key"
+                            data-role="person-name"
+                            [attr.data-person-key]="person.Key"
+                            type="text"
+                            maxlength="200"
+                            class="mj-input"
+                            [disabled]="IsBusy"
+                            [(ngModel)]="person.Name" />
+                    </div>
+                    <div class="cred-vi__field">
+                        <label [for]="'cred-vi-title-' + person.Key" class="cred-vi__label">Person {{ i + 1 }} job (optional)</label>
+                        <input
+                            [id]="'cred-vi-title-' + person.Key"
+                            [name]="'PersonTitle' + person.Key"
+                            type="text"
+                            maxlength="200"
+                            class="mj-input"
+                            [disabled]="IsBusy"
+                            [(ngModel)]="person.Title" />
+                    </div>
+                    <div class="cred-vi__field">
+                        <label [for]="'cred-vi-email-' + person.Key" class="cred-vi__label">Person {{ i + 1 }} email</label>
+                        <input
+                            [id]="'cred-vi-email-' + person.Key"
+                            [name]="'PersonEmail' + person.Key"
+                            type="email"
+                            maxlength="255"
+                            class="mj-input"
+                            [disabled]="IsBusy"
+                            [(ngModel)]="person.Email" />
+                    </div>
+                    <div class="cred-vi__remove-wrap">
+                        <button
+                            mjButton
+                            Variant="outline"
+                            type="button"
+                            [attr.aria-label]="'Remove person ' + (i + 1)"
+                            [disabled]="IsBusy || People.length <= 1"
+                            (click)="RemovePerson(i)">
+                            Remove
+                        </button>
+                    </div>
+                </fieldset>
+            }
+        </div>
+
+        <div class="cred-vi__form-actions">
+            <button
+                mjButton
+                Variant="outline"
+                type="button"
+                [disabled]="IsBusy || People.length >= MaxPeople"
+                (click)="AddPerson()">
+                Add person
+            </button>
+            <button mjButton Variant="primary" type="submit" [disabled]="IsBusy">
+                {{ LocalBusyKey === 'ask:' + ReviewTeamID ? 'Sending…' : 'Send invitations' }}
+            </button>
+            <button
+                mjButton
+                Variant="outline"
+                type="button"
+                [disabled]="IsBusy"
+                (click)="CloseAskForm()">
+                Cancel
+            </button>
+        </div>
+    </form>
+}
+
+@if (ConfirmDialog; as dialog) {
+    <mj-dialog [Visible]="true" [Title]="dialog.Title" (Close)="CloseConfirm()">
+        <p class="cred-vi__dialog-text">{{ dialog.Prompt }}</p>
+        <mj-dialog-actions>
+            <button mjButton Variant="primary" type="button" [disabled]="IsBusy" (click)="ConfirmAction()">
+                {{ dialog.ConfirmLabel }}
+            </button>
+            <button mjButton Variant="outline" type="button" [disabled]="IsBusy" (click)="CloseConfirm()">
+                {{ KeepInterviewLabel }}
+            </button>
+        </mj-dialog-actions>
+    </mj-dialog>
+}

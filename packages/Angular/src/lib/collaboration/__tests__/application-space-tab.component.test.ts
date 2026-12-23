@@ -91,6 +91,8 @@ function sampleDetail(): ApplicationDetail {
         AssessmentReviews: [],
         PanelVote: null,
         StaffTasks: [],
+        VisitInterviews: [],
+        VisitInterviewTopics: [],
     };
 }
 

@@ -5,6 +5,8 @@ import {
     type DetailSiteVisitView,
     type SiteVisitFormat,
     type SiteVisitStatus,
+    type TeamStatus,
+    type VisitInterviewView,
 } from '@mj-biz-apps/credentialing-core';
 
 const VISIT_STATUS_ORDER: Readonly<Record<SiteVisitStatus, number>> = {
@@ -35,8 +37,19 @@ export interface SiteVisitFormInput {
     Format: SiteVisitFormat;
 }
 
+/** One visiting team's card containing its on-site visits, virtual calls, and staff interviews. */
+export interface SiteVisitTeamCard {
+    ReviewTeamID: string;
+    TeamName: string;
+    Status: TeamStatus | null;
+    IsActive: boolean;
+    OnSiteVisits: DetailSiteVisitView[];
+    VirtualVisits: DetailSiteVisitView[];
+    Interviews: VisitInterviewView[];
+}
+
 /**
- * Pure projection, formatting, and validation helpers for the staff Pipeline site-visits panel.
+ * Pure projection, formatting, and validation helpers for the staff Pipeline site-visit panel.
  */
 export class SiteVisitPanelModel {
     /** Returns active `Site Visit` review teams available for scheduling a visit. */
@@ -61,6 +74,96 @@ export class SiteVisitPanelModel {
                 VISIT_STATUS_ORDER[a.Status] - VISIT_STATUS_ORDER[b.Status] ||
                 a.StartsAt.localeCompare(b.StartsAt),
         );
+    }
+
+    /**
+     * Builds one card per `Site Visit` team that is active or has at least one visit or interview,
+     * with active teams first. Visits and interviews whose team is missing from `teams` still get
+     * a card so nothing is dropped.
+     */
+    public static GroupByTeam(
+        teams: readonly DetailReviewTeamView[],
+        visits: readonly DetailSiteVisitView[],
+        interviews: readonly VisitInterviewView[],
+    ): SiteVisitTeamCard[] {
+        const visitsByTeam = new Map<string, DetailSiteVisitView[]>();
+        for (const visit of visits) {
+            const key = visit.ReviewTeamID.toLowerCase();
+            const list = visitsByTeam.get(key);
+            if (list) {
+                list.push(visit);
+            } else {
+                visitsByTeam.set(key, [visit]);
+            }
+        }
+
+        const interviewsByTeam = new Map<string, VisitInterviewView[]>();
+        for (const interview of interviews) {
+            const key = interview.ReviewTeamID.toLowerCase();
+            const list = interviewsByTeam.get(key);
+            if (list) {
+                list.push(interview);
+            } else {
+                interviewsByTeam.set(key, [interview]);
+            }
+        }
+
+        const seenTeamKeys = new Set<string>();
+        const activeCards: SiteVisitTeamCard[] = [];
+        const inactiveCards: SiteVisitTeamCard[] = [];
+
+        for (const team of teams) {
+            if (team.Kind !== 'Site Visit') {
+                continue;
+            }
+            const key = team.ReviewTeamID.toLowerCase();
+            seenTeamKeys.add(key);
+            const teamVisits = visitsByTeam.get(key) ?? [];
+            const teamInterviews = interviewsByTeam.get(key) ?? [];
+            const isActive = team.Status === 'Active';
+            if (!isActive && teamVisits.length === 0 && teamInterviews.length === 0) {
+                continue;
+            }
+            const card = SiteVisitPanelModel.buildCard(
+                team.ReviewTeamID,
+                team.Name,
+                team.Status,
+                isActive,
+                teamVisits,
+                teamInterviews,
+            );
+            if (isActive) {
+                activeCards.push(card);
+            } else {
+                inactiveCards.push(card);
+            }
+        }
+
+        const orphanKeys = new Set<string>();
+        for (const visit of visits) {
+            const key = visit.ReviewTeamID.toLowerCase();
+            if (!seenTeamKeys.has(key)) {
+                orphanKeys.add(key);
+            }
+        }
+        for (const interview of interviews) {
+            const key = interview.ReviewTeamID.toLowerCase();
+            if (!seenTeamKeys.has(key)) {
+                orphanKeys.add(key);
+            }
+        }
+
+        for (const key of orphanKeys) {
+            const teamVisits = visitsByTeam.get(key) ?? [];
+            const teamInterviews = interviewsByTeam.get(key) ?? [];
+            const teamID = teamVisits[0]?.ReviewTeamID ?? teamInterviews[0]?.ReviewTeamID ?? key;
+            const teamName = teamVisits[0]?.ReviewTeamName?.trim() || 'Site visit team';
+            inactiveCards.push(
+                SiteVisitPanelModel.buildCard(teamID, teamName, null, false, teamVisits, teamInterviews),
+            );
+        }
+
+        return [...activeCards, ...inactiveCards];
     }
 
     /** Formats a visit start/end ISO window for display. */
@@ -102,8 +205,28 @@ export class SiteVisitPanelModel {
             return 'The visit must end after it starts.';
         }
         if (!SITE_VISIT_FORMATS.includes(form.Format)) {
-            return 'Choose On Site, Virtual, or Hybrid.';
+            return 'Choose On Site or Virtual.';
         }
         return null;
+    }
+
+    private static buildCard(
+        reviewTeamID: string,
+        teamName: string,
+        status: TeamStatus | null,
+        isActive: boolean,
+        visits: readonly DetailSiteVisitView[],
+        interviews: readonly VisitInterviewView[],
+    ): SiteVisitTeamCard {
+        const sortedVisits = SiteVisitPanelModel.SortVisits(visits);
+        return {
+            ReviewTeamID: reviewTeamID,
+            TeamName: teamName,
+            Status: status,
+            IsActive: isActive,
+            OnSiteVisits: sortedVisits.filter((v) => v.Format === 'On Site'),
+            VirtualVisits: sortedVisits.filter((v) => v.Format === 'Virtual'),
+            Interviews: [...interviews],
+        };
     }
 }

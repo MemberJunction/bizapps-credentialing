@@ -71,6 +71,8 @@ function staffDetail(): ApplicationDetail {
         AssessmentReviews: [],
         PanelVote: null,
         StaffTasks: [],
+        VisitInterviews: [],
+        VisitInterviewTopics: [],
     };
 }
 
