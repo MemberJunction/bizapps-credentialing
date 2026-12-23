@@ -12,15 +12,7 @@ import type { ActionParam, ActionResult } from '@memberjunction/actions-base';
 import { ActionEngineServer } from '@memberjunction/actions';
 import { AgentRunner } from '@memberjunction/ai-agents';
 import { AIEngine } from '@memberjunction/aiengine';
-import {
-    GetTaskGraphSubmitter,
-    RegisterTaskGraphSubmitter,
-    TaskGraphSubmitter,
-    TaskNode,
-    type TaskGraphSpec,
-    type TaskGraphSubmitOutcome,
-    type TaskGraphSubmitRequest,
-} from '@memberjunction/ai-core-plus';
+import { TaskNode, type TaskGraphSpec } from '@memberjunction/ai-core-plus';
 import type { MJAIAgentEntityExtended } from '@memberjunction/ai-core-plus';
 import { CompositeKey, RunView, type BaseEntity, type UserInfo } from '@memberjunction/core';
 import {
@@ -50,6 +42,7 @@ import {
     EndHookRunOperation,
     GetApplicationDetailOperation,
     GetApplicationWorkspaceOperation,
+    HookRules,
     ListHookTargetsOperation,
     NOT_FOUND_REASON,
     OverrideCheckOperation,
@@ -3669,27 +3662,22 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-hooks.37',
-        Name: "a blocking Gate whose agent outlives its step timeout ends the run Failed with the dispatcher's timeout message and holds the gate at Needs Review",
+        Name: "a blocking Gate whose workflow outlives the hook's time limit is ended Failed, holds the gate at Needs Review, and stays ended when the workflow finishes late",
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
             const system = sys();
             const h = hex();
 
-            await ActionEngineServer.Instance.Config(false, system, ctx.Provider);
-            const delayAction = ActionEngineServer.Instance.GetActionByName(ACTION_DELAY);
-            Assert(delayAction != null, `${ACTION_DELAY} action exists`);
-
-            const innerSubmitter = GetTaskGraphSubmitter();
-            Assert(innerSubmitter != null, 'this process has a durable task-graph submitter');
-
             let agentID: string | null = null;
+            let waitActionID: string | null = null;
             try {
-                // The slow target: a deterministic Flow agent whose only step waits far longer than the
-                // step budget. The agent runs in MJAPI's dispatcher, so it is created through MJAPI.
+                waitActionID = await createScratchWaitAction(`Hook Slow Wait ${h}`);
+                // The slow target: a deterministic Flow agent whose only step waits until long after
+                // this check has ended the run. The agent runs in MJAPI's dispatcher, so it is created through MJAPI.
                 agentID = await createScratchFlowAgent(ctx, `Hook Slow Flow Agent ${h}`, {
                     Name: 'Wait',
-                    ActionID: delayAction.ID,
+                    ActionID: waitActionID,
                     ActionInputMapping: { DelayMs: SLOW_TARGET_DELAY_MS },
                 });
 
@@ -3726,96 +3714,65 @@ const checks: NamedCheck[] = [
                 await delayMs(2500);
                 await AIEngine.Instance.Config(true, system, ctx.Provider);
 
-                // The smallest budget a hook allows is one hour. The submitter below keeps the graph
-                // HookRuns builds, records it, and shortens only the timeout the dispatcher enforces,
-                // so the row does not wait an hour.
-                const compressing = new TimeoutCompressingSubmitter(innerSubmitter, COMPRESSED_STEP_TIMEOUT_SECONDS);
-                RegisterTaskGraphSubmitter(compressing);
-                try {
-                    const started = await runAction(ctx, ACTION_START_HOOKS, system, {
-                        TriggerEntity: 'Application Stage Changes',
-                        RecordID: stageChange.ID,
-                        Point: 'On Enter',
-                    });
-                    Assert(started.Success, `Start Hooks submitted the gate graph: ${started.Message ?? ''}`);
-                } finally {
-                    RegisterTaskGraphSubmitter(null);
-                }
+                const started = await runAction(ctx, ACTION_START_HOOKS, system, {
+                    TriggerEntity: 'Application Stage Changes',
+                    RecordID: stageChange.ID,
+                    Point: 'On Enter',
+                });
+                Assert(started.Success, `Start Hooks submitted the gate graph: ${started.Message ?? ''}`);
 
-                AssertEqual(compressing.Submitted.length, 1, 'HookRuns submitted one graph');
-                const builtTarget = compressing.Submitted[0].tasks.find((t) => t.tempId === 'target');
-                Assert(builtTarget != null, 'the built graph has a target step');
+                const loadRun = async (): Promise<HookRunRow & { StartedAt: string }> => {
+                    const rows = await findFreshRows<HookRunRow & { StartedAt: string }>(
+                        ctx,
+                        CredentialingEntity.HookRun,
+                        `ProgramVersionHookID = '${Quote(Hook.ID)}' AND ApplicationID = '${Quote(app.ApplicationID)}'`,
+                        ['ID', 'ProgramVersionHookID', 'ApplicationID', 'SubjectID', 'TriggerKey', 'Status', 'ParentTaskID', 'Note', 'StartedAt'],
+                        system,
+                    );
+                    AssertEqual(rows.length, 1, 'one HookRun for the gate');
+                    return rows[0];
+                };
+                const run = await loadRun();
+                const parentTaskID = run.ParentTaskID;
+                Assert(parentTaskID != null, 'HookRun linked to its graph');
+                const loadSteps = (): Promise<StepRow[]> =>
+                    findFreshRows<StepRow>(ctx, 'MJ: Tasks', `ParentID = '${Quote(parentTaskID)}'`, ['ID', 'Name', 'Status', 'ErrorMessage', 'Configuration'], system);
+
+                const target = await pollUntil(
+                    async () => (await loadSteps()).find((step) => step.Name === hookName && step.Status === 'In Progress') ?? null,
+                    30_000,
+                    "the gate's workflow is running",
+                );
                 AssertEqual(
-                    builtTarget.policy?.timeoutSeconds,
+                    parseStepPolicy(target.Configuration)?.timeoutSeconds,
                     SMALLEST_HOOK_TIMEOUT_HOURS * 3600,
                     "the hook's TimeoutHours reached the target step's policy.timeoutSeconds",
                 );
 
-                const startedRuns = await findFreshRows<HookRunRow>(
-                    ctx,
-                    CredentialingEntity.HookRun,
-                    `ProgramVersionHookID = '${Quote(Hook.ID)}' AND ApplicationID = '${Quote(app.ApplicationID)}'`,
-                    ['ID', 'ProgramVersionHookID', 'ApplicationID', 'SubjectID', 'TriggerKey', 'Status', 'ParentTaskID', 'Note'],
-                    system,
-                );
-                AssertEqual(startedRuns.length, 1, 'one HookRun for the gate');
-                const parentTaskID = startedRuns[0].ParentTaskID;
-                Assert(parentTaskID != null, 'HookRun linked to its graph');
+                // The sweep passes the current time; passing a later one stands in for waiting out the hour.
+                const limitMs = SMALLEST_HOOK_TIMEOUT_HOURS * 3_600_000;
+                const startedAtMs = new Date(run.StartedAt).getTime();
+                AssertEqual(await HookRuns.EndIfOverdue(run.ID, ctx.Provider, new Date(startedAtMs + limitMs - 1000)), false, 'a run inside its limit is left alone');
+                AssertEqual((await loadRun()).Status, 'Running', 'the run is still running a second before its limit');
+                AssertEqual(await HookRuns.EndIfOverdue(run.ID, ctx.Provider, new Date(startedAtMs + limitMs)), true, 'a run at its limit is ended');
 
-                const failedRun = await pollUntil(
-                    async () => {
-                        const list = await findFreshRows<HookRunRow>(
-                            ctx,
-                            CredentialingEntity.HookRun,
-                            `ID = '${Quote(startedRuns[0].ID)}'`,
-                            ['ID', 'ProgramVersionHookID', 'ApplicationID', 'SubjectID', 'TriggerKey', 'Status', 'ParentTaskID', 'Note'],
-                            system,
-                        );
-                        const row = list[0];
-                        if (row == null) return null;
-                        if (row.Status === 'Complete') {
-                            throw new Error(`the slow gate run completed instead of timing out: ${row.Note ?? 'no note'}`);
-                        }
-                        return row.Status === 'Failed' ? row : null;
-                    },
-                    60_000,
-                    'slow gate run ends Failed through the step timeout',
-                );
+                const failedRun = await loadRun();
+                const overdue = HookRules.OverdueReason(hookName, SMALLEST_HOOK_TIMEOUT_HOURS);
+                AssertEqual(failedRun.Status, 'Failed', 'the overdue run is Failed');
+                AssertEqual(failedRun.Note, overdue, 'HookRun.Note names the time limit');
+                const finishSteps = (await loadSteps()).filter((step) => step.Name !== hookName);
+                AssertEqual(finishSteps.length, 2, 'the graph has its two finish steps');
+                Assert(finishSteps.every((step) => step.Status === 'Cancelled'), `both finish steps are cancelled (${finishSteps.map((step) => step.Status).join(', ')})`);
 
-                // MJ's StepTimeoutMessage (task-graph step-timeout.ts), which the package does not export.
-                const timeoutMessage =
-                    `Step '${hookName}' exceeded its timeout of ${COMPRESSED_STEP_TIMEOUT_SECONDS} seconds and was abandoned. ` +
-                    `Its work could not be stopped and may still complete, so its effects are unknown rather than absent.`;
-                const steps = await findFreshRows<StepRow>(
-                    ctx,
-                    'MJ: Tasks',
-                    `ParentID = '${Quote(parentTaskID)}'`,
-                    ['ID', 'Name', 'Status', 'ErrorMessage', 'StartedAt', 'CompletedAt', 'Configuration'],
-                    system,
-                );
-                const target = steps.find((s) => s.Name === hookName);
-                Assert(target != null, 'target step exists');
-                AssertEqual(target.Status, 'Failed', 'target step Failed');
-                AssertEqual(target.ErrorMessage, timeoutMessage, 'target step carries the step-timeout message');
-                const storedPolicy = parseStepPolicy(target.Configuration);
-                AssertEqual(storedPolicy?.timeoutSeconds, COMPRESSED_STEP_TIMEOUT_SECONDS, 'target step stored the enforced budget');
-                Assert(target.StartedAt != null && target.CompletedAt != null, 'target step recorded its start and end');
-                const ranMs = new Date(target.CompletedAt).getTime() - new Date(target.StartedAt).getTime();
-                Assert(
-                    ranMs < SLOW_TARGET_DELAY_MS,
-                    `target step was abandoned (${ranMs}ms) before its ${SLOW_TARGET_DELAY_MS}ms body could finish`,
-                );
-                const finishFailed = steps.find((s) => s.Name === 'Finish failed hook run');
-                const finishComplete = steps.find((s) => s.Name === 'Finish hook run');
-                Assert(finishFailed != null && finishFailed.Status === 'Complete', 'Finish Hook Run (Failed) ran');
-                Assert(finishComplete != null && finishComplete.Status === 'Skipped', 'Finish Hook Run (Complete) skipped');
-
-                AssertEqual(failedRun.Note, timeoutMessage, 'HookRun.Note is the step-timeout message');
+                // The workflow's own wait ends after the run was ended; it must not bring the run or the gate back.
+                await delayMs(SLOW_TARGET_DELAY_MS);
+                AssertEqual((await loadRun()).Status, 'Failed', 'the run stays Failed after the workflow finishes late');
+                AssertEqual(await HookRuns.EndIfOverdue(run.ID, ctx.Provider, new Date(startedAtMs + 2 * limitMs)), false, 'an ended run is not ended again');
 
                 const gateChecks = await checksForRun(ctx, failedRun.ID);
                 AssertEqual(gateChecks.length, 1, 'Hold wrote one gate check');
                 AssertEqual(gateChecks[0].Result, 'Needs Review', 'gate held at Needs Review');
-                AssertEqual(gateChecks[0].Summary, `The automation could not finish: ${timeoutMessage}`, 'gate check names the timeout');
+                AssertEqual(gateChecks[0].Summary, `The automation could not finish: ${overdue}`, 'gate check names the time limit');
                 AssertEqual(Boolean(gateChecks[0].IsCurrent), true, 'gate check is current');
 
                 const blocked = await new AdvanceApplicationOperation().Execute(
@@ -3830,6 +3787,9 @@ const checks: NamedCheck[] = [
             } finally {
                 if (agentID != null) {
                     await disableScratchAgent(agentID);
+                }
+                if (waitActionID != null) {
+                    await disableScratchAction(waitActionID);
                 }
             }
         },
@@ -3933,50 +3893,21 @@ const checks: NamedCheck[] = [
     },
 ];
 
-/** The MJ core action the slow Gate's Flow agent waits in. */
-const ACTION_DELAY = 'Delay';
+/**
+ * The registered name of MJ's delay action class, which the slow Gate's Flow agent waits in. MJ's own `Delay`
+ * action row names `__Delay`, which no class registers, so the check creates a row that names the class.
+ */
+const DELAY_ACTION_CLASS = 'Delay';
 /** `CK_ProgramVersionHook_TimeoutHours`: a hook's time limit is a whole number of hours, at least 1. */
 const SMALLEST_HOOK_TIMEOUT_HOURS = 1;
-/** The step budget the dispatcher enforces in cred-hooks.37 in place of the hook's hour. */
-const COMPRESSED_STEP_TIMEOUT_SECONDS = 5;
-/** How long the slow Gate's agent waits: far past the budget, so only the timeout can end its step. */
-const SLOW_TARGET_DELAY_MS = 45_000;
-
-/**
- * Hands every graph to the real durable submitter with each step's `policy.timeoutSeconds`
- * replaced by a short budget, keeping the graph exactly as built in {@link Submitted}.
- *
- * Registered only for the duration of one in-process Start Hooks call, through MJ's
- * `RegisterTaskGraphSubmitter` seam, so the dispatcher enforces seconds where the hook asked for an hour.
- */
-class TimeoutCompressingSubmitter extends TaskGraphSubmitter {
-    public override readonly SupportsSecurityEnvelope: boolean;
-    public readonly Submitted: TaskGraphSpec[] = [];
-
-    public constructor(
-        private readonly inner: TaskGraphSubmitter,
-        private readonly budgetSeconds: number,
-    ) {
-        super();
-        this.SupportsSecurityEnvelope = inner.SupportsSecurityEnvelope;
-    }
-
-    public async Submit(request: TaskGraphSubmitRequest): Promise<TaskGraphSubmitOutcome> {
-        this.Submitted.push(request.Spec);
-        const tasks = request.Spec.tasks.map((node) =>
-            node.policy?.timeoutSeconds != null ? { ...node, policy: { ...node.policy, timeoutSeconds: this.budgetSeconds } } : node,
-        );
-        return this.inner.Submit({ ...request, Spec: { ...request.Spec, tasks } });
-    }
-}
+/** How long the slow Gate's workflow waits: long enough to be ended while it runs, short enough to see it finish late. */
+const SLOW_TARGET_DELAY_MS = 20_000;
 
 interface StepRow {
     ID: string;
     Name: string;
     Status: string;
     ErrorMessage: string | null;
-    StartedAt: string | null;
-    CompletedAt: string | null;
     Configuration: string | null;
 }
 
@@ -4042,6 +3973,32 @@ async function createScratchFlowAgent(
         },
     );
     return agentID;
+}
+
+/** Creates an Active scratch action that runs MJ's delay class, through MJAPI, which runs it. Returns its ID. */
+async function createScratchWaitAction(name: string): Promise<string> {
+    const created = await gqlMutate<{ CreateMJAction: { ID: string } }>(
+        'admin@memberjunction.org',
+        `mutation ($input: CreateMJActionInput!) { CreateMJAction(input: $input) { ID } }`,
+        {
+            input: {
+                Name: name,
+                Description: 'Credentialing hook check scratch wait action.',
+                Type: 'Custom',
+                Status: 'Active',
+                DriverClass: DELAY_ACTION_CLASS,
+            },
+        },
+    );
+    return created.CreateMJAction.ID;
+}
+
+async function disableScratchAction(actionID: string): Promise<void> {
+    await gqlMutate<{ UpdateMJAction?: { ID: string } }>(
+        'admin@memberjunction.org',
+        `mutation ($input: UpdateMJActionInput!) { UpdateMJAction(input: $input) { ID } }`,
+        { input: { ID: actionID, Status: 'Disabled' } },
+    );
 }
 
 async function disableScratchAgent(agentID: string): Promise<void> {

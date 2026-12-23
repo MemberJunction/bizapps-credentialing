@@ -8,7 +8,7 @@ import { unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type IMetadataProvider, type RemoteOpResult, type UserInfo } from '@memberjunction/core';
-import { type MJAIPromptRunEntity } from '@memberjunction/core-entities';
+import { type MJAIPromptRunEntity, type MJFileEntity } from '@memberjunction/core-entities';
 import { GenericDatabaseProvider } from '@memberjunction/generic-database-provider';
 import { UUIDsEqual } from '@memberjunction/global';
 import {
@@ -263,6 +263,46 @@ async function submitScratchApplication(
         { provider: ctx.Provider, user: applicant },
     );
     Assert(submitted.Success, `SubmitApplication succeeded (${describe(submitted)})`);
+}
+
+/** The stored prompt the scratch prompt runs name; `metadata/prompts` installs it with its models. */
+const SCRATCH_RUN_PROMPT = 'Credentialing: Standards Reviewer';
+
+/** Records a finished run of a Credentialing prompt, without calling a model; a null `cost` leaves it unpriced. Returns its ID. */
+async function scratchPromptRun(ctx: IntegrationCheckContext, runAtIso: string, cost: number | null): Promise<string> {
+    const models = await FindRows<{ PromptID: string; ModelID: string; VendorID: string | null }>(
+        ctx,
+        'MJ: AI Prompt Models',
+        `Prompt = '${SCRATCH_RUN_PROMPT}' AND Status = 'Active'`,
+        ['PromptID', 'ModelID', 'VendorID'],
+    );
+    Assert(models.length > 0, `${SCRATCH_RUN_PROMPT} is installed with a model`);
+    const run = await ctx.Provider.GetEntityObject<MJAIPromptRunEntity>('MJ: AI Prompt Runs', ctx.User);
+    run.NewRecord();
+    run.PromptID = models[0].PromptID;
+    run.ModelID = models[0].ModelID;
+    run.VendorID = models[0].VendorID;
+    run.RunAt = new Date(runAtIso);
+    run.Success = true;
+    run.RunType = 'Single';
+    run.Status = 'Completed';
+    run.Cost = cost;
+    run.CostCurrency = cost == null ? null : 'USD';
+    await RequireSave(run, 'scratch AI prompt run');
+    return run.ID;
+}
+
+/** Records a file row with no stored bytes; returns its ID. */
+async function scratchFileID(ctx: IntegrationCheckContext, name: string): Promise<string> {
+    const providers = await FindRows<{ ID: string }>(ctx, 'MJ: File Storage Providers', `Name = 'External URL'`, ['ID']);
+    Assert(providers.length > 0, 'External URL storage provider exists');
+    const file = await ctx.Provider.GetEntityObject<MJFileEntity>('MJ: Files', ctx.User);
+    file.NewRecord();
+    file.Name = name;
+    file.ProviderID = providers[0].ID;
+    file.Status = 'Uploaded';
+    await RequireSave(file, 'scratch file');
+    return file.ID;
 }
 
 interface StageChangeRow {
@@ -1228,16 +1268,10 @@ const checks: NamedCheck[] = [
                 });
 
                 const system = SystemUser.Get('Seeding historical vs live dashboard check');
-                const promptRuns = await FindRows<{ ID: string; TotalCost: number | null; RunAt: Date | string }>(
-                    ctx,
-                    'MJ: AI Prompt Runs',
-                    `Prompt LIKE 'Credentialing:%' AND Cost IS NOT NULL AND Cost > 0`,
-                    ['ID', 'TotalCost', 'RunAt'],
-                    system,
-                );
-                Assert(promptRuns.length > 0, 'at least one priced Credentialing prompt run exists');
-                const livePrompt = promptRuns[0];
-                const evalPrompt = promptRuns[promptRuns.length - 1];
+                // A cost that ends on a half of the sixth decimal: the operation rounds it half up, where `cost * 1_000_000`
+                // as a float falls just below the half and rounds down.
+                const livePromptID = await scratchPromptRun(ctx, '2026-10-10T12:00:00Z', 0.0019725);
+                const excludedPromptID = await scratchPromptRun(ctx, '2026-10-11T12:00:00Z', 0.5);
 
                 await OperationWrite.Run(ctx.Provider, async (scope) => {
                     const liveDecision = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingDecisionEntity>(
@@ -1297,7 +1331,7 @@ const checks: NamedCheck[] = [
                     liveObs.Severity = 'Medium';
                     liveObs.Body = 'Live observation';
                     liveObs.Lane = 'Internal';
-                    liveObs.AIPromptRunID = livePrompt.ID;
+                    liveObs.AIPromptRunID = livePromptID;
                     await scope.Save(liveObs);
 
                     const evalObs = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingReviewObservationEntity>(
@@ -1315,7 +1349,7 @@ const checks: NamedCheck[] = [
                     evalObs.Body = 'Evaluation lane observation';
                     evalObs.Lane = 'Internal';
                     evalObs.EvaluationRunID = evalRun.ID;
-                    evalObs.AIPromptRunID = evalPrompt.ID;
+                    evalObs.AIPromptRunID = excludedPromptID;
                     await scope.Save(evalObs);
 
                     const histObs = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingReviewObservationEntity>(
@@ -1332,7 +1366,7 @@ const checks: NamedCheck[] = [
                     histObs.Severity = 'Medium';
                     histObs.Body = 'Historical observation';
                     histObs.Lane = 'Internal';
-                    histObs.AIPromptRunID = evalPrompt.ID;
+                    histObs.AIPromptRunID = excludedPromptID;
                     await scope.Save(histObs);
                 });
 
@@ -1352,13 +1386,9 @@ const checks: NamedCheck[] = [
                     JSON.stringify([{ Month: '2026-10', Approved: 1, Deferred: 0, Denied: 0 }]),
                     'Historical Denied decision is excluded',
                 );
-                const liveMonth = new Date(livePrompt.RunAt).toISOString().slice(0, 7);
-                // Rounded as the operation rounds: half up on whole 1e-8 units. `TotalCost * 1_000_000` as a float puts a
-                // cost that ends on a half of the sixth decimal (0.00197250) just below it and rounds the other way.
-                const liveCost = Math.round(Math.round(Number(livePrompt.TotalCost) * 100_000_000) / 100) / 1_000_000;
                 AssertEqual(
                     JSON.stringify(res.Output.AiCostPerApplication),
-                    JSON.stringify([{ Month: liveMonth, Cost: liveCost, UnpricedRuns: 0 }]),
+                    JSON.stringify([{ Month: '2026-10', Cost: 0.001973, UnpricedRuns: 0 }]),
                     'Only live non-evaluation prompt run is counted in AiCostPerApplication',
                 );
             },
@@ -1384,46 +1414,10 @@ const checks: NamedCheck[] = [
                 });
 
                 const system = SystemUser.Get('Seeding unpriced AI prompt run check');
-                const templates = await FindRows<{
-                    ID: string;
-                    PromptID: string;
-                    ModelID: string;
-                    VendorID: string;
-                    RunType: string;
-                    Status: string;
-                }>(
-                    ctx,
-                    'MJ: AI Prompt Runs',
-                    `Prompt LIKE 'Credentialing:%'`,
-                    ['ID', 'PromptID', 'ModelID', 'VendorID', 'RunType', 'Status'],
-                    system,
-                );
-                Assert(templates.length > 0, 'template prompt run exists');
-                const tpl = templates[0];
-
-                const makePromptRun = async (runAtIso: string, cost: number | null): Promise<string> => {
-                    const pr = await ctx.Provider.GetEntityObject<MJAIPromptRunEntity>('MJ: AI Prompt Runs', ctx.User);
-                    pr.NewRecord();
-                    pr.PromptID = tpl.PromptID;
-                    pr.ModelID = tpl.ModelID;
-                    pr.VendorID = tpl.VendorID;
-                    pr.RunAt = new Date(runAtIso);
-                    pr.Success = true;
-                    pr.RunType = tpl.RunType as MJAIPromptRunEntity['RunType'];
-                    pr.Status = tpl.Status as MJAIPromptRunEntity['Status'];
-                    if (cost != null) {
-                        pr.Cost = cost;
-                        pr.CostCurrency = 'USD';
-                    } else {
-                        pr.Cost = null;
-                    }
-                    await RequireSave(pr, 'creating scratch AI prompt run');
-                    return pr.ID;
-                };
-
-                const unpricedOnlyId = await makePromptRun('2026-08-15T12:00:00Z', null);
-                const pricedOctId = await makePromptRun('2026-09-15T12:00:00Z', 0.05);
-                const unpricedOctId = await makePromptRun('2026-09-16T12:00:00Z', null);
+                const fileID = await scratchFileID(ctx, 'unpriced-reading.txt');
+                const unpricedOnlyId = await scratchPromptRun(ctx, '2026-08-15T12:00:00Z', null);
+                const pricedOctId = await scratchPromptRun(ctx, '2026-09-15T12:00:00Z', 0.05);
+                const unpricedOctId = await scratchPromptRun(ctx, '2026-09-16T12:00:00Z', null);
 
                 await OperationWrite.Run(ctx.Provider, async (scope) => {
                     const obs1 = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingReviewObservationEntity>(
@@ -1461,15 +1455,13 @@ const checks: NamedCheck[] = [
                     await scope.Save(obs2);
 
                     // Also exercise reading extraction path via ApplicationDocument -> Extraction.AIPromptRunID.
-                    const files = await FindRows<{ ID: string }>(ctx, 'MJ: Files', '1=1', ['ID'], system);
-                    Assert(files.length > 0, 'a file row exists');
                     const doc = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingEvidenceDocumentEntity>(
                         CredentialingEntity.EvidenceDocument,
                         system,
                     );
                     doc.NewRecord();
                     doc.SubjectID = app.SubjectID;
-                    doc.FileID = files[0].ID;
+                    doc.FileID = fileID;
                     doc.FileName = 'unpriced-reading.txt';
                     doc.ContentType = 'text/plain';
                     doc.SizeBytes = 100;

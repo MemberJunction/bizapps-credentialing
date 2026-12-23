@@ -1,4 +1,4 @@
-import { BaseEntity, CompositeKey, RunView, UserInfo, UserRoleInfo, type IMetadataProvider } from '@memberjunction/core';
+import { BaseEntity, CompositeKey, RunView, UserInfo, UserRoleInfo, type IMetadataProvider, type WriteConstraintViolation } from '@memberjunction/core';
 import {
     Assert,
     type IntegrationCheckContext,
@@ -50,6 +50,32 @@ export async function ExpectSaveRefused(entity: BaseEntity, expectedMessageFragm
     Assert(
         msg.includes(expectedMessageFragment),
         `Expected refusal message to include "${expectedMessageFragment}", got "${msg}"`,
+    );
+}
+
+/** A unique or foreign key a save is expected to break. */
+export type BrokenKey = Pick<WriteConstraintViolation, 'Kind' | 'FieldNames'>;
+
+/** The unique key or unique index over `fieldNames`. */
+export function UniqueKey(...fieldNames: string[]): BrokenKey {
+    return { Kind: 'unique', FieldNames: fieldNames };
+}
+
+/** The foreign key on `fieldName`, pointed at a record that does not exist. */
+export function MissingReference(fieldName: string): BrokenKey {
+    return { Kind: 'missing-reference', FieldNames: [fieldName] };
+}
+
+/**
+ * Asserts the entity's last save was refused by the database for breaking `expected`. MJ reports a broken key as
+ * typed data; its message is a sentence for people and names no constraint.
+ */
+export function AssertBrokenKey(entity: BaseEntity, expected: BrokenKey, label: string): void {
+    const describe = (key: BrokenKey | null | undefined): string => (key ? `${key.Kind} (${[...key.FieldNames].sort().join(', ')})` : 'no broken key');
+    const actual = entity.LatestResult?.ConstraintViolation;
+    Assert(
+        describe(actual) === describe(expected),
+        `${label}: expected the save to break ${describe(expected)}, got ${describe(actual)}: "${entity.LatestResult?.CompleteMessage ?? ''}"`,
     );
 }
 

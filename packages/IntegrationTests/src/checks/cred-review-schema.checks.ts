@@ -27,7 +27,7 @@ import {
     type OperationWriteScope,
 } from '@mj-biz-apps/credentialing-core-entities-server';
 import { ScratchTaskID } from '../scratch-task.js';
-import { FindRows, Quote } from '../wire.js';
+import { AssertBrokenKey, FindRows, Quote, UniqueKey, type BrokenKey } from '../wire.js';
 import { GetOrLoadWorld } from '../world/load-world.js';
 
 type SubjectEntity = mjBizAppsCredentialingSubjectEntity;
@@ -104,16 +104,20 @@ async function rolledBack(ctx: IntegrationCheckContext, work: (save: (entity: Ba
     }
 }
 
-/** Asserts that saving `entity` through `scope` is refused with a message containing `fragment`. */
-async function saveRefused(scope: OperationWriteScope, entity: BaseEntity, fragment: string): Promise<void> {
+/** Asserts that saving `entity` through `scope` is refused: for breaking a key, or with a message containing a text. */
+async function saveRefused(scope: OperationWriteScope, entity: BaseEntity, expected: string | BrokenKey): Promise<void> {
     let message: string | null = null;
     try {
         await scope.Save(entity);
     } catch (err: unknown) {
         message = err instanceof Error ? err.message : String(err);
     }
-    Assert(message != null, `expected the save to be refused with "${fragment}", but it succeeded`);
-    Assert(message.includes(fragment), `expected a refusal containing "${fragment}", got "${message}"`);
+    Assert(message != null, `expected the ${entity.EntityInfo.Name} save to be refused, but it succeeded`);
+    if (typeof expected === 'string') {
+        Assert(message.includes(expected), `expected a refusal containing "${expected}", got "${message}"`);
+    } else {
+        AssertBrokenKey(entity, expected, entity.EntityInfo.Name);
+    }
 }
 
 /** A new, unsaved scratch subject of `accreditingOrganizationID`. */
@@ -223,7 +227,7 @@ const checks: NamedCheck[] = [
                     return r;
                 };
                 await save(await reaction('Agree', null), 'first current reaction');
-                await saveRefused(scope, await reaction('Disagree', 'Second current reaction should collide.'), 'UQ_ObservationReaction_OneCurrent');
+                await saveRefused(scope, await reaction('Disagree', 'Second current reaction should collide.'), UniqueKey('ReviewObservationID', 'ReviewerUserID'));
             });
         },
     },
@@ -240,7 +244,7 @@ const checks: NamedCheck[] = [
                 const cred = await scratchCredential(ctx, subject.ID, world.ApplicantProgram.Program.ID, `TEST-${hex}-C`, randomSeq());
                 await save(cred, 'scratch credential');
                 await save(await scratchCycle(ctx, cred.ID, subject.ID, 'Pending'), 'first cycle');
-                await saveRefused(scope, await scratchCycle(ctx, cred.ID, subject.ID, 'Open'), 'UQ_Cycle_OneNonClosed');
+                await saveRefused(scope, await scratchCycle(ctx, cred.ID, subject.ID, 'Open'), UniqueKey('CredentialID'));
             });
         },
     },
@@ -259,7 +263,7 @@ const checks: NamedCheck[] = [
                 const sharedNumber = `DUP-${hex}`;
                 const seqBase = randomSeq();
                 await save(await scratchCredential(ctx, s1.ID, world.ApplicantProgram.Program.ID, sharedNumber, seqBase), 'first credential');
-                await saveRefused(scope, await scratchCredential(ctx, s2.ID, world.ApplicantProgram.Program.ID, sharedNumber, seqBase + 1), 'UQ_Credential_CredentialNumber');
+                await saveRefused(scope, await scratchCredential(ctx, s2.ID, world.ApplicantProgram.Program.ID, sharedNumber, seqBase + 1), UniqueKey('CredentialNumber'));
             });
         },
     },
@@ -279,7 +283,7 @@ const checks: NamedCheck[] = [
                 await save(cycle, 'scratch cycle');
                 const versionID = world.ApplicantProgram.Version.ID;
                 await save(await scratchApplication(ctx, subject.ID, versionID, 'Draft', cycle.ID), 'first renewal application');
-                await saveRefused(scope, await scratchApplication(ctx, subject.ID, versionID, 'Draft', cycle.ID), 'UQ_Application_OneLive');
+                await saveRefused(scope, await scratchApplication(ctx, subject.ID, versionID, 'Draft', cycle.ID), UniqueKey('SubjectID', 'ProgramVersionID', 'CycleID', 'Kind'));
             });
         },
     },
@@ -372,7 +376,7 @@ const checks: NamedCheck[] = [
 
                 const renewal2 = await scratchApplication(ctx, subject.ID, versionID, 'Draft', cycle.ID);
                 renewal2.Kind = 'Renewal';
-                await saveRefused(scope, renewal2, 'UQ_Application_OneLive');
+                await saveRefused(scope, renewal2, UniqueKey('SubjectID', 'ProgramVersionID', 'CycleID', 'Kind'));
 
                 const monitoring1 = await scratchApplication(ctx, subject.ID, versionID, 'Draft', cycle.ID);
                 monitoring1.IsRenewal = false;
@@ -479,7 +483,7 @@ const checks: NamedCheck[] = [
                 };
                 const run1 = await makeRun(`stage-change:${randomUUID()}`);
                 await save(run1, 'first HookRun');
-                await saveRefused(scope, await makeRun(run1.TriggerKey), 'UQ_HookRun_ProgramVersionHookID_TriggerKey');
+                await saveRefused(scope, await makeRun(run1.TriggerKey), UniqueKey('ProgramVersionHookID', 'TriggerKey'));
 
                 const makeCheck = async (isCurrent: boolean, hookID: string | null): Promise<ApplicationCheckEntity> => {
                     const check = await ctx.Provider.GetEntityObject<ApplicationCheckEntity>(CredentialingEntity.ApplicationCheck, ctx.User);
@@ -497,7 +501,7 @@ const checks: NamedCheck[] = [
                 };
                 const check1 = await makeCheck(true, hook.ID);
                 await save(check1, 'first current check');
-                await saveRefused(scope, await makeCheck(true, hook.ID), 'UQ_ApplicationCheck_OneCurrentHook');
+                await saveRefused(scope, await makeCheck(true, hook.ID), UniqueKey('ApplicationID', 'ProgramVersionHookID'));
                 check1.IsCurrent = false;
                 await save(check1, 'mark first check non-current');
                 await save(await makeCheck(true, hook.ID), 'second current check after superseding first');
@@ -512,7 +516,7 @@ const checks: NamedCheck[] = [
                     return task;
                 };
                 await save(await makeTask(), 'first StaffTask');
-                await saveRefused(scope, await makeTask(), 'UQ_StaffTask_TaskGraphTaskID');
+                await saveRefused(scope, await makeTask(), UniqueKey('TaskGraphTaskID'));
             });
         },
     },

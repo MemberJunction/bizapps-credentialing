@@ -711,7 +711,8 @@ already holds `Credentialing Staff` and the application row from `seed:users`, a
 neither a second time. `staff.a@example.test` then signs in **without an MJAPI restart** (the
 operation refreshes the user cache) and gets an empty Program Studio. The world loader finds that
 organization by name and adopts it as `OrgA` (`seed:dev` creates no second one). After that, run
-`pnpm test`, the `CRD-*` rows in number order (`CRD-32 - Adversarial` with the AI key in the shell, see
+`pnpm test`, `CRD-00 - Smoke`, `CRD-06 - World` (it loads the sample programs `CRD-01 - Schema` reads), the
+other `CRD-*` rows in number order (`CRD-32 - Adversarial` with the AI key in the shell, see
 "Replay evaluation"), restart MJAPI, then `test:integration`, `seed:dev`, `probe:isolation`.
 
 MJAPI keeps running while the rows run, and its own five-minute sweep works on everything in the

@@ -38,7 +38,7 @@ import type {
     mjBizAppsCredentialingTeamReportEntity,
     mjBizAppsCredentialingTeamReportFindingEntity,
 } from '@mj-biz-apps/credentialing-entities';
-import { FindRows, Quote, RequireDelete, RequireSave } from '../wire.js';
+import { AssertBrokenKey, FindRows, MissingReference, Quote, RequireDelete, RequireSave, UniqueKey, type BrokenKey } from '../wire.js';
 import { GetApplicantWorldWriter, type ApplicantWorldScope } from '../world/applicant-world.js';
 
 type ProgramEntity = mjBizAppsCredentialingProgramEntity;
@@ -71,25 +71,25 @@ async function rolledBack(
     }
 }
 
+/** What a refusal must show: one of these texts, or the key the save broke. */
+type ExpectedRefusal = string | readonly string[] | BrokenKey;
+
+function isBrokenKey(expected: ExpectedRefusal | undefined): expected is BrokenKey {
+    return typeof expected === 'object' && 'Kind' in expected;
+}
+
 /**
- * Saves through the scope and requires a refusal. `expectedFragments` names what the refusal may contain: a CHECK
- * constraint's name, and the sentence of the validator CodeGen generates from it, which refuses first.
+ * Saves through the scope and requires a refusal. `expected` is the key the save breaks, or what the refusal may
+ * contain: a CHECK constraint's name, and the sentence of the validator CodeGen generates from it, which refuses first.
  */
-async function expectScopeRefused(scope: ApplicantWorldScope, entity: BaseEntity, label: string, expectedFragments?: string | readonly string[]): Promise<void> {
+async function expectScopeRefused(scope: ApplicantWorldScope, entity: BaseEntity, label: string, expected?: ExpectedRefusal): Promise<void> {
     let message: string | null = null;
     try {
         await scope.Save(entity);
     } catch (err: unknown) {
         message = err instanceof Error ? err.message : String(err);
     }
-    Assert(message != null, `${label}: expected save to be refused, but it succeeded`);
-    if (expectedFragments != null) {
-        const fragments: readonly string[] = typeof expectedFragments === 'string' ? [expectedFragments] : expectedFragments;
-        Assert(
-            fragments.some((fragment) => message.includes(fragment)),
-            `${label}: expected refusal containing ${fragments.map((f) => `"${f}"`).join(' or ')}, got "${message}"`,
-        );
-    }
+    assertEntityRefusal(entity, message, label, expected);
 }
 
 interface ScratchVersion {
@@ -157,10 +157,11 @@ async function newHook(
 }
 
 /**
- * Saves `entity` and asserts the save is refused. With `expectedFragments`, the refusal must contain one of them: a
- * rule can be refused by the database's CHECK constraint or, first, by the validator CodeGen generates from it.
+ * Saves `entity` and asserts the save is refused. `expected` is the key the save breaks, or texts of which the refusal
+ * must contain one: a rule can be refused by the database's CHECK constraint or, first, by the validator CodeGen
+ * generates from it.
  */
-async function expectRefusedSave(entity: BaseEntity, label: string, expectedFragments?: string | readonly string[]): Promise<void> {
+async function expectRefusedSave(entity: BaseEntity, label: string, expected?: ExpectedRefusal): Promise<void> {
     let message: string | null = null;
     try {
         const saved = await entity.Save();
@@ -170,7 +171,7 @@ async function expectRefusedSave(entity: BaseEntity, label: string, expectedFrag
     } catch (err: unknown) {
         message = err instanceof Error ? err.message : String(err);
     }
-    assertRefusal(message, label, expectedFragments);
+    assertEntityRefusal(entity, message, label, expected);
 }
 
 /**
@@ -222,6 +223,16 @@ const HOOK_STAGE_REFUSALS: readonly string[] = ['Stage Code must be one of', 'CK
 function clientHookRefusals(expectedFragments?: string | readonly string[]): readonly string[] {
     const own: readonly string[] = expectedFragments == null ? [] : typeof expectedFragments === 'string' ? [expectedFragments] : expectedFragments;
     return [...own, OPERATION_ONLY_REASON];
+}
+
+/** {@link assertRefusal} for a save of `entity` that may be expected to break a key. */
+function assertEntityRefusal(entity: BaseEntity, message: string | null, label: string, expected?: ExpectedRefusal): void {
+    if (isBrokenKey(expected)) {
+        assertRefusal(message, label);
+        AssertBrokenKey(entity, expected, label);
+        return;
+    }
+    assertRefusal(message, label, expected);
 }
 
 /** Asserts a save was refused (`message` is its refusal) and, with `expectedFragments`, that the refusal contains one of them. */
@@ -318,7 +329,7 @@ const checks: NamedCheck[] = [
                 await expectRefusedSave(
                     await newStage(ctx, scratch.Version.ID, 'Screening', 5),
                     'duplicate (ProgramVersionID, StageCode) is refused',
-                    'UQ_ProgramVersionStage_ProgramVersionID_StageCode',
+                    UniqueKey('ProgramVersionID', 'StageCode'),
                 );
             } finally {
                 await cleanupScratch(scratch, created);
@@ -534,7 +545,7 @@ const checks: NamedCheck[] = [
                 chair2.ReviewTeamID = team.ID;
                 chair2.Role = 'Chair';
                 chair2.Status = 'Assigned';
-                await expectScopeRefused(scope, chair2, 'second active chair on team', 'UQ_ReviewAssignment_OneActiveChair');
+                await expectScopeRefused(scope, chair2, 'second active chair on team', UniqueKey('ReviewTeamID'));
 
                 chair1.Status = 'Withdrawn';
                 await scope.Save(chair1);
@@ -621,7 +632,7 @@ const checks: NamedCheck[] = [
                 dup.Code = 'cond-check';
                 dup.Label = 'Duplicate';
                 dup.Disposition = 'Approved';
-                await expectScopeRefused(scope, dup, 'duplicate (ProgramID, Code)', 'UQ_ProgramOutcome_ProgramID_Code');
+                await expectScopeRefused(scope, dup, 'duplicate (ProgramID, Code)', UniqueKey('ProgramID', 'Code'));
 
                 const subject = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingSubjectEntity>(CredentialingEntity.Subject, system);
                 subject.NewRecord();
@@ -826,7 +837,7 @@ const checks: NamedCheck[] = [
                 badDecisionScope.DecisionID = decision.ID;
                 badDecisionScope.OrganizationID = randomUUID();
                 badDecisionScope.Label = 'Non-existent site';
-                await expectScopeRefused(scope, badDecisionScope, 'DecisionScope with non-Common OrganizationID', 'FK_DecisionScope_Organization');
+                await expectScopeRefused(scope, badDecisionScope, 'DecisionScope with non-Common OrganizationID', MissingReference('OrganizationID'));
 
                 const goodDecisionScope = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingDecisionScopeEntity>(
                     CredentialingEntity.DecisionScope,
@@ -847,7 +858,7 @@ const checks: NamedCheck[] = [
                 dupDecisionScope.DecisionID = decision.ID;
                 dupDecisionScope.OrganizationID = orgs[0].OrganizationID;
                 dupDecisionScope.Label = 'Main site dup';
-                await expectScopeRefused(scope, dupDecisionScope, 'duplicate DecisionScope', 'UQ_DecisionScope_DecisionID_OrganizationID');
+                await expectScopeRefused(scope, dupDecisionScope, 'duplicate DecisionScope', UniqueKey('DecisionID', 'OrganizationID'));
 
                 const cred = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingCredentialEntity>(CredentialingEntity.Credential, system);
                 cred.NewRecord();
@@ -870,7 +881,7 @@ const checks: NamedCheck[] = [
                 badCredScope.CredentialID = cred.ID;
                 badCredScope.OrganizationID = randomUUID();
                 badCredScope.Label = 'Non-existent site';
-                await expectScopeRefused(scope, badCredScope, 'CredentialScope with non-Common OrganizationID', 'FK_CredentialScope_Organization');
+                await expectScopeRefused(scope, badCredScope, 'CredentialScope with non-Common OrganizationID', MissingReference('OrganizationID'));
 
                 const goodCredScope = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingCredentialScopeEntity>(
                     CredentialingEntity.CredentialScope,
@@ -1263,7 +1274,7 @@ const checks: NamedCheck[] = [
                 badApp.Status = 'Draft';
                 badApp.IsHistorical = false;
                 badApp.IntakeFormResponseID = randomUUID();
-                await expectScopeRefused(scope, badApp, 'Application with unknown IntakeFormResponseID', 'FK_Application_IntakeFormResponse');
+                await expectScopeRefused(scope, badApp, 'Application with unknown IntakeFormResponseID', MissingReference('IntakeFormResponseID'));
 
                 const app1 = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingApplicationEntity>(
                     CredentialingEntity.Application,
@@ -1294,7 +1305,7 @@ const checks: NamedCheck[] = [
                     scope,
                     dupApp,
                     'second Application for the same IntakeFormResponseID',
-                    'UQ_Application_IntakeFormResponseID',
+                    UniqueKey('IntakeFormResponseID'),
                 );
 
                 const app2 = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingApplicationEntity>(
@@ -1645,7 +1656,7 @@ const checks: NamedCheck[] = [
                 await expectRefusedSave(
                     await newAssessmentStd('AS-BAD-RUBRIC', { RubricID: randomUUID() }),
                     'Assessment standard with unknown RubricID',
-                    'FK_Standard_Rubric',
+                    MissingReference('RubricID'),
                 );
 
                 const rubrics = await FindRows<{ ID: string }>(ctx, 'MJ: Rubrics', '', ['ID'], system);
@@ -1683,7 +1694,7 @@ const checks: NamedCheck[] = [
                 badEval.Source = 'Oral Board';
                 badEval.RubricEvaluationID = randomUUID();
                 badEval.Passed = true;
-                await expectScopeRefused(scope, badEval, 'AssessmentResult with unknown RubricEvaluationID', 'FK_AssessmentResult_RubricEvaluation');
+                await expectScopeRefused(scope, badEval, 'AssessmentResult with unknown RubricEvaluationID', MissingReference('RubricEvaluationID'));
 
                 const badHook = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingAssessmentResultEntity>(
                     CredentialingEntity.AssessmentResult,
@@ -1695,7 +1706,7 @@ const checks: NamedCheck[] = [
                 badHook.Source = 'External Hook';
                 badHook.HookRunID = randomUUID();
                 badHook.Passed = true;
-                await expectScopeRefused(scope, badHook, 'AssessmentResult with unknown HookRunID', 'FK_AssessmentResult_HookRun');
+                await expectScopeRefused(scope, badHook, 'AssessmentResult with unknown HookRunID', MissingReference('HookRunID'));
 
                 const res1 = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingAssessmentResultEntity>(
                     CredentialingEntity.AssessmentResult,
@@ -1723,7 +1734,7 @@ const checks: NamedCheck[] = [
                 dupCurrent.Source = 'Oral Board';
                 dupCurrent.Passed = false;
                 dupCurrent.IsCurrent = true;
-                await expectScopeRefused(scope, dupCurrent, 'second current AssessmentResult for same (ApplicationID, StandardID)', 'UQ_AssessmentResult_OneCurrent');
+                await expectScopeRefused(scope, dupCurrent, 'second current AssessmentResult for same (ApplicationID, StandardID)', UniqueKey('ApplicationID', 'StandardID'));
 
                 res1.IsCurrent = false;
                 await scope.Save(res1);
