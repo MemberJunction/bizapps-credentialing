@@ -93,6 +93,7 @@ export class DocketPage extends BaseAngularComponent implements OnInit {
     public IsLoadingSummary = false;
     public ErrorMessage = '';
     public SummaryError = '';
+    private summaryCounter = 0;
     public StatusNotice = '';
 
     public ObjectionDialogOpen = false;
@@ -278,24 +279,32 @@ export class DocketPage extends BaseAngularComponent implements OnInit {
         }
     }
 
+    /** An answer that arrives after another application was selected is dropped: it would show one applicant's ballot under another. */
     private async loadSummary(applicationID: string): Promise<void> {
+        const token = ++this.summaryCounter;
         this.IsLoadingSummary = true;
+        this.Summary = null;
         this.SummaryError = '';
         this.cdr.detectChanges();
         try {
             const res = await new GetDocketSummaryOperation().Execute({ ApplicationID: applicationID }, { provider: this.ProviderToUse });
+            if (token !== this.summaryCounter) {
+                return;
+            }
             if (!res.Success || res.Output == null) {
                 this.SummaryError = ApplicantMessages.ForUser(res.ErrorMessage || 'Could not load the application summary.', 'load');
-                this.Summary = null;
                 return;
             }
             this.Summary = res.Output;
         } catch (err: unknown) {
-            this.SummaryError = ApplicantMessages.FromError(err, 'load');
-            this.Summary = null;
+            if (token === this.summaryCounter) {
+                this.SummaryError = ApplicantMessages.FromError(err, 'load');
+            }
         } finally {
-            this.IsLoadingSummary = false;
-            this.cdr.detectChanges();
+            if (token === this.summaryCounter) {
+                this.IsLoadingSummary = false;
+                this.cdr.detectChanges();
+            }
         }
     }
 }
