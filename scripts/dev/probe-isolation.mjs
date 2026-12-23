@@ -1021,6 +1021,9 @@ async function readReviewTargets(control, appTargets) {
   if (orgASiteVisits.length === 0) {
     throw new Error('no completed or cancelled site visit of an Organization A application exists yet; run CRD-38 first');
   }
+  if (orgAVisitInterviews.length === 0) {
+    throw new Error('no read or cancelled staff interview of an Organization A application exists yet; run CRD-38 first');
+  }
   if (orgAOralBoardSessions.length === 0) {
     throw new Error('no completed or cancelled oral board session of an Organization A application exists yet; run cred-teams.12 first');
   }
@@ -1058,7 +1061,7 @@ async function readReviewTargets(control, appTargets) {
     ReviewTeamID: String(orgAReviewTeams[0].ID),
     ReviewTeamApplicationID: String(orgAReviewTeams[0].ApplicationID),
     SiteVisitID: String(orgASiteVisits[0].ID),
-    SiteVisitInterviewID: orgAVisitInterviews[0] ? String(orgAVisitInterviews[0].ID) : null,
+    SiteVisitInterviewID: String(orgAVisitInterviews[0].ID),
     OralBoardSessionID: String(orgAOralBoardSessions[0].ID),
     TeamReportID: String(orgATeamReports[0].ID),
     TeamReportReviewTeamID: String(orgATeamReports[0].ReviewTeamID),
@@ -1783,7 +1786,7 @@ async function caseB2Operations(id, persona, actorKind, appTargets, reviewTarget
         key: CredentialingOperation.ResendVisitInterview,
         expected: staffOnlyExpected,
         call: (f) => new ResendVisitInterviewOperation().Execute({
-          SiteVisitInterviewID: f && reviewTargets.SiteVisitInterviewID != null ? reviewTargets.SiteVisitInterviewID : randomUUID().toUpperCase(),
+          SiteVisitInterviewID: f ? reviewTargets.SiteVisitInterviewID : randomUUID().toUpperCase(),
           DueAt: '2028-01-15T10:00:00.000Z',
         }, { provider }),
       },
@@ -1791,14 +1794,14 @@ async function caseB2Operations(id, persona, actorKind, appTargets, reviewTarget
         key: CredentialingOperation.CancelVisitInterview,
         expected: staffOnlyExpected,
         call: (f) => new CancelVisitInterviewOperation().Execute({
-          SiteVisitInterviewID: f && reviewTargets.SiteVisitInterviewID != null ? reviewTargets.SiteVisitInterviewID : randomUUID().toUpperCase(),
+          SiteVisitInterviewID: f ? reviewTargets.SiteVisitInterviewID : randomUUID().toUpperCase(),
         }, { provider }),
       },
       {
         key: CredentialingOperation.MarkVisitInterviewRead,
         expected: 'table',
         call: (f) => new MarkVisitInterviewReadOperation().Execute({
-          SiteVisitInterviewID: f && reviewTargets.SiteVisitInterviewID != null ? reviewTargets.SiteVisitInterviewID : randomUUID().toUpperCase(),
+          SiteVisitInterviewID: f ? reviewTargets.SiteVisitInterviewID : randomUUID().toUpperCase(),
           AnswersReference: 'probe-ref',
         }, { provider }),
       },
@@ -3096,11 +3099,9 @@ async function casePositiveStanding(gate, actors, appTargets, reviewTargets) {
     await probe(O.CompleteSiteVisit, 'staff-a', callAs(s, O.CompleteSiteVisit, { SiteVisitID: reviewTargets.SiteVisitID }), callAs(s, O.CompleteSiteVisit, { SiteVisitID: rnd() }));
     await probe(O.CancelSiteVisit, 'staff-a', callAs(s, O.CancelSiteVisit, { SiteVisitID: reviewTargets.SiteVisitID }), callAs(s, O.CancelSiteVisit, { SiteVisitID: rnd() }));
     await probe(O.RequestVisitInterviews, 'staff-a', callAs(s, O.RequestVisitInterviews, { ReviewTeamID: reviewTargets.ReviewTeamID, StandardID: reviewTargets.Standard1ID, DueAt: '2028-01-10T10:00:00.000Z', People: [{ Name: 'Probe Person', Title: 'Nurse', Email: 'probe.person@cedargrove.example' }] }), callAs(s, O.RequestVisitInterviews, { ReviewTeamID: rnd(), StandardID: reviewTargets.Standard1ID, DueAt: '2028-01-10T10:00:00.000Z', People: [{ Name: 'Probe Person', Title: 'Nurse', Email: 'probe.person@cedargrove.example' }] }));
-    if (reviewTargets.SiteVisitInterviewID != null) {
-      await probe(O.ResendVisitInterview, 'staff-a', callAs(s, O.ResendVisitInterview, { SiteVisitInterviewID: reviewTargets.SiteVisitInterviewID, DueAt: '2028-01-15T10:00:00.000Z' }), callAs(s, O.ResendVisitInterview, { SiteVisitInterviewID: rnd(), DueAt: '2028-01-15T10:00:00.000Z' }));
-      await probe(O.CancelVisitInterview, 'staff-a', callAs(s, O.CancelVisitInterview, { SiteVisitInterviewID: reviewTargets.SiteVisitInterviewID }), callAs(s, O.CancelVisitInterview, { SiteVisitInterviewID: rnd() }));
-      await probe(O.MarkVisitInterviewRead, 'staff-a', callAs(s, O.MarkVisitInterviewRead, { SiteVisitInterviewID: reviewTargets.SiteVisitInterviewID, AnswersReference: 'probe-ref' }), callAs(s, O.MarkVisitInterviewRead, { SiteVisitInterviewID: rnd(), AnswersReference: 'probe-ref' }));
-    }
+    await probe(O.ResendVisitInterview, 'staff-a', callAs(s, O.ResendVisitInterview, { SiteVisitInterviewID: reviewTargets.SiteVisitInterviewID, DueAt: '2028-01-15T10:00:00.000Z' }), callAs(s, O.ResendVisitInterview, { SiteVisitInterviewID: rnd(), DueAt: '2028-01-15T10:00:00.000Z' }));
+    await probe(O.CancelVisitInterview, 'staff-a', callAs(s, O.CancelVisitInterview, { SiteVisitInterviewID: reviewTargets.SiteVisitInterviewID }), callAs(s, O.CancelVisitInterview, { SiteVisitInterviewID: rnd() }));
+    await probe(O.MarkVisitInterviewRead, 'staff-a', callAs(s, O.MarkVisitInterviewRead, { SiteVisitInterviewID: reviewTargets.SiteVisitInterviewID, AnswersReference: 'probe-ref' }), callAs(s, O.MarkVisitInterviewRead, { SiteVisitInterviewID: rnd(), AnswersReference: 'probe-ref' }));
     await probe(O.GetVisitInterviews, 'staff-a', callAs(s, O.GetVisitInterviews, { ApplicationID: P.ApplicationID }), callAs(s, O.GetVisitInterviews, { ApplicationID: rnd() }));
     await probe(O.ScheduleOralBoardSession, 'staff-a', callAs(s, O.ScheduleOralBoardSession, { ApplicationID: reviewTargets.ReviewTeamApplicationID, ReviewTeamID: reviewTargets.ReviewTeamID, StartsAt: '2027-01-10T10:00:00.000Z', EndsAt: '2027-01-10T12:00:00.000Z', Format: 'Virtual', Location: null, Agenda: null }), callAs(s, O.ScheduleOralBoardSession, { ApplicationID: rnd(), ReviewTeamID: reviewTargets.ReviewTeamID, StartsAt: '2027-01-10T10:00:00.000Z', EndsAt: '2027-01-10T12:00:00.000Z', Format: 'Virtual', Location: null, Agenda: null }));
     await probe(O.UpdateOralBoardSession, 'staff-a', callAs(s, O.UpdateOralBoardSession, { OralBoardSessionID: reviewTargets.OralBoardSessionID, StartsAt: '2027-01-10T10:00:00.000Z', EndsAt: '2027-01-10T12:00:00.000Z', Format: 'Virtual', Location: null, Agenda: null }), callAs(s, O.UpdateOralBoardSession, { OralBoardSessionID: rnd(), StartsAt: '2027-01-10T10:00:00.000Z', EndsAt: '2027-01-10T12:00:00.000Z', Format: 'Virtual', Location: null, Agenda: null }));
@@ -3404,7 +3405,7 @@ async function caseReviewerScope(gate, reviewTargets, control, conflicted) {
       ['ResolveObservation (reviewer 2 observation)', O.ResolveObservation, { ObservationID: gate.ObservationTwoID }, { ObservationID: rnd() }],
       ['GetReviewWorkspace (unassigned world application)', O.GetReviewWorkspace, { ApplicationID: reviewTargets.InReviewApplicationID, SectionID: null }, { ApplicationID: rnd(), SectionID: null }],
       ['GetVisitInterviews (non-visiting reviewer)', O.GetVisitInterviews, { ApplicationID: gate.ApplicationID }, { ApplicationID: rnd() }],
-      ['MarkVisitInterviewRead (non-visiting reviewer)', O.MarkVisitInterviewRead, { SiteVisitInterviewID: reviewTargets.SiteVisitInterviewID ?? rnd(), AnswersReference: 'probe-ref' }, { SiteVisitInterviewID: rnd(), AnswersReference: 'probe-ref' }],
+      ['MarkVisitInterviewRead (non-visiting reviewer)', O.MarkVisitInterviewRead, { SiteVisitInterviewID: reviewTargets.SiteVisitInterviewID, AnswersReference: 'probe-ref' }, { SiteVisitInterviewID: rnd(), AnswersReference: 'probe-ref' }],
       ['AttestNoConflict (reviewer 2 assignment)', O.AttestNoConflict, { ReviewAssignmentID: gate.AssignmentTwoID }, { ReviewAssignmentID: rnd() }],
     ];
     for (const [label, key, input, random] of outOfScope) {

@@ -28,6 +28,7 @@ import {
     CREDENTIALING_SPACE_TYPES,
     CancelOralBoardSessionOperation,
     CancelSiteVisitOperation,
+    CancelVisitInterviewOperation,
     CompleteSiteVisitOperation,
     CreateCommitteeOperation,
     CreateReviewTeamOperation,
@@ -57,6 +58,7 @@ import type {
     mjBizAppsCredentialingOrganizationReviewerEntity,
     mjBizAppsCredentialingReviewTeamEntity,
     mjBizAppsCredentialingSiteVisitEntity,
+    mjBizAppsCredentialingSiteVisitInterviewEntity,
     mjBizAppsCredentialingStandardEntity,
     mjBizAppsCredentialingStandardResponseEntity,
     mjBizAppsCredentialingSubjectContactEntity,
@@ -1857,7 +1859,7 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-teams.13',
-        Name: 'with one site visit part completed and another still open, leaving Site Visit is refused; completing or cancelling the second allows it',
+        Name: 'with one site visit part completed and another part or a staff interview still open, leaving Site Visit is refused; completing or cancelling them allows it',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
@@ -2021,6 +2023,42 @@ const checks: NamedCheck[] = [
                 ),
                 'Cancel second part',
             );
+
+            // An open staff interview blocks too. No interview provider is registered in this process, so its state
+            // cannot be read and the move must be refused rather than allowed.
+            const interviewID = await OperationWrite.Run(ctx.Provider, async (scope) => {
+                const interview = await newRecord<mjBizAppsCredentialingSiteVisitInterviewEntity>(ctx, CredentialingEntity.SiteVisitInterview);
+                interview.ApplicationID = appCancel.ApplicationID;
+                interview.ReviewTeamID = teamCancel.ReviewTeamID;
+                interview.StandardID = tree.Sections[0].Standards[0].ID;
+                interview.PersonName = 'Teams Check Person';
+                interview.PersonEmail = `teams-${hex()}@example.test`;
+                interview.DueAt = new Date('2027-09-14T10:00:00Z');
+                await scope.Save(interview);
+                return interview.ID;
+            });
+            const blockedByInterview = await new AdvanceApplicationOperation().Execute(
+                { ApplicationID: appCancel.ApplicationID, To: 'Committee', ExpectedStatus: 'Site Visit' },
+                { provider: ctx.Provider, user: world.StaffA },
+            );
+            Assert(
+                !blockedByInterview.Success && blockedByInterview.ResultCode === OPERATION_REFUSED,
+                'Refused leaving Site Visit while a staff interview is open',
+            );
+            AssertEqual(
+                blockedByInterview.ErrorMessage,
+                'Staff interviews could not be checked. Try again in a few minutes.',
+                'CanLeaveStage refusal message for an interview whose state cannot be read',
+            );
+            const cancelledInterview = expectOk(
+                await new CancelVisitInterviewOperation().Execute(
+                    { SiteVisitInterviewID: interviewID },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Cancel staff interview',
+            );
+            AssertEqual(cancelledInterview.Status, 'Cancelled', 'Staff interview cancelled');
+            AssertEqual(cancelledInterview.LinkOff, false, 'Without a provider the link is not reported as turned off');
             const movedAfterCancel = expectOk(
                 await new AdvanceApplicationOperation().Execute(
                     { ApplicationID: appCancel.ApplicationID, To: 'Committee', ExpectedStatus: 'Site Visit' },

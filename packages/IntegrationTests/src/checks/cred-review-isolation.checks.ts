@@ -39,6 +39,8 @@ import {
     GetSubmissionGateOperation,
     GetTeamReportOperation,
     GetTeamSpacesOperation,
+    GetVisitInterviewsOperation,
+    MarkVisitInterviewReadOperation,
     NOT_FOUND_REASON,
     OPERATION_REFUSED,
     PostMessageOperation,
@@ -53,6 +55,7 @@ import {
     SaveResponseOperation,
     SaveTeamReportOperation,
     SignDecisionOperation,
+    StartAssessmentOperation,
     SubmitApplicationOperation,
     SubmitReportResponseOperation,
     SubmitOralBoardScoreOperation,
@@ -102,6 +105,8 @@ import type {
     mjBizAppsCredentialingReviewObservationEntity,
     mjBizAppsCredentialingReviewRunEntity,
     mjBizAppsCredentialingReviewRunStandardEntity,
+    mjBizAppsCredentialingReviewTeamEntity,
+    mjBizAppsCredentialingSiteVisitInterviewEntity,
     mjBizAppsCredentialingSweepRunEntity,
 } from '@mj-biz-apps/credentialing-entities';
 import { FindRows, Quote, View } from '../wire.js';
@@ -144,6 +149,7 @@ const LATER_PHASE_ENTITIES: ReadonlySet<string> = new Set<string>([
     'MJ_BizApps_Credentialing: Staff Tasks',
     'MJ_BizApps_Credentialing: Review Teams',
     'MJ_BizApps_Credentialing: Site Visits',
+    'MJ_BizApps_Credentialing: Site Visit Interviews',
     'MJ_BizApps_Credentialing: Team Reports',
     'MJ_BizApps_Credentialing: Team Report Findings',
     'MJ_BizApps_Credentialing: Report Responses',
@@ -857,6 +863,8 @@ const checks: NamedCheck[] = [
             type Call = () => Promise<{ Success: boolean; ErrorMessage?: string; Output?: object | null }>;
             /** An AI finding on the Committee application, written inside the rolled-back unit below (the world has none there). */
             let committeeFindingID = '';
+            /** A staff interview of the visiting team reviewer-a is put on inside the same unit (the world has none). */
+            let visitInterviewID = '';
             /** One driver per operation serving the audience, called as the audience's world persona on its own world records. */
             const drivers: Record<Exclude<OperationAudience, 'Admin' | 'Staff'>, { User: UserInfo; Calls: Partial<Record<CredentialingOperationKey, Call>> }> = {
                 Applicant: {
@@ -880,6 +888,7 @@ const checks: NamedCheck[] = [
                         [CredentialingOperation.GetTeamSpaces]: () => new GetTeamSpacesOperation().Execute(inReview, as(ctx, world.ApplicantA)),
                         [CredentialingOperation.GetTeamReport]: () => new GetTeamReportOperation().Execute(inReview, as(ctx, world.ApplicantA)),
                         [CredentialingOperation.SubmitReportResponse]: () => new SubmitReportResponseOperation().Execute({ ApplicationID: r.InReviewApplicationID, Body: 'Scan response.', DocumentIDs: [] }, as(ctx, world.ApplicantA)),
+                        [CredentialingOperation.StartAssessment]: () => new StartAssessmentOperation().Execute({ ...inReview, StandardID: inScopeStandard.ID, Continue: false }, as(ctx, world.ApplicantA)),
                     },
                 },
                 Reviewer: {
@@ -903,6 +912,8 @@ const checks: NamedCheck[] = [
                         [CredentialingOperation.SubmitTeamReport]: () => new SubmitTeamReportOperation().Execute({ TeamReportID: randomUUID().toUpperCase() }, as(ctx, r.ReviewerA)),
                         [CredentialingOperation.SubmitOralBoardScore]: () => new SubmitOralBoardScoreOperation().Execute({ ...inReview, StandardID: inScopeStandard.ID, Answers: [{ CriterionID: randomUUID().toUpperCase(), ScaleLevelID: randomUUID().toUpperCase(), RawValue: null, Rationale: null }] }, as(ctx, r.ReviewerA)),
                         [CredentialingOperation.CloseOralBoard]: () => new CloseOralBoardOperation().Execute({ ...inReview, StandardID: inScopeStandard.ID }, as(ctx, r.ReviewerA)),
+                        [CredentialingOperation.GetVisitInterviews]: () => new GetVisitInterviewsOperation().Execute(inReview, as(ctx, r.ReviewerA)),
+                        [CredentialingOperation.MarkVisitInterviewRead]: () => new MarkVisitInterviewReadOperation().Execute({ SiteVisitInterviewID: visitInterviewID, AnswersReference: 'scan-reference' }, as(ctx, r.ReviewerA)),
                     },
                 },
                 Committee: {
@@ -977,6 +988,26 @@ const checks: NamedCheck[] = [
                 finding.Status = 'Open';
                 await scope.Save(finding);
                 committeeFindingID = finding.ID;
+
+                const system = SystemUser.Get('Writing a scan fixture visiting team');
+                const team = await newRecord<mjBizAppsCredentialingReviewTeamEntity>(ctx, CredentialingEntity.ReviewTeam, system);
+                team.ApplicationID = r.InReviewApplicationID;
+                team.Kind = 'Site Visit';
+                team.Name = 'Scan fixture visiting team';
+                await scope.Save(team);
+                const assignment = await loadAs<mjBizAppsCredentialingReviewAssignmentEntity>(ctx, CredentialingEntity.ReviewAssignment, r.ReviewerAAssignmentID, system);
+                assignment.ReviewTeamID = team.ID;
+                await scope.Save(assignment);
+                const interview = await newRecord<mjBizAppsCredentialingSiteVisitInterviewEntity>(ctx, CredentialingEntity.SiteVisitInterview, system);
+                interview.ApplicationID = r.InReviewApplicationID;
+                interview.ReviewTeamID = team.ID;
+                interview.StandardID = inScopeStandard.ID;
+                interview.PersonName = 'Scan Fixture Person';
+                interview.PersonEmail = 'scan-fixture-person@example.test';
+                interview.DueAt = new Date('2028-01-01T00:00:00Z');
+                await scope.Save(interview);
+                visitInterviewID = interview.ID;
+
                 for (const audience of audiences) {
                     for (const [key, call] of Object.entries(drivers[audience].Calls)) {
                         const result = await call();

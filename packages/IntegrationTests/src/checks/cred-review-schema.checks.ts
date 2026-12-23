@@ -183,10 +183,10 @@ function randomSeq(): number {
 const checks: NamedCheck[] = [
     {
         Id: 'cred-review-schema.1',
-        Name: 'every CredentialingEntity value is registered (63 entities)',
+        Name: 'every CredentialingEntity value is registered (64 entities)',
         Fn: async (ctx: IntegrationCheckContext) => {
             const names = Object.values(CredentialingEntity);
-            AssertEqual(names.length, 63, 'CredentialingEntity count');
+            AssertEqual(names.length, 64, 'CredentialingEntity count');
             for (const name of names) {
                 Assert(ctx.Provider.EntityByName(name) != null, `entity registered: ${name}`);
             }
