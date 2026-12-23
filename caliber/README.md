@@ -121,7 +121,9 @@ MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 pnpm mj test run --name "CRDC-01 - Ca
 ```
 
 Database settings come from the environment (`mj.config.cjs`); the integration check also needs `MJAPI_PUBLIC_URL`,
-`CREDENTIALING_CALIBER_MAIL_FROM` and `CREDENTIALING_CALIBER_MAIL_DRY_RUN=true`. The integration bundle runs in its own scratch
-organization, Caliber company, personas, Steps and programs (`packages/IntegrationTests/src/scratch.ts`). It drives
+`CREDENTIALING_CALIBER_MAIL_FROM` and `CREDENTIALING_CALIBER_MAIL_DRY_RUN=true`. The integration bundle (`credcal-interview.1`–`.7`) runs in its own scratch
+organization, Caliber company, personas, Steps and programs (`packages/IntegrationTests/src/scratch.ts`). It covers both
+assessment interviews (`.1`–`.4`) and site-visit staff interviews (`.5` interviews-only end-to-end visit, `.6` real-database
+resend/withdraw/sweep/two-standard/ask-again races, `.7` per-role operation and direct entity visibility). It drives
 Caliber's real session start, close, evaluation and review operation; the one stubbed boundary is the LLM scorer, a
 registered `EvalModelBase` the scratch Step selects through `DriverOverrides`.

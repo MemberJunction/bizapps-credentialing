@@ -15,7 +15,10 @@
  * - an invited applicant starts the same interview from the application itself and returns to it while it is in
  *   progress; staff open it from the application once it is evaluated;
  * - a new live Draft gets its Before Submission invitations from the add-on's scheduled job, run as the
- *   add-on's service user; a historical application gets none.
+ *   add-on's service user; a historical application gets none;
+ * - site-visit staff interviews (`credcal-interview.5`–`.7`, registered from `credcal-visit-interview.checks.ts`)
+ *   run an interviews-only visit end to end, verify real-database resend/withdraw/sweep/two-standard/ask-again races,
+ *   and prove per-role operation and direct entity visibility.
  *
  * Every check runs in the add-on's own scratch organization, company, personas, Steps and programs (`scratch.ts`).
  */
@@ -23,17 +26,15 @@ import { randomUUID } from 'node:crypto';
 import { ActionEngineServer } from '@memberjunction/actions';
 import { SchedulingEngine } from '@memberjunction/scheduling-engine';
 import type { ActionResult } from '@memberjunction/actions-base';
-import { DatabaseProviderBase, type RemoteOpResult, type UserInfo } from '@memberjunction/core';
+import type { RemoteOpResult, UserInfo } from '@memberjunction/core';
 import { MJGlobal, UUIDsEqual } from '@memberjunction/global';
 import { Assert, AssertEqual, IntegrationCheckRegistry, type IntegrationCheckContext, type NamedCheck } from '@memberjunction/testing-integration/registry';
 import {
     CreateSessionLifecycleDriver,
-    CreateSessionStartDriver,
     ReviewAdvanceDriverBase,
     SubmitReviewDecisionServerOperation,
-    type CallerInviteScope,
 } from '@mj-biz-apps/caliber-server';
-import type { mjBizAppsCaliberAssessmentSessionEntity, mjBizAppsCaliberInviteScopeEntity } from '@mj-biz-apps/caliber-entities';
+import type { mjBizAppsCaliberInviteScopeEntity } from '@mj-biz-apps/caliber-entities';
 import {
     APPLICATIONS_ENTITY,
     INTERVIEW_INVITE_ENTITY,
@@ -41,9 +42,14 @@ import {
     SEND_PRE_SUBMISSION_INVITES_ACTION,
     SERVICE_USER_EMAIL,
     SERVICE_USER_ID,
+    TURN_OFF_CANCELLED_VISIT_LINKS_ACTION,
     WITHHELD_LINK_TEXT,
 } from '@mj-biz-apps/credentialing-caliber-actions';
-import { CREDENTIALING_REVIEW_ADVANCE_DRIVER, CredentialingReviewAdvanceDriver } from '@mj-biz-apps/credentialing-caliber-server';
+import {
+    CREDENTIALING_REVIEW_ADVANCE_DRIVER,
+    CredentialingReviewAdvanceDriver,
+    VisitInterviewProvider,
+} from '@mj-biz-apps/credentialing-caliber-server';
 import {
     AdvanceApplicationOperation,
     CREDENTIALING_AUTOMATION_USER_EMAIL,
@@ -53,24 +59,31 @@ import {
     StartAssessmentOperation,
     type AssessmentSessionState,
 } from '@mj-biz-apps/credentialing-core';
-import { HookTriggers } from '@mj-biz-apps/credentialing-core-entities-server';
 import {
+    BaseVisitInterviewProvider,
+    HookTriggers,
+    VISIT_INTERVIEW_PROVIDER_KEY,
+} from '@mj-biz-apps/credentialing-core-entities-server';
+import {
+    CloseAndEvaluate,
     EnsureInterviewWorld,
+    ExpectOk,
+    INVITE_SCOPE_ENTITY,
+    INVITE_TOKEN_PREFIX,
+    InvitationLog,
     MakeInterviewApplication,
     MakeInterviewProgram,
     MakeInterviewStep,
     MakeRunningHookRun,
+    RowsContaining,
+    StartOnScope,
     Sys,
+    TOKEN_PATTERN,
     type InterviewApplication,
     type InterviewWorld,
 } from '../scratch.js';
 import { FindRows, LoadEntity, LoadUserInfo, Quote, RequireSave } from '../wire.js';
-
-const INVITE_SCOPE_ENTITY = 'Caliber: Invite Scopes';
-const ASSESSMENT_ENTITY = 'Caliber: Assessments';
-const TOKEN_PATTERN = /ct=(mj_ml_[A-Za-z0-9_-]+)/;
-/** The prefix every magic-link invite token carries. */
-const INVITE_TOKEN_PREFIX = 'mj_ml_';
+import { VisitInterviewChecks } from './credcal-visit-interview.checks.js';
 
 interface InterviewInviteRow {
     ID: string;
@@ -78,19 +91,6 @@ interface InterviewInviteRow {
     InviteScopeID: string;
     CaliberStepID: string;
     SentAt: Date;
-}
-
-interface EvaluatedAssessmentRow {
-    ID: string;
-    Status: string;
-    RubricEvaluationID: string | null;
-    OverallScore: number | null;
-    ReviewStatus: string | null;
-}
-
-function expectOk<T>(res: RemoteOpResult<T>, label: string): T {
-    Assert(res.Success && res.Output != null, `${label}: ${res.ResultCode ?? ''} ${res.ErrorMessage ?? ''}`);
-    return res.Output;
 }
 
 async function runAction(ctx: IntegrationCheckContext, actionName: string, caller: UserInfo, input: Record<string, string>): Promise<ActionResult> {
@@ -124,117 +124,41 @@ async function advance(ctx: IntegrationCheckContext, world: InterviewWorld, app:
     }
 }
 
-/**
- * The newest Communication Log the add-on's mailer wrote for `recipientEmail` since `since`. The mailer writes it itself
- * with the link that carries the invite token withheld (`WITHHELD_LINK_TEXT`), so the log never holds the token.
- */
-async function invitationLog(ctx: IntegrationCheckContext, recipientEmail: string, since: Date): Promise<{ Content: string; DryRun: boolean }> {
-    const rows = await FindRows<{ ID: string; MessageContent: string | null }>(
-        ctx,
-        'MJ: Communication Logs',
-        `MessageContent LIKE '%${Quote(recipientEmail)}%' AND MessageDate >= '${since.toISOString()}'`,
-        ['ID', 'MessageContent'],
-        Sys(),
-    );
-    Assert(rows.length > 0, 'MJ Communication logged the invitation');
-    const content = rows[rows.length - 1].MessageContent ?? '';
-    return { Content: content, DryRun: content.includes('DryRun') };
-}
-
-/** Counts text columns in the Credentialing and add-on schemas that contain `needle`. */
-async function rowsContaining(ctx: IntegrationCheckContext, needle: string): Promise<number> {
-    if (!(ctx.Provider instanceof DatabaseProviderBase)) {
-        throw new Error('the token scan runs on a database provider');
-    }
-    const columns = await ctx.Provider.ExecuteSQL<{ TableSchema: string; TableName: string; ColumnName: string }>(
-        `SELECT c.TABLE_SCHEMA AS TableSchema, c.TABLE_NAME AS TableName, c.COLUMN_NAME AS ColumnName
-         FROM INFORMATION_SCHEMA.COLUMNS c
-         JOIN INFORMATION_SCHEMA.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE = 'BASE TABLE'
-         WHERE c.TABLE_SCHEMA IN ('__mj_BizAppsCredentialing', '__mj_BizAppsCredentialingCaliber')
-           AND c.DATA_TYPE IN ('nvarchar', 'varchar', 'ntext', 'text')`,
-        undefined, undefined, Sys());
-    Assert(columns.length > 0, 'the scan found text columns to search');
-    const literal = `N'%${Quote(needle)}%'`;
-    const counts = columns.map((c) => `SELECT COUNT(*) AS Hits FROM [${c.TableSchema}].[${c.TableName}] WHERE CAST([${c.ColumnName}] AS NVARCHAR(MAX)) LIKE ${literal}`);
-    const rows = await ctx.Provider.ExecuteSQL<{ Hits: number }>(`SELECT SUM(Hits) AS Hits FROM (${counts.join(' UNION ALL ')}) x`, undefined, undefined, Sys());
-    return rows[0]?.Hits ?? -1;
-}
-
-/** Starts a session on the invite scope exactly as Caliber's widget resolver does after redeeming the invite. */
-async function startOnScope(ctx: IntegrationCheckContext, scopeID: string): Promise<mjBizAppsCaliberAssessmentSessionEntity> {
-    const scope = await LoadEntity<mjBizAppsCaliberInviteScopeEntity>(ctx, INVITE_SCOPE_ENTITY, scopeID, Sys());
-    Assert(scope.Status === 'Active', 'the invite scope is Active');
-    // What Caliber's widget resolver hands down for a redeemed invite (`callerInviteScopeFor(scopeRecord)`): the
-    // start is bounded by the scope's subject and engagement.
-    const bounded: CallerInviteScope = {
-        kind: 'scope',
-        subjectEntityName: scope.SubjectEntityName,
-        subjectId: scope.SubjectID,
-        engagementId: scope.EngagementID,
-        intakeSubmissionId: scope.IntakeSubmissionID,
-        scopeKind: scope.Kind,
-        scopeId: scope.ID,
-    };
-    const started = await CreateSessionStartDriver().StartSession(
-        {
-            protocolId: scope.StepID,
-            subjectEntityName: scope.SubjectEntityName,
-            subjectId: scope.SubjectID,
-            recordingConsent: false,
-            callerInviteScope: bounded,
-            callerOrigin: { kind: 'unchecked' },
-        },
-        Sys(),
-        ctx.Provider,
-    );
-    return started.session;
-}
-
-/** Closes the session, which runs Caliber's evaluation (stub scorer only), and returns the completed assessment. */
-async function closeAndEvaluate(ctx: IntegrationCheckContext, sessionID: string): Promise<EvaluatedAssessmentRow> {
-    await CreateSessionLifecycleDriver().CloseSession(sessionID, Sys(), ctx.Provider);
-    return waitFor('Caliber wrote a completed assessment', async () => {
-        const rows = await FindRows<EvaluatedAssessmentRow>(
-            ctx, ASSESSMENT_ENTITY, `AssessmentSessionID = '${Quote(sessionID)}'`, ['ID', 'Status', 'RubricEvaluationID', 'OverallScore', 'ReviewStatus'], Sys());
-        return rows.find((r) => r.Status === 'Completed') ?? null;
-    });
-}
-
-async function waitFor<T>(label: string, probe: () => Promise<T | null>, timeoutMs = 60_000): Promise<T> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-        const value = await probe();
-        if (value != null) {
-            return value;
-        }
-        Assert(Date.now() < deadline, `${label} within ${timeoutMs / 1000}s`);
-        await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-}
-
-/** The add-on's one scheduled job. */
-async function preSubmissionJob(ctx: IntegrationCheckContext): Promise<{ ID: string; Status: string; OwnerUserID: string | null }> {
+/** Looks up one of the add-on's scheduled jobs by exact name. */
+async function scheduledJobByName(ctx: IntegrationCheckContext, name: string): Promise<{ ID: string; Status: string; OwnerUserID: string | null }> {
     const jobs = await FindRows<{ ID: string; Status: string; OwnerUserID: string | null }>(
-        ctx, 'MJ: Scheduled Jobs', "Name = N'Credentialing Caliber: Pre-Submission Invites'", ['ID', 'Status', 'OwnerUserID'], Sys());
-    AssertEqual(jobs.length, 1, 'one scheduled job for pre-submission invitations');
+        ctx, 'MJ: Scheduled Jobs', `Name = N'${Quote(name)}'`, ['ID', 'Status', 'OwnerUserID'], Sys());
+    AssertEqual(jobs.length, 1, `one scheduled job named '${name}'`);
     return jobs[0];
 }
 
 const checks: NamedCheck[] = [
     {
         Id: 'credcal-interview.1',
-        Name: "the add-on's Actions, review driver and scheduled job are installed",
+        Name: "the add-on's Actions, review driver, visit interview provider and scheduled jobs are installed",
         Fn: async (ctx: IntegrationCheckContext) => {
             Assert(MJGlobal.Instance.ClassFactory.GetRegistration(ReviewAdvanceDriverBase, CREDENTIALING_REVIEW_ADVANCE_DRIVER) != null,
                 "a ReviewAdvance driver is registered as 'Credentialing'");
             Assert(CredentialingReviewAdvanceDriver != null, 'the driver class is loaded');
+            Assert(MJGlobal.Instance.ClassFactory.GetRegistration(BaseVisitInterviewProvider, VISIT_INTERVIEW_PROVIDER_KEY) != null,
+                "a VisitInterviewProvider is registered as 'Visit Interview'");
+            Assert(VisitInterviewProvider != null, 'the visit interview provider class is loaded');
             await ActionEngineServer.Instance.Config(false, Sys(), ctx.Provider);
-            for (const name of [SEND_INTERVIEW_INVITE_ACTION, SEND_PRE_SUBMISSION_INVITES_ACTION]) {
+            for (const name of [
+                SEND_INTERVIEW_INVITE_ACTION,
+                SEND_PRE_SUBMISSION_INVITES_ACTION,
+                TURN_OFF_CANCELLED_VISIT_LINKS_ACTION,
+            ]) {
                 Assert(ActionEngineServer.Instance.GetActionByName(name) != null, `the Action '${name}' exists`);
             }
-            const job = await preSubmissionJob(ctx);
-            AssertEqual(job.Status, 'Active', 'the job is active');
-            Assert(UUIDsEqual(job.OwnerUserID, SERVICE_USER_ID), 'the job runs as the add-on service user');
+            for (const jobName of [
+                'Credentialing Caliber: Pre-Submission Invites',
+                TURN_OFF_CANCELLED_VISIT_LINKS_ACTION,
+            ]) {
+                const job = await scheduledJobByName(ctx, jobName);
+                AssertEqual(job.Status, 'Active', `the job '${jobName}' is active`);
+                Assert(UUIDsEqual(job.OwnerUserID, SERVICE_USER_ID), `the job '${jobName}' runs as the add-on service user`);
+            }
         },
     },
     {
@@ -272,24 +196,24 @@ const checks: NamedCheck[] = [
             AssertEqual(checksRows[0].Result, 'Needs Review', 'the check is Needs Review');
             AssertEqual(checksRows[0].Summary, 'Interview invitation sent.', 'the check says the invitation was sent');
 
-            const log = await invitationLog(ctx, app.Applicant.Email, startedAt);
+            const log = await InvitationLog(ctx, app.Applicant.Email, startedAt);
             Assert(log.DryRun, 'the local mail ran as an MJ Communication dry run');
             Assert(log.Content.includes(WITHHELD_LINK_TEXT), 'the logged invitation names the withheld link');
             Assert(TOKEN_PATTERN.exec(log.Content) == null, 'the logged invitation carries no interview link token');
-            AssertEqual(await rowsContaining(ctx, INVITE_TOKEN_PREFIX), 0, 'no Credentialing or add-on row holds an invite token');
+            AssertEqual(await RowsContaining(ctx, INVITE_TOKEN_PREFIX), 0, 'no Credentialing or add-on row holds an invite token');
 
             // 2. Caliber's session on that scope; closing it runs Caliber's evaluation (stub scorer only).
-            const session = await startOnScope(ctx, invites[0].InviteScopeID);
+            const session = await StartOnScope(ctx, invites[0].InviteScopeID);
             Assert(UUIDsEqual(session.SubjectID, app.ApplicationID) && session.SubjectEntityName === APPLICATIONS_ENTITY, 'the session is about the application');
             await CreateSessionLifecycleDriver().Transition(session, 'Active', Sys(), ctx.Provider);
-            const assessment = await closeAndEvaluate(ctx, session.ID);
+            const assessment = await CloseAndEvaluate(ctx, session.ID);
             Assert(assessment.RubricEvaluationID != null, 'the assessment cites its core rubric evaluation');
             AssertEqual(assessment.ReviewStatus, null, 'the assessment awaits human review');
             AssertEqual((await FindRows<{ ID: string }>(ctx, CredentialingEntity.AssessmentResult,
                 `ApplicationID = '${Quote(app.ApplicationID)}'`, ['ID'], Sys())).length, 0, 'evaluation alone records nothing on Credentialing');
 
             // 3. The reviewer's decision through Caliber's own operation.
-            const decision = expectOk(await new SubmitReviewDecisionServerOperation().Execute(
+            const decision = ExpectOk(await new SubmitReviewDecisionServerOperation().Execute(
                 { assessmentId: assessment.ID, reviewStatus: 'Confirmed', reviewerDisposition: 'Advance', reviewNotes: 'Strong defense.', decisionKey: randomUUID() },
                 { provider: ctx.Provider, user: world.Reviewer },
             ), 'Caliber.SubmitReviewDecision');
@@ -308,7 +232,7 @@ const checks: NamedCheck[] = [
             Assert(UUIDsEqual(results[0].ExternalReference, assessment.ID), 'referencing the Caliber assessment');
 
             // 4. In Review can now be left.
-            const moved = expectOk(await advance(ctx, world, app, 'Committee'), 'advance In Review -> Committee after the interview');
+            const moved = ExpectOk(await advance(ctx, world, app, 'Committee'), 'advance In Review -> Committee after the interview');
             AssertEqual(moved.Status, 'Committee', 'the application left In Review');
         },
     },
@@ -323,7 +247,7 @@ const checks: NamedCheck[] = [
             const live = await MakeInterviewApplication(ctx, program, world, { Status: 'Draft', IsHistorical: false });
             const historical = await MakeInterviewApplication(ctx, program, world, { Status: 'Draft', IsHistorical: true });
 
-            const job = await preSubmissionJob(ctx);
+            const job = await scheduledJobByName(ctx, 'Credentialing Caliber: Pre-Submission Invites');
             const started = new Date();
             await SchedulingEngine.Instance.Config(true, Sys(), ctx.Provider);
             const run = await SchedulingEngine.Instance.ExecuteScheduledJob(job.ID, Sys());
@@ -354,9 +278,9 @@ const checks: NamedCheck[] = [
             const app = await MakeInterviewApplication(ctx, program, world, { Status: 'Draft', IsHistorical: false });
             const start = (user: UserInfo, Continue: boolean) => new StartAssessmentOperation().Execute(
                 { ApplicationID: app.ApplicationID, StandardID: program.AssessmentStandardID, Continue }, { provider: ctx.Provider, user });
-            const startURL = async (Continue: boolean) => new URL(expectOk(await start(app.Applicant, Continue), 'StartAssessment').Url);
+            const startURL = async (Continue: boolean) => new URL(ExpectOk(await start(app.Applicant, Continue), 'StartAssessment').Url);
             const state = async (): Promise<AssessmentSessionState | null> => {
-                const workspace = expectOk(await new GetApplicationWorkspaceOperation().Execute(
+                const workspace = ExpectOk(await new GetApplicationWorkspaceOperation().Execute(
                     { ApplicationID: app.ApplicationID }, { provider: ctx.Provider, user: app.Applicant }), 'GetApplicationWorkspace');
                 const standards = workspace.Sections.flatMap((section) => section.Standards);
                 return standards.find((standard) => UUIDsEqual(standard.StandardID, program.AssessmentStandardID))?.Assessment?.Session ?? null;
@@ -374,13 +298,13 @@ const checks: NamedCheck[] = [
             Assert(TOKEN_PATTERN.test((await startURL(false)).search), 'a first start gives a link with its own credential');
             Assert(TOKEN_PATTERN.test((await startURL(true)).search), 'with no interview in progress, continuing gives a new link too');
             AssertEqual((await invitesOf(ctx, app.ApplicationID)).length, 1, 'starting adds no invitation');
-            AssertEqual(await rowsContaining(ctx, INVITE_TOKEN_PREFIX), 0, 'no Credentialing or add-on row holds an invite token');
+            AssertEqual(await RowsContaining(ctx, INVITE_TOKEN_PREFIX), 0, 'no Credentialing or add-on row holds an invite token');
 
             // 3. While an interview is in progress, the same browser tab returns to it.
             const scopes = await FindRows<{ ID: string }>(
                 ctx, INVITE_SCOPE_ENTITY, `StepID = '${Quote(step.StepID)}' AND SubjectID = '${Quote(app.ApplicationID)}' AND Status = N'Active'`, ['ID'], Sys());
             Assert(scopes.length > 0, 'the links have invite scopes');
-            const session = await startOnScope(ctx, scopes[0].ID);
+            const session = await StartOnScope(ctx, scopes[0].ID);
             await CreateSessionLifecycleDriver().Transition(session, 'Active', Sys(), ctx.Provider);
             // Caliber's widget keeps this when the visitor connects; the check has no browser to connect with.
             session.ResumeTokenExpiresAt = new Date(Date.now() + 3_600_000);
@@ -398,15 +322,16 @@ const checks: NamedCheck[] = [
             Assert(!(await start(app.Applicant, true)).Success, 'it cannot be started again');
 
             // 5. Evaluated: the applicant waits, staff open it from the application.
-            const assessment = await closeAndEvaluate(ctx, session.ID);
+            const assessment = await CloseAndEvaluate(ctx, session.ID);
             AssertEqual(await state(), 'Awaiting Review', 'the applicant sees that staff are reviewing it');
             Assert(!(await start(app.Applicant, true)).Success, 'a finished interview cannot be started again');
-            const detail = expectOk(await new GetApplicationDetailOperation().Execute(
+            const detail = ExpectOk(await new GetApplicationDetailOperation().Execute(
                 { ApplicationID: app.ApplicationID }, { provider: ctx.Provider, user: world.Staff }), 'GetApplicationDetail');
             const reviews = detail.AssessmentReviews.filter((r) => UUIDsEqual(r.StandardID, program.AssessmentStandardID));
             Assert(reviews.length === 1 && UUIDsEqual(reviews[0].Reference, assessment.ID), 'the application opens the evaluated interview');
         },
     },
+    ...VisitInterviewChecks,
 ];
 
 for (const check of checks) {

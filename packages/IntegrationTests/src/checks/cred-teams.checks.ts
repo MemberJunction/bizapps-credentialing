@@ -3,8 +3,9 @@
  * `CreateReviewTeam` stage-plan and Phase 7 Oral Board gating, single active Chair per team via
  * `AssignReviewer` and `SetAssignmentRole`, Collaboration sub-space seating (`site-visit-team` vs
  * `review-panel` for `Desk Review`), `GetApplicationDetail` teams by role, `GetMyAssignments` team
- * name/role, applicant workspace isolation, `DissolveReviewTeam` closing the sub-space, and site visits
- * and oral board sessions as their team space's BizApps Tasks meetings (`cred-teams.11`, `cred-teams.12`).
+ * name/role, applicant workspace isolation, `DissolveReviewTeam` closing the sub-space, site visits
+ * and oral board sessions as their team space's BizApps Tasks meetings (`cred-teams.11`, `cred-teams.12`),
+ * and the Site Visit stage completion gate across multiple visit parts (`cred-teams.13`).
  */
 import { randomUUID } from 'node:crypto';
 import type { BaseEntity, UserInfo } from '@memberjunction/core';
@@ -1106,7 +1107,7 @@ const checks: NamedCheck[] = [
             Assert(!leaveNoVisit.Success && leaveNoVisit.ResultCode === OPERATION_REFUSED, 'Refused leaving Site Visit with no visits');
             AssertEqual(
                 leaveNoVisit.ErrorMessage,
-                'Record the site visit as completed before moving on.',
+                'Complete at least one part of the site visit before moving on.',
                 'CanLeaveStage refusal message',
             );
 
@@ -1148,7 +1149,7 @@ const checks: NamedCheck[] = [
                         ReviewTeamID: visitTeam.ReviewTeamID,
                         StartsAt: '2027-06-02T14:00:00.000Z',
                         EndsAt: '2027-06-02T17:00:00.000Z',
-                        Format: 'Hybrid',
+                        Format: 'On Site',
                         Location: 'HQ',
                         Agenda: null,
                     },
@@ -1347,7 +1348,7 @@ const checks: NamedCheck[] = [
                         ReviewTeamID: team.ReviewTeamID,
                         StartsAt: '2027-08-05T14:00:00.000Z',
                         EndsAt: '2027-08-05T18:00:00.000Z',
-                        Format: 'Hybrid',
+                        Format: 'On Site',
                         Location: 'Main Hall 200',
                         Agenda: 'Internal team notes on agenda',
                     },
@@ -1398,7 +1399,7 @@ const checks: NamedCheck[] = [
             const myApp = mySubjects.Subjects.flatMap((s) => s.Applications).find((a) => UUIDsEqual(a.ApplicationID, app.ApplicationID));
             Assert(myApp != null, 'Applicant sees their application');
             AssertEqual(myApp?.SiteVisits?.length ?? 0, 1, 'Applicant sees only the non-cancelled visit');
-            AssertEqual(myApp?.SiteVisits?.[0]?.Format, 'Hybrid', 'Applicant sees format');
+            AssertEqual(myApp?.SiteVisits?.[0]?.Format, 'On Site', 'Applicant sees format');
             AssertEqual(myApp?.SiteVisits?.[0]?.StartsAt, '2027-08-05T14:00:00.000Z', 'Applicant sees start date');
             AssertEqual(myApp?.SiteVisits?.[0]?.EndsAt, '2027-08-05T18:00:00.000Z', 'Applicant sees end date');
 
@@ -1852,6 +1853,182 @@ const checks: NamedCheck[] = [
                 !again.Success && again.ErrorMessage === 'A cancelled oral board session cannot be changed.',
                 'A cancelled session cannot be moved',
             );
+        },
+    },
+    {
+        Id: 'cred-teams.13',
+        Name: 'with one site visit part completed and another still open, leaving Site Visit is refused; completing or cancelling the second allows it',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const world = await GetOrLoadWorld(ctx);
+            const tree = await scratchTeamProgram(ctx, world.OrgA.ID, world.StaffA, { SiteVisitEnabled: true });
+            const appComplete = await scratchSubmittedApp(ctx, world.OrgA.ID, world.StaffA, tree);
+            const appCancel = await scratchSubmittedApp(ctx, world.OrgA.ID, world.StaffA, tree);
+
+            for (const targetApp of [appComplete, appCancel]) {
+                expectOk(
+                    await new AdvanceApplicationOperation().Execute(
+                        { ApplicationID: targetApp.ApplicationID, To: 'In Review', ExpectedStatus: 'Submitted' },
+                        { provider: ctx.Provider, user: world.StaffA },
+                    ),
+                    'Advance to In Review',
+                );
+                expectOk(
+                    await new AdvanceApplicationOperation().Execute(
+                        { ApplicationID: targetApp.ApplicationID, To: 'Site Visit', ExpectedStatus: 'In Review' },
+                        { provider: ctx.Provider, user: world.StaffA },
+                    ),
+                    'Advance to Site Visit',
+                );
+            }
+
+            // Case 1: complete the second part to allow leaving Site Visit.
+            const teamComplete = expectOk(
+                await new CreateReviewTeamOperation().Execute(
+                    { ApplicationID: appComplete.ApplicationID, Kind: 'Site Visit', Name: 'Multi-Part Complete Team' },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Create Site Visit team for complete case',
+            );
+            const firstComplete = expectOk(
+                await new ScheduleSiteVisitOperation().Execute(
+                    {
+                        ApplicationID: appComplete.ApplicationID,
+                        ReviewTeamID: teamComplete.ReviewTeamID,
+                        StartsAt: '2027-09-10T14:00:00.000Z',
+                        EndsAt: '2027-09-10T17:00:00.000Z',
+                        Format: 'On Site',
+                        Location: '100 Alder Way',
+                        Agenda: 'On-site walkthrough',
+                    },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Schedule first part (complete case)',
+            );
+            const secondComplete = expectOk(
+                await new ScheduleSiteVisitOperation().Execute(
+                    {
+                        ApplicationID: appComplete.ApplicationID,
+                        ReviewTeamID: teamComplete.ReviewTeamID,
+                        StartsAt: '2027-09-11T14:00:00.000Z',
+                        EndsAt: '2027-09-11T15:00:00.000Z',
+                        Format: 'Virtual',
+                        Location: null,
+                        Agenda: 'Follow-up call',
+                    },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Schedule second part (complete case)',
+            );
+            expectOk(
+                await new CompleteSiteVisitOperation().Execute(
+                    { SiteVisitID: firstComplete.SiteVisitID },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Complete first part (complete case)',
+            );
+            const blockedComplete = await new AdvanceApplicationOperation().Execute(
+                { ApplicationID: appComplete.ApplicationID, To: 'Committee', ExpectedStatus: 'Site Visit' },
+                { provider: ctx.Provider, user: world.StaffA },
+            );
+            Assert(
+                !blockedComplete.Success && blockedComplete.ResultCode === OPERATION_REFUSED,
+                'Refused leaving Site Visit while a second part is still open',
+            );
+            AssertEqual(
+                blockedComplete.ErrorMessage,
+                'Complete or cancel every part of the site visit before moving on.',
+                'CanLeaveStage open-part refusal message (complete case)',
+            );
+            expectOk(
+                await new CompleteSiteVisitOperation().Execute(
+                    { SiteVisitID: secondComplete.SiteVisitID },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Complete second part',
+            );
+            const movedAfterComplete = expectOk(
+                await new AdvanceApplicationOperation().Execute(
+                    { ApplicationID: appComplete.ApplicationID, To: 'Committee', ExpectedStatus: 'Site Visit' },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Advance out of Site Visit after completing second part',
+            );
+            AssertEqual(movedAfterComplete.Status, 'Committee', 'Application moved to Committee after completing both parts');
+
+            // Case 2: cancel the second part to allow leaving Site Visit.
+            const teamCancel = expectOk(
+                await new CreateReviewTeamOperation().Execute(
+                    { ApplicationID: appCancel.ApplicationID, Kind: 'Site Visit', Name: 'Multi-Part Cancel Team' },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Create Site Visit team for cancel case',
+            );
+            const firstCancel = expectOk(
+                await new ScheduleSiteVisitOperation().Execute(
+                    {
+                        ApplicationID: appCancel.ApplicationID,
+                        ReviewTeamID: teamCancel.ReviewTeamID,
+                        StartsAt: '2027-09-12T14:00:00.000Z',
+                        EndsAt: '2027-09-12T17:00:00.000Z',
+                        Format: 'On Site',
+                        Location: '200 Birch Lane',
+                        Agenda: 'On-site walkthrough',
+                    },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Schedule first part (cancel case)',
+            );
+            const secondCancel = expectOk(
+                await new ScheduleSiteVisitOperation().Execute(
+                    {
+                        ApplicationID: appCancel.ApplicationID,
+                        ReviewTeamID: teamCancel.ReviewTeamID,
+                        StartsAt: '2027-09-13T14:00:00.000Z',
+                        EndsAt: '2027-09-13T15:00:00.000Z',
+                        Format: 'Virtual',
+                        Location: null,
+                        Agenda: 'Optional call',
+                    },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Schedule second part (cancel case)',
+            );
+            expectOk(
+                await new CompleteSiteVisitOperation().Execute(
+                    { SiteVisitID: firstCancel.SiteVisitID },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Complete first part (cancel case)',
+            );
+            const blockedCancel = await new AdvanceApplicationOperation().Execute(
+                { ApplicationID: appCancel.ApplicationID, To: 'Committee', ExpectedStatus: 'Site Visit' },
+                { provider: ctx.Provider, user: world.StaffA },
+            );
+            Assert(
+                !blockedCancel.Success && blockedCancel.ResultCode === OPERATION_REFUSED,
+                'Refused leaving Site Visit while a second part is still open (cancel case)',
+            );
+            AssertEqual(
+                blockedCancel.ErrorMessage,
+                'Complete or cancel every part of the site visit before moving on.',
+                'CanLeaveStage open-part refusal message (cancel case)',
+            );
+            expectOk(
+                await new CancelSiteVisitOperation().Execute(
+                    { SiteVisitID: secondCancel.SiteVisitID },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Cancel second part',
+            );
+            const movedAfterCancel = expectOk(
+                await new AdvanceApplicationOperation().Execute(
+                    { ApplicationID: appCancel.ApplicationID, To: 'Committee', ExpectedStatus: 'Site Visit' },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Advance out of Site Visit after cancelling second part',
+            );
+            AssertEqual(movedAfterCancel.Status, 'Committee', 'Application moved to Committee after cancelling open part');
         },
     },
 ];
