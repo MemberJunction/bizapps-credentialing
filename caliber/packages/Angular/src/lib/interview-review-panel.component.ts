@@ -14,7 +14,8 @@ import { ASSESSMENT_REVIEW_KEY, BaseAssessmentReviewPanel } from '@mj-biz-apps/c
     selector: 'credentialing-interview-review',
     imports: [AssessmentReviewComponent],
     template: '<caliber-assessment-review [assessmentId]="Reference" (loaded)="OnLoaded()"></caliber-assessment-review>',
-    styles: [':host ::ng-deep caliber-outcome-capture { display: none; }'],
+    // !important: Caliber's page sets the form's display with a more specific rule.
+    styles: [':host ::ng-deep caliber-outcome-capture { display: none !important; }'],
 })
 export class InterviewReviewPanelComponent extends BaseAssessmentReviewPanel {
     @ViewChild(AssessmentReviewComponent) public Review?: Pick<AssessmentReviewComponent, 'data' | 'error'>;
