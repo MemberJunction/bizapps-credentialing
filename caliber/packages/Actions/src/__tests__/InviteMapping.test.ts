@@ -7,6 +7,7 @@ import {
     FormatVisitDueAtUTC,
     GroupTargetsByStep,
     MergeStepTargets,
+    MintRequestForAssessment,
     ParseHookContext,
     PlanPendingInvites,
     WITHHELD_LINK_TEXT,
@@ -76,6 +77,16 @@ describe('BuildMintParams', () => {
 
     it('omits TTLHours so the Step lifetime applies when the mapping has none', () => {
         expect(BuildMintParams({ ...target, InviteTTLHours: null }, APP).some((p) => p.Name === 'TTLHours')).toBe(false);
+    });
+
+    it('builds the same MintInviteRequest via MintRequestForAssessment', () => {
+        expect(MintRequestForAssessment(target, APP)).toEqual({
+            StepID: STEP,
+            Subject: { EntityName: 'MJ_BizApps_Credentialing: Applications', ID: APP },
+            Label: 'Credentialing assessment 2.1',
+            TTLHours: 48,
+        });
+        expect(BuildMintParamsFor(MintRequestForAssessment(target, APP))).toEqual(BuildMintParams(target, APP));
     });
 });
 

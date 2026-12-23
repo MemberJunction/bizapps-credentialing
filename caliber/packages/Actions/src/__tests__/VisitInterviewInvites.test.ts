@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { IMetadataProvider, UserInfo } from '@memberjunction/core';
+import type { CompositeKey, IMetadataProvider, RunViewParams, RunViewResult, UserInfo } from '@memberjunction/core';
 import { UserCache } from '@memberjunction/generic-database-provider';
 import { InterviewInvites } from '../InterviewInvites.js';
 import { InviteMailer, type MailGateway, type MailSettings, type OpenMailLog } from '../InviteMailer.js';
 import { WITHHELD_LINK_TEXT } from '../InviteMapping.js';
-import { VISIT_INTERVIEW_INVITE_ENTITY } from '../constants.js';
+import { CALIBER_INVITE_SCOPE_ENTITY, VISIT_INTERVIEW_INVITE_ENTITY } from '../constants.js';
 import {
+    DeduplicateIDs,
+    NewestByCreatedAtThenID,
     VISIT_BATCH_BUDGET_MS,
     VISIT_MAIL_TIMEOUT_MS,
     VisitInterviewInvites,
@@ -54,20 +56,16 @@ class FakeClock {
 
     public Now = (): Date => new Date(this.NowMs);
 
-    public SetTimeout = (fn: () => void, ms: number): number => {
+    public ScheduleTimeout = (fn: () => void, ms: number): (() => void) => {
         const id = this.nextTimerId++;
         this.timers.set(id, { id, fireAt: this.NowMs + ms, fn, cleared: false });
-        return id;
-    };
-
-    public ClearTimeout = (handle: unknown): void => {
-        if (typeof handle === 'number') {
-            const entry = this.timers.get(handle);
+        return () => {
+            const entry = this.timers.get(id);
             if (entry != null) {
                 entry.cleared = true;
-                this.timers.delete(handle);
+                this.timers.delete(id);
             }
-        }
+        };
     };
 
     public ActiveTimerCount(): number {
@@ -163,8 +161,7 @@ class FakeStore {
         InterviewInvites.Seams.ServicePrincipal = () => principal;
 
         VisitInterviewInvites.Seams.Now = this.Clock.Now;
-        VisitInterviewInvites.Seams.SetTimeout = this.Clock.SetTimeout;
-        VisitInterviewInvites.Seams.ClearTimeout = this.Clock.ClearTimeout;
+        VisitInterviewInvites.Seams.ScheduleTimeout = this.Clock.ScheduleTimeout;
 
         VisitInterviewInvites.Seams.ResolveProtocol = async (stepID) => {
             const p = this.Protocols.get(stepID.toLowerCase());
@@ -952,5 +949,177 @@ describe('VisitInterviewInvites', () => {
 
     it('TurnOffCancelled is a no-op for an empty ID list', async () => {
         await expect(VisitInterviewInvites.TurnOffCancelled([], callerProvider)).resolves.toBeUndefined();
+    });
+
+    it('exports shared DeduplicateIDs and NewestByCreatedAtThenID helpers', () => {
+        expect(DeduplicateIDs(['AbC', 'abc', 'DEF'])).toEqual(['AbC', 'DEF']);
+        expect(
+            NewestByCreatedAtThenID([
+                { ID: 'b', CreatedAt: new Date('2027-01-01T00:00:00Z') },
+                { ID: 'a', CreatedAt: new Date('2027-01-01T00:00:00Z') },
+            ])?.ID,
+        ).toBe('b');
+    });
+});
+
+describe('VisitInterviewInvites default revokeScopesForInvites (no revoke seam)', () => {
+    const systemUser = { ID: 'system-user', Email: 'system@memberjunction.local', IsActive: true } as UserInfo;
+
+    interface DoubleScope {
+        ID: string;
+        Status: 'Active' | 'Revoked';
+        Loadable: boolean;
+        SaveSucceeds: boolean;
+        SaveCalls: number;
+    }
+
+    function makeScopeProvider(scopes: DoubleScope[]): {
+        Provider: IMetadataProvider;
+        RunViewUsers: UserInfo[];
+        EntityUsers: UserInfo[];
+    } {
+        const runViewUsers: UserInfo[] = [];
+        const entityUsers: UserInfo[] = [];
+        const byId = new Map(scopes.map((s) => [s.ID.toLowerCase(), s]));
+
+        const doubleProvider = {
+            RunView: async <T>(params: RunViewParams, contextUser?: UserInfo): Promise<RunViewResult<T>> => {
+                if (contextUser != null) {
+                    runViewUsers.push(contextUser);
+                }
+                const results = params.EntityName === CALIBER_INVITE_SCOPE_ENTITY
+                    ? scopes.filter((s) => s.Status === 'Active' || s.ID === 'already-revoked-in-race').map((s) => ({ ID: s.ID }))
+                    : [];
+                return {
+                    Success: true,
+                    Results: results as T[],
+                    UserViewObject: null,
+                    RowCount: results.length,
+                    TotalRowCount: results.length,
+                    ExecutionTime: 0,
+                    ErrorMessage: '',
+                };
+            },
+            GetEntityObject: async (entityName: string, contextUser?: UserInfo) => {
+                if (contextUser != null) {
+                    entityUsers.push(contextUser);
+                }
+                if (entityName !== CALIBER_INVITE_SCOPE_ENTITY) {
+                    throw new Error(`Unexpected entity ${entityName}`);
+                }
+                let loaded: DoubleScope | null = null;
+                return {
+                    get Status(): 'Active' | 'Revoked' {
+                        return loaded?.Status ?? 'Active';
+                    },
+                    set Status(value: 'Active' | 'Revoked') {
+                        if (loaded != null) {
+                            loaded.Status = value;
+                        }
+                    },
+                    LatestResult: { CompleteMessage: 'Update denied by RLS' },
+                    InnerLoad: async (key: CompositeKey): Promise<boolean> => {
+                        const id = String(key.KeyValuePairs[0]?.Value ?? '');
+                        const found = byId.get(id.toLowerCase());
+                        if (found == null || !found.Loadable) {
+                            return false;
+                        }
+                        loaded = found;
+                        return true;
+                    },
+                    Save: async (): Promise<boolean> => {
+                        if (loaded == null) {
+                            return false;
+                        }
+                        loaded.SaveCalls++;
+                        return loaded.SaveSucceeds;
+                    },
+                };
+            },
+        } as unknown as IMetadataProvider;
+
+        return { Provider: doubleProvider, RunViewUsers: runViewUsers, EntityUsers: entityUsers };
+    }
+
+    function wireCancelledInterview(clock: FakeClock, inviteIDs: string[]): FakeStore {
+        const store = new FakeStore(clock);
+        store.Wire();
+        // Exercise the REAL default revokeScopesForInvites implementation.
+        delete VisitInterviewInvites.Seams.RevokeScopesForInvites;
+        vi.spyOn(UserCache.Instance, 'GetSystemUser').mockReturnValue(systemUser);
+        store.AddInterview({ ID: IV_1, Status: 'Cancelled' });
+        for (const id of inviteIDs) {
+            store.Invites.push({
+                ID: id,
+                SiteVisitInterviewID: IV_1,
+                CaliberStepID: STEP_1,
+                InviteScopeID: null,
+                SentAt: null,
+                CreatedAt: clock.Now(),
+            });
+        }
+        return store;
+    }
+
+    it('reads active scopes as the system user, loads and saves as the service principal, and counts two active scopes as 2', async () => {
+        const clock = new FakeClock();
+        wireCancelledInterview(clock, ['inv-1', 'inv-2']);
+        const scopes: DoubleScope[] = [
+            { ID: 'sc-1', Status: 'Active', Loadable: true, SaveSucceeds: true, SaveCalls: 0 },
+            { ID: 'sc-2', Status: 'Active', Loadable: true, SaveSucceeds: true, SaveCalls: 0 },
+        ];
+        const { Provider, RunViewUsers, EntityUsers } = makeScopeProvider(scopes);
+
+        const summary = await VisitInterviewInvites.TurnOffCancelledWithSummary([IV_1], Provider);
+        expect(summary).toEqual({ LinksTurnedOff: 2, FailedCount: 0, FailedInterviewIDs: [] });
+        expect(scopes.map((s) => s.Status)).toEqual(['Revoked', 'Revoked']);
+        expect(scopes.map((s) => s.SaveCalls)).toEqual([1, 1]);
+        expect(RunViewUsers).toEqual([systemUser]);
+        expect(EntityUsers).toEqual([principal, principal]);
+    });
+
+    it('counts an already-Revoked scope as 0 without saving', async () => {
+        const clock = new FakeClock();
+        wireCancelledInterview(clock, ['inv-1']);
+        const scopes: DoubleScope[] = [
+            { ID: 'already-revoked-in-race', Status: 'Revoked', Loadable: true, SaveSucceeds: true, SaveCalls: 0 },
+        ];
+        const { Provider } = makeScopeProvider(scopes);
+
+        const summary = await VisitInterviewInvites.TurnOffCancelledWithSummary([IV_1], Provider);
+        expect(summary).toEqual({ LinksTurnedOff: 0, FailedCount: 0, FailedInterviewIDs: [] });
+        expect(scopes[0].SaveCalls).toBe(0);
+    });
+
+    it('throws when a scope cannot be loaded, and keeps the invite row on failed-send cleanup', async () => {
+        const clock = new FakeClock();
+        const store = wireCancelledInterview(clock, ['inv-1']);
+        const scopes: DoubleScope[] = [
+            { ID: 'sc-unreadable', Status: 'Active', Loadable: false, SaveSucceeds: true, SaveCalls: 0 },
+        ];
+        const { Provider } = makeScopeProvider(scopes);
+
+        await expect(VisitInterviewInvites.TurnOffCancelled([IV_1], Provider)).rejects.toThrow('1 interview');
+
+        // Also verify cleanupOwnInvite keeps the row when the scope cannot be loaded after a mail failure.
+        store.Invites = [];
+        store.Interviews.get(IV_1.toLowerCase())!.Status = 'Open';
+        VisitInterviewInvites.Seams.Mail = async () => {
+            throw new Error('SMTP down');
+        };
+        expect(await VisitInterviewInvites.SendAgain(IV_1, Provider)).toBe('Failed');
+        expect(store.Invites).toHaveLength(1);
+    });
+
+    it('throws when saving a revoked scope is refused', async () => {
+        const clock = new FakeClock();
+        wireCancelledInterview(clock, ['inv-1']);
+        const scopes: DoubleScope[] = [
+            { ID: 'sc-refused', Status: 'Active', Loadable: true, SaveSucceeds: false, SaveCalls: 0 },
+        ];
+        const { Provider } = makeScopeProvider(scopes);
+
+        await expect(VisitInterviewInvites.TurnOffCancelled([IV_1], Provider)).rejects.toThrow('1 interview');
+        expect(scopes[0].SaveCalls).toBe(1);
     });
 });

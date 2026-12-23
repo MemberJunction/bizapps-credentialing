@@ -1,12 +1,13 @@
-import { RunView, type IMetadataProvider } from '@memberjunction/core';
+import type { IMetadataProvider } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
 import { DEFAULT_EVAL_GIVE_UP_AGE_MS, EngineConfigGateway } from '@mj-biz-apps/caliber-server';
 import {
     CALIBER_ASSESSMENT_ENTITY,
     CALIBER_ASSESSMENT_SESSION_ENTITY,
     CALIBER_INVITE_SCOPE_ENTITY,
+    DeduplicateIDs,
     INTERVIEW_STANDARD_ENTITY,
-    NewestVisitInvite,
+    NewestByCreatedAtThenID,
     RUBRIC_CRITERION_ENTITY,
     RUBRIC_EVALUATION_ENTITY,
     RUBRIC_EVALUATION_SCORE_ENTITY,
@@ -29,6 +30,7 @@ import {
 import {
     BuildCriterionScores,
     MapVisitAnswers,
+    OrderRubricCriteria,
     type RubricCriterionRow,
     type RubricEvaluationScoreRow,
     type RubricScaleLevelRow,
@@ -112,32 +114,21 @@ export interface VisitInterviewProviderSeams {
     LoadResultData?: (interviewIDs: readonly string[], provider: IMetadataProvider) => Promise<VisitResultReadData>;
 }
 
-function deduplicateIDs(ids: readonly string[]): string[] {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const id of ids) {
-        const lower = id.toLowerCase();
-        if (!seen.has(lower)) {
-            seen.add(lower);
-            out.push(id);
-        }
-    }
-    return out;
+interface RawInviteRow {
+    ID: string;
+    SiteVisitInterviewID: string;
+    InviteScopeID: string | null;
+    SentAt: Date | string | null;
+    __mj_CreatedAt: Date | string;
 }
 
-function newestByCreatedAtThenId<T extends { ID: string; CreatedAt: Date }>(rows: readonly T[]): T | null {
-    if (rows.length === 0) {
-        return null;
-    }
-    let best = rows[0];
-    for (let i = 1; i < rows.length; i++) {
-        const cur = rows[i];
-        const diff = cur.CreatedAt.getTime() - best.CreatedAt.getTime();
-        if (diff > 0 || (diff === 0 && cur.ID.toLowerCase().localeCompare(best.ID.toLowerCase()) > 0)) {
-            best = cur;
-        }
-    }
-    return best;
+interface RawSessionRow {
+    ID: string;
+    SubjectID: string;
+    Status: string;
+    ResumeTokenExpiresAt: Date | string | null;
+    CompletedAt: Date | string | null;
+    __mj_CreatedAt: Date | string;
 }
 
 function evaluateInterviewState(
@@ -157,10 +148,10 @@ function evaluateInterviewState(
             }
         }
     }
-    const newestEvaluated = newestByCreatedAtThenId(allEvaluated);
+    const newestEvaluated = NewestByCreatedAtThenID(allEvaluated);
     const answersReference = newestEvaluated?.ID ?? null;
 
-    const newest = NewestVisitInvite(interviewInvites);
+    const newest = NewestByCreatedAtThenID(interviewInvites);
     if (newest == null) {
         return { State: 'Not Sent', AnswersReference: answersReference };
     }
@@ -232,9 +223,16 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
         for (const m of data.Mappings) {
             mappingByStandard.set(m.StandardID.toLowerCase(), m.CaliberStepID);
         }
-        const candidates = data.Standards.filter(
-            (s) => s.ResponseType !== 'Assessment' && mappingByStandard.has(s.ID.toLowerCase()),
-        );
+        const candidates: Array<{ ID: string; StepID: string }> = [];
+        for (const s of data.Standards) {
+            if (s.ResponseType === 'Assessment') {
+                continue;
+            }
+            const stepID = mappingByStandard.get(s.ID.toLowerCase());
+            if (stepID != null) {
+                candidates.push({ ID: s.ID, StepID: stepID });
+            }
+        }
         if (candidates.length === 0) {
             return [];
         }
@@ -248,19 +246,16 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
                 ));
 
         const stepLimits = new Map<string, ResolvedStepLimits>();
-        const distinctSteps = deduplicateIDs(
-            candidates.map((c) => mappingByStandard.get(c.ID.toLowerCase())!),
-        );
+        const distinctSteps = DeduplicateIDs(candidates.map((c) => c.StepID));
         for (const stepID of distinctSteps) {
             const resolved = await resolveProtocol(stepID, provider);
             stepLimits.set(stepID.toLowerCase(), resolved);
         }
 
         const eligible: string[] = [];
-        for (const std of candidates) {
-            const stepID = mappingByStandard.get(std.ID.toLowerCase())!;
-            if (stepLimits.get(stepID.toLowerCase())?.maxAttempts === 1) {
-                eligible.push(std.ID);
+        for (const candidate of candidates) {
+            if (stepLimits.get(candidate.StepID.toLowerCase())?.maxAttempts === 1) {
+                eligible.push(candidate.ID);
             }
         }
         return eligible;
@@ -286,7 +281,7 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
         provider: IMetadataProvider,
     ): Promise<ReadonlyMap<string, VisitInterviewReading>> {
         const result = new Map<string, VisitInterviewReading>();
-        const uniqueIDs = deduplicateIDs(interviewIDs);
+        const uniqueIDs = DeduplicateIDs(interviewIDs);
         if (uniqueIDs.length === 0) {
             return result;
         }
@@ -341,7 +336,7 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
         interviewIDs: readonly string[],
         provider: IMetadataProvider,
     ): Promise<VisitInterviewResult[]> {
-        const uniqueIDs = deduplicateIDs(interviewIDs);
+        const uniqueIDs = DeduplicateIDs(interviewIDs);
         if (uniqueIDs.length === 0) {
             return [];
         }
@@ -395,12 +390,12 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
             const evaluatedSessions = interviewInvites.flatMap(
                 (inv) => evaluatedByInvite.get(inv.ID.toLowerCase()) ?? [],
             );
-            const chosenSession = newestByCreatedAtThenId(evaluatedSessions);
+            const chosenSession = NewestByCreatedAtThenID(evaluatedSessions);
             if (chosenSession == null) {
                 continue;
             }
             const completedAssessments = assessmentsBySession.get(chosenSession.ID.toLowerCase()) ?? [];
-            const chosenAssessment = newestByCreatedAtThenId(completedAssessments);
+            const chosenAssessment = NewestByCreatedAtThenID(completedAssessments);
             if (chosenAssessment == null) {
                 throw new Error(`Evaluated session ${chosenSession.ID} has no completed assessment.`);
             }
@@ -415,6 +410,11 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
             const versionCriteria = chosenAssessment.RubricVersionID == null
                 ? []
                 : criteriaByVersion.get(chosenAssessment.RubricVersionID.toLowerCase()) ?? [];
+            if (OrderRubricCriteria(versionCriteria).length === 0) {
+                throw new Error(
+                    `Rubric evaluation ${chosenAssessment.RubricEvaluationID} for session ${chosenSession.ID} has no rubric criteria.`,
+                );
+            }
             const evalScores = scoresByEvaluation.get(chosenAssessment.RubricEvaluationID.toLowerCase()) ?? [];
             const criterionScores = BuildCriterionScores(versionCriteria, evalScores, data.ScaleLevels);
             results.push({
@@ -424,6 +424,27 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
             });
         }
         return results;
+    }
+
+    private static mapInviteRow(row: RawInviteRow): VisitInviteReadRow {
+        return {
+            ID: row.ID,
+            SiteVisitInterviewID: row.SiteVisitInterviewID,
+            InviteScopeID: row.InviteScopeID ?? null,
+            SentAt: row.SentAt == null ? null : new Date(row.SentAt),
+            CreatedAt: new Date(row.__mj_CreatedAt),
+        };
+    }
+
+    private static mapSessionRow(row: RawSessionRow): VisitSessionReadRow {
+        return {
+            ID: row.ID,
+            SubjectID: row.SubjectID,
+            Status: row.Status,
+            ResumeTokenExpiresAt: row.ResumeTokenExpiresAt == null ? null : new Date(row.ResumeTokenExpiresAt),
+            CompletedAt: row.CompletedAt == null ? null : new Date(row.CompletedAt),
+            CreatedAt: new Date(row.__mj_CreatedAt),
+        };
     }
 
     private static async loadTopicData(programVersionID: string, provider: IMetadataProvider): Promise<VisitTopicData> {
@@ -456,103 +477,51 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
     ): Promise<VisitStateReadData> {
         const system = SystemUser.Get('Reading live states of site visit interviews');
         const idList = interviewIDs.map((id) => `'${QuoteSql(id)}'`).join(',');
-        const [interviewsRes, invitesRes] = await RunView.FromMetadataProvider(provider).RunViews<unknown>(
-            [
-                {
-                    EntityName: CredentialingEntity.SiteVisitInterview,
-                    ExtraFilter: `ID IN (${idList})`,
-                    Fields: ['ID', 'DueAt'],
-                    IgnoreMaxRows: true,
-                    SkipTotalRowCount: true,
-                    BypassCache: true,
-                    ResultType: 'simple',
-                },
-                {
-                    EntityName: VISIT_INTERVIEW_INVITE_ENTITY,
-                    ExtraFilter: `SiteVisitInterviewID IN (${idList})`,
-                    Fields: ['ID', 'SiteVisitInterviewID', 'InviteScopeID', 'SentAt', '__mj_CreatedAt'],
-                    IgnoreMaxRows: true,
-                    SkipTotalRowCount: true,
-                    BypassCache: true,
-                    ResultType: 'simple',
-                },
-            ],
-            system,
-        );
-        if (!interviewsRes?.Success || !invitesRes?.Success) {
-            const msg = interviewsRes?.ErrorMessage || invitesRes?.ErrorMessage || 'unknown error';
-            throw new Error(`Reading site visit interview state data failed: ${msg}`);
-        }
-        const rawInterviews = (interviewsRes.Results ?? []) as Array<{ ID: string; DueAt: Date | string }>;
-        const rawInvites = (invitesRes.Results ?? []) as Array<{
-            ID: string;
-            SiteVisitInterviewID: string;
-            InviteScopeID: string | null;
-            SentAt: Date | string | null;
-            __mj_CreatedAt: Date | string;
-        }>;
+        const [rawInterviews, rawInvites] = await Promise.all([
+            SimpleRead<{ ID: string; DueAt: Date | string }>(
+                provider,
+                system,
+                CredentialingEntity.SiteVisitInterview,
+                `ID IN (${idList})`,
+                ['ID', 'DueAt'],
+            ),
+            SimpleRead<RawInviteRow>(
+                provider,
+                system,
+                VISIT_INTERVIEW_INVITE_ENTITY,
+                `SiteVisitInterviewID IN (${idList})`,
+                ['ID', 'SiteVisitInterviewID', 'InviteScopeID', 'SentAt', '__mj_CreatedAt'],
+            ),
+        ]);
         const interviews: VisitInterviewDueRow[] = rawInterviews.map((r) => ({ ID: r.ID, DueAt: new Date(r.DueAt) }));
-        const invites: VisitInviteReadRow[] = rawInvites.map((r) => ({
-            ID: r.ID,
-            SiteVisitInterviewID: r.SiteVisitInterviewID,
-            InviteScopeID: r.InviteScopeID ?? null,
-            SentAt: r.SentAt == null ? null : new Date(r.SentAt),
-            CreatedAt: new Date(r.__mj_CreatedAt),
-        }));
+        const invites: VisitInviteReadRow[] = rawInvites.map((r) => VisitInterviewProvider.mapInviteRow(r));
         if (invites.length === 0) {
             return { Interviews: interviews, Invites: [], Sessions: [], Scopes: [] };
         }
 
         const subjectList = invites.map((i) => `N'${QuoteSql(i.ID)}'`).join(',');
         const subjectFilter = `SubjectEntityName = N'${QuoteSql(VISIT_INTERVIEW_INVITE_ENTITY)}' AND SubjectID IN (${subjectList})`;
-        const [sessionsRes, scopesRes] = await RunView.FromMetadataProvider(provider).RunViews<unknown>(
-            [
-                {
-                    EntityName: CALIBER_ASSESSMENT_SESSION_ENTITY,
-                    ExtraFilter: subjectFilter,
-                    Fields: ['ID', 'SubjectID', 'Status', 'ResumeTokenExpiresAt', 'CompletedAt', '__mj_CreatedAt'],
-                    IgnoreMaxRows: true,
-                    SkipTotalRowCount: true,
-                    BypassCache: true,
-                    ResultType: 'simple',
-                },
-                {
-                    EntityName: CALIBER_INVITE_SCOPE_ENTITY,
-                    ExtraFilter: subjectFilter,
-                    Fields: ['ID', 'SubjectID', 'Status'],
-                    IgnoreMaxRows: true,
-                    SkipTotalRowCount: true,
-                    BypassCache: true,
-                    ResultType: 'simple',
-                },
-            ],
-            system,
-        );
-        if (!sessionsRes?.Success || !scopesRes?.Success) {
-            const msg = sessionsRes?.ErrorMessage || scopesRes?.ErrorMessage || 'unknown error';
-            throw new Error(`Reading Caliber sessions and scopes for site visit interviews failed: ${msg}`);
-        }
-        const rawSessions = (sessionsRes.Results ?? []) as Array<{
-            ID: string;
-            SubjectID: string;
-            Status: string;
-            ResumeTokenExpiresAt: Date | string | null;
-            CompletedAt: Date | string | null;
-            __mj_CreatedAt: Date | string;
-        }>;
-        const rawScopes = (scopesRes.Results ?? []) as VisitScopeReadRow[];
+        const [rawSessions, scopes] = await Promise.all([
+            SimpleRead<RawSessionRow>(
+                provider,
+                system,
+                CALIBER_ASSESSMENT_SESSION_ENTITY,
+                subjectFilter,
+                ['ID', 'SubjectID', 'Status', 'ResumeTokenExpiresAt', 'CompletedAt', '__mj_CreatedAt'],
+            ),
+            SimpleRead<VisitScopeReadRow>(
+                provider,
+                system,
+                CALIBER_INVITE_SCOPE_ENTITY,
+                subjectFilter,
+                ['ID', 'SubjectID', 'Status'],
+            ),
+        ]);
         return {
             Interviews: interviews,
             Invites: invites,
-            Sessions: rawSessions.map((s) => ({
-                ID: s.ID,
-                SubjectID: s.SubjectID,
-                Status: s.Status,
-                ResumeTokenExpiresAt: s.ResumeTokenExpiresAt == null ? null : new Date(s.ResumeTokenExpiresAt),
-                CompletedAt: s.CompletedAt == null ? null : new Date(s.CompletedAt),
-                CreatedAt: new Date(s.__mj_CreatedAt),
-            })),
-            Scopes: rawScopes,
+            Sessions: rawSessions.map((s) => VisitInterviewProvider.mapSessionRow(s)),
+            Scopes: scopes,
         };
     }
 
@@ -562,53 +531,27 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
     ): Promise<VisitResultReadData> {
         const system = SystemUser.Get('Reading scored answers of site visit interviews');
         const idList = interviewIDs.map((id) => `'${QuoteSql(id)}'`).join(',');
-        const rawInvites = await SimpleRead<{
-            ID: string;
-            SiteVisitInterviewID: string;
-            InviteScopeID: string | null;
-            SentAt: Date | string | null;
-            __mj_CreatedAt: Date | string;
-        }>(
+        const rawInvites = await SimpleRead<RawInviteRow>(
             provider,
             system,
             VISIT_INTERVIEW_INVITE_ENTITY,
             `SiteVisitInterviewID IN (${idList})`,
             ['ID', 'SiteVisitInterviewID', 'InviteScopeID', 'SentAt', '__mj_CreatedAt'],
         );
-        const invites: VisitInviteReadRow[] = rawInvites.map((r) => ({
-            ID: r.ID,
-            SiteVisitInterviewID: r.SiteVisitInterviewID,
-            InviteScopeID: r.InviteScopeID ?? null,
-            SentAt: r.SentAt == null ? null : new Date(r.SentAt),
-            CreatedAt: new Date(r.__mj_CreatedAt),
-        }));
+        const invites: VisitInviteReadRow[] = rawInvites.map((r) => VisitInterviewProvider.mapInviteRow(r));
         if (invites.length === 0) {
             return { Invites: [], Sessions: [], Assessments: [], Scores: [], Criteria: [], ScaleLevels: [] };
         }
 
         const subjectList = invites.map((i) => `N'${QuoteSql(i.ID)}'`).join(',');
-        const rawSessions = await SimpleRead<{
-            ID: string;
-            SubjectID: string;
-            Status: string;
-            ResumeTokenExpiresAt: Date | string | null;
-            CompletedAt: Date | string | null;
-            __mj_CreatedAt: Date | string;
-        }>(
+        const rawSessions = await SimpleRead<RawSessionRow>(
             provider,
             system,
             CALIBER_ASSESSMENT_SESSION_ENTITY,
             `SubjectEntityName = N'${QuoteSql(VISIT_INTERVIEW_INVITE_ENTITY)}' AND SubjectID IN (${subjectList}) AND Status = N'Evaluated'`,
             ['ID', 'SubjectID', 'Status', 'ResumeTokenExpiresAt', 'CompletedAt', '__mj_CreatedAt'],
         );
-        const sessions: VisitSessionReadRow[] = rawSessions.map((s) => ({
-            ID: s.ID,
-            SubjectID: s.SubjectID,
-            Status: s.Status,
-            ResumeTokenExpiresAt: s.ResumeTokenExpiresAt == null ? null : new Date(s.ResumeTokenExpiresAt),
-            CompletedAt: s.CompletedAt == null ? null : new Date(s.CompletedAt),
-            CreatedAt: new Date(s.__mj_CreatedAt),
-        }));
+        const sessions: VisitSessionReadRow[] = rawSessions.map((s) => VisitInterviewProvider.mapSessionRow(s));
         if (sessions.length === 0) {
             return { Invites: invites, Sessions: [], Assessments: [], Scores: [], Criteria: [], ScaleLevels: [] };
         }
@@ -631,7 +574,7 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
         const chosenSessionIDs: string[] = [];
         for (const ivID of interviewIDs) {
             const invs = invitesByInterview.get(ivID.toLowerCase()) ?? [];
-            const chosen = newestByCreatedAtThenId(
+            const chosen = NewestByCreatedAtThenID(
                 invs.flatMap((inv) => sessionsByInvite.get(inv.ID.toLowerCase()) ?? []),
             );
             if (chosen != null) {
@@ -642,7 +585,7 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
             return { Invites: invites, Sessions: sessions, Assessments: [], Scores: [], Criteria: [], ScaleLevels: [] };
         }
 
-        const sessionList = deduplicateIDs(chosenSessionIDs).map((id) => `'${QuoteSql(id)}'`).join(',');
+        const sessionList = DeduplicateIDs(chosenSessionIDs).map((id) => `'${QuoteSql(id)}'`).join(',');
         const rawAssessments = await SimpleRead<{
             ID: string;
             AssessmentSessionID: string;
@@ -666,7 +609,7 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
             CreatedAt: new Date(a.__mj_CreatedAt),
         }));
 
-        const evalIDs = deduplicateIDs(
+        const evalIDs = DeduplicateIDs(
             assessments.map((a) => a.RubricEvaluationID).filter((id): id is string => id != null),
         );
         if (evalIDs.length === 0) {
@@ -674,10 +617,10 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
         }
 
         // If any assessment has RubricEvaluationID without RubricVersionID, resolve RubricVersionID from the evaluation row.
-        const evalIDsMissingVersion = deduplicateIDs(
-            assessments
-                .filter((a) => a.RubricEvaluationID != null && a.RubricVersionID == null)
-                .map((a) => a.RubricEvaluationID!),
+        const evalIDsMissingVersion = DeduplicateIDs(
+            assessments.flatMap((a) =>
+                a.RubricEvaluationID != null && a.RubricVersionID == null ? [a.RubricEvaluationID] : [],
+            ),
         );
         if (evalIDsMissingVersion.length > 0) {
             const evalRows = await SimpleRead<{ ID: string; RubricVersionID: string }>(
@@ -695,43 +638,30 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
             }
         }
 
-        const versionIDs = deduplicateIDs(
+        const versionIDs = DeduplicateIDs(
             assessments.map((a) => a.RubricVersionID).filter((id): id is string => id != null),
         );
         const evalList = evalIDs.map((id) => `'${QuoteSql(id)}'`).join(',');
-        const batchParams = [
-            {
-                EntityName: RUBRIC_EVALUATION_SCORE_ENTITY,
-                ExtraFilter: `EvaluationID IN (${evalList})`,
-                Fields: ['EvaluationID', 'CriterionID', 'ScaleLevelID', 'RawValue', 'IsNotApplicable', 'Rationale'],
-                IgnoreMaxRows: true,
-                SkipTotalRowCount: true,
-                BypassCache: true,
-                ResultType: 'simple' as const,
-            },
-            ...(versionIDs.length > 0
-                ? [
-                      {
-                          EntityName: RUBRIC_CRITERION_ENTITY,
-                          ExtraFilter: `RubricVersionID IN (${versionIDs.map((id) => `'${QuoteSql(id)}'`).join(',')})`,
-                          Fields: ['ID', 'RubricVersionID', 'ParentID', 'Key', 'Name', 'NodeType', 'ScaleID', 'Sequence'],
-                          IgnoreMaxRows: true,
-                          SkipTotalRowCount: true,
-                          BypassCache: true,
-                          ResultType: 'simple' as const,
-                      },
-                  ]
-                : []),
-        ];
-        const batchRes = await RunView.FromMetadataProvider(provider).RunViews<unknown>(batchParams, system);
-        const failed = batchRes.find((r) => !r.Success);
-        if (failed != null) {
-            throw new Error(`Reading rubric evaluation scores and criteria failed: ${failed.ErrorMessage ?? 'unknown error'}`);
-        }
-        const scores = (batchRes[0]?.Results ?? []) as RubricEvaluationScoreRow[];
-        const criteria = (versionIDs.length > 0 ? (batchRes[1]?.Results ?? []) : []) as RubricCriterionRow[];
+        const [scores, criteria] = await Promise.all([
+            SimpleRead<RubricEvaluationScoreRow>(
+                provider,
+                system,
+                RUBRIC_EVALUATION_SCORE_ENTITY,
+                `EvaluationID IN (${evalList})`,
+                ['EvaluationID', 'CriterionID', 'ScaleLevelID', 'RawValue', 'IsNotApplicable', 'Rationale'],
+            ),
+            versionIDs.length > 0
+                ? SimpleRead<RubricCriterionRow>(
+                      provider,
+                      system,
+                      RUBRIC_CRITERION_ENTITY,
+                      `RubricVersionID IN (${versionIDs.map((id) => `'${QuoteSql(id)}'`).join(',')})`,
+                      ['ID', 'RubricVersionID', 'ParentID', 'Key', 'Name', 'NodeType', 'ScaleID', 'Sequence'],
+                  )
+                : Promise.resolve([]),
+        ]);
 
-        const scaleIDs = deduplicateIDs(
+        const scaleIDs = DeduplicateIDs(
             criteria.map((c) => c.ScaleID).filter((id): id is string => id != null),
         );
         const scaleLevels = scaleIDs.length === 0

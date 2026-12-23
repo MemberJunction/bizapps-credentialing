@@ -221,17 +221,26 @@ export function BuildMintParamsFor(request: MintInviteRequest): ActionParam[] {
 }
 
 /**
+ * Builds the {@link MintInviteRequest} for a certification Assessment standard of an application:
+ * the application is the subject, the label names only the standard code (never the applicant's name),
+ * and the lifetime comes from the standard mapping.
+ */
+export function MintRequestForAssessment(target: InviteTarget, applicationID: string): MintInviteRequest {
+    return {
+        StepID: target.CaliberStepID,
+        Subject: { EntityName: APPLICATIONS_ENTITY, ID: applicationID },
+        Label: `Credentialing assessment ${target.StandardCode}`,
+        TTLHours: target.InviteTTLHours,
+    };
+}
+
+/**
  * The input parameters of `Caliber: Mint Widget Invite` for one target. The subject is the application, so the
  * Caliber invite scope (and every session started on it) carries the application's ID. The label names the
  * standard code only: Caliber shows it to operators, and it never carries the applicant's name.
  */
 export function BuildMintParams(target: InviteTarget, applicationID: string): ActionParam[] {
-    return BuildMintParamsFor({
-        StepID: target.CaliberStepID,
-        Subject: { EntityName: APPLICATIONS_ENTITY, ID: applicationID },
-        Label: `Credentialing assessment ${target.StandardCode}`,
-        TTLHours: target.InviteTTLHours,
-    });
+    return BuildMintParamsFor(MintRequestForAssessment(target, applicationID));
 }
 
 function outputValue(params: readonly ActionParam[], name: string): unknown {

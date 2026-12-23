@@ -101,4 +101,11 @@ describe('OrderRubricCriteria & BuildCriterionScores', () => {
             { Key: 'k2c', Name: 'Unscored criterion', Level: null, LevelRank: null, Rationale: null },
         ]);
     });
+
+    it('throws when a score references a ScaleLevelID that is not among the loaded scale levels', () => {
+        const missingLevelScores: RubricEvaluationScoreRow[] = [
+            { EvaluationID: 'e1', CriterionID: 'c1a', ScaleLevelID: 'lvl-missing', RawValue: null, IsNotApplicable: false, Rationale: 'Orphan level' },
+        ];
+        expect(() => BuildCriterionScores(criteria, missingLevelScores, scaleLevels)).toThrow('lvl-missing');
+    });
 });

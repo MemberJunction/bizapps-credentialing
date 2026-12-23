@@ -202,11 +202,14 @@ export function BuildCriterionScores(
         }
         if (score.ScaleLevelID != null) {
             const info = levelInfoById.get(score.ScaleLevelID.toLowerCase());
+            if (info == null) {
+                throw new Error(`Rubric scale level ${score.ScaleLevelID} was not found among the loaded scale levels.`);
+            }
             return {
                 Key: criterion.Key,
                 Name: criterion.Name,
-                Level: info?.Label ?? null,
-                LevelRank: info?.Rank ?? null,
+                Level: info.Label,
+                LevelRank: info.Rank,
                 Rationale: score.Rationale ?? null,
             };
         }

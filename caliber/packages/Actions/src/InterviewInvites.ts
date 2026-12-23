@@ -9,7 +9,6 @@ import { ApplicationScopeSupport, QuoteSql, SystemUser } from '@mj-biz-apps/cred
 import type { mjBizAppsCredentialingCaliberInterviewInviteEntity } from '@mj-biz-apps/credentialing-caliber-entities';
 import type { mjBizAppsCredentialingApplicationEntity } from '@mj-biz-apps/credentialing-entities';
 import {
-    APPLICATIONS_ENTITY,
     INTERVIEW_INVITE_ENTITY,
     INTERVIEW_STANDARD_ENTITY,
     MINT_WIDGET_INVITE_ACTION,
@@ -22,6 +21,7 @@ import {
     ComposeInvitationEmail,
     GroupTargetsByStep,
     MergeStepTargets,
+    MintRequestForAssessment,
     PlanPendingInvites,
     ReadMintOutput,
     ResolveRecipients,
@@ -324,12 +324,7 @@ export class InterviewInvites {
         provider: IMetadataProvider,
     ): Promise<{ Invite: MintedInvite; Link: string }> {
         return InterviewInvites.MintInvite(
-            {
-                StepID: target.CaliberStepID,
-                Subject: { EntityName: APPLICATIONS_ENTITY, ID: applicationID },
-                Label: `Credentialing assessment ${target.StandardCode}`,
-                TTLHours: target.InviteTTLHours,
-            },
+            MintRequestForAssessment(target, applicationID),
             base,
             principal,
             provider,

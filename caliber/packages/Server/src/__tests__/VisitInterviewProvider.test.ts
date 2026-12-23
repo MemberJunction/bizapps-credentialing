@@ -443,6 +443,19 @@ describe('VisitInterviewProvider.Results', () => {
         await expect(new VisitInterviewProvider().Results([IV_1], provider)).rejects.toThrow('no completed assessment');
     });
 
+    it('throws when a completed assessment has a RubricEvaluationID whose rubric has no criteria rows', async () => {
+        invites = [{ ID: 'inv-1', SiteVisitInterviewID: IV_1, InviteScopeID: 'sc-1', SentAt: atOffset(-10_000), CreatedAt: atOffset(-10_000) }];
+        sessions = [{ ID: 'sess-1', SubjectID: 'inv-1', Status: 'Evaluated', ResumeTokenExpiresAt: null, CompletedAt: atOffset(-5000), CreatedAt: atOffset(-8000) }];
+        assessments = [{ ID: 'a-1', AssessmentSessionID: 'sess-1', RubricVersionID: RV, RubricEvaluationID: 'eval-1', Evidence: null, CreatedAt: atOffset(-4000) }];
+        criteria = [];
+
+        await expect(new VisitInterviewProvider().Results([IV_1], provider)).rejects.toThrow('no rubric criteria');
+
+        // A rubric with only Group nodes and no Criterion nodes also throws.
+        criteria = [{ ID: 'g1', RubricVersionID: RV, ParentID: null, Key: 'grp', Name: 'Group only', NodeType: 'Group', ScaleID: null, Sequence: 1 }];
+        await expect(new VisitInterviewProvider().Results([IV_1], provider)).rejects.toThrow('no rubric criteria');
+    });
+
     it('throws when a read fails', async () => {
         VisitInterviewProvider.Seams.LoadResultData = async () => {
             throw new Error('assessments read failed');

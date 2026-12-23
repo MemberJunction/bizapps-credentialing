@@ -83,8 +83,8 @@ export interface TurnOffCancelledSummary {
 /** Test seams for {@link VisitInterviewInvites}. */
 export interface VisitInterviewInviteSeams {
     Now?: () => Date;
-    SetTimeout?: (fn: () => void, ms: number) => unknown;
-    ClearTimeout?: (handle: unknown) => void;
+    /** Schedules `fn` after `ms` and returns a callback that cancels the timer. */
+    ScheduleTimeout?: (fn: () => void, ms: number) => () => void;
     ResolveProtocol?: (stepID: string, provider: IMetadataProvider) => Promise<ResolvedStepLimits>;
     RunWithLock?: <T>(
         interviewID: string,
@@ -144,8 +144,8 @@ function errorClassName(err: unknown): string {
     return typeof err;
 }
 
-/** Orders invite rows oldest-to-newest by `__mj_CreatedAt`, then `ID`. */
-export function CompareVisitInvitesByRecency(
+/** Orders timestamped rows oldest-to-newest by `CreatedAt`, then `ID` (case-insensitive). */
+export function CompareByCreatedAtThenID(
     a: { ID: string; CreatedAt: Date },
     b: { ID: string; CreatedAt: Date },
 ): number {
@@ -156,21 +156,22 @@ export function CompareVisitInvitesByRecency(
     return a.ID.toLowerCase().localeCompare(b.ID.toLowerCase());
 }
 
-/** Returns the newest invite row according to {@link CompareVisitInvitesByRecency}, or `null` when empty. */
-export function NewestVisitInvite<T extends { ID: string; CreatedAt: Date }>(invites: readonly T[]): T | null {
-    if (invites.length === 0) {
+/** Returns the newest row according to {@link CompareByCreatedAtThenID}, or `null` when empty. */
+export function NewestByCreatedAtThenID<T extends { ID: string; CreatedAt: Date }>(rows: readonly T[]): T | null {
+    if (rows.length === 0) {
         return null;
     }
-    let newest = invites[0];
-    for (let i = 1; i < invites.length; i++) {
-        if (CompareVisitInvitesByRecency(newest, invites[i]) < 0) {
-            newest = invites[i];
+    let newest = rows[0];
+    for (let i = 1; i < rows.length; i++) {
+        if (CompareByCreatedAtThenID(newest, rows[i]) < 0) {
+            newest = rows[i];
         }
     }
     return newest;
 }
 
-function deduplicateIDs(ids: readonly string[]): string[] {
+/** Returns `ids` deduplicated case-insensitively, keeping each ID's first spelling and order. */
+export function DeduplicateIDs(ids: readonly string[]): string[] {
     const seen = new Set<string>();
     const out: string[] = [];
     for (const id of ids) {
@@ -212,7 +213,7 @@ export class VisitInterviewInvites {
         if (interviewIDs.length === 0) {
             return outcomes;
         }
-        const uniqueIDs = deduplicateIDs(interviewIDs);
+        const uniqueIDs = DeduplicateIDs(interviewIDs);
         const batchStartMs = VisitInterviewInvites.now().getTime();
 
         // Host-wide settings stop everybody; fail fast before the first claim.
@@ -327,7 +328,7 @@ export class VisitInterviewInvites {
         interviewIDs: readonly string[],
         provider: IMetadataProvider,
     ): Promise<TurnOffCancelledSummary> {
-        const uniqueIDs = deduplicateIDs(interviewIDs);
+        const uniqueIDs = DeduplicateIDs(interviewIDs);
         if (uniqueIDs.length === 0) {
             return { LinksTurnedOff: 0, FailedCount: 0, FailedInterviewIDs: [] };
         }
@@ -517,7 +518,7 @@ export class VisitInterviewInvites {
             stillCurrent = await VisitInterviewInvites.runWithLock(interviewID, principal, provider, async (txProvider) => {
                 const fresh = await VisitInterviewInvites.loadInterview(interviewID, txProvider);
                 const invites = await VisitInterviewInvites.loadInvitesForInterview(interviewID, txProvider);
-                const newest = NewestVisitInvite(invites);
+                const newest = NewestByCreatedAtThenID(invites);
                 const current = fresh != null && fresh.Status === 'Open' && newest != null && UUIDsEqual(newest.ID, inviteID);
                 if (current) {
                     return true;
@@ -582,11 +583,13 @@ export class VisitInterviewInvites {
         const runIsolated = VisitInterviewInvites.Seams.RunMailIsolated
             ?? ((purpose, work) => RunOnCallerOrIsolatedProvider(purpose, undefined, work));
         const mail = VisitInterviewInvites.Seams.Mail ?? InterviewInvites.MailInvitation;
-        const setTimer = VisitInterviewInvites.Seams.SetTimeout ?? ((fn, ms) => setTimeout(fn, ms));
-        const clearTimer = VisitInterviewInvites.Seams.ClearTimeout ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
+        const scheduleTimeout = VisitInterviewInvites.Seams.ScheduleTimeout ?? ((fn, ms) => {
+            const handle = setTimeout(fn, ms);
+            return () => clearTimeout(handle);
+        });
 
         let timedOut = false;
-        let timerHandle: unknown;
+        let cancelTimer: () => void = () => undefined;
 
         const mailPromise = Promise.resolve().then(() =>
             runIsolated('Credentialing Caliber visit interview mail', (mailProvider) =>
@@ -602,7 +605,7 @@ export class VisitInterviewInvites {
         });
 
         const timeoutPromise = new Promise<never>((_resolve, reject) => {
-            timerHandle = setTimer(() => {
+            cancelTimer = scheduleTimeout(() => {
                 timedOut = true;
                 reject(new VisitMailTimeoutError());
             }, VISIT_MAIL_TIMEOUT_MS);
@@ -611,7 +614,7 @@ export class VisitInterviewInvites {
         try {
             return await Promise.race([mailPromise, timeoutPromise]);
         } finally {
-            clearTimer(timerHandle);
+            cancelTimer();
         }
     }
 
@@ -965,12 +968,15 @@ export class VisitInterviewInvites {
         if (VisitInterviewInvites.Seams.RevokeScopesForInvites != null) {
             return VisitInterviewInvites.Seams.RevokeScopesForInvites(inviteIDs, principal, provider);
         }
-        const uniqueIDs = deduplicateIDs(inviteIDs);
+        const uniqueIDs = DeduplicateIDs(inviteIDs);
         const subjectList = uniqueIDs.map((id) => `N'${QuoteSql(id)}'`).join(',');
+        // Read the active scope list as the system user so no filter can silently omit an active link;
+        // load and update each scope as the service principal (whose Update RLS restricts it to this entity).
+        const system = SystemUser.Get('Finding active Caliber invite scopes to turn off');
         // SubjectID is text (nvarchar): compare against text literals, never convert SubjectID.
         const scopes = await SimpleRead<{ ID: string }>(
             provider,
-            principal,
+            system,
             CALIBER_INVITE_SCOPE_ENTITY,
             `SubjectEntityName = N'${QuoteSql(VISIT_INTERVIEW_INVITE_ENTITY)}' AND Status = N'Active' AND SubjectID IN (${subjectList})`,
             ['ID'],
@@ -982,7 +988,7 @@ export class VisitInterviewInvites {
                 principal,
             );
             if (!(await entity.InnerLoad(CompositeKey.FromID(s.ID)))) {
-                continue;
+                throw new Error(`Invite scope ${s.ID} could not be loaded to turn off.`);
             }
             if (entity.Status === 'Revoked') {
                 continue;
