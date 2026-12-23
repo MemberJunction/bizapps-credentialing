@@ -9,6 +9,7 @@ function makeInterview(overrides: Partial<VisitInterviewDetailView> = {}): Visit
         ReviewTeamID: 'TEAM-1',
         StandardID: 'STD-42',
         StandardCode: '4.2',
+        StandardStatement: 'Emergency drills are held twice a year.',
         PersonName: 'Rosa Diaz',
         PersonTitle: 'Charge Nurse',
         DueAt: '2029-05-10T18:00:00.000Z',

@@ -1161,6 +1161,7 @@ describe('GetVisitInterviewsServerOperation', () => {
         const revOut = revRes.Output as GetVisitInterviewsOutput;
         expect(revOut.Interviews.map((i) => i.SiteVisitInterviewID)).toEqual([ivTeam1.ID]);
         expect(revOut.Interviews[0].StandardCode).toBe('4.2');
+        expect(revOut.Interviews[0].StandardStatement).toBe('Emergency drills are run on every shift.');
 
         for (const denied of [UNATTESTED_REVIEWER, DESK_REVIEWER, NO_TEAM_REVIEWER, COMMITTEE, APPLICANT, SIGNATORY, OTHER_ORG_STAFF]) {
             const res = await op.Execute({ ApplicationID: APP_ID }, { provider: asProvider(), user: denied });

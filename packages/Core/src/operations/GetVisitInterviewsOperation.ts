@@ -39,6 +39,7 @@ export interface GetVisitInterviewsInput {
 
 /** One staff interview with its answers reference and scoring-point answers (when finished or read). */
 export interface VisitInterviewDetailView extends VisitInterviewView {
+    StandardStatement: string;
     AnswersReference: string | null;
     Answers: VisitInterviewAnswer[] | null;
 }

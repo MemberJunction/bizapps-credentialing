@@ -37,10 +37,11 @@ export interface StaffInterviewPointGroup {
     Entries: StaffInterviewPointEntry[];
 }
 
-/** One standard block headed by its code, containing its people and grouped answers. */
+/** One standard block headed by its code and statement, containing its people and grouped answers. */
 export interface StaffInterviewStandardGroup {
     StandardID: string;
     StandardCode: string;
+    StandardStatement: string;
     People: VisitInterviewDetailView[];
     Points: StaffInterviewPointGroup[];
 }
@@ -100,6 +101,7 @@ export class StaffInterviewsModel {
                 group = {
                     StandardID: interview.StandardID,
                     StandardCode: interview.StandardCode,
+                    StandardStatement: interview.StandardStatement,
                     People: [],
                     Points: [],
                 };

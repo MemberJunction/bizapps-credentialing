@@ -112,6 +112,16 @@ describe('VisitInterviewsComponent (hosted by SiteVisitPanelComponent)', () => {
         return { fixture, panel: fixture.componentInstance, getInterviewsComp, el: fixture.nativeElement as HTMLElement, show };
     }
 
+    it('shows the due date after a standard that ends with a period, without doubled punctuation', () => {
+        const { el, show } = render({
+            Interviews: [makeInterview()],
+            Topics: [makeTopic({ Statement: 'Drills are held twice a year.' })],
+        });
+        show();
+        const title = el.querySelector('.cred-vi__group-title')!.textContent!.replace(/\s+/g, ' ').trim();
+        expect(title).toMatch(/^4\.2 Drills are held twice a year\. · Due \S/);
+    });
+
     it('hides "Interview staff" when there are no topics and gives the group container role="region"', () => {
         const { el } = render({ Topics: [], Interviews: [makeInterview()] });
         expect(el.textContent).not.toContain('Interview staff');

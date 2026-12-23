@@ -36,6 +36,7 @@ function makeInterview(overrides: Partial<VisitInterviewDetailView> = {}): Visit
         ReviewTeamID: 'TEAM-1',
         StandardID: 'STD-42',
         StandardCode: '4.2',
+        StandardStatement: 'Emergency drills are held twice a year.',
         PersonName: 'Rosa Diaz',
         PersonTitle: 'Charge Nurse',
         DueAt: '2029-05-10T18:00:00.000Z',
@@ -269,6 +270,9 @@ describe('StaffInterviewsComponent', () => {
         const text = el.textContent ?? '';
         expect(text).toContain('Staff interviews');
         expect(text).toContain('4.2');
+        expect(el.querySelector('.cred-si__standard-statement')!.textContent!.trim()).toBe(
+            'Emergency drills are held twice a year.',
+        );
         expect(text).toContain('Cancelled');
         expect(text).toContain('No answers were recorded.');
         expect(text).toContain('No level given');

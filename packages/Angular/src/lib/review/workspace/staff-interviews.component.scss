@@ -58,6 +58,11 @@
     font-size: var(--mj-text-base, 1rem);
     font-weight: var(--mj-font-semibold, 600);
     color: var(--mj-text-primary);
+    flex: 1 1 20rem;
+}
+
+.cred-si__standard-statement {
+    font-weight: var(--mj-font-normal, 400);
 }
 
 .cred-si__note-form {

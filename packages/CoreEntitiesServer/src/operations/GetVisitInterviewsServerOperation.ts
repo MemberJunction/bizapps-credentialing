@@ -24,6 +24,10 @@ import {
 import { OperationSupport } from './OperationSupport.js';
 import { IsoStringOrNull, ParseDateOrNull, PipelineSeams } from './PipelineSupport.js';
 
+interface VisitInterviewStandardRow extends VisitInterviewStandardOrderRow {
+    Statement: string;
+}
+
 interface RawVisitInterviewRow {
     ID: string;
     ReviewTeamID: string;
@@ -81,7 +85,7 @@ export class GetVisitInterviewsServerOperation extends GetVisitInterviewsOperati
             {
                 EntityName: CredentialingEntity.Standard,
                 ExtraFilter: `ProgramVersionID = '${verSql}'`,
-                Fields: ['ID', 'SectionID', 'Code', 'IsEligibility', 'Sequence'],
+                Fields: ['ID', 'SectionID', 'Code', 'Statement', 'IsEligibility', 'Sequence'],
                 OrderBy: 'Sequence ASC, Code ASC',
                 IgnoreMaxRows: true,
                 SkipTotalRowCount: true,
@@ -119,8 +123,8 @@ export class GetVisitInterviewsServerOperation extends GetVisitInterviewsOperati
         }
 
         const sections = (batch[1].Results ?? []) as VisitInterviewSectionOrderRow[];
-        const standards = (batch[2].Results ?? []) as VisitInterviewStandardOrderRow[];
-        const standardCodeByID = new Map(standards.map((st) => [st.ID.toLowerCase(), st.Code]));
+        const standards = (batch[2].Results ?? []) as VisitInterviewStandardRow[];
+        const standardByID = new Map(standards.map((st) => [st.ID.toLowerCase(), st]));
         const standardOrder = VisitInterviews.StandardOrderMap(sections, standards);
 
         const now = PipelineSeams.Now();
@@ -159,6 +163,7 @@ export class GetVisitInterviewsServerOperation extends GetVisitInterviewsOperati
 
         const interviews: VisitInterviewDetailView[] = rows.map((row) => {
             const key = row.ID.toLowerCase();
+            const standard = standardByID.get(row.StandardID.toLowerCase());
             const reading = readings.get(key) ?? { State: 'Unknown', AnswersReference: null };
             const dueAt = ParseDateOrNull(row.DueAt) ?? new Date(Number.NaN);
             const label = VisitInterviewRules.Label({
@@ -184,7 +189,8 @@ export class GetVisitInterviewsServerOperation extends GetVisitInterviewsOperati
                 SiteVisitInterviewID: row.ID,
                 ReviewTeamID: row.ReviewTeamID,
                 StandardID: row.StandardID,
-                StandardCode: standardCodeByID.get(row.StandardID.toLowerCase()) ?? '',
+                StandardCode: standard?.Code ?? '',
+                StandardStatement: standard?.Statement ?? '',
                 PersonName: row.PersonName,
                 PersonTitle: row.PersonTitle ?? null,
                 DueAt: IsoStringOrNull(row.DueAt) ?? '',
