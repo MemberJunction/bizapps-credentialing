@@ -375,7 +375,7 @@ export async function RunGateLifecycle(ctx) {
   await capture('Decided, notifications delivered');
 
   // The applicant's remaining operations, each called once on its own records and scanned (a refusal's sentence is output too).
-  stages.push({ Stage: 'Decided, the rest of the applicant operations', Outputs: await ctx.CaptureApplicantWrites(applicant, { ApplicationID: applicationID, SubjectID: subjectID, DocumentID: documentID }, ledger) });
+  stages.push({ Stage: 'Decided, the rest of the applicant operations', Outputs: await ctx.CaptureApplicantWrites(applicant, { ApplicationID: applicationID, SubjectID: subjectID, DocumentID: documentID, StandardID: standardOf('1.1') }, ledger) });
 
   return {
     Hex: hex,

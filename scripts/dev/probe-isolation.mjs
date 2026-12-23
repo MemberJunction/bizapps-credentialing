@@ -2779,7 +2779,7 @@ const APPLICANT_WRITES = new Set([
  * The applicant writes the lifecycle has not called yet, each once on the applicant's own records at the
  * end (the application is decided, so each answers with its own sentence or does no harm), and scanned.
  * @param {PersonaSession} applicant
- * @param {{ ApplicationID: string; SubjectID: string; DocumentID: string }} ids
+ * @param {{ ApplicationID: string; SubjectID: string; DocumentID: string; StandardID: string }} ids
  * @param {import('./probe-gate.mjs').OperationLedger} ledger
  */
 async function captureApplicantWrites(applicant, ids, ledger) {
@@ -2790,7 +2790,7 @@ async function captureApplicantWrites(applicant, ids, ledger) {
     [CredentialingOperation.AttestInLieu, { SubjectID: ids.SubjectID, DocumentRequirementID: randomUUID().toUpperCase(), Statement: 'We attest.' }],
     [CredentialingOperation.WithdrawApplication, { ApplicationID: ids.ApplicationID, Reason: 'Probe withdrawal of a decided application.' }],
     [CredentialingOperation.SubmitReportResponse, { ApplicationID: ids.ApplicationID, Body: 'Probe response to report.', DocumentIDs: [] }],
-    [CredentialingOperation.StartAssessment, { ApplicationID: ids.ApplicationID, StandardID: randomUUID().toUpperCase(), Continue: false }],
+    [CredentialingOperation.StartAssessment, { ApplicationID: ids.ApplicationID, StandardID: ids.StandardID, Continue: false }],
   ];
   const outputs = [];
   for (const [key, input] of calls) {

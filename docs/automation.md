@@ -168,9 +168,11 @@ the version's `PanelVoteThreshold`, a roll of exactly the committee's conflict-f
 window closes. A retried open finds the same election. The election's name carries only a short application reference,
 because any signed-in user can read an election's name.
 
-Members vote in BizApps Voting, whose scheduler closes the election at its closing time. A user with the
-`Voting Administrator` role then tallies and certifies it (or closes it early). Certifying records the result on the
-application, in the same transaction; a tally alone records nothing. At window
+Members vote on the Committee Docket, on the application the vote is about. Staff who hold the `Voting Administrator` role
+and have a person record close the vote from the application's detail (`Credentialing.ClosePanelVote`), which closes, tallies
+and certifies the election in one step. BizApps Voting's scheduler closes the election at its closing time if nobody has;
+staff then record the result the same way. Certifying records the result on the application, in the same transaction; a
+tally alone records nothing. At window
 close the application advances only when the result is `Passed` and a decision is drafted. `Failed` and `Tied` hold it for
 staff, and withdrawing the application cancels the election.
 
