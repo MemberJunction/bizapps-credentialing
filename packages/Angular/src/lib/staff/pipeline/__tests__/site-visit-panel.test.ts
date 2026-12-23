@@ -535,6 +535,42 @@ describe('SiteVisitPanelComponent', () => {
         show();
     });
 
+    it.each([
+        ['Mark completed', CompleteSiteVisitOperation],
+        ['Cancel visit', CancelSiteVisitOperation],
+    ])('"%s" leaves focus on the card title, because its button goes away', async (label, operation) => {
+        vi.useFakeTimers();
+        vi.spyOn(operation.prototype, 'Execute').mockResolvedValue({ Success: true, ResultCode: 'SUCCESS' });
+        const { el, show } = render({ SiteVisits: [makeVisit()] });
+        const button = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === label)!;
+        button.focus();
+        button.click();
+        // The list reloads later than the timer, so the button is still there when focus moves.
+        await vi.advanceTimersByTimeAsync(0);
+        show();
+        vi.runAllTimers();
+        expect(document.activeElement).toBe(el.querySelector('.cred-sv-card__title'));
+    });
+
+    it('puts focus back on the button when the request is refused', async () => {
+        vi.useFakeTimers();
+        vi.spyOn(CompleteSiteVisitOperation.prototype, 'Execute').mockImplementation(async () => {
+            button.blur();
+            show();
+            return { Success: false, ResultCode: 'REFUSED', ErrorMessage: 'Not now.' };
+        });
+        const { el, show } = render({ SiteVisits: [makeVisit()] });
+        const button = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Mark completed')!;
+        button.focus();
+        button.click();
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+        show();
+        vi.runAllTimers();
+        expect(document.activeElement).toBe(button);
+    });
+
     it('keeps a result message visible after parent inputs reload until dismissed', () => {
         const { fixture, comp, el, show } = render({ Interviews: [makeInterview()] });
         comp.OnInterviewResultMessage({

@@ -412,6 +412,27 @@ describe('VisitInterviewsComponent (hosted by SiteVisitPanelComponent)', () => {
         }
     });
 
+    it.each([true, false])('after "Cancel interview" (allowed: %s) focus is on the title or back on the button', async (allowed) => {
+        vi.useFakeTimers();
+        vi.spyOn(CancelVisitInterviewOperation.prototype, 'Execute').mockImplementation(async () => {
+            button.blur();
+            show();
+            return allowed
+                ? { Success: true, ResultCode: 'SUCCESS', Output: { Status: 'Cancelled', LinkOff: true } }
+                : { Success: false, ResultCode: 'REFUSED', ErrorMessage: 'Not now.' };
+        });
+        const { el, show } = render({ Interviews: [makeInterview({ Label: 'Sent' })] });
+        const button = el.querySelector<HTMLButtonElement>('button[aria-label="Cancel interview, Rosa Diaz"]')!;
+        button.focus();
+        button.click();
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+        show();
+        vi.runAllTimers();
+        expect(document.activeElement).toBe(allowed ? el.querySelector('.cred-sv-card__title') : button);
+    });
+
     it('leaves resend due date empty when the existing due date is in the past', () => {
         vi.useFakeTimers();
         const { getInterviewsComp, show } = render({

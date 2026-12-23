@@ -66,4 +66,45 @@ describe('FocusReturn', () => {
         vi.runAllTimers();
         expect(resolve).not.toHaveBeenCalled();
     });
+
+    describe('Hold', () => {
+        function focusedButton(): HTMLButtonElement {
+            const button = document.createElement('button');
+            document.body.append(button);
+            button.focus();
+            return button;
+        }
+
+        it('gives focus back to the control a request disabled', () => {
+            vi.useFakeTimers();
+            const button = focusedButton();
+            const refocus = new FocusReturn().Hold();
+            button.blur();
+            refocus();
+            vi.runAllTimers();
+            expect(document.activeElement).toBe(button);
+        });
+
+        it('leaves focus alone when something else took it meanwhile', () => {
+            vi.useFakeTimers();
+            focusedButton();
+            const refocus = new FocusReturn().Hold();
+            const other = focusedButton();
+            refocus();
+            vi.runAllTimers();
+            expect(document.activeElement).toBe(other);
+        });
+
+        it('uses the fallback when the control is gone', () => {
+            vi.useFakeTimers();
+            const button = focusedButton();
+            const refocus = new FocusReturn().Hold();
+            button.remove();
+            const other = document.createElement('button');
+            document.body.append(other);
+            refocus(() => other);
+            vi.runAllTimers();
+            expect(document.activeElement).toBe(other);
+        });
+    });
 });

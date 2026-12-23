@@ -85,7 +85,7 @@
                                                         type="button"
                                                         [disabled]="IsBusy"
                                                         [attr.aria-label]="(BusyKey === 'complete:' + visit.SiteVisitID ? 'Completing…' : 'Mark completed') + ', ' + windowLabel"
-                                                        (click)="CompleteVisit(visit, $event)">
+                                                        (click)="CompleteVisit(visit)">
                                                         {{ BusyKey === 'complete:' + visit.SiteVisitID ? 'Completing…' : 'Mark completed' }}
                                                     </button>
                                                     <button
@@ -94,7 +94,7 @@
                                                         type="button"
                                                         [disabled]="IsBusy"
                                                         [attr.aria-label]="(BusyKey === 'cancel:' + visit.SiteVisitID ? 'Cancelling…' : 'Cancel visit') + ', ' + windowLabel"
-                                                        (click)="CancelVisit(visit, $event)">
+                                                        (click)="CancelVisit(visit)">
                                                         {{ BusyKey === 'cancel:' + visit.SiteVisitID ? 'Cancelling…' : 'Cancel visit' }}
                                                     </button>
                                                 </div>

@@ -276,6 +276,7 @@ export class SiteVisitPanelComponent extends BaseAngularComponent implements OnD
         }
 
         const teamID = this.NewTeamID;
+        const refocus = this.focus.Hold();
         this.BusyKey = 'schedule';
         this.clearMessages();
         this.cdr.markForCheck();
@@ -311,6 +312,7 @@ export class SiteVisitPanelComponent extends BaseAngularComponent implements OnD
         } finally {
             this.BusyKey = null;
             this.cdr.markForCheck();
+            refocus();
         }
     }
 
@@ -333,6 +335,7 @@ export class SiteVisitPanelComponent extends BaseAngularComponent implements OnD
             return;
         }
 
+        const refocus = this.focus.Hold();
         this.BusyKey = `update:${siteVisitID}`;
         this.clearMessages();
         this.cdr.markForCheck();
@@ -367,14 +370,15 @@ export class SiteVisitPanelComponent extends BaseAngularComponent implements OnD
         } finally {
             this.BusyKey = null;
             this.cdr.markForCheck();
+            refocus();
         }
     }
 
-    public async CompleteVisit(visit: DetailSiteVisitView, event?: Event): Promise<void> {
+    public async CompleteVisit(visit: DetailSiteVisitView): Promise<void> {
         if (this.IsBusy) {
             return;
         }
-        this.focus.Capture(event);
+        const refocus = this.focus.Hold();
         this.BusyKey = `complete:${visit.SiteVisitID}`;
         this.clearMessages();
         this.cdr.markForCheck();
@@ -395,20 +399,21 @@ export class SiteVisitPanelComponent extends BaseAngularComponent implements OnD
                 this.ActiveFormKey = null;
             }
             this.Changed.emit();
-            this.restoreFocus(visit.ReviewTeamID);
+            this.focus.Schedule(() => this.cardHeading(visit.ReviewTeamID));
         } catch (err: unknown) {
             this.ErrorMessage = StudioMessages.FromError(err, 'save');
         } finally {
             this.BusyKey = null;
             this.cdr.markForCheck();
+            refocus();
         }
     }
 
-    public async CancelVisit(visit: DetailSiteVisitView, event?: Event): Promise<void> {
+    public async CancelVisit(visit: DetailSiteVisitView): Promise<void> {
         if (this.IsBusy) {
             return;
         }
-        this.focus.Capture(event);
+        const refocus = this.focus.Hold();
         this.BusyKey = `cancel:${visit.SiteVisitID}`;
         this.clearMessages();
         this.cdr.markForCheck();
@@ -429,12 +434,13 @@ export class SiteVisitPanelComponent extends BaseAngularComponent implements OnD
                 this.ActiveFormKey = null;
             }
             this.Changed.emit();
-            this.restoreFocus(visit.ReviewTeamID);
+            this.focus.Schedule(() => this.cardHeading(visit.ReviewTeamID));
         } catch (err: unknown) {
             this.ErrorMessage = StudioMessages.FromError(err, 'save');
         } finally {
             this.BusyKey = null;
             this.cdr.markForCheck();
+            refocus();
         }
     }
 
@@ -444,16 +450,12 @@ export class SiteVisitPanelComponent extends BaseAngularComponent implements OnD
     }
 
     private restoreFocus(teamID?: string): void {
-        this.focus.Restore(() => {
-            if (teamID) {
-                const heading = this.host.nativeElement.querySelector<HTMLElement>(
-                    `[id="cred-sv-card-title-${teamID}"]`,
-                );
-                if (heading != null) {
-                    return heading;
-                }
-            }
-            return this.host.nativeElement.querySelector<HTMLElement>('.cred-site-visit-panel__title');
-        });
+        this.focus.Restore(() => this.cardHeading(teamID));
+    }
+
+    private cardHeading(teamID?: string): HTMLElement | null {
+        const host = this.host.nativeElement;
+        const heading = teamID ? host.querySelector<HTMLElement>(`[id="cred-sv-card-title-${teamID}"]`) : null;
+        return heading ?? host.querySelector<HTMLElement>('.cred-site-visit-panel__title');
     }
 }

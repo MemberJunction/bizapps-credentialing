@@ -238,6 +238,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
 
         const dueIso = VisitInterviewsModel.LocalInputToIso(this.DueAtLocal);
         this.ResultMessage.emit(null);
+        const refocus = this.focus.Hold();
         this.setBusy(`ask:${this.ReviewTeamID}`);
         this.cdr.markForCheck();
         try {
@@ -276,6 +277,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
         } finally {
             this.setBusy(null);
             this.cdr.markForCheck();
+            refocus();
         }
     }
 
@@ -293,11 +295,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
         this.ResendDueAtLocal = VisitInterviewsModel.DefaultDueLocal(interview.DueAt);
         this.FormOpened.emit(this.ResendFormKey(interview.SiteVisitInterviewID));
         this.cdr.markForCheck();
-        this.focus.Schedule(() =>
-            this.host.nativeElement.querySelector<HTMLElement>(
-                `[id="cred-vi-resend-due-${interview.SiteVisitInterviewID}"]`,
-            ),
-        );
+        this.focus.Schedule(() => this.resendDueInput(interview.SiteVisitInterviewID));
     }
 
     public CloseResendForm(): void {
@@ -399,6 +397,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
 
     private async executeResend(interview: VisitInterviewView, dueIso: string): Promise<void> {
         this.ResultMessage.emit(null);
+        const refocus = this.focus.Hold();
         this.setBusy(`resend:${interview.SiteVisitInterviewID}`);
         this.cdr.markForCheck();
         try {
@@ -432,10 +431,12 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
         } finally {
             this.setBusy(null);
             this.cdr.markForCheck();
+            refocus(() => this.resendDueInput(interview.SiteVisitInterviewID));
         }
     }
 
     private async executeCancel(interview: VisitInterviewView): Promise<void> {
+        let cancelled = false;
         this.ResultMessage.emit(null);
         this.setBusy(`cancel:${interview.SiteVisitInterviewID}`);
         this.cdr.markForCheck();
@@ -461,8 +462,8 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
                     Message: VisitInterviewsModel.LINK_STILL_OFF_MESSAGE,
                 });
             }
+            cancelled = true;
             this.Changed.emit();
-            this.restoreFocus();
         } catch (err: unknown) {
             this.ResultMessage.emit({
                 Variant: 'error',
@@ -471,6 +472,11 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
         } finally {
             this.setBusy(null);
             this.cdr.markForCheck();
+            if (cancelled) {
+                this.focus.Schedule(() => this.heading());
+            } else {
+                this.restoreFocus();
+            }
         }
     }
 
@@ -500,14 +506,18 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
     }
 
     private restoreFocus(): void {
-        this.focus.Restore(() => {
-            const cardHeading = this.host.nativeElement
-                .closest('.cred-sv-card')
-                ?.querySelector<HTMLElement>('.cred-sv-card__title');
-            if (cardHeading != null) {
-                return cardHeading;
-            }
-            return this.host.nativeElement.querySelector<HTMLElement>('[data-role="vi-heading"]');
-        });
+        this.focus.Restore(() => this.heading());
+    }
+
+    private heading(): HTMLElement | null {
+        const host = this.host.nativeElement;
+        return (
+            host.closest('.cred-sv-card')?.querySelector<HTMLElement>('.cred-sv-card__title') ??
+            host.querySelector<HTMLElement>('[data-role="vi-heading"]')
+        );
+    }
+
+    private resendDueInput(interviewID: string): HTMLElement | null {
+        return this.host.nativeElement.querySelector<HTMLElement>(`[id="cred-vi-resend-due-${interviewID}"]`);
     }
 }
