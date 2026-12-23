@@ -493,8 +493,8 @@ The product is composed from the MemberJunction platform and the BizApps family.
 | Anonymous pre-application intake (eligibility pre-check, inquiry) | **BizApps Forms** (hard dependency) with magic links, creating the subject and Draft application on pass | Forms already provides anonymous sessions, captcha, rate limiting and entity binding; the application itself is not a form |
 | The application (standards runner) | **Owned by this product** | Per-standard states, provenance, citations, prefill, conversations and freeze semantics are the product |
 | Multi-examiner / oral-board scoring | **MemberJunction core Rubrics** | Core Rubrics computes cohort consensus across human raters in core Credentialing without Caliber |
-| Conversational and psychometrically validated assessments | **Caliber** as an **optional add-on** (`bizapps-credentialing-caliber`) feeding Assessment standards | Caliber is paid and Credentialing must be offerable free; core Credentialing never references Caliber directly |
-| Panel voting | **BizApps Voting** as an **optional bridge** (`bizapps-credentialing-voting`) behind the `Panel Vote` decision mode | Voting is pre-1.0 and an Open App cannot declare an optional dependency; bridged via `BasePanelVoteProvider` until Voting releases |
+| Conversational and psychometrically validated assessments | **Caliber** as an **optional add-on** (`caliber/`) feeding Assessment standards | Caliber is paid and Credentialing must be offerable free; core Credentialing never references Caliber directly |
+| Panel voting | **BizApps Voting**, behind the `Panel Vote` decision mode | Secret ballots, rolls, tally and certification already exist there |
 | Committee rosters, terms, meetings, agenda items for escalated objections | **BizApps Committees** | The deciding body already exists there; the docket's passive window and sign-off stay here |
 | Learning and in-platform CE | **LXP** as a verified claim source (no LXP app exists yet) | Settled boundary: LXP owns learning; this product owns the credential |
 | Lapse risk | **Sonar / Predictive Studio** | Signals out, risk in |

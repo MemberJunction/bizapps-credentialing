@@ -17,10 +17,10 @@ This document records the decisions. The FRD (`credentialing-frd.md`) stays the 
 |---|---|---|
 | D1 | Credentialing stays the system of record for every record a decision rests on: stage history, answers and provenance, AI findings and reactions, decisions and signatures, conditions, credentials, cycles. Other apps hold the activity around those records. | Defensibility; the same rule applies to every app, workflow engine included. |
 | D2 | **Collaboration is a hard dependency.** Applications get internal team spaces; review panels and site-visit teams get sealed sub-spaces. **Applicants are never seated in any space.** | Collaboration is the work surface; it has no anonymity and no organization isolation, so the applicant boundary stays structural in Credentialing. |
-| D3 | **Caliber is an optional add-on** (`bizapps-credentialing-caliber`, its own Open App). Core Credentialing never references Caliber. | Caliber is paid; Credentialing must be offerable free. |
+| D3 | **Caliber is an optional add-on** (`caliber/` in this repository, its own Open App). Core Credentialing never references Caliber. | Caliber is paid; Credentialing must be offerable free. |
 | D4 | **Fees and payments are out of scope.** No Fee response type, no Orders dependency. | Taking money is a different category of app; a separate, deliberate decision. |
 | D5 | **Which moves are legal stays in Credentialing** — a per-version **stage plan** drawn from a **fixed stage catalogue**, enforced by the `Application` entity subclass. **Sequencing and automation run on MJ's task-graph engine.** Now: **hooks** at stage boundaries run customer MJ Actions and agents (Flow agents included) as durable task graphs that report back only through Credentialing Actions and never set a status. Phase 8 moves the review-to-release build's own sweeps and queues onto MJ substrates. The lifecycle itself is **not** moved onto one task graph per application: that would duplicate the hook triggers, split the single signing transaction and fight `Info Requested`. | MJ PR #6763 (merged to `next` 2026-11-19) added pluggable human-task providers, External and Wait steps, durable retry, status-following triggers and lifted the 50-step cap for code-built graphs, and MJ's workflow guide now says apps must not hand-roll outboxes, attempt counters or status sweeps. One engine limit remains: the dispatcher reloads every active graph on every pass (`TaskGraphDispatcher.ts` `propagateAndRollup` → `findActiveGraphIDs`), another reason not to hold one graph open per application for weeks. |
-| D6 | **Voting is an optional bridge** (`bizapps-credentialing-voting`, its own Open App) behind a core extension point, the `Panel Vote` decision mode. | Voting is `0.0.0`; an Open App cannot declare an optional dependency. Fold into core once Voting is released. |
+| D6 | **Voting is a hard dependency** behind the `Panel Vote` decision mode. | It was an optional bridge while Voting was `0.0.0`; Voting 7.0.0 is released, so the bridge is folded in (`packages/Server/src/voting`). |
 | D7 | **Forms is a hard dependency** for anonymous pre-application intake (eligibility pre-check, inquiry), as the FRD already says (§8). | Forms owns anonymous sessions, captcha, disqualification endings. |
 | D8 | **BizApps Tasks is used through Collaboration's work panel only** (space-scoped visibility). No direct mirroring of Credentialing work into Tasks until Tasks ships organization- and assignee-scoped permissions (`docs/notes-for-dependency-owners.md`, request 7). | Tasks grants `UI` unfiltered and has no organization column; mirrored assignments would leak reviewer identity and cross organizations. Conditions stay Credentialing records with their own staff ledger. |
 | D9 | **Multi-examiner scoring uses MJ core Rubrics**, in core Credentialing, without Caliber. | Core Rubrics already computes cohort consensus across human raters. |
@@ -252,9 +252,9 @@ one row per Person-subject live credential, `CredentialCode` = the program's cre
 `OrganizationID` column. The same view backs FR-12.7's registry export. Its `EvidenceURL` is the public verification page (FR-12.6), which the review-to-release build does not have yet; Phase 3 adds it (`Credential.VerificationToken`, a pre-auth route, an organization-branded page). Credentials recorded as issued
 by an external body (FR-12.3, `IssuingSource = 'External Issuer'`) ship with it.
 
-## 9. Optional add-ons
+## 9. Panel votes and assessments
 
-### 9.1 Panel vote (`bizapps-credentialing-voting`)
+### 9.1 Panel vote (BizApps Voting)
 
 Core defines `BasePanelVoteProvider` (abstract, ClassFactory key `Panel Vote`) and `PanelVote`
 (Application, provider, external election ID, `Open` · `Passed` · `Failed` · `Tied` · `Void`). A
@@ -263,11 +263,11 @@ entering Committee a durable trigger asks the provider to open a ballot, keyed o
 retry never opens a second one (an empty conflict-free roster opens nothing and notifies staff); the result is recorded through the core operation
 `RecordPanelResult`; the committee window then advances only on `Passed` with a drafted decision, and
 any other result holds the application for staff. Eligible voters = the version committee's active
-members minus `ConflictedUserIDs`, as Common Person IDs. The bridge registers a Voting election type
+members minus `ConflictedUserIDs`, as Common Person IDs. Credentialing ships a Voting election type
 `credentialing-panel` (Secret by default, Motion contest, threshold from `ProgramVersion.PanelVoteThreshold`) whose driver
 calls `RecordPanelResult` from `OnResultsCertified`.
 
-### 9.2 Assessments and Caliber (`bizapps-credentialing-caliber`)
+### 9.2 Assessments and Caliber (`caliber/`)
 
 Core adds the `Assessment` response type with vendor-neutral `AssessmentResult` rows (source, score,
 passed, optional `RubricEvaluationID`), an `AssessmentTiming` (`Before Submission` gates submit;
@@ -284,7 +284,7 @@ examiners decide nothing on their own: a Caliber result is recorded only after C
 - FR-2.3/2.4, FR-4.14, FR-4.16: remove Fee standards.
 - FR-11.3: outcome vocabulary per program (`ProgramOutcome`), standing, conditions.
 - FR-19.3: `ApplicationStageChange` / `CredentialStatusChange` audit rows plus customer workflows and actions bound via Credentialing hooks per §4.4 (not `EntityEvent` triggers on Credentialing tables).
-- §8: add Collaboration, Voting (optional bridge), MJ Rubrics; Caliber marked optional add-on; Orders row removed; Tasks row per D8.
+- §8: add Collaboration, Voting, MJ Rubrics; Caliber marked optional add-on; Orders row removed; Tasks row per D8.
 - Appendix A: the §4.1 state machine, follow-up kinds, condition and standing state machines.
 
 ## 11. Open decisions (owner: product)

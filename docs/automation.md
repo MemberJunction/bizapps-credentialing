@@ -13,7 +13,7 @@ Each `ProgramVersion` declares a forward stage path via `ProgramVersionStage` ro
   - `Executive Sign-Off` (after `Committee`, before `Decided`; mirrored to `ProgramVersion.RequiresExecutiveApproval`).
 - **Follow-up application paths** (`Monitoring Report`, `Interim Report`, `Substantive Change`): travel `Draft` → `Submitted` → `In Review`, then enabled post-review stages (`Site Visit` → `Team Report` → `Response to Report`), then `Committee` (when the program/version requires committee review for follow-ups) or `Decided`, then `Closed` (`StagePlanRules.ForwardPath`).
 - **Version-level workflow settings**:
-  - `DecisionMode`: `'Passive Window'` (supported today via `CommitteeWindow`) or `'Panel Vote'` (disabled in Program Studio until the panel-vote add-on is installed; refused by `SaveStagePlan` if selected).
+  - `DecisionMode`: `'Passive Window'` (supported today via `CommitteeWindow`) or `'Panel Vote'` (a BizApps Voting election; see [Panel votes](#panel-votes)).
   - `AIPreReviewOnSubmit`: boolean controlling whether `SubmitApplication` enqueues the built-in AI pre-review upon entering `Submitted`.
 - **Immutability & cloning**: `SaveStagePlan` writes `ProgramVersionStage` rows and `DecisionMode`/`AIPreReviewOnSubmit` only on `Draft` versions (`AuthoringLock.ForVersion`). `Active` and `Retired` versions are locked; cloning a version copies its `ProgramVersionStage` rows and `ProgramVersionHook` bindings onto the new `Draft`, and activating a version re-validates the stage plan (`StagePlanRules.Validate`).
 
@@ -160,13 +160,25 @@ Inside the grace, or while its message is live, such a row is asked for again on
 request).
 
 
-## Optional add-ons
+## Panel votes
 
-Two add-on Open Apps extend Credentialing through the extension points above. Credentialing never references either; each is its own repository, installed after Credentialing and the app it bridges to.
+When an application enters Committee on a version whose `DecisionMode` is `Panel Vote`, `Credentialing: Open Panel Vote`
+opens one secret BizApps Voting election of the type `Credentialing Panel` (`metadata/election-types`): a single motion at
+the version's `PanelVoteThreshold`, a roll of exactly the committee's conflict-free members, closing when the committee
+window closes. A retried open finds the same election. The election's name carries only a short application reference,
+because any signed-in user can read an election's name.
 
-| Add-on | Joins Credentialing to | Extension points it uses |
-|---|---|---|
-| [`bizapps-credentialing-voting`](https://github.com/MemberJunction/bizapps-credentialing-voting) (`mj-bizapps-credentialing-voting`) | BizApps Voting | `BasePanelVoteProvider` (`'Panel Vote'`) opens a secret `credentialing-panel` election when a Panel Vote application enters Committee; its election-type driver records the certified result through `PanelVotes.RecordResult`. Activating a version whose `DecisionMode` is `Panel Vote` needs it installed. |
-| [`bizapps-credentialing-caliber`](https://github.com/MemberJunction/bizapps-credentialing-caliber) (`mj-bizapps-credentialing-caliber`) | BizApps Caliber | The hook target `Credentialing Caliber: Send Interview Invite` (bound `On Enter` on `In Review`) invites the applicant to the Caliber interview of each `During Review` assessment standard it maps; a durable `MJ: Entity Actions` binding on `Applications` · AfterCreate (`NewValues.IsHistorical === false`, run as the add-on's service user through `RunAsUserID`) does the same for `Before Submission` standards; its Caliber `ReviewAdvance` driver records the reviewed interview through `Assessments.RecordResult` (`Source = 'Caliber'`). The add-on owns its own schema (`__mj_BizAppsCredentialingCaliber`: the standard-to-Step mapping and the invitations sent). |
+Members vote in BizApps Voting, whose scheduler closes the election at its closing time. A user with the
+`Voting Administrator` role then tallies and certifies it (or closes it early). Certifying records the result on the
+application, in the same transaction; a tally alone records nothing. At window
+close the application advances only when the result is `Passed` and a decision is drafted. `Failed` and `Tied` hold it for
+staff, and withdrawing the application cancels the election.
 
-Both add-ons call Credentialing only through its public hook Actions and its server-side recording helpers, and both run their Credentialing reads as the system user inside their own code, so neither needs a grant on a Credentialing entity. Setup for each is in its repository's README.
+`VotingPanelProvider` and `CredentialingPanelServerDriver` (`packages/Server/src/voting`) are the two classes that join the
+apps, through `BasePanelVoteProvider` and `PanelVotes.RecordResult`.
+
+## Caliber interviews (optional)
+
+An assessment standard can be a BizApps Caliber interview. That part is a separate Open App in this repository's
+[`caliber/`](../caliber/README.md) folder, for hosts that have Caliber; Credentialing never references it. Without it,
+staff, oral boards and customer workflows record assessment results as described above.

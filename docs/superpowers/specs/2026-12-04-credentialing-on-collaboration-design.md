@@ -17,7 +17,7 @@ showcase and proof that Committees ships.
 3. **Chief of Staff "Credentialing" skill** — read-only (`Get Records` / `Get Record` only), so Sage sees exactly what
    the asking user can see; modelled on Committees' "Committees & Governance" skill.
 4. **Cross-app pieces** — oral boards and site visits as `MJ_BizApps_Tasks: Meetings` (Meeting Links), as Committees
-   does meetings. Voting stays through the existing voting add-on.
+   does meetings. Panel votes run on BizApps Voting.
 5. **Showcase and proof** — a showcase seed, live persona tests (staff, reviewer, applicant, outsider), a live AI test of
    the skill, a screenshot skill. The persona tests grow with each project.
 

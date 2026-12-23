@@ -2,7 +2,7 @@
 
 This document records the verified local development setup joining MemberJunction
 (`mj`), the BizApps dependency apps (`bizapps-common`, `bizapps-tasks`,
-`bizapps-committees`, `bizapps-collaboration`, `bizapps-forms`), and `bizapps-credentialing` in one linked pnpm workspace.
+`bizapps-committees`, `bizapps-collaboration`, `bizapps-forms`, `bizapps-voting`), and `bizapps-credentialing` in one linked pnpm workspace.
 
 ## Directory Layout & Sibling Versions
 
@@ -17,6 +17,7 @@ All repositories live as siblings inside a single workspace parent directory
 | `bizapps-committees/` | `MemberJunction/bizapps-committees` | branch `next` | `1.5.0` | Dependency app (`__mj_BizAppsCommittees`, manifest name `mj-committees`) |
 | `bizapps-collaboration/` | `MemberJunction/bizapps-collaboration` | branch `next` (`d189790`) | `0.1.0` | Dependency app (`__mj_BizAppsCollaboration`, manifest name `mj-bizapps-collaboration`; see Task 12 notes below for local MJ-`next` compile patch) |
 | `bizapps-forms/` | `MemberJunction/bizapps-forms` | branch `next` (`a25875b3`) | `1.0.0` | Dependency app (`__mj_BizAppsForms`, manifest name `mj-bizapps-forms`) |
+| `bizapps-voting/` | `MemberJunction/bizapps-voting` | tag `v7.0.0` | `7.0.0` | Dependency app (`__mj_BizAppsVoting`, manifest name `mj-bizapps-voting`) |
 | `bizapps-credentialing/` | `MemberJunction/bizapps-credentialing` | branch `feature/c4-forms-intake` | `0.0.0` | Product app (`__mj_BizAppsCredentialing`) |
 
 Workspace linking & build notes:
@@ -136,11 +137,11 @@ when `Credentialing` exists in `__mj.Application`, it also ensures the
     B1 verification: the variable was present but empty on this instance, and the token's `kid`
     changed at every restart; after setting it, a token minted before a restart still answered
     `CurrentUser` after it. Generate it without printing it — see "Rebuild from nothing", step 9.
-  - `dynamicPackages.server` registers `@mj-biz-apps/common-server` (`LoadBizAppsCommonServer`), `@mj-biz-apps/tasks-server` (`LoadBizAppsTasksServer`), `@mj-biz-apps/committees-server` (`LoadCommitteesServer`), `@mj-biz-apps/collaboration-server` (`LoadBizAppsCollaborationServer`), `@mj-biz-apps/forms-server` (`LoadBizAppsFormsServer`), and `@mj-biz-apps/credentialing-server` (`LoadBizAppsCredentialingServer`).
-  - `dynamicPackages.client` registers `@mj-biz-apps/common-ng`, `@mj-biz-apps/tasks-ng`, `@mj-biz-apps/committees-ng`, `@mj-biz-apps/collaboration-ng`, `@mj-biz-apps/forms-ng`, and `@mj-biz-apps/credentialing-ng` (`Enabled: true`).
+  - `dynamicPackages.server` registers `@mj-biz-apps/common-server` (`LoadBizAppsCommonServer`), `@mj-biz-apps/tasks-server` (`LoadBizAppsTasksServer`), `@mj-biz-apps/committees-server` (`LoadCommitteesServer`), `@mj-biz-apps/collaboration-server` (`LoadBizAppsCollaborationServer`), `@mj-biz-apps/forms-server` (`LoadBizAppsFormsServer`), `@mj-biz-apps/voting-server` (`LoadBizAppsVotingServer`), and `@mj-biz-apps/credentialing-server` (`LoadBizAppsCredentialingServer`).
+  - `dynamicPackages.client` registers `@mj-biz-apps/common-ng`, `@mj-biz-apps/tasks-ng`, `@mj-biz-apps/committees-ng`, `@mj-biz-apps/collaboration-ng`, `@mj-biz-apps/forms-ng`, `@mj-biz-apps/voting-ng`, and `@mj-biz-apps/credentialing-ng` (`Enabled: true`).
 - `mj/packages/MJAPI/package.json` and `mj/packages/MJExplorer/package.json` list
   those server/client packages at their sibling versions (`5.66.0`, `1.13.0`,
-  `1.5.0`, `0.1.0`, `1.0.0`, `0.0.0`), plus any transitive workspace packages added by `mj:manifest:api`
+  `1.5.0`, `0.1.0`, `1.0.0`, `7.0.0`, `0.0.0`), plus any transitive workspace packages added by `mj:manifest:api`
   and `mj:manifest:explorer`. Run `corepack pnpm install` at the workspace parent after manifest regeneration.
 - Client bootstrap in MJ 6.2.2 writes `OPEN_APP_CLIENT_MODULES` directly into
   `mj/packages/MJExplorer/src/app/generated/class-registrations-manifest.ts`
@@ -156,7 +157,7 @@ when `Credentialing` exists in `__mj.Application`, it also ensures the
 | `corepack pnpm mj migrate` / `codegen` / `sync push` (core) | `mj/` | `mj/.env` | Core schema (`__mj`) and core metadata |
 | `corepack pnpm run start:api` | `mj/` (Turbo executes in `mj/packages/MJAPI/`) | `mj/packages/MJAPI/.env` | Symlinked to `mj/.env`; `GRAPHQL_PORT=4050` |
 | `corepack pnpm run start:explorer` | `mj/` | — | Serves on port `4251`, targets MJAPI `4050` |
-| Dependency `corepack pnpm run mj:migrate` | Each sibling repo root (`bizapps-common/`, `bizapps-tasks/`, `bizapps-committees/`, `bizapps-collaboration/`, `bizapps-forms/`) | `.env` at each sibling repo root | Leaf-first order (`common` -> `tasks` -> `committees`/`collaboration`/`forms`); **Attempt A worked** (see below); `bizapps-collaboration` and `bizapps-forms` also run `corepack pnpm exec mj sync push --dir=metadata --ci` |
+| Dependency `corepack pnpm run mj:migrate` | Each sibling repo root (`bizapps-common/`, `bizapps-tasks/`, `bizapps-committees/`, `bizapps-collaboration/`, `bizapps-forms/`, `bizapps-voting/`) | `.env` at each sibling repo root | Leaf-first order (`common` -> `tasks` -> `committees`/`collaboration`/`forms`/`voting`); **Attempt A worked** (see below); `bizapps-collaboration` and `bizapps-forms` also run `corepack pnpm exec mj sync push --dir=metadata --ci` |
 | App `corepack pnpm run mj:migrate` | `bizapps-credentialing/` | `bizapps-credentialing/.env` | Creates `__mj_BizAppsCredentialing` and inserts `__mj.SchemaInfo` |
 | App `corepack pnpm run mj:codegen` | `bizapps-credentialing/` | `bizapps-credentialing/.env` | Resolves `bizapps-credentialing/mj.config.cjs` + `.env` |
 | App `corepack pnpm exec mj sync push --dir=metadata --ci` | `bizapps-credentialing/` | `bizapps-credentialing/.env` | Then `corepack pnpm run metadata:strip-sync` (removes the `sync` blocks the push wrote; see "Rebuild from nothing", step 5) |
@@ -578,6 +579,7 @@ the order after first-run setup by the review-to-release run.
    (cd ../bizapps-committees && corepack pnpm run mj:migrate)
    (cd ../bizapps-collaboration && corepack pnpm run mj:migrate && corepack pnpm exec mj sync push --dir=metadata --ci && git checkout -- metadata/)
    (cd ../bizapps-forms && corepack pnpm run mj:migrate && corepack pnpm exec mj sync push --dir=metadata --ci && git checkout -- metadata/)
+   (cd ../bizapps-voting && corepack pnpm run mj:migrate)
    corepack pnpm run dev:owner
    ```
    On the first run `dev:owner` prints `Application 'Credentialing' not yet in metadata; skipping MJ:
@@ -810,7 +812,7 @@ A user API key (`mj_sk_…`, `x-api-key` header) is not used by this harness.
 | `cred-team-report` | `CRD-39 - Team report` | server only (team report authoring/submission/release, leak scan, applicant response freeze, stage window gates) |
 | `cred-follow-up` | `CRD-40 - Follow-up` | server only (monitoring, interim, and substantive-change follow-ups, scoping, Review Focus 5 scan, committee resolution) |
 | `cred-intake` | `CRD-41 - Intake` | server only (anonymous intake form action, `IntakeApplication.Create`, `ForPartyPerson` lock, idempotency, collision disambiguation, post-commit invitation) |
-| `cred-panel` | `CRD-42 - Panel vote` | server only (fixture `BasePanelVoteProvider` add-on extension point, roster conflict filter, durable open/void, idempotency, committee window advance) |
+| `cred-panel` | `CRD-42 - Panel vote` | server only (roster conflict filter, durable open/void, idempotency, committee window advance on a fixture `BasePanelVoteProvider`; election, ballots, certification and cancellation on BizApps Voting) |
 | `cred-assessment` | `CRD-43 - Assessment` | server only (assessment standard authoring/clone rules, Before Submission & During Review gates, `Assessments.RecordResult`, staff operation, hook action, applicant score withholding) |
 
 ```sh
