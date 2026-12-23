@@ -79,6 +79,16 @@
                         Team report
                     </button>
                 }
+                @if (ShowStaffInterviews && StaffInterviewsCount > 0) {
+                    <button
+                        mjButton
+                        Variant="outline"
+                        type="button"
+                        (click)="JumpToStaffInterviews()">
+                        <i class="fa-solid fa-list-ul" aria-hidden="true"></i>
+                        Staff interviews ({{ StaffInterviewsCount }})
+                    </button>
+                }
                 <button
                     mjButton
                     Variant="outline"
@@ -854,6 +864,16 @@
                 }
             </main>
         </div>
+    }
+
+    @if (ShowStaffInterviews) {
+        <bizapps-cred-staff-interviews
+            [ApplicationID]="ApplicationID"
+            [Provider]="ProviderToUse"
+            [CanNote]="StaffInterviewsCanNote"
+            (NotePosted)="OnStaffInterviewNotePosted($event)"
+            (CountChanged)="OnStaffInterviewsCountChanged($event)">
+        </bizapps-cred-staff-interviews>
     }
 
     <bizapps-cred-document-viewer

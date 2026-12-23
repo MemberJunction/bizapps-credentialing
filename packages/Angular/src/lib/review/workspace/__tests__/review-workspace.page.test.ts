@@ -497,4 +497,92 @@ describe('ReviewWorkspacePage', () => {
         await page.CloseOralBoard(std);
         expect(closeSpy).toHaveBeenCalledWith({ ApplicationID: 'APP-1', StandardID: 'STD-ORAL' }, expect.any(Object));
     });
+
+    it('shows staff interviews for Staff and attested Reviewer, keeps them during section reload, and hides on error/no-standing/app switch', async () => {
+        const page = createPage();
+        expect(page.ShowStaffInterviews).toBe(false);
+
+        vi.spyOn(GetTeamSpacesOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: { Spaces: [] },
+        });
+        const loadSpy = vi.spyOn(GetReviewWorkspaceOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: sampleWorkspace(),
+        });
+
+        page.ApplicationID = 'APP-1';
+        await page.Load();
+        expect(page.ShowStaffInterviews).toBe(true);
+        expect(page.StaffInterviewsCanNote).toBe(true);
+
+        page.OnStaffInterviewsCountChanged(3);
+        expect(page.StaffInterviewsCount).toBe(3);
+
+        // Selecting another section keeps ShowStaffInterviews true and CanNote at its last value.
+        page.IsLoading = true;
+        expect(page.ShowStaffInterviews).toBe(true);
+        expect(page.StaffInterviewsCanNote).toBe(true);
+
+        // Error hides the section and resets the count.
+        loadSpy.mockResolvedValueOnce({ Success: false, ResultCode: 'ERROR', ErrorMessage: 'Boom' });
+        await page.Load('SEC-1');
+        expect(page.ShowStaffInterviews).toBe(false);
+        expect(page.StaffInterviewsCount).toBe(0);
+
+        // Reloading as Staff shows it again; changing ApplicationID hides and resets count.
+        loadSpy.mockResolvedValueOnce({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: sampleWorkspace({ Header: { ...sampleWorkspace().Header, Audience: 'Staff', CanPost: false } }),
+        });
+        await page.Load('SEC-1');
+        expect(page.ShowStaffInterviews).toBe(true);
+        expect(page.StaffInterviewsCanNote).toBe(false);
+        page.OnStaffInterviewsCountChanged(2);
+        expect(page.StaffInterviewsCount).toBe(2);
+
+        page.ApplicationID = 'APP-2';
+        expect(page.ShowStaffInterviews).toBe(false);
+        expect(page.StaffInterviewsCount).toBe(0);
+    });
+
+    it('appends NotePosted observation to a loaded standard once without reload and ignores other standards or apps', async () => {
+        vi.spyOn(GetTeamSpacesOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: { Spaces: [] },
+        });
+        const loadSpy = vi.spyOn(GetReviewWorkspaceOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            ResultCode: 'SUCCESS',
+            Output: sampleWorkspace(),
+        });
+        const page = createPage();
+        page.ApplicationID = 'APP-1';
+        await page.Load();
+        const loadsBefore = loadSpy.mock.calls.length;
+
+        const obs = {
+            ...sampleWorkspace().Standards[0].Observations[0],
+            ObservationID: 'OBS-FROM-INTERVIEW',
+            AuthorType: 'Human' as const,
+            Type: 'Comment' as const,
+            Body: 'Follow up on emergency drills.',
+            Replies: [],
+        };
+
+        page.OnStaffInterviewNotePosted({ StandardID: 'STD-1', Observation: obs });
+        page.OnStaffInterviewNotePosted({ StandardID: 'STD-1', Observation: obs });
+        page.OnStaffInterviewNotePosted({ StandardID: 'STD-OUTSIDE', Observation: { ...obs, ObservationID: 'OBS-OUT' } });
+        expect(page.Workspace!.Standards[0].Observations.filter((o) => o.ObservationID === 'OBS-FROM-INTERVIEW')).toHaveLength(1);
+        expect(loadSpy).toHaveBeenCalledTimes(loadsBefore);
+
+        // Switching application blocks appending notes meant for the previous application.
+        page.ApplicationID = 'APP-2';
+        page.OnStaffInterviewNotePosted({ StandardID: 'STD-1', Observation: { ...obs, ObservationID: 'OBS-LATE' } });
+        expect(page.Workspace!.Standards[0].Observations.some((o) => o.ObservationID === 'OBS-LATE')).toBe(false);
+    });
 });

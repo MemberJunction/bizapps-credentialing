@@ -8,7 +8,7 @@
  * one-line rationale, `Agree, with changes`) and calibration confirmation, supports human commentary
  * with one-level replies and `Resolve`, and loads anonymized comparable answers on demand.
  */
-import { ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApplicationManager } from '@memberjunction/ng-base-application';
 import { BaseAngularComponent } from '@memberjunction/ng-base-types';
@@ -39,6 +39,7 @@ import {
     type ObservationView,
     type OralBoardScoreAnswer,
     type Reaction,
+    type ReviewAudience,
     type ReviewWorkspace,
     type ReviewWorkspaceRubricCriterion,
     type TeamSpaceSummary,
@@ -52,6 +53,8 @@ import { DocumentViewerComponent, type ViewerCitation } from '../../shared/docum
 import { ConversationComponent } from '../../shared/conversation/conversation.component';
 import { ProvenancePanelComponent } from '../../shared/provenance/provenance-panel.component';
 import { TeamReportComponent } from '../team-report/team-report.component';
+import { StaffInterviewsComponent } from './staff-interviews.component';
+import type { StaffInterviewNotePosted } from './staff-interviews.model';
 import {
     AssessmentStatusLabel,
     BuildObservationViewerCitation,
@@ -95,6 +98,7 @@ export interface ReviewWorkspaceSelection {
         ProvenancePanelComponent,
         ConversationComponent,
         TeamReportComponent,
+        StaffInterviewsComponent,
     ],
     templateUrl: './review-workspace.page.html',
     styleUrls: ['./review-workspace.page.scss'],
@@ -110,6 +114,11 @@ export class ReviewWorkspacePage extends BaseAngularComponent implements OnInit 
     private _refreshKey: number | null = null;
     private loadEpoch = 0;
     private teamSpacesApplicationID: string | null = null;
+    private staffInterviewsApplicationID: string | null = null;
+    private staffInterviewsAudience: ReviewAudience | null = null;
+    private staffInterviewsNeedsAttestation = false;
+
+    @ViewChild(StaffInterviewsComponent) private staffInterviewsComponent?: StaffInterviewsComponent;
 
     public readonly NoStandingMessage = NO_REVIEW_STANDING_MESSAGE;
     public readonly CalibrationConfirmation = REACTION_CALIBRATION_CONFIRMATION;
@@ -121,6 +130,8 @@ export class ReviewWorkspacePage extends BaseAngularComponent implements OnInit 
     public CurrentStandardIndex = -1;
     public TeamSpaces: TeamSpaceSummary[] = [];
     public TeamSpacesLoaded = false;
+    public StaffInterviewsCount = 0;
+    public StaffInterviewsCanNote = false;
 
     public IsLoading = false;
     public HasNoStanding = false;
@@ -194,6 +205,7 @@ export class ReviewWorkspacePage extends BaseAngularComponent implements OnInit 
             this.teamSpacesApplicationID = null;
             this.TeamSpaces = [];
             this.TeamSpacesLoaded = false;
+            this.clearStaffInterviewsState();
             if (this.loaded) {
                 void this.Load();
             }
@@ -267,6 +279,17 @@ export class ReviewWorkspacePage extends BaseAngularComponent implements OnInit 
         return this.Workspace != null && this.CurrentStandardIndex >= 0 && this.CurrentStandardIndex < this.Workspace.Standards.length - 1;
     }
 
+    public get ShowStaffInterviews(): boolean {
+        return (
+            this._applicationID != null &&
+            UUIDsEqual(this.staffInterviewsApplicationID, this._applicationID) &&
+            (this.staffInterviewsAudience === 'Staff' || this.staffInterviewsAudience === 'Reviewer') &&
+            !this.staffInterviewsNeedsAttestation &&
+            !this.HasNoStanding &&
+            !this.ErrorMessage
+        );
+    }
+
     ngOnInit(): void {
         void this.Load(this._sectionID);
     }
@@ -283,6 +306,7 @@ export class ReviewWorkspacePage extends BaseAngularComponent implements OnInit 
             this.Workspace = null;
             this.HasNoStanding = true;
             this.IsLoading = false;
+            this.clearStaffInterviewsState();
             this.cdr.markForCheck();
             return;
         }
@@ -314,6 +338,7 @@ export class ReviewWorkspacePage extends BaseAngularComponent implements OnInit 
 
             if (!result.Success || !result.Output) {
                 this.Workspace = null;
+                this.clearStaffInterviewsState();
                 if (result.ErrorMessage === NOT_FOUND_REASON) {
                     this.HasNoStanding = true;
                 } else {
@@ -326,6 +351,10 @@ export class ReviewWorkspacePage extends BaseAngularComponent implements OnInit 
             this.Workspace = ws;
             this.oralBoardDrafts.clear();
             this.NeedsAttestation = ws.Header.Audience === 'Reviewer' && ws.Header.ConflictAttestedAt == null;
+            this.staffInterviewsApplicationID = this._applicationID;
+            this.staffInterviewsAudience = ws.Header.Audience;
+            this.staffInterviewsNeedsAttestation = this.NeedsAttestation;
+            this.StaffInterviewsCanNote = Boolean(ws.Header.CanPost);
 
             if (
                 (ws.Header.Audience === 'Staff' || ws.Header.Audience === 'Reviewer') &&
@@ -346,6 +375,7 @@ export class ReviewWorkspacePage extends BaseAngularComponent implements OnInit 
         } catch (err) {
             if (epoch !== this.loadEpoch) return;
             this.Workspace = null;
+            this.clearStaffInterviewsState();
             this.ErrorMessage = ApplicantMessages.FromError(err, 'load');
         } finally {
             if (epoch === this.loadEpoch) {
@@ -666,6 +696,42 @@ export class ReviewWorkspacePage extends BaseAngularComponent implements OnInit 
     public ToggleTeamReport(): void {
         this.ShowTeamReport = !this.ShowTeamReport;
         this.cdr.markForCheck();
+    }
+
+    public OnStaffInterviewsCountChanged(count: number): void {
+        this.StaffInterviewsCount = count > 0 ? count : 0;
+        this.cdr.markForCheck();
+    }
+
+    public JumpToStaffInterviews(): void {
+        this.staffInterviewsComponent?.FocusHeading();
+    }
+
+    public OnStaffInterviewNotePosted(event: StaffInterviewNotePosted): void {
+        if (
+            this.Workspace == null ||
+            this._applicationID == null ||
+            !UUIDsEqual(this.staffInterviewsApplicationID, this._applicationID)
+        ) {
+            return;
+        }
+        const std = this.Workspace.Standards.find((s) => UUIDsEqual(s.StandardID, event.StandardID));
+        if (!std) {
+            return;
+        }
+        if (std.Observations.some((o) => UUIDsEqual(o.ObservationID, event.Observation.ObservationID))) {
+            return;
+        }
+        std.Observations = [...std.Observations, event.Observation];
+        this.cdr.markForCheck();
+    }
+
+    private clearStaffInterviewsState(): void {
+        this.staffInterviewsApplicationID = null;
+        this.staffInterviewsAudience = null;
+        this.staffInterviewsNeedsAttestation = false;
+        this.StaffInterviewsCanNote = false;
+        this.StaffInterviewsCount = 0;
     }
 
     public GoBackToAssignments(): void {

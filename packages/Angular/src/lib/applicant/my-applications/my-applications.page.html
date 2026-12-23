@@ -104,6 +104,9 @@
                                             }
                                         </ul>
                                     }
+                                    @if (VisitInterviewsText(app); as interviewsSummary) {
+                                        <p class="cred-my-apps__visit-interviews">{{ interviewsSummary }}</p>
+                                    }
                                     @if (NeedsYouOf(app).length > 0) {
                                         <div class="cred-my-apps__needs" aria-label="Needs you">
                                             <span class="cred-my-apps__needs-title">Needs you</span>

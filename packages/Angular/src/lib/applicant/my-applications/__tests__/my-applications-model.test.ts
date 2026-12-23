@@ -5,6 +5,7 @@ import {
     FormatApplicationAction,
     FormatApplicationProgress,
     FormatSiteVisitSummary,
+    FormatVisitInterviewsSummary,
     NO_APPLICATIONS_MESSAGE,
     NO_SUBJECT_MESSAGE,
     PICKER_HEADING,
@@ -119,6 +120,18 @@ describe('application display helpers', () => {
         expect(line).toContain('On Site');
         expect(line).toContain('Confirmed');
         expect(line).toContain('2027');
+    });
+
+    it('formats applicant staff interviews summary with only names and status, or null when missing/empty', () => {
+        expect(FormatVisitInterviewsSummary(undefined)).toBeNull();
+        expect(FormatVisitInterviewsSummary([])).toBeNull();
+        expect(
+            FormatVisitInterviewsSummary([
+                { PersonName: 'Rosa Diaz', Finished: true },
+                { PersonName: 'Ben Cole', Finished: false },
+                { PersonName: 'Omar Khan', Finished: null },
+            ]),
+        ).toBe('Staff interviews: Rosa Diaz (finished), Ben Cole (not finished), Omar Khan (status unavailable)');
     });
 });
 

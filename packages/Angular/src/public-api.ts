@@ -181,6 +181,7 @@ export {
     FormatApplicationAction,
     FormatApplicationProgress,
     FormatSiteVisitSummary,
+    FormatVisitInterviewsSummary,
     VisibleSiteVisits,
     NO_SUBJECT_MESSAGE,
     NO_APPLICATIONS_MESSAGE,
@@ -269,6 +270,14 @@ export {
     type DocketTone,
 } from './lib/review/docket/docket-model';
 export { ReviewWorkspacePage, type ReviewWorkspaceSelection } from './lib/review/workspace/review-workspace.page';
+export { StaffInterviewsComponent } from './lib/review/workspace/staff-interviews.component';
+export {
+    StaffInterviewsModel,
+    type StaffInterviewNotePosted,
+    type StaffInterviewPointEntry,
+    type StaffInterviewPointGroup,
+    type StaffInterviewStandardGroup,
+} from './lib/review/workspace/staff-interviews.model';
 export {
     COMPARABLE_ANSWERS_NOTE,
     CONFLICT_ATTESTATION_PROMPT,

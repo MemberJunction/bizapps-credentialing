@@ -5,7 +5,7 @@
  * from Angular templates so every rule is unit-tested without a DOM.
  */
 import { UUIDsEqual } from '@memberjunction/global';
-import type { ApplicantSiteVisitView, ApplicationStatus, DocumentLedger, MyApplication, MyCredential, MySubject } from '@mj-biz-apps/credentialing-core';
+import type { ApplicantSiteVisitView, ApplicantVisitInterviewView, ApplicationStatus, DocumentLedger, MyApplication, MyCredential, MySubject } from '@mj-biz-apps/credentialing-core';
 import { ApplicantCredentialFor, BuildNeedsYou, type NeedsYouItem } from '../../collaboration/credentialing-space.model';
 import { SUBJECT_ID_PARAM, SUBJECT_NOT_AVAILABLE_MESSAGE, SubjectContext } from '../../shared/subject-context.service';
 
@@ -103,6 +103,25 @@ export function FormatSiteVisitSummary(
             ? `${visit.StartsAt} – ${visit.EndsAt}`
             : `${VISIT_DATE_TIME_FORMAT.format(start)} – ${VISIT_DATE_TIME_FORMAT.format(end)}`;
     return `Site visit (${visit.Status}): ${when} · ${visit.Format}`;
+}
+
+/** Formats the applicant-facing staff interviews summary line, or null when missing or empty. */
+export function FormatVisitInterviewsSummary(
+    interviews: readonly ApplicantVisitInterviewView[] | undefined,
+): string | null {
+    if (interviews == null || interviews.length === 0) {
+        return null;
+    }
+    const parts = interviews.map((interview) => {
+        const status =
+            interview.Finished === true
+                ? 'finished'
+                : interview.Finished === false
+                  ? 'not finished'
+                  : 'status unavailable';
+        return `${interview.PersonName} (${status})`;
+    });
+    return `Staff interviews: ${parts.join(', ')}`;
 }
 
 /**
