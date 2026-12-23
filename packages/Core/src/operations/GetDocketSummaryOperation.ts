@@ -3,6 +3,7 @@ import { RegisterClass } from '@memberjunction/global';
 import type { mjBizAppsCredentialingCommitteeObjectionEntity } from '@mj-biz-apps/credentialing-entities';
 import type { MessageView } from './GetConversationOperation.js';
 import { CredentialingOperation } from './OperationKeys.js';
+import type { PanelVoteStatus } from '../rules/PanelVoteRules.js';
 
 /** Objection status values derived from the generated CommitteeObjection entity. */
 export type ObjectionStatus = mjBizAppsCredentialingCommitteeObjectionEntity['Status'];
@@ -42,6 +43,13 @@ export interface DocketSigningView {
     SignerTitle: string;
 }
 
+/** The application's latest panel vote, for a committee member to cast a ballot in. Never says who voted or how. */
+export interface DocketPanelVoteView {
+    /** The vote in the system that runs it. */
+    ExternalElectionID: string;
+    Status: PanelVoteStatus;
+}
+
 /** Output of `Credentialing.GetDocketSummary`. */
 export interface DocketSummary {
     DecisionID?: string | null;
@@ -55,6 +63,8 @@ export interface DocketSummary {
     RunSummary: string | null;
     /** The sign panel's decision; null unless the caller is an active signatory and the decision is with the executive. */
     Signing: DocketSigningView | null;
+    /** Null unless the caller is an active committee member and the program decides by panel vote. */
+    PanelVote: DocketPanelVoteView | null;
 }
 
 /**

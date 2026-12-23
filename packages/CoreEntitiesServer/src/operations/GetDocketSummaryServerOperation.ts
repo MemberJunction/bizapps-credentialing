@@ -25,6 +25,7 @@ import { FormatDateOnlyIso } from '../decisions/DecisionProjection.js';
 import { SignAndIssue } from '../decisions/SignAndIssue.js';
 import { ReviewAccess, type ReviewApplicationAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
+import { PanelVotes } from '../panel/PanelVotes.js';
 
 interface StandardRow {
     ID: string;
@@ -96,7 +97,11 @@ export class GetDocketSummaryServerOperation extends GetDocketSummaryOperation {
         const versionID = EscapeSQLString(access.Version.ID);
         const rv = RunView.FromMetadataProvider(provider);
 
-        const [stdRes, decRes, obsRes, assignRes, msgRes, objRes, runRes] = await rv.RunViews<unknown>(
+        const loadingVote = PanelVotes.ForDocket(
+            { ApplicationID: access.Application.ID, DecisionMode: access.Version.DecisionMode, Standings: access.Standings },
+            provider,
+        );
+        const loadingRows = rv.RunViews<unknown>(
             [
                 {
                     EntityName: CredentialingEntity.Standard,
@@ -163,6 +168,7 @@ export class GetDocketSummaryServerOperation extends GetDocketSummaryOperation {
             ],
             system,
         );
+        const [panelVote, [stdRes, decRes, obsRes, assignRes, msgRes, objRes, runRes]] = await Promise.all([loadingVote, loadingRows]);
 
         const failed = [stdRes, decRes, obsRes, assignRes, msgRes, objRes, runRes].find((r) => !r.Success);
         if (failed != null) {
@@ -260,6 +266,7 @@ export class GetDocketSummaryServerOperation extends GetDocketSummaryOperation {
             Objections: objections,
             RunSummary: runSummary,
             Signing: GetDocketSummaryServerOperation.signing(access, decision, outcomeLabel, user),
+            PanelVote: panelVote,
         };
     }
 

@@ -6,6 +6,7 @@ import {
     CredentialingEntity,
     NOT_FOUND_REASON,
     PanelVoteRules,
+    type DocketPanelVoteView,
     type PanelVoteResult,
     type PanelVoteThreshold,
 } from '@mj-biz-apps/credentialing-core';
@@ -16,7 +17,7 @@ import type {
 import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite } from '../guards/OperationWrite.js';
 import { PersonUserLink } from '../guards/PersonUserLink.js';
-import { ReviewAccess } from '../guards/ReviewAccess.js';
+import { ReviewAccess, type Standing } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { Notifications } from '../notify/Notifications.js';
 import { OperationSupport } from '../operations/OperationSupport.js';
@@ -88,6 +89,8 @@ interface ProgramHeader {
 interface MembershipPersonRow {
     PersonID: string | null;
 }
+
+type LatestVote = Pick<PanelVoteEntity, 'ID' | 'ExternalElectionID' | 'Status'>;
 
 interface OpenPrepared {
     ApplicationID: string;
@@ -503,6 +506,38 @@ export class PanelVotes {
                 });
             }
         });
+    }
+
+    /** The vote a committee member sees on the docket; null for anyone else and for programs without panel votes. */
+    public static async ForDocket(
+        application: { ApplicationID: string; DecisionMode: VersionHeader['DecisionMode']; Standings: readonly Pick<Standing, 'Audience'>[] },
+        provider: IMetadataProvider,
+    ): Promise<DocketPanelVoteView | null> {
+        if (application.DecisionMode !== 'Panel Vote' || !application.Standings.some((s) => s.Audience === 'Committee')) {
+            return null;
+        }
+        const vote = await PanelVotes.loadLatestVote(application.ApplicationID, provider);
+        return vote == null ? null : { ExternalElectionID: vote.ExternalElectionID, Status: vote.Status };
+    }
+
+    private static async loadLatestVote(applicationID: string, provider: IMetadataProvider): Promise<LatestVote | null> {
+        const res = await RunView.FromMetadataProvider(provider).RunView<LatestVote>(
+            {
+                EntityName: CredentialingEntity.PanelVote,
+                ExtraFilter: `ApplicationID = '${EscapeSQLString(applicationID)}'`,
+                Fields: ['ID', 'ExternalElectionID', 'Status'],
+                OrderBy: 'OpenedAt DESC, __mj_CreatedAt DESC',
+                MaxRows: 1,
+                SkipTotalRowCount: true,
+                BypassCache: true,
+                ResultType: 'simple',
+            },
+            SystemUser.Get("Reading an application's latest panel vote"),
+        );
+        if (!res.Success) {
+            throw new Error(`Could not load the latest panel vote: ${res.ErrorMessage ?? 'unknown error'}`);
+        }
+        return (res.Results ?? [])[0] ?? null;
     }
 
     private static async loadStageChange(

@@ -233,6 +233,9 @@ importers:
       '@mj-biz-apps/committees-entities':
         specifier: 7.3.0
         version: 7.3.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(@mj-biz-apps/collaboration-entities@7.2.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6))
+      '@mj-biz-apps/voting-ng':
+        specifier: 7.0.0
+        version: 7.0.0(1916349c938ad18ea774f9401e08c5d2)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -3942,6 +3945,37 @@ packages:
     peerDependencies:
       '@memberjunction/core': 6.3.0-edge.6
       '@memberjunction/global': 6.3.0-edge.6
+
+  '@mj-biz-apps/voting-ng-widgets@7.0.0':
+    resolution: {integrity: sha512-HrGAt7wHAKSayBGx44KpvgnqsSy4d8DfJaJAs0Yd1L6CZwrLlcTo4p9JWNQ/deNxxip3eEXcyQPzJHzpTE2RBg==}
+    peerDependencies:
+      '@angular/common': ^21.2.22
+      '@angular/core': ^21.2.22
+      '@angular/forms': ^21.2.22
+      '@angular/platform-browser': ^21.2.22
+      '@memberjunction/core': 6.3.0-edge.6
+      '@memberjunction/global': 6.3.0-edge.6
+      '@memberjunction/ng-base-types': '>=6.3.0-edge.4 <6.4.0'
+
+  '@mj-biz-apps/voting-ng@7.0.0':
+    resolution: {integrity: sha512-D/PjXs1Zbnh7t8VPGH6d+XKZSdPVkz4uU5B1G/YG/QCwiL4pKj6umFNCwjEPQekibRpMrvdITFwMFp00ptGqJg==}
+    peerDependencies:
+      '@angular/common': ^21.2.22
+      '@angular/core': ^21.2.22
+      '@angular/forms': ^21.2.22
+      '@memberjunction/core': 6.3.0-edge.6
+      '@memberjunction/core-entities': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/global': 6.3.0-edge.6
+      '@memberjunction/graphql-dataprovider': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/ng-base-forms': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/ng-base-types': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/ng-dashboard-viewer': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/ng-entity-viewer': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/ng-link-directives': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/ng-shared': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/ng-shared-generic': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/ng-ui-components': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/ui-primitives-core': '>=6.3.0-edge.4 <6.4.0'
 
   '@mj-biz-apps/voting-server@7.0.0':
     resolution: {integrity: sha512-cRImeYbP+TdkUb5S1oTiDY8DQ+8/fcXeaHjpf150gMTfl4WrQ6M2jlpOC3spgR1E7IN7IazUrv5JuqML3Lpl4w==}
@@ -9468,7 +9502,7 @@ packages:
     engines: {node: '>=20'}
 
   xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz:
-    resolution: {integrity: sha512-oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA==, tarball: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz}
+    resolution: {tarball: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz}
     version: 0.20.3
     engines: {node: '>=0.8'}
     hasBin: true
@@ -25440,6 +25474,41 @@ snapshots:
       '@memberjunction/core': 6.3.0-edge.6
       '@memberjunction/global': 6.3.0-edge.6
       zod: 3.25.76
+
+  '@mj-biz-apps/voting-ng-widgets@7.0.0(ed4d2d178d97cb4f6d826002fe7eef7b)':
+    dependencies:
+      '@angular/common': 21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@angular/core': 21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)
+      '@angular/forms': 21.2.22(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(@angular/platform-browser@21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(rxjs@7.8.2)
+      '@angular/platform-browser': 21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))
+      '@memberjunction/core': 6.3.0-edge.6
+      '@memberjunction/global': 6.3.0-edge.6
+      '@memberjunction/ng-base-types': 6.3.0-edge.6(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))
+      '@mj-biz-apps/voting-entities': 7.0.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)
+
+  '@mj-biz-apps/voting-ng@7.0.0(1916349c938ad18ea774f9401e08c5d2)':
+    dependencies:
+      '@angular/common': 21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@angular/core': 21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)
+      '@angular/forms': 21.2.22(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(@angular/platform-browser@21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(rxjs@7.8.2)
+      '@memberjunction/core': 6.3.0-edge.6
+      '@memberjunction/core-entities': 6.3.0-edge.6
+      '@memberjunction/global': 6.3.0-edge.6
+      '@memberjunction/graphql-dataprovider': 6.3.0-edge.6(ws@8.23.0)
+      '@memberjunction/ng-base-forms': 6.3.0-edge.6(febb72d5442f4dcac0c5187b7eea09f1)
+      '@memberjunction/ng-base-types': 6.3.0-edge.6(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))
+      '@memberjunction/ng-dashboard-viewer': 6.3.0-edge.6(01334dc6a32dfdec39c0e5cabbfd8671)
+      '@memberjunction/ng-entity-viewer': 6.3.0-edge.6(9b570da4cf624a3ec1f0907a60eb5878)
+      '@memberjunction/ng-link-directives': 6.3.0-edge.6(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(@angular/platform-browser@21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(@angular/router@21.2.21(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(@angular/platform-browser@21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(rxjs@7.8.2))(rxjs@7.8.2)(ws@8.23.0)
+      '@memberjunction/ng-shared': 6.3.0-edge.6(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(@angular/platform-browser@21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(@angular/router@21.2.21(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(@angular/platform-browser@21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(rxjs@7.8.2))(rxjs@7.8.2)(ws@8.23.0)
+      '@memberjunction/ng-shared-generic': 6.3.0-edge.6(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(@angular/platform-browser@21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(rxjs@7.8.2)(ws@8.23.0)
+      '@memberjunction/ng-ui-components': 6.3.0-edge.6(b98abd0cfe6a1f859c4870ef79d8ad4f)
+      '@memberjunction/ui-primitives-core': 6.3.0-edge.6(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@mj-biz-apps/voting-engine-base': 7.0.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)
+      '@mj-biz-apps/voting-entities': 7.0.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)
+      '@mj-biz-apps/voting-ng-widgets': 7.0.0(ed4d2d178d97cb4f6d826002fe7eef7b)
+    transitivePeerDependencies:
+      - '@angular/platform-browser'
 
   '@mj-biz-apps/voting-server@7.0.0(38c9582dc2d84212a2da90643bc29968)':
     dependencies:

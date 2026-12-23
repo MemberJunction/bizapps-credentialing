@@ -48,7 +48,8 @@
     "@mj-biz-apps/collaboration-entities": ">=7.2.0 <8.0.0",
     "@mj-biz-apps/collaboration-ng": ">=7.2.0 <8.0.0",
     "@mj-biz-apps/collaboration-ng-widgets": ">=7.2.0 <8.0.0",
-    "@mj-biz-apps/committees-entities": ">=7.3.0 <8.0.0"
+    "@mj-biz-apps/committees-entities": ">=7.3.0 <8.0.0",
+    "@mj-biz-apps/voting-ng": ">=7.0.0 <8.0.0"
   },
   "devDependencies": {
     "@angular/compiler": "21.2.22",
@@ -74,6 +75,7 @@
     "@mj-biz-apps/collaboration-ng": "7.2.0",
     "@mj-biz-apps/collaboration-ng-widgets": "7.2.0",
     "@mj-biz-apps/committees-entities": "7.3.0",
+    "@mj-biz-apps/voting-ng": "7.0.0",
     "typescript": "^5.9.3"
   }
 }

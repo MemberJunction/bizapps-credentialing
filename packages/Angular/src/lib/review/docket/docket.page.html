@@ -118,6 +118,12 @@
                                 (Done)="OnSigningDone($event)">
                             </bizapps-cred-sign-panel>
                         }
+                        @if (BallotElectionID; as electionID) {
+                            <section class="cred-docket__panel">
+                                <h3 class="cred-docket__panel-title">Your vote</h3>
+                                <mj-voting-explorer-ballot [electionId]="electionID" (BallotCast)="OnBallotCast()"></mj-voting-explorer-ballot>
+                            </section>
+                        }
                         <div class="cred-docket__grid">
                             <section class="cred-docket__panel">
                                 <h3 class="cred-docket__panel-title">Reviewer consensus</h3>

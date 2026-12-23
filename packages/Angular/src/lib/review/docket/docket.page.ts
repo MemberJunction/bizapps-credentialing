@@ -11,6 +11,7 @@
  */
 import { ChangeDetectorRef, Component, Input, ViewChild, inject, type OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { LogError } from '@memberjunction/core';
 import { UUIDsEqual } from '@memberjunction/global';
 import { BaseAngularComponent } from '@memberjunction/ng-base-types';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
@@ -29,6 +30,7 @@ import {
     type DocketSummary,
     type MessageView,
 } from '@mj-biz-apps/credentialing-core';
+import { VotingExplorerBallotComponent } from '@mj-biz-apps/voting-ng';
 import { ApplicantMessages } from '../../applicant/shared/applicant-messages';
 import { ConversationComponent } from '../../shared/conversation/conversation.component';
 import { RecordHistoryComponent } from '../../shared/record-history/record-history.component';
@@ -58,6 +60,7 @@ const DATE_TIME_FORMAT = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium',
         ConversationComponent,
         RecordHistoryComponent,
         SignPanelComponent,
+        VotingExplorerBallotComponent,
     ],
     templateUrl: './docket.page.html',
     styleUrls: ['./docket.page.scss'],
@@ -130,8 +133,32 @@ export class DocketPage extends BaseAngularComponent implements OnInit {
         return PanelVoteBadgeLabel(row);
     }
 
+    /** The vote the member can still cast a ballot in, or null. */
+    public get BallotElectionID(): string | null {
+        const vote = this.Summary?.PanelVote;
+        return vote?.Status === 'Open' ? vote.ExternalElectionID : null;
+    }
+
     public IsSelected(row: DocketRow): boolean {
         return this.SelectedApplicationID != null && UUIDsEqual(row.ApplicationID, this.SelectedApplicationID);
+    }
+
+    /** After a ballot: refresh the list, and leave the member's receipt on screen. */
+    public async OnBallotCast(): Promise<void> {
+        try {
+            const res = await new GetDocketOperation().Execute({}, { provider: this.ProviderToUse });
+            if (!res.Success || res.Output == null) {
+                throw new Error(res.ErrorMessage ?? 'unknown error');
+            }
+            if (!this.showApplications(res.Output.Applications)) {
+                await this.loadSelectedSummary();
+            }
+        } catch (err: unknown) {
+            LogError(`Refreshing the docket after a ballot failed: ${err instanceof Error ? err.message : String(err)}`);
+            this.StatusNotice = 'Your vote is recorded. The list could not be refreshed.';
+        } finally {
+            this.cdr.detectChanges();
+        }
     }
 
     public async Load(): Promise<void> {
@@ -147,23 +174,32 @@ export class DocketPage extends BaseAngularComponent implements OnInit {
                 this.Summary = null;
                 return;
             }
-            this.Applications = res.Output.Applications;
-            const currentStillPresent =
-                this.SelectedApplicationID != null &&
-                this.Applications.some((a) => UUIDsEqual(a.ApplicationID, this.SelectedApplicationID));
-            const nextID = currentStillPresent ? this.SelectedApplicationID : (this.Applications[0]?.ApplicationID ?? null);
-            this.SelectedApplicationID = nextID;
-            if (nextID) {
-                await this.loadSummary(nextID);
-            } else {
-                this.Summary = null;
-            }
+            this.showApplications(res.Output.Applications);
+            await this.loadSelectedSummary();
         } catch (err: unknown) {
             this.ErrorMessage = ApplicantMessages.FromError(err, 'load');
         } finally {
             this.IsLoading = false;
             this.cdr.detectChanges();
         }
+    }
+
+    /** Lists `applications`; when the selected one is gone, selects the first and returns false. */
+    private showApplications(applications: DocketRow[]): boolean {
+        this.Applications = applications;
+        if (this.SelectedRow != null) {
+            return true;
+        }
+        this.SelectedApplicationID = applications[0]?.ApplicationID ?? null;
+        return false;
+    }
+
+    private async loadSelectedSummary(): Promise<void> {
+        if (this.SelectedApplicationID == null) {
+            this.Summary = null;
+            return;
+        }
+        await this.loadSummary(this.SelectedApplicationID);
     }
 
     public async SelectApplication(row: DocketRow): Promise<void> {
