@@ -17,7 +17,7 @@ const state = { appStatus: 'Committee', historical: false, vote: 'Open' as Panel
 const logged: string[] = [];
 
 vi.mock('@memberjunction/core', async (importOriginal) => {
-    const { UserInfo, UserRoleInfo, EntityInfo, ProviderBase, DatabaseProviderBase } = await importOriginal<typeof import('@memberjunction/core')>();
+    const actual = await importOriginal<typeof import('@memberjunction/core')>();
     class RemoteOperationError extends Error {
         constructor(public Code: string, message: string) { super(message); }
     }
@@ -42,7 +42,7 @@ vi.mock('@memberjunction/core', async (importOriginal) => {
         }),
     };
     return {
-        BaseRemotableOperation, DatabaseProviderBase, ProviderBase, UserInfo, UserRoleInfo, EntityInfo, RemoteOperationError, RunView,
+        ...actual, BaseRemotableOperation, RemoteOperationError, RunView,
         LogError: (message: string) => { logged.push(message); },
     };
 });

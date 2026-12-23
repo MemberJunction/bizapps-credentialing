@@ -23,7 +23,7 @@ const state = { status: 'In Review', historical: false, responseType: 'Assessmen
 const logged: string[] = [];
 
 vi.mock('@memberjunction/core', async (importOriginal) => {
-    const { UserInfo, UserRoleInfo, EntityInfo, ProviderBase, DatabaseProviderBase } = await importOriginal<typeof import('@memberjunction/core')>();
+    const actual = await importOriginal<typeof import('@memberjunction/core')>();
     class RemoteOperationError extends Error {
         constructor(public Code: string, message: string) { super(message); }
     }
@@ -50,7 +50,7 @@ vi.mock('@memberjunction/core', async (importOriginal) => {
     };
     const RunView = { FromMetadataProvider: () => ({ RunViews: async (params: ViewParams[]) => params.map(answer) }) };
     return {
-        BaseRemotableOperation, DatabaseProviderBase, ProviderBase, UserInfo, UserRoleInfo, EntityInfo, RemoteOperationError, RunView,
+        ...actual, BaseRemotableOperation, RemoteOperationError, RunView,
         LogError: (message: string) => { logged.push(message); },
     };
 });
