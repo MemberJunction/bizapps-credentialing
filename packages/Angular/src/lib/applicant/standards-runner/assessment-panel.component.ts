@@ -89,9 +89,11 @@ export class AssessmentPanelComponent extends BaseAngularComponent {
     public IsStarting = false;
     public IsAskingToClose = false;
     public ErrorMessage = '';
+    /** How long the applicant can come back after closing; set while the panel is open. */
+    public ReturnWithinMinutes: number | null = null;
 
     public get Action(): ReturnType<typeof AssessmentAction> {
-        return AssessmentAction(this.Session);
+        return AssessmentAction(this.Session, lastOpened() === this.assessmentKey);
     }
 
     public async Start(): Promise<void> {
@@ -154,11 +156,14 @@ export class AssessmentPanelComponent extends BaseAngularComponent {
         }
     }
 
+    private get assessmentKey(): string {
+        return [this.ProviderToUse?.CurrentUser?.ID, this.ApplicationID, this.StandardID].join('|').toLowerCase();
+    }
+
     /** Asks the server for the link and shows it. Returns what to tell the applicant, or null when it opened. */
     private async open(): Promise<string | null> {
-        const assessment = [this.ProviderToUse?.CurrentUser?.ID, this.ApplicationID, this.StandardID].join('|').toLowerCase();
         const result = await new StartAssessmentOperation().Execute(
-            { ApplicationID: this.ApplicationID, StandardID: this.StandardID, Continue: lastOpened() === assessment },
+            { ApplicationID: this.ApplicationID, StandardID: this.StandardID, Continue: lastOpened() === this.assessmentKey },
             { provider: this.ProviderToUse },
         );
         if (!result.Success || result.Output == null) {
@@ -170,8 +175,9 @@ export class AssessmentPanelComponent extends BaseAngularComponent {
             return OPEN_FAILED_MESSAGE;
         }
         this.FrameUrl = this.sanitizer.bypassSecurityTrustResourceUrl(result.Output.Url);
+        this.ReturnWithinMinutes = result.Output.ReturnWithinMinutes;
         this.PanelRef?.nativeElement.showModal();
-        rememberOpened(assessment);
+        rememberOpened(this.assessmentKey);
         return null;
     }
 }

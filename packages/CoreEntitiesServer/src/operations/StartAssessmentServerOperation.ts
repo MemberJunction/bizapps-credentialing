@@ -38,12 +38,12 @@ export class StartAssessmentServerOperation extends StartAssessmentOperation {
 
         const system = SystemUser.Get('Reading the assessment an applicant starts');
         const standardID = EscapeSQLString(input.StandardID);
-        const [standards, results] = await RunView.FromMetadataProvider(provider).RunViews<{ ID: string; AssessmentTiming?: AssessmentTiming | null }>(
+        const [standards, results] = await RunView.FromMetadataProvider(provider).RunViews<{ ID: string; ResponseType?: string; AssessmentTiming?: AssessmentTiming | null }>(
             [
                 {
                     EntityName: CredentialingEntity.Standard,
-                    ExtraFilter: `ID = '${standardID}' AND ProgramVersionID = '${EscapeSQLString(application.ProgramVersionID)}' AND ResponseType = 'Assessment'`,
-                    Fields: ['ID', 'AssessmentTiming'],
+                    ExtraFilter: `ID = '${standardID}' AND ProgramVersionID = '${EscapeSQLString(application.ProgramVersionID)}'`,
+                    Fields: ['ID', 'ResponseType', 'AssessmentTiming'],
                     MaxRows: 1,
                     ResultType: 'simple',
                 },
@@ -65,6 +65,9 @@ export class StartAssessmentServerOperation extends StartAssessmentOperation {
         if (standard == null) {
             OperationSupport.Refuse(NOT_FOUND_REASON);
         }
+        if (standard.ResponseType !== 'Assessment') {
+            OperationSupport.Refuse('This standard is not an assessment.');
+        }
         const allowed = AssessmentRules.CanTake({
             ApplicationStatus: application.Status,
             IsHistorical: Boolean(application.IsHistorical),
@@ -75,14 +78,22 @@ export class StartAssessmentServerOperation extends StartAssessmentOperation {
             OperationSupport.Refuse(allowed.Reason);
         }
 
+        return OperationSupport.InExternalSystem(
+            `Opening the assessment of standard ${input.StandardID} on application ${application.ID}`,
+            "This assessment could not be opened. Try again; if it keeps happening, tell the program's staff.",
+            () => StartAssessmentServerOperation.start({ ...input, ApplicationID: application.ID, Continue: input.Continue === true }, provider),
+        );
+    }
+
+    private static async start(input: StartAssessmentInput, provider: IMetadataProvider): Promise<StartAssessmentOutput> {
         const sessions = AssessmentSessions.GetProvider();
-        const state = (await sessions?.States(application.ID, provider))?.get(input.StandardID.toLowerCase());
+        const state = (await sessions?.States(input.ApplicationID, provider))?.get(input.StandardID.toLowerCase());
         if (sessions == null || state == null) {
             OperationSupport.Refuse('This assessment is not ready to take online yet.');
         }
         if (state === 'Awaiting Review') {
             OperationSupport.Refuse('You have finished this assessment. Staff are reviewing it.');
         }
-        return sessions.Start({ ApplicationID: application.ID, StandardID: input.StandardID, Continue: input.Continue === true }, provider);
+        return sessions.Start(input, provider);
     }
 }

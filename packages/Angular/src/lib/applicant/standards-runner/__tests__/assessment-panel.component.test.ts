@@ -27,7 +27,7 @@ function createPanel(standardID = 'std'): AssessmentPanelComponent {
 }
 
 function answer(url: string) {
-    const result = { Success: true, ResultCode: 'SUCCESS', Output: { Url: url, ExpiresAt: '2026-12-24T00:00:00.000Z' } } as StartResult;
+    const result = { Success: true, ResultCode: 'SUCCESS', Output: { Url: url, ExpiresAt: '2026-12-24T00:00:00.000Z', ReturnWithinMinutes: 10 } } as StartResult;
     return vi.spyOn(StartAssessmentOperation.prototype, 'Execute').mockResolvedValue(result);
 }
 
@@ -59,6 +59,16 @@ describe('AssessmentPanelComponent', () => {
         await createPanel().Start();
         expect(start.mock.calls.map(([input]) => input.Continue)).toEqual([false, true, false, false]);
         expect([...tab.values()].join()).not.toContain('secret');
+    });
+
+    it('says how long the applicant has to come back, and offers to continue only what this tab opened', async () => {
+        answer(URL_OK);
+        const panel = createPanel();
+        panel.Session = 'In Progress';
+        expect(panel.Action.Label).toBe('Start interview');
+        await panel.Start();
+        expect(panel.ReturnWithinMinutes).toBe(10);
+        expect(panel.Action.Label).toBe('Continue interview');
     });
 
     it('still starts when the browser refuses storage', async () => {

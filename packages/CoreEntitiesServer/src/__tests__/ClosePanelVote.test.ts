@@ -139,6 +139,14 @@ describe('Credentialing.ClosePanelVote', () => {
         expect(panel.Closed).toEqual([]);
     });
 
+    it("logs the voting system's own error, and tells staff what to do instead of showing it", async () => {
+        panel.OnClose = () => { throw new Error('poll book unavailable'); };
+        expect(await close()).toMatchObject({
+            Success: false, ResultCode: 'REFUSED', ErrorMessage: 'The vote could not be closed. Try again; if it keeps happening, tell an administrator.',
+        });
+        expect(logged).toEqual([`Closing panel vote ${VOTE} failed: poll book unavailable`]);
+    });
+
     it("carries the voting system's reason, and never reports a result that was not recorded", async () => {
         panel.OnClose = () => OperationSupport.Refuse('The challenge window has not ended yet.');
         expect(await close()).toMatchObject({ Success: false, ErrorMessage: 'The challenge window has not ended yet.' });

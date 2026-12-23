@@ -16,7 +16,10 @@ export abstract class BaseAssessmentSessionProvider {
     /** A link to the standard's assessment. With `Continue`, one that returns to the assessment in progress, if there is one. */
     public abstract Start(input: StartAssessmentInput, provider: IMetadataProvider): Promise<StartAssessmentOutput>;
 
-    /** The reference staff open each standard's finished assessment by, keyed by lower-case standard ID. */
+    /**
+     * The reference staff open each standard's finished assessment by, keyed by lower-case standard ID. A standard whose
+     * applicant is still in an assessment is left out, even when an earlier attempt is finished.
+     */
     public abstract ReviewReferences(applicationID: string, provider: IMetadataProvider): Promise<ReadonlyMap<string, string>>;
 }
 

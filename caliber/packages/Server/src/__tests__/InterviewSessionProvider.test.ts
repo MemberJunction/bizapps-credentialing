@@ -25,12 +25,11 @@ beforeEach(() => {
     minted = [];
     mailed = 0;
     claimed = 0;
-    reads = { Invites: [{ StandardID: STD, CaliberStepID: STEP }], FinishedStepIDs: [], Standard: { Code: '2.2', Statement: 'Interview', InviteTTLHours: 72 }, Assessments: [], ResumableUntil: null };
+    reads = { Invites: [{ StandardID: STD, CaliberStepID: STEP }], Standard: { Code: '2.2', Statement: 'Interview', InviteTTLHours: 72 }, Assessments: [], Sessions: [] };
     InterviewSessionProvider.Seams.LoadInvites = async () => reads.Invites;
-    InterviewSessionProvider.Seams.LoadFinishedSteps = async () => reads.FinishedStepIDs;
+    InterviewSessionProvider.Seams.LoadSessions = async () => reads.Sessions;
     InterviewSessionProvider.Seams.LoadStandard = async () => reads.Standard;
     InterviewSessionProvider.Seams.LoadAssessments = async () => reads.Assessments;
-    InterviewSessionProvider.Seams.LoadResumableUntil = async () => reads.ResumableUntil;
     InterviewInvites.Seams.InviteBase = () => 'https://api.example.test/interview';
     InterviewInvites.Seams.ServicePrincipal = () => principal;
     InterviewInvites.Seams.Mail = async () => { mailed++; return { Recipients: [], DryRun: true }; };
@@ -57,6 +56,15 @@ afterEach(() => {
     }
 });
 
+function finished(StepID = STEP): InterviewReads['Sessions'][number] {
+    return { StepID, Finished: true, ResumableUntil: null };
+}
+
+/** An interview in progress that can be returned to for `ms` more; null before the visitor has connected. */
+function active(ms: number | null, StepID = STEP): InterviewReads['Sessions'][number] {
+    return { StepID, Finished: false, ResumableUntil: ms == null ? null : new Date(Date.now() + ms) };
+}
+
 function param(name: string): unknown {
     return minted[0]?.Params.find((p) => p.Name === name)?.Value;
 }
@@ -69,11 +77,22 @@ describe('InterviewSessionProvider', () => {
 
     it('is Ready once invited, and Awaiting Review for every standard of a Step whose interview is finished', async () => {
         reads.Invites = [{ StandardID: STD, CaliberStepID: STEP }, { StandardID: STD_2, CaliberStepID: STEP_2 }];
-        reads.FinishedStepIDs = [STEP_2.toUpperCase()];
+        reads.Sessions = [finished(STEP_2.toUpperCase())];
         expect([...(await new InterviewSessionProvider().States(APP, provider))]).toEqual([
             [STD.toLowerCase(), 'Ready'],
             [STD_2.toLowerCase(), 'Awaiting Review'],
         ]);
+    });
+
+    it.each([
+        ['one that can be returned to', () => [active(60_000)], 'In Progress'],
+        ['one that can be returned to, beside a finished one', () => [active(60_000), finished()], 'In Progress'],
+        ['one left for too long, which is about to be scored', () => [active(-1)], 'Awaiting Review'],
+        ['one nobody has connected to', () => [active(null)], 'Ready'],
+        ['one on another Step', () => [active(60_000, STEP_2)], 'Ready'],
+    ])('reports %s', async (_what, sessions, state) => {
+        reads.Sessions = sessions();
+        expect((await new InterviewSessionProvider().States(APP, provider)).get(STD.toLowerCase())).toBe(state);
     });
 
     it('lists nothing when no invitation went out', async () => {
@@ -82,7 +101,7 @@ describe('InterviewSessionProvider', () => {
     });
 
     it('throws when a read fails, rather than reporting a finished interview as ready', async () => {
-        InterviewSessionProvider.Seams.LoadFinishedSteps = async () => { throw new Error('sessions unavailable'); };
+        InterviewSessionProvider.Seams.LoadSessions = async () => { throw new Error('sessions unavailable'); };
         await expect(new InterviewSessionProvider().States(APP, provider)).rejects.toThrow('sessions unavailable');
     });
 
@@ -98,10 +117,10 @@ describe('InterviewSessionProvider', () => {
     });
 
     it('returns to an interview in progress without a new link, whose visitor would start over', async () => {
-        reads.ResumableUntil = new Date(Date.now() + 60_000);
+        reads.Sessions = [active(60_000)];
         const out = await new InterviewSessionProvider().Start({ ApplicationID: APP, StandardID: STD, Continue: true }, provider);
         expect(Object.fromEntries(new URL(out.Url).searchParams)).toEqual({ blueprint: STEP, redeemed: '1' });
-        expect(out.ExpiresAt).toBe(reads.ResumableUntil.toISOString());
+        expect(out.ExpiresAt).toBe(reads.Sessions[0].ResumableUntil?.toISOString());
         expect(minted).toEqual([]);
     });
 
@@ -109,7 +128,7 @@ describe('InterviewSessionProvider', () => {
         ['another tab or browser asks: it does not hold that interview', false, 60_000],
         ['the interview can no longer be continued', true, -1],
     ])('mints a link when %s', async (_why, Continue, ms) => {
-        reads.ResumableUntil = new Date(Date.now() + ms);
+        reads.Sessions = [active(ms)];
         await new InterviewSessionProvider().Start({ ApplicationID: APP, StandardID: STD, Continue }, provider);
         expect(minted).toHaveLength(1);
     });
@@ -117,6 +136,28 @@ describe('InterviewSessionProvider', () => {
     it('refuses a standard that was never invited, without minting', async () => {
         await expect(new InterviewSessionProvider().Start({ ApplicationID: APP, StandardID: STD_2, Continue: false }, provider)).rejects.toThrow('has no interview invitation');
         expect(minted).toEqual([]);
+    });
+
+    it('says how long the applicant has to come back, for a new link and for one in progress', async () => {
+        const start = (): ReturnType<InterviewSessionProvider['Start']> => new InterviewSessionProvider().Start({ ApplicationID: APP, StandardID: STD, Continue: true }, provider);
+        expect((await start()).ReturnWithinMinutes).toBe(10);
+        reads.Sessions = [active(60_000)];
+        expect((await start()).ReturnWithinMinutes).toBe(10);
+    });
+
+    it('returns to the interview that can be returned to, whatever else is on the Step', async () => {
+        reads.Sessions = [active(-1), active(60_000), finished()];
+        await new InterviewSessionProvider().Start({ ApplicationID: APP, StandardID: STD, Continue: true }, provider);
+        expect(minted).toEqual([]);
+    });
+
+    it('keeps an earlier attempt from staff while the applicant is still in another', async () => {
+        reads.Invites = [{ StandardID: STD, CaliberStepID: STEP }, { StandardID: STD_2, CaliberStepID: STEP_2 }];
+        reads.Assessments = [{ StepID: STEP, AssessmentID: 'partial' }, { StepID: STEP_2, AssessmentID: 'whole' }];
+        reads.Sessions = [active(60_000, STEP.toUpperCase()), finished()];
+        expect([...(await new InterviewSessionProvider().ReviewReferences(APP, provider))]).toEqual([[STD_2.toLowerCase(), 'whole']]);
+        reads.Sessions = [active(-1), finished()];
+        expect((await new InterviewSessionProvider().ReviewReferences(APP, provider)).get(STD.toLowerCase())).toBe('partial');
     });
 
     it('gives staff the newest assessment of every standard on the interviewed Step, and none for the others', async () => {

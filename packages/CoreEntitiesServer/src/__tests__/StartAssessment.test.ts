@@ -9,7 +9,7 @@ const STD = 'B0000000-0000-0000-0000-00000000000B';
 const VERSION = 'C0000000-0000-0000-0000-00000000000C';
 const RANDOM = 'D0000000-0000-0000-0000-00000000000D';
 const NOT_FOUND_SENTENCE = 'Record not found.';
-const LINK: StartAssessmentOutput = { Url: 'https://api.example.test/interview?ct=secret', ExpiresAt: '2026-12-24T00:00:00.000Z' };
+const LINK: StartAssessmentOutput = { Url: 'https://api.example.test/interview?ct=secret', ExpiresAt: '2026-12-24T00:00:00.000Z', ReturnWithinMinutes: 10 };
 
 const CANDIDATE = MakeUser('candidate', 'candidate@example.test', ['Credentialing Applicant']);
 const OTHER = MakeUser('other', 'other@example.test', ['Credentialing Applicant']);
@@ -19,7 +19,7 @@ const SYSTEM = MakeUser('system', 'system@example.test');
 
 interface ViewParams { EntityName: string; ExtraFilter: string }
 
-const state = { status: 'In Review', historical: false, timing: 'During Review' as string | null, results: 0, readFails: false };
+const state = { status: 'In Review', historical: false, responseType: 'Assessment', timing: 'During Review' as string | null, results: 0, readFails: false };
 const logged: string[] = [];
 
 vi.mock('@memberjunction/core', async (importOriginal) => {
@@ -43,8 +43,8 @@ vi.mock('@memberjunction/core', async (importOriginal) => {
     const answer = (p: ViewParams) => {
         if (state.readFails) return { Success: false, ErrorMessage: 'the database went away', Results: [] };
         if (/Standards$/.test(p.EntityName)) {
-            const hit = p.ExtraFilter.includes(STD) && p.ExtraFilter.includes(VERSION) && p.ExtraFilter.includes("ResponseType = 'Assessment'");
-            return { Success: true, Results: hit ? [{ ID: STD, AssessmentTiming: state.timing }] : [] };
+            const hit = p.ExtraFilter.includes(STD) && p.ExtraFilter.includes(VERSION);
+            return { Success: true, Results: hit ? [{ ID: STD, ResponseType: state.responseType, AssessmentTiming: state.timing }] : [] };
         }
         return { Success: true, Results: Array.from({ length: state.results }, (_, i) => ({ ID: `result-${i}` })) };
     };
@@ -74,14 +74,17 @@ vi.mock('../guards/SubjectAccess.js', async () => {
 });
 
 const { StartAssessmentServerOperation } = await import('../operations/StartAssessmentServerOperation.js');
+const { OperationSupport } = await import('../operations/OperationSupport.js');
 const { AssessmentSessions, BaseAssessmentSessionProvider } = await import('../assessments/BaseAssessmentSessionProvider.js');
 
 class FakeSessions extends BaseAssessmentSessionProvider {
     public Started: StartAssessmentInput[] = [];
     public constructor(private readonly states: () => ReadonlyMap<string, AssessmentSessionState>) { super(); }
     public async States(): Promise<ReadonlyMap<string, AssessmentSessionState>> { return this.states(); }
+    public OnStart: () => void = () => undefined;
     public async Start(input: StartAssessmentInput): Promise<StartAssessmentOutput> {
         this.Started.push(input);
+        this.OnStart();
         return LINK;
     }
     public async ReviewReferences(): Promise<ReadonlyMap<string, string>> { return new Map([...this.states().keys()].map((id) => [id, 'review-1'])); }
@@ -95,7 +98,7 @@ function run(user: UserInfo = CANDIDATE, input: StartAssessmentInput = { Applica
 }
 
 beforeEach(() => {
-    Object.assign(state, { status: 'In Review', historical: false, timing: 'During Review', results: 0, readFails: false });
+    Object.assign(state, { status: 'In Review', historical: false, responseType: 'Assessment', timing: 'During Review', results: 0, readFails: false });
     logged.length = 0;
     sessions = new FakeSessions(() => new Map([[STD.toLowerCase(), 'Ready']]));
     AssessmentSessions.Seams.OverrideProvider = sessions;
@@ -139,11 +142,40 @@ describe('Credentialing.StartAssessment', () => {
         expect(sessions.Started).toEqual([]);
     });
 
+    it('says so when the standard is answered in the application, not taken as an assessment', async () => {
+        state.responseType = 'Narrative';
+        expect((await run()).ErrorMessage).toBe('This standard is not an assessment.');
+        expect(sessions.Started).toEqual([]);
+    });
+
     it('says the assessment is not ready when nothing runs it, or no invitation went out', async () => {
         AssessmentSessions.Seams.OverrideProvider = null;
         expect((await run()).ErrorMessage).toBe('This assessment is not ready to take online yet.');
         AssessmentSessions.Seams.OverrideProvider = new FakeSessions(() => new Map());
         expect((await run()).ErrorMessage).toBe('This assessment is not ready to take online yet.');
+    });
+
+    it('lets the applicant back into one in progress', async () => {
+        AssessmentSessions.Seams.OverrideProvider = new FakeSessions(() => new Map([[STD.toLowerCase(), 'In Progress']]));
+        expect((await run()).Output).toEqual(LINK);
+    });
+
+    it("logs an assessment system's own error, and tells the applicant what to do instead of showing it", async () => {
+        const sentence = "This assessment could not be opened. Try again; if it keeps happening, tell the program's staff.";
+        sessions.OnStart = () => { throw new Error('service user svc@example.test is missing'); };
+        expect(await run()).toMatchObject({ Success: false, ResultCode: 'REFUSED', ErrorMessage: sentence });
+        AssessmentSessions.Seams.OverrideProvider = new FakeSessions(() => { throw new Error('sessions unavailable'); });
+        expect(await run()).toMatchObject({ Success: false, ResultCode: 'REFUSED', ErrorMessage: sentence });
+        expect(logged).toEqual([
+            `Opening the assessment of standard ${STD} on application ${APP} failed: service user svc@example.test is missing`,
+            `Opening the assessment of standard ${STD} on application ${APP} failed: sessions unavailable`,
+        ]);
+    });
+
+    it('passes on a refusal the assessment system wrote for the applicant', async () => {
+        sessions.OnStart = () => OperationSupport.Refuse('No attempts are left.');
+        expect((await run()).ErrorMessage).toBe('No attempts are left.');
+        expect(logged).toEqual([]);
     });
 
     it('fails, rather than treating it as empty, when a read fails', async () => {

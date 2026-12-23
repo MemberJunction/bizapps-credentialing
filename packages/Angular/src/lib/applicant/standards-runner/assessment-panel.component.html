@@ -16,7 +16,7 @@
         <h3 class="cred-assessment__title" [id]="'cred-assessment-title-' + StandardID">Interview for {{ Title }}</h3>
         @if (IsAskingToClose) {
             <div class="cred-assessment__ask" role="alert">
-                <span>Close the interview? If you have not finished, come back soon to continue.</span>
+                <span>Close the interview? If you have not finished, you have {{ ReturnWithinMinutes }} minutes to come back. After that it is scored as it is.</span>
                 <button #heading mjButton Variant="primary" type="button" (click)="KeepGoing()">Stay</button>
                 <button mjButton Variant="outline" type="button" (click)="Close()">Close</button>
             </div>

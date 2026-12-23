@@ -5,8 +5,11 @@ import type { RuleResult } from './RuleResult.js';
 /** Timing values for Assessment standards derived from the generated Standard entity. */
 export type AssessmentTiming = NonNullable<mjBizAppsCredentialingStandardEntity['AssessmentTiming']>;
 
-/** Where an applicant is with an assessment taken online: it can be started, or it is finished and staff are reviewing it. */
-export type AssessmentSessionState = 'Ready' | 'Awaiting Review';
+/**
+ * Where an applicant is with an assessment taken online: it can be started, it was started and can still be returned to,
+ * or it is over and staff are reviewing it.
+ */
+export type AssessmentSessionState = 'Ready' | 'In Progress' | 'Awaiting Review';
 
 const RECORDABLE_STATUSES: ReadonlySet<ApplicationStatus> = new Set<ApplicationStatus>([
     'Draft',

@@ -48,7 +48,11 @@ export class ClosePanelVoteServerOperation extends ClosePanelVoteOperation {
         if (panel == null) {
             OperationSupport.Refuse(PanelVoteRules.NoProviderActivationReason);
         }
-        await panel.CloseAndCertify(vote.ExternalElectionID, user, provider);
+        await OperationSupport.InExternalSystem(
+            `Closing panel vote ${vote.ID}`,
+            'The vote could not be closed. Try again; if it keeps happening, tell an administrator.',
+            () => panel.CloseAndCertify(vote.ExternalElectionID, user, provider),
+        );
 
         const recorded = await PanelVotes.LatestVote(access.Application.ID, provider);
         if (recorded == null || !UUIDsEqual(recorded.ID, vote.ID) || recorded.Status === 'Open') {

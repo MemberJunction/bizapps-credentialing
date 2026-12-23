@@ -338,9 +338,20 @@ describe('runner-model prefill and citation formatting', () => {
 });
 
 describe('AssessmentAction', () => {
-    it('offers the interview when it is ready, and says staff are reviewing a finished one', () => {
-        expect(AssessmentAction('Ready')).toEqual({ Label: 'Start interview', Note: null });
-        expect(AssessmentAction('Awaiting Review')).toEqual({ Label: null, Note: 'Finished. Staff are reviewing it.' });
-        expect(AssessmentAction(null)).toEqual({ Label: null, Note: null });
+    it.each([true, false])('offers the interview when it is ready, and says staff are reviewing a finished one (opened here: %s)', (here) => {
+        expect(AssessmentAction('Ready', here)).toEqual({ Label: 'Start interview', Note: null });
+        expect(AssessmentAction('Awaiting Review', here)).toEqual({ Label: null, Note: 'Finished. Staff are reviewing it.' });
+        expect(AssessmentAction(null, here)).toEqual({ Label: null, Note: null });
+    });
+
+    it('continues an interview left in this tab, and warns that starting one open elsewhere begins again', () => {
+        expect(AssessmentAction('In Progress', true)).toEqual({
+            Label: 'Continue interview',
+            Note: 'You have not finished this interview. Continue it soon, or it is scored as it is.',
+        });
+        expect(AssessmentAction('In Progress', false)).toEqual({
+            Label: 'Start interview',
+            Note: 'You have an interview open in another tab or browser. Go back there to continue it: starting here begins a new one.',
+        });
     });
 });

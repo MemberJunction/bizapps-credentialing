@@ -124,11 +124,18 @@ export function AssessmentStateLabel(status: 'Pending' | 'Passed' | 'Failed'): s
     }
 }
 
-/** What an applicant can do about an assessment taken online: start it, or read that it is finished. */
-export function AssessmentAction(session: AssessmentSessionState | null): { Label: string | null; Note: string | null } {
+/**
+ * What an applicant can do about an assessment taken online: start it, continue it, or read that it is finished.
+ * Only the browser tab that opened an assessment can continue it (`openedHere`); any other starts a new one.
+ */
+export function AssessmentAction(session: AssessmentSessionState | null, openedHere: boolean): { Label: string | null; Note: string | null } {
     switch (session) {
         case 'Ready':
             return { Label: 'Start interview', Note: null };
+        case 'In Progress':
+            return openedHere
+                ? { Label: 'Continue interview', Note: 'You have not finished this interview. Continue it soon, or it is scored as it is.' }
+                : { Label: 'Start interview', Note: 'You have an interview open in another tab or browser. Go back there to continue it: starting here begins a new one.' };
         case 'Awaiting Review':
             return { Label: null, Note: 'Finished. Staff are reviewing it.' };
         case null:

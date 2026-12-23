@@ -262,7 +262,7 @@ export class InterviewInvites {
      * A new link to an already invited standard's interview, for the applicant's own screen: no mail, and no new
      * `InterviewInvite` row. The returned `Url` holds the token; the caller hands it to the applicant and keeps nothing.
      */
-    public static async MintLink(target: InviteTarget, applicationID: string, provider: IMetadataProvider): Promise<StartAssessmentOutput> {
+    public static async MintLink(target: InviteTarget, applicationID: string, provider: IMetadataProvider): Promise<Pick<StartAssessmentOutput, 'Url' | 'ExpiresAt'>> {
         const base = InterviewInvites.requiredBase();
         const principal = (InterviewInvites.Seams.ServicePrincipal ?? InterviewInvites.ServicePrincipal)();
         const { Invite, Link } = await InterviewInvites.mint(target, applicationID, base, principal, provider);

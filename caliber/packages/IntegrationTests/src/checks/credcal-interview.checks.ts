@@ -385,12 +385,19 @@ const checks: NamedCheck[] = [
             // Caliber's widget keeps this when the visitor connects; the check has no browser to connect with.
             session.ResumeTokenExpiresAt = new Date(Date.now() + 3_600_000);
             await RequireSave(session, 'the resumable session');
+            AssertEqual(await state(), 'In Progress', 'the applicant can return to it');
             const back = await startURL(true);
             Assert(back.searchParams.get('redeemed') === '1' && !TOKEN_PATTERN.test(back.search), 'continuing returns to the interview, without a credential');
             Assert(UUIDsEqual(back.searchParams.get('blueprint'), step.StepID), 'the address is for the same Step');
             Assert(TOKEN_PATTERN.test((await startURL(false)).search), 'another browser gets a link of its own');
 
-            // 4. Evaluated: the applicant waits, staff open it from the application.
+            // 4. Left for too long: it is about to be scored, so nothing new starts beside it.
+            session.ResumeTokenExpiresAt = new Date(Date.now() - 60_000);
+            await RequireSave(session, 'the lapsed session');
+            AssertEqual(await state(), 'Awaiting Review', 'an interview left for too long is over');
+            Assert(!(await start(app.Applicant, true)).Success, 'it cannot be started again');
+
+            // 5. Evaluated: the applicant waits, staff open it from the application.
             const assessment = await closeAndEvaluate(ctx, session.ID);
             AssertEqual(await state(), 'Awaiting Review', 'the applicant sees that staff are reviewing it');
             Assert(!(await start(app.Applicant, true)).Success, 'a finished interview cannot be started again');

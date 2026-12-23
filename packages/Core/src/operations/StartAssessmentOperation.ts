@@ -14,6 +14,8 @@ export interface StartAssessmentInput {
 export interface StartAssessmentOutput {
     Url: string;
     ExpiresAt: string;
+    /** How long after leaving an unfinished assessment the applicant can still return to it. */
+    ReturnWithinMinutes: number;
 }
 
 /**
