@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, Output, ViewChild, ViewContainerRef, inject, type Type } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, Output, ViewChild, ViewContainerRef, inject, type Type } from '@angular/core';
 import { LogError } from '@memberjunction/core';
 import { MJGlobal } from '@memberjunction/global';
 import { BaseAngularComponent } from '@memberjunction/ng-base-types';
@@ -33,12 +33,28 @@ export class AssessmentReviewComponent extends BaseAngularComponent {
     public readonly IsAvailable = this.panelClass != null;
     public ErrorMessage = '';
 
+    /**
+     * The page behind closes its own panel on Escape. While the review is open the key is the review's, also when a
+     * recorded decision removed the button that had the keyboard and the key starts at the page body.
+     */
+    private readonly keepEscape = (event: KeyboardEvent): void => {
+        if (event.key === 'Escape' && event.target instanceof Node && !this.PanelRef?.nativeElement.contains(event.target)) {
+            event.stopPropagation();
+        }
+    };
+
+    public constructor() {
+        super();
+        inject(DestroyRef).onDestroy(() => window.removeEventListener('keydown', this.keepEscape, true));
+    }
+
     public Open(): void {
         if (this.panelClass == null || this.ReviewRef == null || this.ReviewRef.length > 0) {
             return;
         }
         this.ErrorMessage = '';
         this.PanelRef?.nativeElement.showModal();
+        window.addEventListener('keydown', this.keepEscape, true);
         try {
             const panel = this.ReviewRef.createComponent(this.panelClass);
             panel.setInput('Reference', this.Reference);
@@ -52,6 +68,7 @@ export class AssessmentReviewComponent extends BaseAngularComponent {
 
     /** Runs however the dialog closed: Done or Escape. */
     public OnClosed(): void {
+        window.removeEventListener('keydown', this.keepEscape, true);
         this.ReviewRef?.clear();
         this.Closed.emit();
     }

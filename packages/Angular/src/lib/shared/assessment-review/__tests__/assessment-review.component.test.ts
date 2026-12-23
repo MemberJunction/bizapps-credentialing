@@ -96,5 +96,23 @@ describe('AssessmentReviewComponent', () => {
             press(fixture, 'Review the interview');
             expect(fixture.componentInstance.ErrorMessage).toBe('');
         });
+
+        it.each(['closed', 'taken off the page'])('Escape reaches only the review while it is open, wherever the keyboard is, and the page once it is %s', (end) => {
+            const page = vi.fn();
+            document.addEventListener('keydown', page);
+            const escape = (): boolean => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            const fixture = render();
+            press(fixture, 'Review the interview');
+            escape(); // Recording a decision removes the button that had the keyboard: the page body has it now.
+            expect(page).not.toHaveBeenCalled();
+            if (end === 'closed') {
+                press(fixture, 'Done');
+            } else {
+                fixture.destroy();
+            }
+            escape();
+            expect(page).toHaveBeenCalledTimes(1);
+            document.removeEventListener('keydown', page);
+        });
     });
 });
