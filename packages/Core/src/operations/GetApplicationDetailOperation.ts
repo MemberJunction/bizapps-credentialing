@@ -3,6 +3,7 @@ import { RegisterClass } from '@memberjunction/global';
 import type { ApplicationStatus } from '../rules/ApplicationLifecycleRules.js';
 import type { ApplicationKind } from '../rules/StagePlanRules.js';
 import type { PipelineAction } from '../rules/PipelineRules.js';
+import type { PanelVoteStatus } from '../rules/PanelVoteRules.js';
 import type { TeamKind, TeamRole, TeamStatus } from '../rules/ReviewTeamRules.js';
 import type { SiteVisitFormat, SiteVisitStatus } from '../rules/SiteVisitRules.js';
 import type { AttestationInput } from '../rules/SubmissionGate.js';
@@ -196,6 +197,16 @@ export interface ApplicationDetail {
     OralBoardStandards?: DetailOralBoardStandardView[];
     /** Assessments taken online that staff can open and decide. */
     AssessmentReviews: DetailAssessmentReviewView[];
+    /** The latest panel vote; null when the program has none or it has not opened. */
+    PanelVote: DetailPanelVoteView | null;
+}
+
+/** The application's panel vote as staff see it: how many voted, never who or how. */
+export interface DetailPanelVoteView {
+    PanelVoteID: string;
+    Status: PanelVoteStatus;
+    /** Null once the vote is decided, and when it could not be read. */
+    Turnout: { Cast: number; Eligible: number } | null;
 }
 
 /** One finished online assessment. Staff only: the applicant's workspace never carries a reference. */

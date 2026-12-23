@@ -183,6 +183,8 @@ export const OPERATION_CALLERS: Readonly<Record<CredentialingOperationKey, Opera
     [CredentialingOperation.GetPanelRoster]: STAFF,
     [CredentialingOperation.RecordAssessmentResult]: STAFF,
     [CredentialingOperation.SubmitOralBoardScore]: REVIEWER,
+    [CredentialingOperation.StartAssessment]: APPLICANT,
+    [CredentialingOperation.ClosePanelVote]: STAFF,
     [CredentialingOperation.CloseOralBoard]: { Roles: [CREDENTIALING_STAFF_ROLE, CREDENTIALING_REVIEWER_ROLE], Audiences: ['Staff', 'Reviewer'] },
 };
 

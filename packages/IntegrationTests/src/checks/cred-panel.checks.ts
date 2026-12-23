@@ -1,9 +1,10 @@
 /**
  * `cred-panel` — server-transport checks for layering plan Task 33 (`CRD-42 - Panel vote`):
  *
- * - `cred-panel.1` and `.12`-`.14` run on the registered provider, BizApps Voting: real elections, ballots, tally and
+ * - `cred-panel.1` and `.12`-`.15` run on the registered provider, BizApps Voting: real elections, ballots, tally and
  *   certification. `.2`-`.11` run on a fixture `BasePanelVoteProvider` (`PanelVotes.Seams.OverrideProvider`), so they
  *   can count provider calls and certify outcomes directly.
+ * - `.15` votes from the docket and closes the vote from the application (`Credentialing.ClosePanelVote`).
  * - Activation refused without a registered provider (`PanelVotes.Seams.OverrideProvider = null`),
  *   and `GetDecisionModes` reflects provider registration.
  * - `GetPanelRoster` and durable `Open Panel Vote` filter out conflicted committee members, pass
@@ -34,15 +35,20 @@ import {
     AdvanceApplicationOperation,
     CREDENTIALING_AUTOMATION_USER_EMAIL,
     CREDENTIALING_COMMITTEE_ROLE,
+    CREDENTIALING_STAFF_ROLE,
+    ClosePanelVoteOperation,
     CredentialingEntity,
+    GetApplicationDetailOperation,
     GetDecisionModesOperation,
     GetDocketOperation,
+    GetDocketSummaryOperation,
     GetPanelRosterOperation,
     NOT_FOUND_REASON,
     OPERATION_REFUSED,
     PanelVoteRules,
     SaveStagePlanOperation,
     WithdrawApplicationOperation,
+    type DetailPanelVoteView,
     type PanelVoteThreshold,
 } from '@mj-biz-apps/credentialing-core';
 import {
@@ -78,6 +84,7 @@ import { ExpectSaveRefused, FindRows, LoadEntity, LoadUserInfo, Quote, RequireSa
 import { APPLICANT_ROLE, EnsureUser, GetOrLoadWorld } from '../world/load-world.js';
 import { EnsureProgramTree, type ProgramTree } from '../world/program-tree.js';
 import { EnsureCommitteeMembership } from '../world/review-world.js';
+import { AddScratchStaffMembership, RegisterScratchStaffCleanup } from '../world/scratch-staff.js';
 import type { CredentialingWorld } from '../world/world.js';
 
 type ApplicationEntity = mjBizAppsCredentialingApplicationEntity;
@@ -133,6 +140,14 @@ export class FixturePanelVoteProvider extends BasePanelVoteProvider {
         _provider: IMetadataProvider,
     ): Promise<void> {
         FixturePanelStore.Voided.push(externalElectionID);
+    }
+
+    public async Turnout(): Promise<{ Cast: number; Eligible: number }> {
+        return { Cast: 0, Eligible: 0 };
+    }
+
+    public async CloseAndCertify(): Promise<void> {
+        throw new Error('The fixture provider certifies through PanelVotes.RecordResult.');
     }
 }
 
@@ -542,17 +557,28 @@ async function castYes(ctx: IntegrationCheckContext, electionID: string, voter: 
     Assert(cast.ReceiptCode != null && cast.ReceiptCode.length > 0, `${voter.Email} got a receipt`);
 }
 
-/** The user who closes, tallies and certifies: Voting asks its administrators for a linked Person. */
+/** Staff of `orgID` with `roles` besides Credentialing Staff, and a linked Person. */
+async function scratchPanelStaff(ctx: IntegrationCheckContext, orgID: string, tag: string, roles: readonly string[] = []): Promise<UserInfo> {
+    const user = await EnsureUser(ctx, `panel.staff.${tag}.${hex()}@example.test`, 'Panel', [CREDENTIALING_STAFF_ROLE, ...roles], `Staff${tag}`);
+    await AddScratchStaffMembership(ctx, orgID, user, `panel staff ${tag}`);
+    return ensurePerson(ctx, user, `Staff${tag}`);
+}
+
+/** The user who closes, tallies and certifies in Voting itself: Voting asks its administrators for a linked Person. */
 async function votingAdministrator(ctx: IntegrationCheckContext): Promise<UserInfo> {
     const user = await EnsureUser(ctx, 'panel.voting.admin@example.test', 'Panel', [VOTING_ADMINISTRATOR_ROLE], 'VotingAdmin');
+    return ensurePerson(ctx, user, 'VotingAdmin');
+}
+
+async function ensurePerson(ctx: IntegrationCheckContext, user: UserInfo, lastName: string): Promise<UserInfo> {
     const people = await FindRows<{ ID: string }>(ctx, PEOPLE_ENTITY, `LinkedUserID = '${Quote(user.ID)}'`, ['ID'], sys());
     if (people.length === 0) {
         const person = await newRecord<mjBizAppsCommonPersonEntity>(ctx, PEOPLE_ENTITY, ctx.User);
         person.FirstName = 'Panel';
-        person.LastName = 'VotingAdmin';
+        person.LastName = lastName;
         person.Email = user.Email;
         person.LinkedUserID = user.ID;
-        await RequireSave(person, 'the voting administrator person');
+        await RequireSave(person, `the person of ${user.Email}`);
     }
     return LoadUserInfo(ctx, user.Email);
 }
@@ -1547,6 +1573,47 @@ const checks: NamedCheck[] = [
         },
     },
     {
+        Id: 'cred-panel.15',
+        Name: 'on BizApps Voting, a member votes from the docket and staff close the vote from the application, which records the result',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const world = await GetOrLoadWorld(ctx);
+            const vote = await openOnVoting(ctx, world, 'Voting15');
+            const [member] = vote.Voters;
+            const summary = expectOk(
+                await new GetDocketSummaryOperation().Execute({ ApplicationID: vote.ApplicationID }, { provider: ctx.Provider, user: member.User }),
+                'GetDocketSummary as a member',
+            );
+            AssertEqual(summary.PanelVote?.Status, 'Open', 'the docket offers the open vote');
+            Assert(UUIDsEqual(summary.PanelVote?.ExternalElectionID, vote.ElectionID), 'the docket names the election the ballot is for');
+            await castYes(ctx, vote.ElectionID, member.User);
+
+            const plainStaff = await scratchPanelStaff(ctx, world.OrgA.ID, 'Plain15');
+            const closer = await scratchPanelStaff(ctx, world.OrgA.ID, 'Closer15', [VOTING_ADMINISTRATOR_ROLE]);
+            const read = async (): Promise<DetailPanelVoteView | null> =>
+                expectOk(await new GetApplicationDetailOperation().Execute({ ApplicationID: vote.ApplicationID }, { provider: ctx.Provider, user: plainStaff }), 'GetApplicationDetail').PanelVote;
+            const open = await read();
+            Assert(open != null, 'staff see the vote');
+            AssertEqual(`${open.Status} ${open.Turnout?.Cast}/${open.Turnout?.Eligible}`, 'Open 1/2', 'staff see how many voted');
+
+            const input = { ApplicationID: vote.ApplicationID, PanelVoteID: open.PanelVoteID };
+            const refused = await new ClosePanelVoteOperation().Execute(input, { provider: ctx.Provider, user: plainStaff });
+            Assert(!refused.Success && refused.ResultCode === OPERATION_REFUSED, `staff who may not run votes are refused (${refused.ErrorMessage ?? ''})`);
+            AssertEqual((await loadElection(ctx, vote.ElectionID)).Status, 'Open', 'a refused close leaves the vote open');
+
+            const closed = expectOk(await new ClosePanelVoteOperation().Execute(input, { provider: ctx.Provider, user: closer }), 'ClosePanelVote');
+            AssertEqual(closed.Result, 'Passed', 'one Yes and no No pass the motion');
+            AssertEqual((await loadElection(ctx, vote.ElectionID)).Status, 'Certified', 'the election is Certified');
+            const [recorded] = await loadVotesForApp(ctx, vote.ApplicationID);
+            AssertEqual(recorded?.Status, 'Passed', 'the application holds the result');
+
+            const again = expectOk(await new ClosePanelVoteOperation().Execute(input, { provider: ctx.Provider, user: closer }), 'ClosePanelVote again');
+            AssertEqual(again.Result, 'Passed', 'closing again returns the same result');
+            const after = await read();
+            Assert(after?.Status === 'Passed' && after.Turnout == null, 'staff see the result');
+        },
+    },
+    {
         Id: 'cred-panel.14',
         Name: 'on BizApps Voting, withdrawing during the vote voids the PanelVote and cancels the election',
         RequiresMutation: true,
@@ -1573,8 +1640,10 @@ const checks: NamedCheck[] = [
 ];
 
 /** The checks that run on the registered provider, BizApps Voting; the others run on the fixture. */
-const ON_REGISTERED_PROVIDER: ReadonlySet<string> = new Set(['cred-panel.1', 'cred-panel.12', 'cred-panel.13', 'cred-panel.14']);
+const ON_REGISTERED_PROVIDER: ReadonlySet<string> = new Set(['cred-panel.1', 'cred-panel.12', 'cred-panel.13', 'cred-panel.14', 'cred-panel.15']);
 
 for (const check of checks) {
     IntegrationCheckRegistry.Instance.Register(ON_REGISTERED_PROVIDER.has(check.Id) ? check : onFixtureProvider(check));
 }
+// Scratch staff of OrgA leave it when the bundle ends (world/scratch-staff.ts).
+RegisterScratchStaffCleanup(['cred-panel']);

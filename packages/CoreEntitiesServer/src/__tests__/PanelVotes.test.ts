@@ -121,6 +121,12 @@ class MemoryPanelProvider extends BasePanelVoteProvider {
     public async Void(externalElectionID: string): Promise<void> {
         this.VoidedIDs.push(externalElectionID);
     }
+
+    public async Turnout(): Promise<{ Cast: number; Eligible: number }> {
+        return { Cast: 0, Eligible: 0 };
+    }
+
+    public async CloseAndCertify(): Promise<void> {}
 }
 
 vi.mock('@memberjunction/global', async (importOriginal) => {

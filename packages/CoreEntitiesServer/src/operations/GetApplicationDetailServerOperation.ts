@@ -19,6 +19,7 @@ import {
     type DetailContactView,
     type DetailHookRunView,
     type DetailOralBoardStandardView,
+    type DetailPanelVoteView,
     type DetailReviewerView,
     type DetailReviewTeamMemberView,
     type DetailReviewTeamView,
@@ -39,6 +40,7 @@ import {
 } from '@mj-biz-apps/credentialing-core';
 import { AssessmentSessions } from '../assessments/BaseAssessmentSessionProvider.js';
 import { CommitteeWindow } from '../committee/CommitteeWindow.js';
+import { PanelVotes } from '../panel/PanelVotes.js';
 import { ReviewAccess, type ReviewApplicationAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { StagePlanLoader } from '../stages/StagePlanLoader.js';
@@ -234,8 +236,9 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
         const appDocsView = this.view(CredentialingEntity.ApplicationDocument, provider);
         const system = SystemUser.Get('Reading program definition for staff application detail');
 
-        const [assessmentReviews, plan, scopedStandardIDs, followUpInfo, systemResults, callerResults] = await Promise.all([
+        const [assessmentReviews, panelVote, plan, scopedStandardIDs, followUpInfo, systemResults, callerResults] = await Promise.all([
             AssessmentSessions.ReviewsForScreen(access.Application.ID, provider),
+            PanelVotes.ForStaff({ ApplicationID: access.Application.ID, DecisionMode: access.Version.DecisionMode }, provider),
             StagePlanLoader.ForVersion(access.Version.ID, provider, user),
             ApplicationScopeSupport.LoadScopedStandardIDs(
                 access.Application.ID,
@@ -529,6 +532,7 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
             scopedStandardIDs,
             followUpInfo,
             assessmentReviews,
+            panelVote,
             systemResults,
             callerResults,
             flags,
@@ -543,6 +547,7 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
         scopedStandardIDs: Set<string> | null,
         followUpInfo: FollowUpCredentialInfo,
         assessmentReviews: DetailAssessmentReviewView[],
+        panelVote: DetailPanelVoteView | null,
         systemResults: unknown[][],
         callerResults: unknown[][],
         flags: ReadonlyMap<string, WorkspaceFlag[]>,
@@ -954,6 +959,7 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
             HasMissingGateRun: hasMissingGateRun,
             OralBoardStandards: oralBoardStandards,
             AssessmentReviews: assessmentReviews,
+            PanelVote: panelVote,
         };
     }
 

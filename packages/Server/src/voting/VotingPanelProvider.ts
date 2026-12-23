@@ -1,10 +1,28 @@
 import { DatabaseProviderBase, LogError, RunInEntityTransaction, RunView, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
-import { AuthoringLock, BasePanelVoteProvider, COMMON_PEOPLE_ENTITY, QuoteSql, type PanelVoteOpenInput } from '@mj-biz-apps/credentialing-core-entities-server';
+import {
+    AuthoringLock,
+    BasePanelVoteProvider,
+    COMMON_PEOPLE_ENTITY,
+    OperationSupport,
+    PersonUserLink,
+    QuoteSql,
+    SystemUser,
+    type PanelVoteOpenInput,
+} from '@mj-biz-apps/credentialing-core-entities-server';
 import { VotingEngineBase } from '@mj-biz-apps/voting-engine-base';
 import { IsTerminal, type mjBizAppsVotingElectionEntity, type VotingCreateElectionInput } from '@mj-biz-apps/voting-entities';
-import { ElectionAdministrationEngine, IsFailure, type EngineResult, type VotingContext } from '@mj-biz-apps/voting-server';
+import {
+    CertificationEngine,
+    ElectionAdministrationEngine,
+    IsFailure,
+    ResultsEngine,
+    TallyEngine,
+    VotingAuthorization,
+    type EngineResult,
+    type VotingContext,
+} from '@mj-biz-apps/voting-server';
 import {
     CREDENTIALING_PANEL_ELECTION_TYPE,
     IDEMPOTENCY_KEY,
@@ -26,10 +44,33 @@ const OPENABLE: ReadonlySet<ElectionHeader['Status']> = new Set<ElectionHeader['
 /** Runs `work` while holding the panel-vote open lock of one application and idempotency key. */
 export type OpenLockRunner = <T>(input: Pick<PanelVoteOpenInput, 'ApplicationID' | 'IdempotencyKey'>, work: () => Promise<T>, ctx: VotingContext) => Promise<T>;
 
+/** The steps that take an open election to a certified one. */
+export interface PanelClosingSteps {
+    Close: (electionID: string, ctx: VotingContext) => Promise<EngineResult<{ Status: string }>>;
+    Tally: (electionID: string, ctx: VotingContext) => Promise<EngineResult<{ Status: string }>>;
+    Certify: (electionID: string, ctx: VotingContext) => Promise<EngineResult<{ Status: string }>>;
+}
+
+const CLOSING_STEPS: PanelClosingSteps = {
+    Close: (electionID, ctx) => ElectionAdministrationEngine.Instance.CloseElection(electionID, ctx),
+    Tally: (electionID, ctx) => TallyEngine.Instance.Tally(electionID, undefined, ctx),
+    Certify: (electionID, ctx) => CertificationEngine.Instance.Certify(electionID, undefined, ctx),
+};
+
+/** The step that moves an election on from each status, in order. */
+const NEXT_STEP: ReadonlyArray<{ From: ElectionHeader['Status']; Step: keyof PanelClosingSteps }> = [
+    { From: 'Open', Step: 'Close' },
+    { From: 'Closed', Step: 'Tally' },
+    { From: 'Tallied', Step: 'Certify' },
+];
+
 /** Test seam: replaces the Voting engine calls (unit tests run without a database). */
 export interface VotingPanelProviderSeams {
     UnderOpenLock?: OpenLockRunner;
     Engine?: Pick<ElectionAdministrationEngine, 'CreateElection' | 'OpenElection' | 'CancelElection'>;
+    Closing?: PanelClosingSteps;
+    Turnout?: (electionID: string, ctx: VotingContext) => Promise<EngineResult<{ Voted: number; Eligible: number }>>;
+    HasPerson?: (user: UserInfo, provider: IMetadataProvider) => Promise<boolean>;
     FindByKey?: (applicationID: string, key: string, ctx: VotingContext) => Promise<ElectionHeader | null>;
     LoadElection?: (electionID: string, ctx: VotingContext) => Promise<ElectionHeader | null>;
 }
@@ -39,7 +80,8 @@ export interface VotingPanelProviderSeams {
  * Panel Vote decision mode, and resolves its provider through `ClassFactory` under
  * `(BasePanelVoteProvider, 'Panel Vote')`; each vote is a `credentialing-panel` election.
  *
- * Every Voting call runs as the system user (`system`), which Voting treats as an administrator.
+ * Opening, voiding and turnout run as the system user (`system`), which Voting treats as an administrator. Closing runs
+ * as the staff member who asked for it: that person signs the result.
  */
 @RegisterClass(BasePanelVoteProvider, 'Panel Vote')
 export class VotingPanelProvider extends BasePanelVoteProvider {
@@ -87,6 +129,58 @@ export class VotingPanelProvider extends BasePanelVoteProvider {
             return;
         }
         this.unwrap(await this.engine().CancelElection(election.ID, 'The credentialing panel vote was voided.', ctx), 'cancel');
+    }
+
+    public async Turnout(externalElectionID: string, system: UserInfo, provider: IMetadataProvider): Promise<{ Cast: number; Eligible: number }> {
+        const read = VotingPanelProvider.Seams.Turnout ?? ((id: string, ctx: VotingContext) => ResultsEngine.Instance.GetTurnout(id, ctx));
+        const turnout = this.unwrap(await read(externalElectionID, { ContextUser: system, Provider: provider }), 'count the voters of');
+        return { Cast: turnout.Voted, Eligible: turnout.Eligible };
+    }
+
+    /**
+     * Close, count, certify. Voting checks the administrator role in its operations, not in these engine calls, so it is
+     * checked here. Each step starts from the stored status, so an interrupted call, or a second one at the same time,
+     * continues instead of failing. `CredentialingPanelServerDriver` records the result inside the certification.
+     */
+    public async CloseAndCertify(externalElectionID: string, caller: UserInfo, provider: IMetadataProvider): Promise<void> {
+        if (!VotingAuthorization.IsAdministrator(caller)) {
+            OperationSupport.Refuse('You cannot close a panel vote yet. Ask an administrator for the Voting Administrator role.');
+        }
+        // Voting asks for this only when certifying, after voting has already ended for good.
+        if (!(await (VotingPanelProvider.Seams.HasPerson ?? VotingPanelProvider.hasPerson)(caller, provider))) {
+            OperationSupport.Refuse('Your account is not linked to a person record, so you cannot sign the result. Ask an administrator to link it.');
+        }
+        const ctx: VotingContext = { ContextUser: caller, Provider: provider };
+        const steps = VotingPanelProvider.Seams.Closing ?? CLOSING_STEPS;
+        let status = await this.closingStatus(externalElectionID, ctx);
+        for (const { From, Step } of NEXT_STEP) {
+            if (status !== From) {
+                continue;
+            }
+            const result = await steps[Step](externalElectionID, ctx);
+            status = await this.closingStatus(externalElectionID, ctx);
+            if (status === From) {
+                OperationSupport.Refuse(IsFailure(result) ? result.ErrorMessage : 'Your signature is recorded. Another person must also sign this result.');
+            }
+        }
+        if (status !== 'Certified') {
+            OperationSupport.Refuse(`This vote cannot be closed while it is ${status}.`);
+        }
+    }
+
+    private async closingStatus(electionID: string, ctx: VotingContext): Promise<ElectionHeader['Status']> {
+        const election = await this.loadElection(electionID, ctx);
+        if (election == null) {
+            throw new Error(`Panel election ${electionID} was not found.`);
+        }
+        if (election.Status === 'Cancelled') {
+            OperationSupport.Refuse('This vote was cancelled.');
+        }
+        return election.Status;
+    }
+
+    private static async hasPerson(user: UserInfo, provider: IMetadataProvider): Promise<boolean> {
+        return (await PersonUserLink.PersonIDForUser(user.ID, provider, SystemUser.Get('Checking who signs a panel vote result'))) != null;
     }
 
     /** The `CreateElection` input for a panel vote. Public and static so the mapping is unit-tested on its own. */

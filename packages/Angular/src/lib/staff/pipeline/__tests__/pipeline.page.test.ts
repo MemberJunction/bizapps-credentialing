@@ -5,6 +5,7 @@ import {
     AdvanceApplicationOperation,
     AssignReviewerOperation,
     CloseApplicationOperation,
+    ClosePanelVoteOperation,
     GetApplicationDetailOperation,
     GetConditionsOperation,
     GetDecisionOperation,
@@ -741,6 +742,38 @@ describe('PipelinePage', () => {
         await page.OnAssessmentReviewed(detail);
         expect(load).toHaveBeenCalledTimes(1);
         expect(page.Detail).toBe(reviewed);
+    });
+
+    it('says how many have voted before it closes the vote, then shows the recorded result', async () => {
+        vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockResolvedValue({ Success: true, Output: samplePipeline([sampleRow()]) });
+        const detail = sampleDetail();
+        const open = { PanelVoteID: 'VOTE-1', Status: 'Open' as const, Turnout: { Cast: 2, Eligible: 3 } };
+        detail.PanelVote = open;
+        const closed = { ...sampleDetail(), PanelVote: { ...open, Status: 'Passed' as const, Turnout: null } };
+        vi.spyOn(GetApplicationDetailOperation.prototype, 'Execute').mockResolvedValue({ Success: true, Output: closed });
+        const close = vi.spyOn(ClosePanelVoteOperation.prototype, 'Execute');
+        const page = createPage();
+        page.Detail = detail;
+        page.DetailPanelOpen = true;
+
+        expect(page.PanelVoteText(open)).toBe('2 of 3 members have voted.');
+        expect(page.PanelVoteText({ ...open, Turnout: { Cast: 1, Eligible: 1 } })).toBe('1 of 1 member has voted.');
+        expect(page.PanelVoteText({ ...open, Turnout: null })).toBe('The vote is open.');
+        expect(page.PanelVoteText(closed.PanelVote)).toBe('Result: Passed');
+
+        page.IsClosingVoteDialogOpen = true;
+        close.mockResolvedValueOnce({ Success: false, ErrorMessage: 'The challenge window has not ended yet.' });
+        await page.ClosePanelVote(detail, open);
+        expect(page.PanelVoteError).toBe('The challenge window has not ended yet.');
+        expect(page.IsClosingVoteDialogOpen).toBe(true);
+        expect(page.Detail).toBe(detail);
+
+        close.mockResolvedValue({ Success: true, Output: { Result: 'Passed' } });
+        await Promise.all([page.ClosePanelVote(detail, open), page.ClosePanelVote(detail, open)]);
+        expect(close).toHaveBeenCalledTimes(2);
+        expect(close).toHaveBeenLastCalledWith({ ApplicationID: detail.Application.ApplicationID, PanelVoteID: 'VOTE-1' }, expect.any(Object));
+        expect(page.IsClosingVoteDialogOpen).toBe(false);
+        expect(page.Detail).toBe(closed);
     });
 
     it('validates and submits an assessment result from application detail', async () => {

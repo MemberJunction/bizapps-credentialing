@@ -779,6 +779,34 @@
                         </section>
                     }
 
+                    @if (detail.PanelVote; as vote) {
+                        <section class="cred-pipeline__detail-section" aria-label="Committee vote">
+                            <h3 class="cred-pipeline__detail-section-title">Committee vote</h3>
+                            <p>{{ PanelVoteText(vote) }}</p>
+                            @if (vote.Status === 'Open') {
+                                <div class="cred-pipeline__form-actions">
+                                    <button mjButton Variant="primary" type="button" (click)="OpenCloseVoteDialog()">
+                                        Close the vote and record the result
+                                    </button>
+                                </div>
+                                @if (IsClosingVoteDialogOpen) {
+                                    <mj-dialog [Visible]="true" Title="Close the vote" (Close)="CancelCloseVote()">
+                                        <p>{{ PanelVoteText(vote) }} Closing ends voting for good.</p>
+                                        @if (PanelVoteError) {
+                                            <mj-alert Variant="error" [Message]="PanelVoteError"></mj-alert>
+                                        }
+                                        <mj-dialog-actions>
+                                            <button mjButton Variant="primary" type="button" [disabled]="IsClosingVote" (click)="ClosePanelVote(detail, vote)">
+                                                {{ IsClosingVote ? 'Closing...' : 'Close the vote' }}
+                                            </button>
+                                            <button mjButton Variant="outline" type="button" [disabled]="IsClosingVote" (click)="CancelCloseVote()">Cancel</button>
+                                        </mj-dialog-actions>
+                                    </mj-dialog>
+                                }
+                            }
+                        </section>
+                    }
+
                     @if (detail.Objections.length > 0) {
                         <section class="cred-pipeline__detail-section" aria-label="Committee objections">
                             <h3 class="cred-pipeline__detail-section-title">Committee objections ({{ detail.Objections.length }})</h3>

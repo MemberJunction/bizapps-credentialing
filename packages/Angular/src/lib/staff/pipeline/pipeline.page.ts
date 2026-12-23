@@ -28,6 +28,7 @@ import {
     ClockRules,
     CloseApplicationOperation,
     CloseOralBoardOperation,
+    ClosePanelVoteOperation,
     ConditionRules,
     GetApplicationDetailOperation,
     GetConditionsOperation,
@@ -62,6 +63,7 @@ import {
     type DecisionConditionView,
     type DetailContactView,
     type DetailOralBoardStandardView,
+    type DetailPanelVoteView,
     type DetailReviewerView,
     type DetailReviewTeamView,
     type DocumentLedger,
@@ -312,6 +314,9 @@ export class PipelinePage extends BaseAngularComponent {
     public DetailLoading = false;
     public DetailError = '';
     public Detail: ApplicationDetail | null = null;
+    public IsClosingVoteDialogOpen = false;
+    public IsClosingVote = false;
+    public PanelVoteError = '';
     public DetailLibrary: DocumentLibrary | null = null;
     public DetailDocumentsError = '';
     public DownloadingDocumentID: string | null = null;
@@ -1560,6 +1565,58 @@ export class PipelinePage extends BaseAngularComponent {
         return Number.isNaN(parsed.getTime()) ? iso : SHORT_DATE_FORMAT.format(parsed);
     }
 
+    public PanelVoteText(vote: DetailPanelVoteView): string {
+        if (vote.Status !== 'Open') {
+            return `Result: ${vote.Status}`;
+        }
+        if (vote.Turnout == null) {
+            return 'The vote is open.';
+        }
+        const { Cast: cast, Eligible: eligible } = vote.Turnout;
+        return `${cast} of ${eligible} ${eligible === 1 ? 'member has' : 'members have'} voted.`;
+    }
+
+    public OpenCloseVoteDialog(): void {
+        this.PanelVoteError = '';
+        this.IsClosingVoteDialogOpen = true;
+        this.cdr.markForCheck();
+    }
+
+    public CancelCloseVote(): void {
+        if (this.IsClosingVote) {
+            return;
+        }
+        this.IsClosingVoteDialogOpen = false;
+        this.cdr.markForCheck();
+    }
+
+    public async ClosePanelVote(detail: ApplicationDetail, vote: DetailPanelVoteView): Promise<void> {
+        if (this.IsClosingVote) {
+            return;
+        }
+        this.IsClosingVote = true;
+        this.PanelVoteError = '';
+        this.cdr.markForCheck();
+        try {
+            const applicationID = detail.Application.ApplicationID;
+            const res = await new ClosePanelVoteOperation().Execute(
+                { ApplicationID: applicationID, PanelVoteID: vote.PanelVoteID },
+                { provider: this.ProviderToUse },
+            );
+            if (!res.Success) {
+                this.PanelVoteError = StudioMessages.ForUser(res.ErrorMessage || 'The vote could not be closed.', 'save');
+                return;
+            }
+            this.IsClosingVoteDialogOpen = false;
+            await this.refreshAfterMutation(applicationID);
+        } catch (err: unknown) {
+            this.PanelVoteError = StudioMessages.FromError(err, 'save');
+        } finally {
+            this.IsClosingVote = false;
+            this.cdr.markForCheck();
+        }
+    }
+
     public ObjectionOutcomeFor(objectionID: string): string {
         return this.ObjectionOutcomes.get(objectionID) ?? '';
     }
@@ -1609,6 +1666,7 @@ export class PipelinePage extends BaseAngularComponent {
             this.DetailError = '';
             this.DetailDocumentsError = '';
             this.ObjectionResolveError = '';
+            this.IsClosingVoteDialogOpen = false;
             this.ResolvingObjectionID = null;
             this.TeamReportError = '';
             this.ReleasingReportID = null;

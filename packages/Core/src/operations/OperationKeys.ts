@@ -130,6 +130,7 @@ export const CredentialingOperation = {
     StartAssessment: 'Credentialing.StartAssessment',
     SubmitOralBoardScore: 'Credentialing.SubmitOralBoardScore',
     CloseOralBoard: 'Credentialing.CloseOralBoard',
+    ClosePanelVote: 'Credentialing.ClosePanelVote',
 } as const;
 
 /** One of the {@link CredentialingOperation} keys. */

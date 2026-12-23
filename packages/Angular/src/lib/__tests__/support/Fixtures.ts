@@ -113,6 +113,7 @@ export function SampleApplicationDetail(appID = 'APP-1'): ApplicationDetail {
         Checks: [],
         HookRuns: [],
         AssessmentReviews: [],
+        PanelVote: null,
         StaffTasks: [],
     };
 }

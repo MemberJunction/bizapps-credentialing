@@ -186,3 +186,4 @@ export * from './operations/RecordAssessmentResultOperation.js';
 export * from './operations/StartAssessmentOperation.js';
 export * from './operations/SubmitOralBoardScoreOperation.js';
 export * from './operations/CloseOralBoardOperation.js';
+export * from './operations/ClosePanelVoteOperation.js';

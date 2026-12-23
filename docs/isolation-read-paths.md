@@ -598,6 +598,10 @@ repaired within a day. Seat changes apply to closed applications too.
 |---|---|---|---|
 | `CredentialingPanelServerDriver.Record` (`packages/Server/src/voting/CredentialingPanelServerDriver.ts`), through `PanelVotes.RecordResult` | The BizApps Voting administrator who certifies a panel election holds no permission on `Panel Vote`. | Runs only from Voting's `OnResultsCertified`, inside the certification's transaction; takes the application from the election's primary anchor and writes only that application's open vote for that election. | `CredentialingPanelServerDriver.test.ts`, `cred-panel.13` |
 | `VotingPanelProvider.Open` / `.Void` (`packages/Server/src/voting/VotingPanelProvider.ts`) | No credentialing role may create or cancel an election. `PanelVotes` passes its system user on. | One election per application and idempotency key, under `AuthoringLock.ForPanelVoteOpen`; its roll is the committee's conflict-free roster. The election's name carries only a short application reference. | `VotingPanelProvider.test.ts`, `cred-panel.12`, `.14` |
+| `PanelVotes.ForStaff` / `.LatestVote` (`GetApplicationDetail`, `GetDocketSummary`, `ClosePanelVote`) and `VotingPanelProvider.Turnout` | Staff and members hold no permission on elections or the poll book; members hold none on `Panel Vote`. | After the operation's standing check; the latest vote of that one application. Staff get two counts, voted and eligible, and only while the vote is open. | `ClosePanelVote.test.ts`, `DocketPanelVote.test.ts`, `cred-panel.15` |
+
+`Credentialing.ClosePanelVote` closes, counts and certifies as the staff member who asks, not as the system user:
+`Staff` standing, no conflict with the applicant, and the Voting Administrator role, checked before voting ends.
 
 ### Write rules the driver adds
 

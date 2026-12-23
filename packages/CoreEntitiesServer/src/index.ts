@@ -220,6 +220,7 @@ import { GetTeamSpacesServerOperation } from './operations/GetTeamSpacesServerOp
 import { StartFollowUpApplicationServerOperation } from './operations/StartFollowUpApplicationServerOperation.js';
 import { ResolveFollowUpServerOperation } from './operations/ResolveFollowUpServerOperation.js';
 import { RecordAssessmentResultServerOperation } from './operations/RecordAssessmentResultServerOperation.js';
+import { ClosePanelVoteServerOperation } from './operations/ClosePanelVoteServerOperation.js';
 import { StartAssessmentServerOperation } from './operations/StartAssessmentServerOperation.js';
 import { SubmitOralBoardScoreServerOperation } from './operations/SubmitOralBoardScoreServerOperation.js';
 import { CloseOralBoardServerOperation } from './operations/CloseOralBoardServerOperation.js';
@@ -950,6 +951,7 @@ export function LoadBizAppsCredentialingEntitiesServer(): void {
         GetDecisionModesServerOperation,
         GetPanelRosterServerOperation,
         RecordAssessmentResultServerOperation,
+        ClosePanelVoteServerOperation,
         StartAssessmentServerOperation,
         SubmitOralBoardScoreServerOperation,
         CloseOralBoardServerOperation,
@@ -1119,6 +1121,7 @@ export { Assessments, type RecordAssessmentInput, type WriteAssessmentSpec } fro
 export { OralBoardScoring } from './assessments/OralBoardScoring.js';
 export { ASSESSMENT_SESSION_KEY, AssessmentSessions, BaseAssessmentSessionProvider } from './assessments/BaseAssessmentSessionProvider.js';
 export { RecordAssessmentResultServerOperation } from './operations/RecordAssessmentResultServerOperation.js';
+export { ClosePanelVoteServerOperation } from './operations/ClosePanelVoteServerOperation.js';
 export { StartAssessmentServerOperation } from './operations/StartAssessmentServerOperation.js';
 export { SubmitOralBoardScoreServerOperation } from './operations/SubmitOralBoardScoreServerOperation.js';
 export { CloseOralBoardServerOperation } from './operations/CloseOralBoardServerOperation.js';

@@ -89,6 +89,7 @@ function sampleDetail(): ApplicationDetail {
         Checks: [],
         HookRuns: [],
         AssessmentReviews: [],
+        PanelVote: null,
         StaffTasks: [],
     };
 }

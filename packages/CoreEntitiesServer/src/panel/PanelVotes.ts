@@ -1,4 +1,4 @@
-import { CompositeKey, RunView, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
+import { CompositeKey, LogError, RunView, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { EscapeSQLString, IsValidUUID, MJGlobal, UUIDsEqual } from '@memberjunction/global';
 import {
     CommitteeWindowRules,
@@ -6,6 +6,7 @@ import {
     CredentialingEntity,
     NOT_FOUND_REASON,
     PanelVoteRules,
+    type DetailPanelVoteView,
     type DocketPanelVoteView,
     type PanelVoteResult,
     type PanelVoteThreshold,
@@ -516,11 +517,37 @@ export class PanelVotes {
         if (application.DecisionMode !== 'Panel Vote' || !application.Standings.some((s) => s.Audience === 'Committee')) {
             return null;
         }
-        const vote = await PanelVotes.loadLatestVote(application.ApplicationID, provider);
+        const vote = await PanelVotes.LatestVote(application.ApplicationID, provider);
         return vote == null ? null : { ExternalElectionID: vote.ExternalElectionID, Status: vote.Status };
     }
 
-    private static async loadLatestVote(applicationID: string, provider: IMetadataProvider): Promise<LatestVote | null> {
+    /** The vote staff see on the application; null for programs without panel votes and before one opens. */
+    public static async ForStaff(
+        application: { ApplicationID: string; DecisionMode: VersionHeader['DecisionMode'] },
+        provider: IMetadataProvider,
+    ): Promise<DetailPanelVoteView | null> {
+        if (application.DecisionMode !== 'Panel Vote') {
+            return null;
+        }
+        const vote = await PanelVotes.LatestVote(application.ApplicationID, provider);
+        return vote == null
+            ? null
+            : { PanelVoteID: vote.ID, Status: vote.Status, Turnout: vote.Status === 'Open' ? await PanelVotes.turnoutOf(vote, provider) : null };
+    }
+
+    /** A failed read is logged and gives null: the application still opens. */
+    private static async turnoutOf(vote: LatestVote, provider: IMetadataProvider): Promise<DetailPanelVoteView['Turnout']> {
+        try {
+            const system = SystemUser.Get('Reading the turnout of a panel vote');
+            return (await PanelVotes.GetProvider()?.Turnout(vote.ExternalElectionID, system, provider)) ?? null;
+        } catch (err: unknown) {
+            LogError(`Reading the turnout of panel vote ${vote.ID} failed: ${err instanceof Error ? err.message : String(err)}`);
+            return null;
+        }
+    }
+
+    /** The application's most recently opened vote. Callers authorize the user first. */
+    public static async LatestVote(applicationID: string, provider: IMetadataProvider): Promise<LatestVote | null> {
         const res = await RunView.FromMetadataProvider(provider).RunView<LatestVote>(
             {
                 EntityName: CredentialingEntity.PanelVote,

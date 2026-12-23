@@ -108,6 +108,7 @@ const {
   RecordAssessmentResultOperation,
   SubmitOralBoardScoreOperation,
   CloseOralBoardOperation,
+  ClosePanelVoteOperation,
   CreateOrganizationOperation,
   CreateCommitteeOperation,
   InviteApplicantOperation,
@@ -1405,6 +1406,14 @@ async function caseB2Operations(id, persona, actorKind, appTargets, reviewTarget
         call: (f) => new CloseOralBoardOperation().Execute({
           ApplicationID: f ? foreignReviewAppID : randomUUID().toUpperCase(),
           StandardID: randomUUID().toUpperCase(),
+        }, { provider }),
+      },
+      {
+        key: CredentialingOperation.ClosePanelVote,
+        expected: staffOnlyExpected,
+        call: (f) => new ClosePanelVoteOperation().Execute({
+          ApplicationID: f ? foreignReviewAppID : randomUUID().toUpperCase(),
+          PanelVoteID: randomUUID().toUpperCase(),
         }, { provider }),
       },
       {
@@ -2932,6 +2941,7 @@ async function casePositiveStanding(gate, actors, appTargets, reviewTargets) {
     await probe(O.ListHookTargets, 'staff-a', callAs(s, O.ListHookTargets, {}), null);
     await probe(O.GetDecisionModes, 'staff-a', callAs(s, O.GetDecisionModes, {}), null);
     await probe(O.GetPanelRoster, 'staff-a', callAs(s, O.GetPanelRoster, { ApplicationID: P.ApplicationID }), callAs(s, O.GetPanelRoster, { ApplicationID: rnd() }));
+    await probe(O.ClosePanelVote, 'staff-a', callAs(s, O.ClosePanelVote, { ApplicationID: P.ApplicationID, PanelVoteID: rnd() }), callAs(s, O.ClosePanelVote, { ApplicationID: rnd(), PanelVoteID: rnd() }));
     await probe(O.RunStageHooks, 'staff-a', callAs(s, O.RunStageHooks, { ApplicationID: P.ApplicationID }), callAs(s, O.RunStageHooks, { ApplicationID: rnd() }));
     await probe(O.EndHookRun, 'staff-a', callAs(s, O.EndHookRun, { HookRunID: reviewTargets.HookRunID, Reason: 'Probe end stuck hook run' }), callAs(s, O.EndHookRun, { HookRunID: rnd(), Reason: 'Probe end stuck hook run' }));
     await probe(O.OverrideCheck, 'staff-a', callAs(s, O.OverrideCheck, { ApplicationCheckID: reviewTargets.ApplicationCheckID, Reason: 'Probe check override' }), callAs(s, O.OverrideCheck, { ApplicationCheckID: rnd(), Reason: 'Probe check override' }));
@@ -3682,6 +3692,7 @@ async function caseStaffAcrossOrganizations(staffA, appTargets, reviewTargets) {
       [O.AdvanceApplication, (f) => ({ ApplicationID: f ? orgB.ApplicationID : rnd(), To: 'Withdrawn', ExpectedStatus: 'Draft' })],
       [O.GetPanelRoster, (f) => ({ ApplicationID: f ? orgB.ApplicationID : rnd() })],
       [O.RecordAssessmentResult, (f) => ({ ApplicationID: f ? orgB.ApplicationID : rnd(), StandardID: rnd(), Passed: true, Score: null, Source: 'Probe assessment', ExternalReference: null, Reason: 'Probe assessment reason' })],
+      [O.ClosePanelVote, (f) => ({ ApplicationID: f ? orgB.ApplicationID : rnd(), PanelVoteID: rnd() })],
       [O.CloseOralBoard, (f) => ({ ApplicationID: f ? orgB.ApplicationID : rnd(), StandardID: rnd() })],
       [O.RunStageHooks, (f) => ({ ApplicationID: f ? orgB.ApplicationID : rnd() })],
       [O.CreateReviewTeam, (f) => ({ ApplicationID: f ? orgB.ApplicationID : rnd(), Kind: 'Desk Review', Name: 'Probe Org B Team' })],

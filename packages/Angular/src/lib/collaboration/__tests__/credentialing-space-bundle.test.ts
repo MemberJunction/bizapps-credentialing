@@ -69,6 +69,7 @@ function staffDetail(): ApplicationDetail {
         Checks: [],
         HookRuns: [],
         AssessmentReviews: [],
+        PanelVote: null,
         StaffTasks: [],
     };
 }

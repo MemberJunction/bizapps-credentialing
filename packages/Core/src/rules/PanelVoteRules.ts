@@ -2,6 +2,7 @@ import type {
     mjBizAppsCredentialingPanelVoteEntity,
     mjBizAppsCredentialingProgramVersionEntity,
 } from '@mj-biz-apps/credentialing-entities';
+import type { ApplicationStatus } from './ApplicationLifecycleRules.js';
 import type { RuleResult } from './RuleResult.js';
 
 /** Panel vote status values derived from the generated PanelVote entity. */
@@ -34,6 +35,28 @@ export class PanelVoteRules {
     /** Staff notification when no conflict-free committee member can vote. */
     public static readonly EmptyRosterNotification =
         'No committee member can vote on this application. Record the decision by hand.';
+
+    /** Refusal when the vote to close is not the application's latest one. */
+    public static readonly NotCurrentReason = "This is not the application's current vote. Refresh the page and try again.";
+
+    /** Refusal when staff who are a contact or relation of the applicant close the vote. */
+    public static readonly ConflictedStaffReason =
+        'You have a conflict of interest with this applicant. Another staff member must close the vote.';
+
+    /** Refusal when closing the vote of an application that is no longer before the committee. */
+    public static readonly LeftCommitteeReason =
+        'This application is no longer before the committee, so its vote cannot be closed.';
+
+    /** Whether staff may end voting on an open panel vote. */
+    public static CanClose(input: { ApplicationStatus: ApplicationStatus; IsHistorical: boolean; HasConflict: boolean }): RuleResult {
+        if (input.HasConflict) {
+            return { Allowed: false, Reason: PanelVoteRules.ConflictedStaffReason };
+        }
+        if (input.IsHistorical || input.ApplicationStatus !== 'Committee') {
+            return { Allowed: false, Reason: PanelVoteRules.LeftCommitteeReason };
+        }
+        return { Allowed: true };
+    }
 
     /**
      * Validates whether an application in `Panel Vote` mode may advance out of `Committee`
