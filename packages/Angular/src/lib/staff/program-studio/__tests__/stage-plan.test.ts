@@ -114,10 +114,10 @@ describe('StagePlanModel', () => {
 });
 
 describe('StagePlanComponent', () => {
-    it('disables Panel Vote with the add-on note and allows editing only on Draft', () => {
+    it('disables Panel Vote with the reason and allows editing only on Draft', () => {
         const component = createComponent();
-        expect(PANEL_VOTE_DISABLED_REASON).toBe('Install the panel-vote add-on to use this.');
-        expect(component.PanelVoteDisabledReason).toBe('Install the panel-vote add-on to use this.');
+        expect(PANEL_VOTE_DISABLED_REASON).toBe('Panel voting is not available on this server. Ask an administrator to check that BizApps Voting is installed and loaded.');
+        expect(component.PanelVoteDisabledReason).toBe('Panel voting is not available on this server. Ask an administrator to check that BizApps Voting is installed and loaded.');
 
         component.Version = {
             ID: 'v1',
@@ -194,7 +194,7 @@ describe('StagePlanComponent', () => {
 
         component.ApplyDecisionModes([
             { Mode: 'Passive Window', Enabled: true, DisabledReason: null },
-            { Mode: 'Panel Vote', Enabled: false, DisabledReason: 'Install the panel-vote add-on to use this.' },
+            { Mode: 'Panel Vote', Enabled: false, DisabledReason: 'Panel voting is not available on this server. Ask an administrator to check that BizApps Voting is installed and loaded.' },
         ]);
         expect(component.PanelVoteEnabled).toBe(false);
         component.OnDecisionModeChange('Panel Vote');

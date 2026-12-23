@@ -12,8 +12,8 @@ export interface PanelVoteOpenInput {
 }
 
 /**
- * Extension point implemented by an optional panel-vote add-on (such as `bizapps-credentialing-voting`)
- * and registered with `@RegisterClass(BasePanelVoteProvider, 'Panel Vote')`.
+ * What `PanelVotes` needs from a voting system. `@mj-biz-apps/credentialing-server` registers
+ * `VotingPanelProvider` (BizApps Voting) with `@RegisterClass(BasePanelVoteProvider, 'Panel Vote')`.
  */
 export abstract class BasePanelVoteProvider {
     public abstract readonly Name: string;

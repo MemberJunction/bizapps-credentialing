@@ -20,7 +20,7 @@ export interface GetDecisionModesOutput {
 
 /**
  * Lists the stage-plan decision modes available on this server so Program Studio can enable
- * `Panel Vote` when a `BasePanelVoteProvider` add-on is registered.
+ * `Panel Vote` when a `BasePanelVoteProvider` is registered.
  *
  * Contract only; server body lives in `@mj-biz-apps/credentialing-core-entities-server`.
  */

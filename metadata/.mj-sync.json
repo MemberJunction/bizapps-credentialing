@@ -15,6 +15,7 @@
     "entity-permissions",
     "chief-of-staff-skills",
     "space-types",
+    "election-types",
     "api-scopes",
     "api-application-scopes",
     "actions",

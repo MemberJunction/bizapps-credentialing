@@ -12,7 +12,7 @@ import { PanelVotes } from '../panel/PanelVotes.js';
 import { OperationSupport } from './OperationSupport.js';
 
 /**
- * Returns stage-plan decision modes and whether a `BasePanelVoteProvider` add-on is registered.
+ * Returns stage-plan decision modes and whether a `BasePanelVoteProvider` is registered.
  */
 @RegisterClass(BaseRemotableOperation, CredentialingOperation.GetDecisionModes)
 export class GetDecisionModesServerOperation extends GetDecisionModesOperation {
@@ -32,10 +32,7 @@ export class GetDecisionModesServerOperation extends GetDecisionModesOperation {
                 {
                     Mode: 'Panel Vote',
                     Enabled: hasProvider,
-                    DisabledReason: hasProvider ? null : PanelVoteRules.NoProviderActivationReason.replace(
-                        'before activating a version that decides by panel vote.',
-                        'to use this.',
-                    ).replace('Install the panel-vote add-on', 'Install the panel-vote add-on'),
+                    DisabledReason: hasProvider ? null : PanelVoteRules.NoProviderActivationReason,
                 },
             ],
         };

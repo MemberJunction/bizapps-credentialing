@@ -17,6 +17,7 @@ import {
 } from '@memberjunction/ng-ui-components';
 import {
     GetDecisionModesOperation,
+    PanelVoteRules,
     SaveStagePlanOperation,
     StagePlanRules,
     type ApplicationStatus,
@@ -37,8 +38,8 @@ import { UUIDsEqual } from '@memberjunction/global';
 const STAGE_PLAN_FIXED_NOTE = 'Fixed once the version is activated.';
 const STAGE_PLAN_FROZEN_NOTE = 'These settings define what a review means for applications already in progress, so they can only be changed on a Draft version.';
 
-/** Disabled explanation shown beside Panel Vote until Task 33 registers a voting provider. */
-export const PANEL_VOTE_DISABLED_REASON = 'Install the panel-vote add-on to use this.';
+/** Explanation shown beside Panel Vote while the server reports no voting provider or has not answered. */
+export const PANEL_VOTE_DISABLED_REASON = PanelVoteRules.NoProviderActivationReason;
 
 const OPTIONAL_STAGE_ORDER: readonly OptionalStage[] = [
     'Screening',
@@ -366,7 +367,7 @@ export class StagePlanComponent extends BaseAngularComponent implements OnInit {
                 this.ApplyDecisionModes(res.Output.Modes);
             }
         } catch {
-            // Keep Panel Vote disabled with the default add-on explanation if availability cannot be queried.
+            // Keep Panel Vote disabled with the default explanation if availability cannot be queried.
         }
     }
 

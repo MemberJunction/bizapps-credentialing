@@ -31,6 +31,8 @@ import { RegisterCredentialingServices } from './services/register.js';
 import { EVIDENCE_EXTENSION_DRIVER_CLASS, EvidenceRouteExtension } from './evidence/EvidenceRouteExtension.js';
 import { VERIFICATION_EXTENSION_DRIVER_CLASS, VerificationRouteExtension } from './verification/VerificationRoute.js';
 import { LocalDiskFileStorage } from './storage/LocalDiskFileStorage.js';
+import { CredentialingPanelServerDriver } from './voting/CredentialingPanelServerDriver.js';
+import { VotingPanelProvider } from './voting/VotingPanelProvider.js';
 
 export * from './generated/generated.js';
 export { MagicLinkInvitationIssuer } from './invitations/MagicLinkInvitationIssuer.js';
@@ -137,6 +139,10 @@ export {
     type VerificationReply,
 } from './verification/VerificationRoute.js';
 
+export { CredentialingPanelServerDriver, type CredentialingPanelDriverSeams, type PanelResultRecord } from './voting/CredentialingPanelServerDriver.js';
+export { CREDENTIALING_PANEL_DRIVER_CLASS, CREDENTIALING_PANEL_ELECTION_TYPE } from './voting/PanelVoteMapping.js';
+export { VotingPanelProvider, type OpenLockRunner, type VotingPanelProviderSeams } from './voting/VotingPanelProvider.js';
+
 /**
  * The server extensions this package publishes; MJAPI reads this export from every installed Open
  * App server package (`mj/packages/ServerBootstrap/src/index.ts`, `collectServerExtensions`) and
@@ -165,9 +171,13 @@ export function LoadBizAppsCredentialingServer(): void {
     LoadBizAppsCredentialingEntitiesServer();
     LoadBizAppsCredentialingActions();
     RegisterCredentialingServices();
-    // Anti-tree-shaking: the evidence/verification extensions and the development storage driver register
-    // through @RegisterClass, which runs only when their modules are part of the bundle.
+    // Anti-tree-shaking: the evidence/verification extensions, the development storage driver and the BizApps
+    // Voting panel-vote classes register through @RegisterClass, which runs only when their modules are part of
+    // the bundle.
     if (EvidenceRouteExtension == null || VerificationRouteExtension == null || LocalDiskFileStorage == null) {
         throw new Error('credentialing server extension or storage driver missing');
+    }
+    if (VotingPanelProvider == null || CredentialingPanelServerDriver == null) {
+        throw new Error('credentialing panel vote provider or election driver missing');
     }
 }

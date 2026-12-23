@@ -24,6 +24,9 @@ export const USER_EMAIL_LOCK_BUSY_REASON = 'Someone else is inviting this person
  */
 export const APPLICATION_LOCK_BUSY_REASON = 'This application is being updated right now. Try again in a moment.';
 
+/** What a second opener of one panel vote is told when the first held its lock past the wait. */
+export const PANEL_VOTE_OPEN_LOCK_BUSY_REASON = 'This panel vote is being opened right now. Try again in a moment.';
+
 /**
  * Transaction-owned SQL Server application locks that serialize authoring writes and writes of a
  * subject's application data.
@@ -218,6 +221,20 @@ export class AuthoringLock {
      */
     public static async ForSweepSlot(stepName: string, slot: string, provider: IMetadataProvider, contextUser: UserInfo): Promise<void> {
         await AuthoringLock.acquire(`cred-sweep-slot:${AuthoringLock.key(stepName)}:${AuthoringLock.key(slot)}`, APPLICATION_LOCK_BUSY_REASON, provider, contextUser);
+    }
+
+    /**
+     * Takes the lock of opening one panel vote (`cred-panel-vote-open:<application>:<idempotency key>`) for the
+     * rest of the caller's transaction: finding the vote's election and creating it is one step. It is taken
+     * alone, before any other lock of this class, so it has no place in the lock order.
+     */
+    public static async ForPanelVoteOpen(applicationID: string, idempotencyKey: string, provider: IMetadataProvider, contextUser: UserInfo): Promise<void> {
+        await AuthoringLock.acquire(
+            `cred-panel-vote-open:${AuthoringLock.key(applicationID)}:${AuthoringLock.key(idempotencyKey)}`,
+            PANEL_VOTE_OPEN_LOCK_BUSY_REASON,
+            provider,
+            contextUser,
+        );
     }
 
     /** Resource names are compared byte for byte, so every key is trimmed and lower-cased. */

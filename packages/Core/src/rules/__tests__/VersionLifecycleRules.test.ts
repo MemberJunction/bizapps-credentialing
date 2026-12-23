@@ -180,7 +180,7 @@ describe('VersionLifecycleRules', () => {
                 }),
             ).toEqual({
                 Allowed: false,
-                Reason: 'Install the panel-vote add-on before activating a version that decides by panel vote.',
+                Reason: 'Panel voting is not available on this server. Ask an administrator to check that BizApps Voting is installed and loaded.',
             });
 
             expect(

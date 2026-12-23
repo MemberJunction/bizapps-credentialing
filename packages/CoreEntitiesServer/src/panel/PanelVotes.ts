@@ -34,7 +34,7 @@ const VALID_PANEL_RESULTS: ReadonlySet<string> = new Set<PanelVoteResult>(['Pass
 
 /** Test seams for {@link PanelVotes}. */
 export interface PanelVoteSeams {
-    /** Overrides ClassFactory lookup for `BasePanelVoteProvider` in tests (`null` simulates no add-on). */
+    /** Overrides ClassFactory lookup for `BasePanelVoteProvider` in tests (`null` simulates none registered). */
     OverrideProvider?: BasePanelVoteProvider | null;
     /** Awaited after `BasePanelVoteProvider.Open` returns and before the `PanelVote` insert transaction. */
     AfterOpenBeforeInsert?: (context: {
@@ -446,8 +446,8 @@ export class PanelVotes {
     }
 
     /**
-     * Server-only method (never exposed as a remotable operation) called by an add-on's certification
-     * driver to record a panel vote's result. Idempotent; ignores results when the application has
+     * Server-only method (never exposed as a remotable operation) called when an election is
+     * certified, to record a panel vote's result. Idempotent; ignores results when the application has
      * left `Committee` or the vote is no longer `Open`.
      */
     public static async RecordResult(

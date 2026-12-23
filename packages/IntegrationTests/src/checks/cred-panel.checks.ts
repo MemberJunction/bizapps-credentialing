@@ -1,8 +1,9 @@
 /**
  * `cred-panel` — server-transport checks for layering plan Task 33 (`CRD-42 - Panel vote`):
  *
- * - Fixture `BasePanelVoteProvider` registered only in `@mj-biz-apps/credentialing-integration-tests`
- *   (Core never references BizApps Voting).
+ * - `cred-panel.1` and `.12`-`.14` run on the registered provider, BizApps Voting: real elections, ballots, tally and
+ *   certification. `.2`-`.11` run on a fixture `BasePanelVoteProvider` (`PanelVotes.Seams.OverrideProvider`), so they
+ *   can count provider calls and certify outcomes directly.
  * - Activation refused without a registered provider (`PanelVotes.Seams.OverrideProvider = null`),
  *   and `GetDecisionModes` reflects provider registration.
  * - `GetPanelRoster` and durable `Open Panel Vote` filter out conflicted committee members, pass
@@ -20,7 +21,7 @@ import { randomUUID } from 'node:crypto';
 import { ActionEngineServer } from '@memberjunction/actions';
 import type { ActionParam, ActionResult } from '@memberjunction/actions-base';
 import { CompositeKey, RunView, type BaseEntity, type IMetadataProvider, type RemoteOpResult, type UserInfo } from '@memberjunction/core';
-import { RegisterClass, UUIDsEqual } from '@memberjunction/global';
+import { UUIDsEqual } from '@memberjunction/global';
 import {
     Assert,
     AssertEqual,
@@ -64,6 +65,15 @@ import type {
     mjBizAppsCredentialingSubjectContactEntity,
     mjBizAppsCredentialingSubjectEntity,
 } from '@mj-biz-apps/credentialing-entities';
+import { VotingPanelProvider } from '@mj-biz-apps/credentialing-server';
+import {
+    VotingCastBallotOperation,
+    VotingCertifyOperation,
+    VotingCloseElectionOperation,
+    VotingGetMyBallotOperation,
+    VotingTallyOperation,
+    type mjBizAppsVotingElectionEntity,
+} from '@mj-biz-apps/voting-entities';
 import { ExpectSaveRefused, FindRows, LoadEntity, LoadUserInfo, Quote, RequireSave } from '../wire.js';
 import { APPLICANT_ROLE, EnsureUser, GetOrLoadWorld } from '../world/load-world.js';
 import { EnsureProgramTree, type ProgramTree } from '../world/program-tree.js';
@@ -83,7 +93,7 @@ interface CapturedDurableTask {
     Params: Record<string, string>;
 }
 
-/** Shared backing store for {@link FixturePanelVoteProvider} across `ClassFactory.CreateInstance` calls. */
+/** What {@link FixturePanelVoteProvider} was asked to do. */
 const FixturePanelStore = {
     Opened: [] as PanelVoteOpenInput[],
     Voided: [] as string[],
@@ -98,10 +108,8 @@ const FixturePanelStore = {
 };
 
 /**
- * Integration-only fixture provider registered under `(BasePanelVoteProvider, 'Panel Vote')`.
- * Core never imports this or any voting add-on.
+ * Integration-only fixture provider, put in place of the registered one by {@link onFixtureProvider}.
  */
-@RegisterClass(BasePanelVoteProvider, 'Panel Vote')
 export class FixturePanelVoteProvider extends BasePanelVoteProvider {
     public readonly Name = 'Fixture Panel Vote Provider';
 
@@ -421,6 +429,134 @@ async function loadVotesForApp(ctx: IntegrationCheckContext, applicationID: stri
     return res.Results ?? [];
 }
 
+type ElectionRow = Pick<mjBizAppsVotingElectionEntity, 'ID' | 'Name' | 'Status' | 'SecrecyMode' | 'ElectionType' | 'Configuration'>;
+
+const VOTING_ADMINISTRATOR_ROLE = 'Voting Administrator';
+
+/** `check` run with {@link FixturePanelVoteProvider} in place of the registered provider. */
+function onFixtureProvider(check: NamedCheck): NamedCheck {
+    return {
+        ...check,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            PanelVotes.Seams.OverrideProvider = new FixturePanelVoteProvider();
+            try {
+                await check.Fn(ctx);
+            } finally {
+                PanelVotes.Seams.OverrideProvider = undefined;
+            }
+        },
+    };
+}
+
+/** A Voting operation's own outcome (`Output.Success`), which the transport result does not carry. */
+function expectVotingOk<T extends { Success: boolean; Message?: string }>(res: RemoteOpResult<T>, label: string): T {
+    const output = expectOk(res, label);
+    Assert(output.Success, `${label} refused: ${output.Message ?? 'no message'}`);
+    return output;
+}
+
+/** Runs `move` and returns the durable tasks its hook triggers submitted. */
+async function capturingTasks(move: () => Promise<void>): Promise<CapturedDurableTask[]> {
+    const captured: CapturedDurableTask[] = [];
+    HookTriggers.Seams.Submit = async (req) => {
+        captured.push(...extractTasks(req));
+        return { Success: true, ParentTaskID: randomUUID() };
+    };
+    try {
+        await move();
+    } finally {
+        HookTriggers.Seams.Submit = undefined;
+    }
+    return captured;
+}
+
+/** One application entered into Committee, with the panel vote the durable action opened on BizApps Voting. */
+interface VotingPanelCase {
+    ApplicationID: string;
+    SubjectID: string;
+    StageChangeID: string;
+    ElectionID: string;
+    Voters: ReadonlyArray<{ User: UserInfo; PersonID: string }>;
+}
+
+async function openOnVoting(ctx: IntegrationCheckContext, world: CredentialingWorld, tag: string): Promise<VotingPanelCase> {
+    const voters = [await scratchCommitteeMember(ctx, world.CommitteeA, `${tag}A`), await scratchCommitteeMember(ctx, world.CommitteeA, `${tag}B`)];
+    const tree = await scratchPanelProgram(ctx, world, { Activate: true, RequiresExecutiveApproval: true });
+    const app = await scratchApplication(ctx, world, tree, 'In Review');
+    const tasks = await capturingTasks(async () => {
+        expectOk(
+            await new AdvanceApplicationOperation().Execute(
+                { ApplicationID: app.ApplicationID, To: 'Committee', ExpectedStatus: 'In Review' },
+                { provider: ctx.Provider, user: world.StaffA },
+            ),
+            'advance In Review -> Committee',
+        );
+    });
+    const stageChangeID = tasks.find((t) => t.ActionName === 'Credentialing: Open Panel Vote')?.Params.StageChangeID;
+    Assert(stageChangeID != null, 'the Open Panel Vote task carries a StageChangeID');
+    await openByAction(ctx, stageChangeID);
+    const votes = await loadVotesForApp(ctx, app.ApplicationID);
+    AssertEqual(votes.length, 1, 'one PanelVote row');
+    AssertEqual(votes[0].Status, 'Open', 'PanelVote is Open');
+    AssertEqual(votes[0].ProviderName, 'BizApps Voting', 'PanelVote names BizApps Voting');
+    return { ApplicationID: app.ApplicationID, SubjectID: app.SubjectID, StageChangeID: stageChangeID, ElectionID: votes[0].ExternalElectionID, Voters: voters };
+}
+
+async function openByAction(ctx: IntegrationCheckContext, stageChangeID: string): Promise<void> {
+    const res = await runAction(ctx, 'Credentialing: Open Panel Vote', await automationUser(ctx), { StageChangeID: stageChangeID });
+    Assert(res.Success && res.Result?.ResultCode === 'SUCCESS', `Open Panel Vote succeeded: ${res.Message ?? ''}`);
+}
+
+async function loadElection(ctx: IntegrationCheckContext, electionID: string): Promise<ElectionRow> {
+    const rows = await FindRows<ElectionRow>(
+        ctx,
+        'MJ_BizApps_Voting: Elections',
+        `ID = '${Quote(electionID)}'`,
+        ['ID', 'Name', 'Status', 'SecrecyMode', 'ElectionType', 'Configuration'],
+        sys(),
+    );
+    AssertEqual(rows.length, 1, `election ${electionID} exists`);
+    return rows[0];
+}
+
+/** Casts a Yes ballot as `voter` through Voting's own operations. */
+async function castYes(ctx: IntegrationCheckContext, electionID: string, voter: UserInfo): Promise<void> {
+    const as = { provider: ctx.Provider, user: voter };
+    const ballot = expectVotingOk(await new VotingGetMyBallotOperation().Execute({ ElectionID: electionID }, as), `GetMyBallot as ${voter.Email}`);
+    Assert(ballot.Style != null && ballot.HasVoted !== true, `${voter.Email} has a ballot and has not voted`);
+    AssertEqual(ballot.Style.Contests.length, 1, 'the ballot has one contest');
+    const contest = ballot.Style.Contests[0];
+    const yes = contest.Options.find((o) => o.Label === 'Yes');
+    Assert(yes != null, 'the motion offers Yes');
+    const cast = expectVotingOk(
+        await new VotingCastBallotOperation().Execute(
+            {
+                ElectionID: electionID,
+                BallotStyleHash: ballot.Style.Hash,
+                Submission: { Contests: [{ ContestID: contest.ContestID, Selections: [{ OptionID: yes.OptionID }] }] },
+            },
+            as,
+        ),
+        `CastBallot as ${voter.Email}`,
+    );
+    Assert(cast.ReceiptCode != null && cast.ReceiptCode.length > 0, `${voter.Email} got a receipt`);
+}
+
+/** The user who closes, tallies and certifies: Voting asks its administrators for a linked Person. */
+async function votingAdministrator(ctx: IntegrationCheckContext): Promise<UserInfo> {
+    const user = await EnsureUser(ctx, 'panel.voting.admin@example.test', 'Panel', [VOTING_ADMINISTRATOR_ROLE], 'VotingAdmin');
+    const people = await FindRows<{ ID: string }>(ctx, PEOPLE_ENTITY, `LinkedUserID = '${Quote(user.ID)}'`, ['ID'], sys());
+    if (people.length === 0) {
+        const person = await newRecord<mjBizAppsCommonPersonEntity>(ctx, PEOPLE_ENTITY, ctx.User);
+        person.FirstName = 'Panel';
+        person.LastName = 'VotingAdmin';
+        person.Email = user.Email;
+        person.LinkedUserID = user.ID;
+        await RequireSave(person, 'the voting administrator person');
+    }
+    return LoadUserInfo(ctx, user.Email);
+}
+
 const checks: NamedCheck[] = [
     {
         Id: 'cred-panel.1',
@@ -430,7 +566,7 @@ const checks: NamedCheck[] = [
             const world = await GetOrLoadWorld(ctx);
             const tree = await scratchPanelProgram(ctx, world, { Activate: false });
 
-            // Simulate no add-on installed
+            // Simulate a server with no provider registered
             PanelVotes.Seams.OverrideProvider = null;
             try {
                 const disabledModes = expectOk(
@@ -457,7 +593,8 @@ const checks: NamedCheck[] = [
                 PanelVotes.Seams.OverrideProvider = undefined;
             }
 
-            // With fixture provider registered via ClassFactory
+            // The provider this package registers
+            Assert(PanelVotes.GetProvider() instanceof VotingPanelProvider, 'the registered provider is BizApps Voting');
             const enabledModes = expectOk(
                 await new GetDecisionModesOperation().Execute({}, { provider: ctx.Provider, user: world.StaffA }),
                 'GetDecisionModes with provider',
@@ -1310,8 +1447,134 @@ const checks: NamedCheck[] = [
             );
         },
     },
+    {
+        Id: 'cred-panel.12',
+        Name: 'on BizApps Voting, entering Committee opens one secret election on the conflict-free roster, and a retried open reuses it',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const world = await GetOrLoadWorld(ctx);
+            const vote = await openOnVoting(ctx, world, 'Voting12');
+            const [subject] = await FindRows<{ DisplayName: string }>(ctx, CredentialingEntity.Subject, `ID = '${Quote(vote.SubjectID)}'`, ['DisplayName'], sys());
+            Assert(subject != null, 'the subject is readable');
+
+            const election = await loadElection(ctx, vote.ElectionID);
+            AssertEqual(election.Status, 'Open', 'the election is Open');
+            AssertEqual(election.SecrecyMode, 'Secret', 'the election is Secret');
+            AssertEqual(election.ElectionType, 'Credentialing Panel', 'the election is a Credentialing Panel election');
+            Assert(!election.Name.includes(subject.DisplayName), 'the election name, which any signed-in user can read, does not name the subject');
+
+            const anchors = await FindRows<{ ElectionID: string; IsPrimary: boolean }>(
+                ctx, 'MJ_BizApps_Voting: Election Anchors', `RecordID = N'${Quote(vote.ApplicationID)}'`, ['ElectionID', 'IsPrimary'], sys());
+            Assert(anchors.length === 1 && UUIDsEqual(anchors[0].ElectionID, election.ID) && Boolean(anchors[0].IsPrimary), 'the election is anchored to the application');
+
+            const roster = expectOk(
+                await new GetPanelRosterOperation().Execute({ ApplicationID: vote.ApplicationID }, { provider: ctx.Provider, user: world.StaffA }),
+                'GetPanelRoster',
+            );
+            const roll = await FindRows<{ PersonID: string }>(ctx, 'MJ_BizApps_Voting: Eligible Voters', `ElectionID = '${Quote(election.ID)}'`, ['PersonID'], sys());
+            AssertEqual(roll.length, roster.PersonIDs.length, 'the roll is as long as the conflict-free roster');
+            Assert(roster.PersonIDs.every((id) => roll.some((r) => UUIDsEqual(r.PersonID, id))), 'the roll holds exactly the conflict-free roster');
+
+            // The durable action again: Credentialing sees its open vote and opens nothing.
+            await openByAction(ctx, vote.StageChangeID);
+            AssertEqual((await loadVotesForApp(ctx, vote.ApplicationID)).length, 1, 'a retried Open Panel Vote writes no second PanelVote');
+            // The provider again with the same key: a crash after Voting's commit, before the PanelVote insert.
+            const again = await new VotingPanelProvider().Open(
+                {
+                    ApplicationID: vote.ApplicationID,
+                    IdempotencyKey: vote.StageChangeID,
+                    Title: 'retry',
+                    VoterPersonIDs: roster.PersonIDs,
+                    Threshold: 'Majority',
+                    ClosesAt: new Date(Date.now() + 7 * DAY_MS),
+                },
+                sys(),
+                ctx.Provider,
+            );
+            Assert(UUIDsEqual(again.ExternalElectionID, election.ID), 'Open with the same idempotency key returns the same election');
+            const anchored = await FindRows<{ ID: string }>(ctx, 'MJ_BizApps_Voting: Election Anchors', `RecordID = N'${Quote(vote.ApplicationID)}'`, ['ID'], sys());
+            AssertEqual(anchored.length, 1, 'no second election is anchored to the application');
+        },
+    },
+    {
+        Id: 'cred-panel.13',
+        Name: 'on BizApps Voting, two members vote in secret, certification records Passed, and the application advances at window close',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const world = await GetOrLoadWorld(ctx);
+            await ensureActiveSignatory(ctx, world.OrgA.ID);
+            const vote = await openOnVoting(ctx, world, 'Voting13');
+            for (const voter of vote.Voters) {
+                await castYes(ctx, vote.ElectionID, voter.User);
+            }
+            const ofElection = `ElectionID = '${Quote(vote.ElectionID)}'`;
+            const participations = await FindRows<{ ID: string }>(ctx, 'MJ_BizApps_Voting: Participations', ofElection, ['ID'], sys());
+            AssertEqual(participations.length, 2, 'two participations in the poll book');
+            const attributions = await FindRows<{ ID: string }>(
+                ctx,
+                'MJ_BizApps_Voting: Ballot Attributions',
+                `ParticipationID IN (${participations.map((p) => `'${Quote(p.ID)}'`).join(', ')})`,
+                ['ID'],
+                sys(),
+            );
+            AssertEqual(attributions.length, 0, 'a secret election links no ballot to its voter');
+
+            const admin = { provider: ctx.Provider, user: await votingAdministrator(ctx) };
+            expectVotingOk(await new VotingCloseElectionOperation().Execute({ ElectionID: vote.ElectionID }, admin), 'CloseElection');
+            const tally = expectVotingOk(await new VotingTallyOperation().Execute({ ElectionID: vote.ElectionID }, admin), 'Tally');
+            AssertEqual(tally.Contests?.[0]?.Outcome, 'Passed', 'the motion passed');
+            AssertEqual((await loadVotesForApp(ctx, vote.ApplicationID))[0]?.Status, 'Open', 'a tally alone records nothing');
+
+            const certified = expectVotingOk(await new VotingCertifyOperation().Execute({ ElectionID: vote.ElectionID }, admin), 'Certify');
+            AssertEqual(certified.Status, 'Certified', 'the election is Certified');
+            const [recorded] = await loadVotesForApp(ctx, vote.ApplicationID);
+            AssertEqual(recorded?.Status, 'Passed', 'certification recorded Passed');
+            Assert(recorded?.RecordedAt != null, 'RecordedAt stamped');
+
+            await OperationWrite.Run(ctx.Provider, async (scope) => {
+                const entity = await LoadEntity<ApplicationEntity>(ctx, CredentialingEntity.Application, vote.ApplicationID, sys());
+                entity.CommitteeWindowClosesAt = new Date(Date.now() - 60_000);
+                await scope.Save(entity);
+            });
+            await writeDecision(ctx, vote.ApplicationID, vote.SubjectID, 'Draft');
+            CommitteeWindow.Seams.OnlyApplicationIDs = [vote.ApplicationID];
+            try {
+                const counts = await CommitteeWindow.AdvanceDue(new Date());
+                AssertEqual(counts.SentToExecutive, 1, 'the Passed application was sent to executive sign-off');
+            } finally {
+                CommitteeWindow.Seams.OnlyApplicationIDs = undefined;
+            }
+        },
+    },
+    {
+        Id: 'cred-panel.14',
+        Name: 'on BizApps Voting, withdrawing during the vote voids the PanelVote and cancels the election',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const world = await GetOrLoadWorld(ctx);
+            const vote = await openOnVoting(ctx, world, 'Voting14');
+            const tasks = await capturingTasks(async () => {
+                expectOk(
+                    await new WithdrawApplicationOperation().Execute(
+                        { ApplicationID: vote.ApplicationID, Reason: 'Withdrawn during the panel vote.' },
+                        { provider: ctx.Provider, user: world.StaffA },
+                    ),
+                    'withdraw during the vote',
+                );
+            });
+            const cleanup = tasks.find((t) => t.ActionName === 'Credentialing: Clean Up After Withdrawal');
+            Assert(cleanup != null, 'Clean Up After Withdrawal was queued');
+            const res = await runAction(ctx, cleanup.ActionName, sys(), cleanup.Params);
+            Assert(res.Success, `cleanup succeeded: ${res.Message ?? ''}`);
+            AssertEqual((await loadVotesForApp(ctx, vote.ApplicationID))[0]?.Status, 'Void', 'the PanelVote is Void');
+            AssertEqual((await loadElection(ctx, vote.ElectionID)).Status, 'Cancelled', 'the election is Cancelled');
+        },
+    },
 ];
 
+/** The checks that run on the registered provider, BizApps Voting; the others run on the fixture. */
+const ON_REGISTERED_PROVIDER: ReadonlySet<string> = new Set(['cred-panel.1', 'cred-panel.12', 'cred-panel.13', 'cred-panel.14']);
+
 for (const check of checks) {
-    IntegrationCheckRegistry.Instance.Register(check);
+    IntegrationCheckRegistry.Instance.Register(ON_REGISTERED_PROVIDER.has(check.Id) ? check : onFixtureProvider(check));
 }

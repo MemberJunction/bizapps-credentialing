@@ -6,6 +6,7 @@ import { LoadCommitteeSpaceDrivers } from '@mj-biz-apps/committees-core-entities
 import { LoadGeneratedEntities as LoadFormsEntities } from '@mj-biz-apps/forms-entities';
 import { LoadGeneratedEntities as LoadTasksEntities } from '@mj-biz-apps/tasks-entities';
 import { LoadBizAppsTasksEntitiesServer } from '@mj-biz-apps/tasks-entities-server';
+import { LoadBizAppsVotingServer } from '@mj-biz-apps/voting-server';
 import { LoadBizAppsCredentialingActions } from '@mj-biz-apps/credentialing-actions';
 import '@mj-biz-apps/credentialing-entities';
 import '@mj-biz-apps/credentialing-core';
@@ -37,6 +38,8 @@ LoadFormsEntities();
 // a site visit writes its team's Tasks meeting in-process here (cred-teams.11).
 LoadTasksEntities();
 LoadBizAppsTasksEntitiesServer();
+// BizApps Voting's server startup, as MJAPI runs it: panel votes are its elections (cred-panel.12-14).
+LoadBizAppsVotingServer();
 LoadBizAppsCredentialingEntitiesServer();
 LoadBizAppsCredentialingActions();
 // Registers isolated provider creation directly against Metadata.Provider (matching CreateIsolatedProvider)

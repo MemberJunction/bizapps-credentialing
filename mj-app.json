@@ -35,6 +35,10 @@
     "mj-bizapps-forms": {
       "version": ">=7.1.0 <8.0.0",
       "repository": "https://github.com/MemberJunction/bizapps-forms"
+    },
+    "mj-bizapps-voting": {
+      "version": ">=7.0.0 <8.0.0",
+      "repository": "https://github.com/MemberJunction/bizapps-voting"
     }
   },
   "schema": {

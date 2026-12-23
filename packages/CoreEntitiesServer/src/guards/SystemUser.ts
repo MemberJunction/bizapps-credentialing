@@ -103,6 +103,9 @@ import { UserCache } from '@memberjunction/generic-database-provider';
  *   visit or session) as the system user, because Credentialing roles only read Tasks' meeting entities (Read through
  *   Collaboration's `Meetings In Reach` filters) and Tasks admits the system user as a meetings administrator; when the scheduling staff member has no Common person to organize the meeting, it is found by
  *   email or made and linked to their user (`InvitationSupport.EnsureUserAndPerson`, as `SetCommitteeMember` does).
+ * - Panel vote results (`packages/Server/src/voting/CredentialingPanelServerDriver.ts`): the Voting administrator who
+ *   certifies a panel election holds no permission on `Panel Vote`, so inside Voting's certification transaction the
+ *   certified result is recorded through `PanelVotes.RecordResult` as the system user.
  * - Public credential verification (`packages/Server/src/verification/VerificationRoute.ts`): the
  *   pre-auth `GET /credentialing/verify/:token` route reads one `Credential` by `VerificationToken`,
  *   its `Program`, and its `Subject.DisplayName` as the system user, returning only FR-12.6's

@@ -326,6 +326,7 @@ export {
     APPLICATION_LOCK_BUSY_REASON,
     AUTHORING_LOCK_BUSY_REASON,
     LOCK_TIMEOUT_MS,
+    PANEL_VOTE_OPEN_LOCK_BUSY_REASON,
     USER_EMAIL_LOCK_BUSY_REASON,
 } from './guards/AuthoringLock.js';
 export { OperationWrite, type OperationWriteScope } from './guards/OperationWrite.js';
@@ -399,7 +400,7 @@ export {
 } from './operations/CreateOrganizationServerOperation.js';
 export { InviteApplicantServerOperation } from './operations/InviteApplicantServerOperation.js';
 export { ReissueInvitationServerOperation } from './operations/ReissueInvitationServerOperation.js';
-export { INTERNAL_ACCOUNT_REASON, INVITATION_LINK_FAILED_NOTE } from './operations/InvitationSupport.js';
+export { COMMON_PEOPLE_ENTITY, INTERNAL_ACCOUNT_REASON, INVITATION_LINK_FAILED_NOTE } from './operations/InvitationSupport.js';
 export { GetMySubjectsServerOperation } from './operations/GetMySubjectsServerOperation.js';
 export { GetApplicationWorkspaceServerOperation } from './operations/GetApplicationWorkspaceServerOperation.js';
 export { SaveResponseServerOperation } from './operations/SaveResponseServerOperation.js';

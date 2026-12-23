@@ -17,9 +17,9 @@ export type PanelVoteResult = 'Passed' | 'Failed' | 'Tied' | 'Void';
  * Pure domain rules governing the Panel Vote decision mode (layering plan Task 33).
  */
 export class PanelVoteRules {
-    /** Refusal when activating a `Panel Vote` version with no registered provider. */
+    /** Why `Panel Vote` cannot be chosen or activated when the server has no registered provider. */
     public static readonly NoProviderActivationReason =
-        'Install the panel-vote add-on before activating a version that decides by panel vote.';
+        'Panel voting is not available on this server. Ask an administrator to check that BizApps Voting is installed and loaded.';
 
     /** Refusal when advancing before the panel vote row has been opened. */
     public static readonly NotOpenedReason = 'The panel vote has not opened yet.';
