@@ -11,6 +11,7 @@ vi.mock('@memberjunction/sqlserver-dataprovider', () => ({ SQLServerDataProvider
 const { HookRuns } = await import('../hooks/HookRuns.js');
 const { HookGraphs } = await import('../hooks/HookGraphs.js');
 const { CredentialingServices } = await import('../services/CredentialingServices.js');
+const { LoadBizAppsCredentialingEntitiesServer } = await import('../index.js');
 
 const NOW = new Date('2026-01-10T12:00:00Z');
 const LIMITED_HOOK = 'A0000000-0000-4000-8000-000000000001';
@@ -124,8 +125,7 @@ describe('HookRuns.EndIfOverdue', () => {
     });
 });
 
-it('runs as a step of the server sweep', async () => {
-    const { LoadBizAppsCredentialingEntitiesServer } = await import('../index.js');
+it('runs as a step of the server sweep', () => {
     LoadBizAppsCredentialingEntitiesServer();
     expect(CredentialingServices.SweepSteps.map((s) => s.Name)).toContain('HookRuns.EndOverdue');
 });
