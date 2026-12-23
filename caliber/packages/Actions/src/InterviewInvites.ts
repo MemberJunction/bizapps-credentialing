@@ -3,7 +3,7 @@ import type { ActionParam } from '@memberjunction/actions-base';
 import { CompositeKey, DatabaseProviderBase, LogError, LogStatus, RunInEntityTransaction, RunView, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { UserCache } from '@memberjunction/generic-database-provider';
 import { EscapeSQLString } from '@memberjunction/global';
-import { ComposeSubjectLink, getSessionHostConfig, ORIGINAL_HOST_ROUTE } from '@mj-biz-apps/caliber-server';
+import { ComposeSessionLink, ComposeSubjectLink, getSessionHostConfig, ORIGINAL_HOST_ROUTE, REDEEMED_MARKER_PARAM } from '@mj-biz-apps/caliber-server';
 import { CredentialingEntity, type StartAssessmentOutput } from '@mj-biz-apps/credentialing-core';
 import { ApplicationScopeSupport, QuoteSql, SystemUser } from '@mj-biz-apps/credentialing-core-entities-server';
 import type { mjBizAppsCredentialingCaliberInterviewInviteEntity } from '@mj-biz-apps/credentialing-caliber-entities';
@@ -267,6 +267,20 @@ export class InterviewInvites {
         const principal = (InterviewInvites.Seams.ServicePrincipal ?? InterviewInvites.ServicePrincipal)();
         const { Invite, Link } = await InterviewInvites.mint(target, applicationID, base, principal, provider);
         return { Url: Link, ExpiresAt: Invite.ExpiresAt.toISOString() };
+    }
+
+    /**
+     * The address of an interview the applicant's browser tab already opened. It carries no credential: Caliber's page
+     * finds the interview by what it kept in that tab, and shows an expired link anywhere else.
+     */
+    public static ContinueLink(stepID: string): string {
+        const link = ComposeSessionLink(InterviewInvites.requiredBase(), stepID);
+        if (link == null) {
+            throw new Error('No address could be composed for the interview in progress.');
+        }
+        const url = new URL(link);
+        url.searchParams.set(REDEEMED_MARKER_PARAM, '1');
+        return url.toString();
     }
 
     /** Mints one invite for `target` with the application as its subject, and composes its link. */

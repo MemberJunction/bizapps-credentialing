@@ -29,6 +29,8 @@ export interface InterviewReads {
     /** Newest first. */
     Assessments: Array<{ StepID: string; AssessmentID: string }>;
     Standard: { Code: string; Statement: string; InviteTTLHours: number | null } | null;
+    /** Until when the Step's interview in progress can be returned to; null when none is in progress. */
+    ResumableUntil: Date | null;
 }
 
 /** Test seams: each replaces one read. */
@@ -37,6 +39,7 @@ export interface InterviewSessionSeams {
     LoadFinishedSteps?: (applicationID: string, provider: IMetadataProvider) => Promise<InterviewReads['FinishedStepIDs']>;
     LoadAssessments?: (applicationID: string, provider: IMetadataProvider) => Promise<InterviewReads['Assessments']>;
     LoadStandard?: (standardID: string, provider: IMetadataProvider) => Promise<InterviewReads['Standard']>;
+    LoadResumableUntil?: (applicationID: string, stepID: string, provider: IMetadataProvider) => Promise<InterviewReads['ResumableUntil']>;
 }
 
 /**
@@ -67,6 +70,15 @@ export class InterviewSessionProvider extends BaseAssessmentSessionProvider {
         const invite = invites.find((i) => UUIDsEqual(i.StandardID, input.StandardID));
         if (invite == null || standard == null) {
             throw new Error(`Standard ${input.StandardID} of application ${input.ApplicationID} has no interview invitation.`);
+        }
+        if (input.Continue) {
+            // A new link is a new visitor to Caliber, who would start over and leave the first interview to be scored as it is.
+            const until = await (InterviewSessionProvider.Seams.LoadResumableUntil ?? InterviewSessionProvider.loadResumableUntil)(
+                input.ApplicationID, invite.CaliberStepID, provider,
+            );
+            if (until != null && until.getTime() > Date.now()) {
+                return { Url: InterviewInvites.ContinueLink(invite.CaliberStepID), ExpiresAt: until.toISOString() };
+            }
         }
         return InterviewInvites.MintLink(
             {
@@ -125,9 +137,23 @@ export class InterviewSessionProvider extends BaseAssessmentSessionProvider {
         return read(
             provider,
             CALIBER_ASSESSMENT_SESSION_ENTITY,
-            `SubjectEntityName = N'${QuoteSql(APPLICATIONS_ENTITY)}' AND SubjectID = '${QuoteSql(applicationID)}' AND Status IN (N'Completed', N'Evaluated')`,
+            `${InterviewSessionProvider.ofApplication(applicationID)} AND Status IN (N'Completed', N'Evaluated')`,
             ['ID', 'StepID'],
         );
+    }
+
+    private static async loadResumableUntil(applicationID: string, stepID: string, provider: IMetadataProvider): Promise<Date | null> {
+        const sessions = await read<{ ResumeTokenExpiresAt: Date | string }>(
+            provider,
+            CALIBER_ASSESSMENT_SESSION_ENTITY,
+            `${InterviewSessionProvider.ofApplication(applicationID)} AND StepID = '${QuoteSql(stepID)}' AND Status = N'Active' AND ResumeTokenExpiresAt IS NOT NULL`,
+            ['ResumeTokenExpiresAt'],
+        );
+        return sessions[0] == null ? null : new Date(sessions[0].ResumeTokenExpiresAt);
+    }
+
+    private static ofApplication(applicationID: string): string {
+        return `SubjectEntityName = N'${QuoteSql(APPLICATIONS_ENTITY)}' AND SubjectID = '${QuoteSql(applicationID)}'`;
     }
 
     private static async loadStandard(standardID: string, provider: IMetadataProvider): Promise<InterviewReads['Standard']> {

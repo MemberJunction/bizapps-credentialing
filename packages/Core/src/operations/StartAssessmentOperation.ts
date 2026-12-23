@@ -6,9 +6,11 @@ import { CredentialingOperation } from './OperationKeys.js';
 export interface StartAssessmentInput {
     ApplicationID: string;
     StandardID: string;
+    /** This browser tab was the last to open it: return to an interview still in progress, which only this tab can. */
+    Continue: boolean;
 }
 
-/** Where the applicant takes the assessment. `Url` carries a one-time credential: never store or log it. */
+/** Where the applicant takes the assessment. `Url` may carry a one-time credential: never store or log it. */
 export interface StartAssessmentOutput {
     Url: string;
     ExpiresAt: string;

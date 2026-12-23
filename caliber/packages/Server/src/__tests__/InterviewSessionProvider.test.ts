@@ -25,11 +25,12 @@ beforeEach(() => {
     minted = [];
     mailed = 0;
     claimed = 0;
-    reads = { Invites: [{ StandardID: STD, CaliberStepID: STEP }], FinishedStepIDs: [], Standard: { Code: '2.2', Statement: 'Interview', InviteTTLHours: 72 }, Assessments: [] };
+    reads = { Invites: [{ StandardID: STD, CaliberStepID: STEP }], FinishedStepIDs: [], Standard: { Code: '2.2', Statement: 'Interview', InviteTTLHours: 72 }, Assessments: [], ResumableUntil: null };
     InterviewSessionProvider.Seams.LoadInvites = async () => reads.Invites;
     InterviewSessionProvider.Seams.LoadFinishedSteps = async () => reads.FinishedStepIDs;
     InterviewSessionProvider.Seams.LoadStandard = async () => reads.Standard;
     InterviewSessionProvider.Seams.LoadAssessments = async () => reads.Assessments;
+    InterviewSessionProvider.Seams.LoadResumableUntil = async () => reads.ResumableUntil;
     InterviewInvites.Seams.InviteBase = () => 'https://api.example.test/interview';
     InterviewInvites.Seams.ServicePrincipal = () => principal;
     InterviewInvites.Seams.Mail = async () => { mailed++; return { Recipients: [], DryRun: true }; };
@@ -86,7 +87,7 @@ describe('InterviewSessionProvider', () => {
     });
 
     it('mints a link on the invited Step for the application, as the service user, with no mail and no new invitation row', async () => {
-        const out = await new InterviewSessionProvider().Start({ ApplicationID: APP, StandardID: STD.toLowerCase() }, provider);
+        const out = await new InterviewSessionProvider().Start({ ApplicationID: APP, StandardID: STD.toLowerCase(), Continue: true }, provider);
         expect(new URL(out.Url).searchParams.get('ct')).toBe(TOKEN);
         expect(new URL(out.Url).searchParams.get('blueprint')).toBe(STEP);
         expect(out.ExpiresAt).toBe('2026-12-24T00:00:00.000Z');
@@ -96,8 +97,25 @@ describe('InterviewSessionProvider', () => {
         expect([mailed, claimed]).toEqual([0, 0]);
     });
 
+    it('returns to an interview in progress without a new link, whose visitor would start over', async () => {
+        reads.ResumableUntil = new Date(Date.now() + 60_000);
+        const out = await new InterviewSessionProvider().Start({ ApplicationID: APP, StandardID: STD, Continue: true }, provider);
+        expect(Object.fromEntries(new URL(out.Url).searchParams)).toEqual({ blueprint: STEP, redeemed: '1' });
+        expect(out.ExpiresAt).toBe(reads.ResumableUntil.toISOString());
+        expect(minted).toEqual([]);
+    });
+
+    it.each([
+        ['another tab or browser asks: it does not hold that interview', false, 60_000],
+        ['the interview can no longer be continued', true, -1],
+    ])('mints a link when %s', async (_why, Continue, ms) => {
+        reads.ResumableUntil = new Date(Date.now() + ms);
+        await new InterviewSessionProvider().Start({ ApplicationID: APP, StandardID: STD, Continue }, provider);
+        expect(minted).toHaveLength(1);
+    });
+
     it('refuses a standard that was never invited, without minting', async () => {
-        await expect(new InterviewSessionProvider().Start({ ApplicationID: APP, StandardID: STD_2 }, provider)).rejects.toThrow('has no interview invitation');
+        await expect(new InterviewSessionProvider().Start({ ApplicationID: APP, StandardID: STD_2, Continue: false }, provider)).rejects.toThrow('has no interview invitation');
         expect(minted).toEqual([]);
     });
 

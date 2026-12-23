@@ -13,7 +13,7 @@ export abstract class BaseAssessmentSessionProvider {
     /** The state of each standard (lower-case ID) the applicant can take online. A standard not listed cannot be. */
     public abstract States(applicationID: string, provider: IMetadataProvider): Promise<ReadonlyMap<string, AssessmentSessionState>>;
 
-    /** Issues a fresh link to the standard's assessment. */
+    /** A link to the standard's assessment. With `Continue`, one that returns to the assessment in progress, if there is one. */
     public abstract Start(input: StartAssessmentInput, provider: IMetadataProvider): Promise<StartAssessmentOutput>;
 
     /** The reference staff open each standard's finished assessment by, keyed by lower-case standard ID. */

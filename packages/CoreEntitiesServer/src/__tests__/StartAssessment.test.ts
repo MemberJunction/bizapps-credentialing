@@ -90,7 +90,7 @@ class FakeSessions extends BaseAssessmentSessionProvider {
 const provider: IMetadataProvider = new DatabaseProviderStub();
 let sessions: FakeSessions;
 
-function run(user: UserInfo = CANDIDATE, input: StartAssessmentInput = { ApplicationID: APP, StandardID: STD }) {
+function run(user: UserInfo = CANDIDATE, input: StartAssessmentInput = { ApplicationID: APP, StandardID: STD, Continue: true }) {
     return new StartAssessmentServerOperation().Execute(input, { provider, user });
 }
 
@@ -106,7 +106,7 @@ describe('Credentialing.StartAssessment', () => {
     it("gives the application's own candidate the link", async () => {
         const result = await run();
         expect(result.Output).toEqual(LINK);
-        expect(sessions.Started).toEqual([{ ApplicationID: APP, StandardID: STD }]);
+        expect(sessions.Started).toEqual([{ ApplicationID: APP, StandardID: STD, Continue: true }]);
     });
 
     it.each([
@@ -116,7 +116,7 @@ describe('Credentialing.StartAssessment', () => {
         ['a random standard', CANDIDATE, APP, RANDOM],
         ['a malformed standard', CANDIDATE, APP, "x' OR 1=1 --"],
     ])('answers %s with the same not-found refusal and starts nothing', async (_who, user, applicationID, standardID) => {
-        const result = await run(user, { ApplicationID: applicationID, StandardID: standardID });
+        const result = await run(user, { ApplicationID: applicationID, StandardID: standardID, Continue: false });
         expect(result.Success).toBe(false);
         expect(result.ErrorMessage).toBe(NOT_FOUND_SENTENCE);
         expect(sessions.Started).toEqual([]);

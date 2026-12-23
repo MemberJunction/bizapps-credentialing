@@ -28,6 +28,25 @@ function microphoneMessage(error: unknown): string {
     }
 }
 
+/** The assessment this tab opened last. A tab can return to that one only; the value is no link and no credential. */
+const LAST_OPENED_KEY = 'credentialing.last-assessment';
+
+function lastOpened(): string | null {
+    try {
+        return sessionStorage.getItem(LAST_OPENED_KEY);
+    } catch {
+        return null; // Storage is off: the applicant gets a new link instead.
+    }
+}
+
+function rememberOpened(assessment: string): void {
+    try {
+        sessionStorage.setItem(LAST_OPENED_KEY, assessment);
+    } catch {
+        // Storage is off: nothing to remember.
+    }
+}
+
 function isWebAddress(address: string): boolean {
     try {
         return ['http:', 'https:'].includes(new URL(address).protocol);
@@ -134,8 +153,9 @@ export class AssessmentPanelComponent extends BaseAngularComponent {
 
     /** Asks the server for the link and shows it. Returns what to tell the applicant, or null when it opened. */
     private async open(): Promise<string | null> {
+        const assessment = [this.ProviderToUse?.CurrentUser?.ID, this.ApplicationID, this.StandardID].join('|').toLowerCase();
         const result = await new StartAssessmentOperation().Execute(
-            { ApplicationID: this.ApplicationID, StandardID: this.StandardID },
+            { ApplicationID: this.ApplicationID, StandardID: this.StandardID, Continue: lastOpened() === assessment },
             { provider: this.ProviderToUse },
         );
         if (!result.Success || result.Output == null) {
@@ -148,6 +168,7 @@ export class AssessmentPanelComponent extends BaseAngularComponent {
         }
         this.FrameUrl = this.sanitizer.bypassSecurityTrustResourceUrl(result.Output.Url);
         this.PanelRef?.nativeElement.showModal();
+        rememberOpened(assessment);
         return null;
     }
 }

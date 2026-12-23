@@ -83,6 +83,6 @@ export class StartAssessmentServerOperation extends StartAssessmentOperation {
         if (state === 'Awaiting Review') {
             OperationSupport.Refuse('You have finished this assessment. Staff are reviewing it.');
         }
-        return sessions.Start({ ApplicationID: application.ID, StandardID: input.StandardID }, provider);
+        return sessions.Start({ ApplicationID: application.ID, StandardID: input.StandardID, Continue: input.Continue === true }, provider);
     }
 }

@@ -9,9 +9,10 @@ const URL_OK = 'https://api.example.test/interview?ct=secret';
 type StartResult = Awaited<ReturnType<StartAssessmentOperation['Execute']>>;
 
 let stopped: number;
+let tab: Map<string, string>;
 let microphone: () => Promise<{ getTracks: () => Array<{ stop: () => void }> }>;
 
-function createPanel(): AssessmentPanelComponent {
+function createPanel(standardID = 'std'): AssessmentPanelComponent {
     const cdr = { markForCheck: vi.fn(), detach: vi.fn(), detectChanges: vi.fn(), checkNoChanges: vi.fn(), reattach: vi.fn() };
     const injector = Injector.create({ providers: [
         { provide: ChangeDetectorRef, useValue: cdr },
@@ -19,7 +20,7 @@ function createPanel(): AssessmentPanelComponent {
     ] });
     const panel = runInInjectionContext(injector, () => new AssessmentPanelComponent());
     panel.ApplicationID = 'app';
-    panel.StandardID = 'std';
+    panel.StandardID = standardID;
     panel.Title = '2.2';
     panel.Session = 'Ready';
     return panel;
@@ -32,6 +33,8 @@ function answer(url: string) {
 
 beforeEach(() => {
     stopped = 0;
+    tab = new Map();
+    vi.stubGlobal('sessionStorage', { getItem: (key: string) => tab.get(key) ?? null, setItem: (key: string, value: string) => { tab.set(key, value); } });
     microphone = async () => ({ getTracks: () => [{ stop: () => { stopped++; } }] });
     vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: () => microphone() } });
 });
@@ -42,10 +45,31 @@ describe('AssessmentPanelComponent', () => {
         const start = answer(URL_OK);
         const panel = createPanel();
         await panel.Start();
-        expect(start.mock.calls[0][0]).toEqual({ ApplicationID: 'app', StandardID: 'std' });
+        expect(start.mock.calls[0][0]).toEqual({ ApplicationID: 'app', StandardID: 'std', Continue: false });
         expect(panel.FrameUrl).toEqual({ trusted: URL_OK });
         expect(panel.ErrorMessage).toBe('');
         expect(stopped).toBe(1);
+    });
+
+    it('asks to continue the interview this tab opened last, also after a reload, and keeps no link', async () => {
+        const start = answer(URL_OK);
+        await createPanel().Start();
+        await createPanel().Start();
+        await createPanel('other').Start();
+        await createPanel().Start();
+        expect(start.mock.calls.map(([input]) => input.Continue)).toEqual([false, true, false, false]);
+        expect([...tab.values()].join()).not.toContain('secret');
+    });
+
+    it('still starts when the browser refuses storage', async () => {
+        const start = answer(URL_OK);
+        const refuse = (): never => { throw new DOMException('x', 'SecurityError'); };
+        vi.stubGlobal('sessionStorage', { getItem: refuse, setItem: refuse });
+        const panel = createPanel();
+        await panel.Start();
+        expect(start.mock.calls[0][0].Continue).toBe(false);
+        expect(panel.FrameUrl).not.toBeNull();
+        expect(panel.ErrorMessage).toBe('');
     });
 
     it('makes one request for two quick clicks', async () => {
