@@ -142,6 +142,20 @@ export class SpaceRecord {
     }
 
     /**
+     * `values` (the platform's `GetAll` result) with the record's own `Status`. A space has a read-only `Status` too, the
+     * name of its `StatusID`, and the platform lets the parent's value win for current values, so without this the
+     * record's change history loses every status change. The flags are `GetAll`'s.
+     */
+    public static WithOwnStatus(record: CredentialingSpaceRecord, values: Record<string, unknown>, oldValues: boolean, onlyDirtyFields: boolean): Record<string, unknown> {
+        const { Status: _spaceStatus, ...others } = values;
+        const own = record.GetFieldByName('Status');
+        if (own == null || own.NotLoaded || (onlyDirtyFields && !own.Dirty)) {
+            return others;
+        }
+        return { ...others, Status: oldValues ? own.OldValue : own.Value };
+    }
+
+    /**
      * Whether a saved record's empty `Name` may be filled on this save: not when the save changes `ClosedAt`, because
      * Collaboration refuses a status change mixed with any other change to the space.
      */

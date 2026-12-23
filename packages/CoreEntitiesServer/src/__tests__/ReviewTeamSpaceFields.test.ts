@@ -346,3 +346,28 @@ describe('ReviewTeamEntityServer space columns', () => {
         expect(fake(saved).Writes).toHaveLength(0);
     });
 });
+
+describe('ReviewTeamEntityServer values', () => {
+    it('gives its own status, before and after a change, never its space\'s', () => {
+        const team = savedTeam();
+        team.Status = 'Dissolved';
+
+        expect(team.GetAll(true).Status).toBe('Active');
+        expect(team.GetAll().Status).toBe('Dissolved');
+        expect(team.GetAll(false, true).Status).toBe('Dissolved');
+    });
+
+    it('gives no status when only changed fields are asked for and it is unchanged, or when it was not loaded', () => {
+        const team = savedTeam();
+        expect(team.GetAll(false, true)).not.toHaveProperty('Status');
+
+        const status = fake(team).GetFieldByName('Status');
+        expect(status).not.toBeNull();
+        if (status != null) {
+            status.NotLoaded = true;
+        }
+        expect(team.GetAll()).not.toHaveProperty('Status');
+        expect(team.GetAll(true)).not.toHaveProperty('Status');
+        expect(team.GetAll()).toHaveProperty('Name');
+    });
+});

@@ -63,6 +63,11 @@ export class ApplicationEntityServer extends mjBizAppsCredentialingApplicationEn
         return ApplicantRow.Delete(this, () => SpaceRecord.Delete(this, SPACE_WRITE, () => super.Delete(options)));
     }
 
+    /** The record's own `Status`, not its space's ({@link SpaceRecord.WithOwnStatus}). */
+    public override GetAll(oldValues: boolean = false, onlyDirtyFields: boolean = false): Record<string, unknown> {
+        return SpaceRecord.WithOwnStatus(this, super.GetAll(oldValues, onlyDirtyFields), oldValues, onlyDirtyFields);
+    }
+
     public override async ValidateAsync(): Promise<ValidationResult> {
         const result = await super.ValidateAsync();
         if (!this.IsSaved || !LockedWrite.AnyChanged(this, ['Status']) || ReviewRow.LoadedBoolean(this, 'IsHistorical')) {

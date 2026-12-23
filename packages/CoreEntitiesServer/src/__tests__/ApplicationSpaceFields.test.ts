@@ -380,3 +380,28 @@ describe('ApplicationEntityServer space columns', () => {
         expect(fake(saved).Writes).toHaveLength(0);
     });
 });
+
+describe('ApplicationEntityServer values', () => {
+    it('gives its own status, before and after a change, never its space\'s', () => {
+        const app = savedApplication();
+        app.Status = 'Submitted';
+
+        expect(app.GetAll(true).Status).toBe('Draft');
+        expect(app.GetAll().Status).toBe('Submitted');
+        expect(app.GetAll(false, true).Status).toBe('Submitted');
+    });
+
+    it('gives no status when only changed fields are asked for and it is unchanged, or when it was not loaded', () => {
+        const app = savedApplication();
+        expect(app.GetAll(false, true)).not.toHaveProperty('Status');
+
+        const status = fake(app).GetFieldByName('Status');
+        expect(status).not.toBeNull();
+        if (status != null) {
+            status.NotLoaded = true;
+        }
+        expect(app.GetAll()).not.toHaveProperty('Status');
+        expect(app.GetAll(true)).not.toHaveProperty('Status');
+        expect(app.GetAll()).toHaveProperty('Name');
+    });
+});

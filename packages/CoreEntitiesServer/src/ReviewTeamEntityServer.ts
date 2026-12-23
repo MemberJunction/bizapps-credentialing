@@ -35,6 +35,11 @@ export class ReviewTeamEntityServer extends mjBizAppsCredentialingReviewTeamEnti
         return ReviewRow.Delete(this, this.rules(), () => SpaceRecord.Delete(this, SPACE_WRITE, () => super.Delete(options)));
     }
 
+    /** The record's own `Status`, not its space's ({@link SpaceRecord.WithOwnStatus}). */
+    public override GetAll(oldValues: boolean = false, onlyDirtyFields: boolean = false): Record<string, unknown> {
+        return SpaceRecord.WithOwnStatus(this, super.GetAll(oldValues, onlyDirtyFields), oldValues, onlyDirtyFields);
+    }
+
     private rules(): ReviewRowRules {
         return {
             Restore: () => this.restoreImmutables(),

@@ -16,6 +16,8 @@ export interface FakeUser {
 
 /** A field with a value and the value it was loaded with; dirty while they differ. */
 export class FakeField {
+    public NotLoaded = false;
+
     public constructor(
         public readonly Name: string,
         public Value: unknown,
@@ -30,6 +32,8 @@ export class FakeField {
 /** The Space leg of the record: it records each user it is given. */
 export class FakeSpaceParent {
     public readonly UsersSet: string[] = [];
+    /** What the space's own `GetAll` gives: its read-only `Status` is the name of its status row. */
+    public readonly Values: Record<string, unknown> = { Status: 'Open' };
 
     public constructor(private user: FakeUser) {}
 
@@ -98,6 +102,14 @@ export class FakeSpaceRecord {
 
     public RegisterResultHistoryEntry(result: { CompleteMessage: string }): void {
         this.LatestResult = result;
+    }
+
+    /** Merges as `BaseEntity.GetAll` does: the space's values win for current values, the record's own for old ones. */
+    public GetAll(oldValues: boolean = false, onlyDirtyFields: boolean = false): Record<string, unknown> {
+        const own = Object.fromEntries(
+            this.Fields.filter((f) => !f.NotLoaded && (!onlyDirtyFields || f.Dirty)).map((f) => [f.Name, oldValues ? f.OldValue : f.Value]),
+        );
+        return oldValues ? { ...this.ISAParent.Values, ...own } : { ...own, ...this.ISAParent.Values };
     }
 
     /** Marks the record as loaded with its current values. */
