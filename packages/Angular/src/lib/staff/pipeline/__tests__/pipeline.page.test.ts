@@ -771,6 +771,7 @@ describe('PipelinePage', () => {
                             Source: null,
                             RecordedAt: null,
                             Score: null,
+                            Session: null,
                         },
                         Flags: [],
                         MessageCount: 0,

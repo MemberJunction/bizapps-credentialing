@@ -1,0 +1,35 @@
+@if (Action.Note) {
+    <p class="cred-assessment__note">{{ Action.Note }}</p>
+}
+@if (Action.Label) {
+    <button mjButton Variant="primary" type="button" [disabled]="IsStarting" (click)="Start()">
+        <i class="fa-solid fa-microphone" aria-hidden="true"></i>
+        {{ IsStarting ? 'Opening...' : Action.Label }}
+    </button>
+}
+@if (ErrorMessage) {
+    <mj-alert Variant="error" [Message]="ErrorMessage"></mj-alert>
+}
+
+<dialog #panel class="cred-assessment__panel" [attr.aria-labelledby]="'cred-assessment-title-' + StandardID" (cancel)="AskToClose($event)">
+    <header class="cred-assessment__head">
+        <h3 class="cred-assessment__title" [id]="'cred-assessment-title-' + StandardID">Interview for {{ Title }}</h3>
+        @if (IsAskingToClose) {
+            <div class="cred-assessment__ask" role="alert">
+                <span>Close the interview? If you have not finished, come back soon to continue.</span>
+                <button mjButton Variant="primary" type="button" (click)="KeepGoing()">Stay</button>
+                <button mjButton Variant="outline" type="button" (click)="Close()">Close</button>
+            </div>
+        } @else {
+            <button mjButton Variant="outline" type="button" (click)="AskToClose()">Close</button>
+        }
+    </header>
+    @if (FrameUrl) {
+        <iframe
+            class="cred-assessment__frame"
+            title="Interview"
+            allow="microphone; autoplay"
+            referrerpolicy="no-referrer"
+            [src]="FrameUrl"></iframe>
+    }
+</dialog>

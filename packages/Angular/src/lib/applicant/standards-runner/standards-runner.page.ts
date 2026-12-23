@@ -313,6 +313,12 @@ export class StandardsRunnerPage extends BaseAngularComponent {
         this.cdr.markForCheck();
     }
 
+    public OnAssessmentClosed(): void {
+        if (this.Workspace) {
+            void this.loadWorkspace(this.Workspace.Application.ApplicationID, true);
+        }
+    }
+
     public OnReviewAndSubmit(): void {
         const appID = this.Workspace?.Application.ApplicationID ?? this._applicationID;
         if (appID) {

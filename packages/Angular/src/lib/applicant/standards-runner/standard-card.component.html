@@ -33,18 +33,21 @@
             <div class="cred-card__assessment-meta">
                 <span class="cred-card__intake">{{ AssessmentTimingLabel }}</span>
                 <span class="cred-card__assessment-state">Status: <strong>{{ AssessmentStateLabelText }}</strong></span>
-                @if (Standard.Assessment?.Source; as source) {
-                    <span class="cred-card__provenance">
-                        Source: {{ source }}
-                        @if (Standard.Assessment?.RecordedAt; as recordedAt) {
-                            · {{ FormatDate(recordedAt) }}
-                        }
-                    </span>
+                @if (Standard.Assessment?.RecordedAt; as recordedAt) {
+                    <span class="cred-card__provenance">Recorded {{ FormatDate(recordedAt) }}</span>
                 }
                 @if (IsDecided && Standard.Assessment?.Score != null) {
                     <span class="cred-card__provenance">Score: {{ FormatAssessmentScore(Standard.Assessment!.Score) }}</span>
                 }
             </div>
+            <bizapps-cred-assessment-panel
+                [Provider]="ProviderToUse"
+                [ApplicationID]="Application.ApplicationID"
+                [StandardID]="Standard.StandardID"
+                [Title]="Standard.Code"
+                [Session]="Standard.Assessment?.Session ?? null"
+                (Closed)="AssessmentClosed.emit()">
+            </bizapps-cred-assessment-panel>
         </div>
     } @else if (!IsAssessment) {
         <p class="cred-card__intake">{{ IntakeModeLine }}</p>

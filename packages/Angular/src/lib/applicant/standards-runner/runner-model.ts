@@ -9,6 +9,7 @@ import { UUIDsEqual } from '@memberjunction/global';
 import {
     ResponseRules,
     type ApplicationWorkspace,
+    type AssessmentSessionState,
     type RefreshPrefillsOutput,
     type ResponseState,
     type ResponseStatus,
@@ -120,6 +121,18 @@ export function AssessmentStateLabel(status: 'Pending' | 'Passed' | 'Failed'): s
             return 'Did not pass';
         case 'Pending':
             return 'Pending';
+    }
+}
+
+/** What an applicant can do about an assessment taken online: start it, or read that it is finished. */
+export function AssessmentAction(session: AssessmentSessionState | null): { Label: string | null; Note: string | null } {
+    switch (session) {
+        case 'Ready':
+            return { Label: 'Start interview', Note: null };
+        case 'Awaiting Review':
+            return { Label: null, Note: 'Finished. Staff are reviewing it.' };
+        case null:
+            return { Label: null, Note: null };
     }
 }
 

@@ -180,7 +180,8 @@
                                 [Provider]="ProviderToUse"
                                 [Application]="ws.Application"
                                 [Standard]="standard"
-                                (ResponseUpdated)="OnResponseUpdated($event)">
+                                (ResponseUpdated)="OnResponseUpdated($event)"
+                                (AssessmentClosed)="OnAssessmentClosed()">
                             </bizapps-cred-standard-card>
                         }
                     </div>

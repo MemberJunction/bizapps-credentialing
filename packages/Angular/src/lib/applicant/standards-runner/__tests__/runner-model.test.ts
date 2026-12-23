@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ApplicationWorkspace, WorkspaceStandard, WorkspaceStandardResponse } from '@mj-biz-apps/credentialing-core';
 import {
+    AssessmentAction,
     ApplicationCounts,
     ApplyResponseUpdate,
     AssessmentStateLabel,
@@ -153,11 +154,11 @@ describe('runner-model filters and counts', () => {
 
         const pendingAssessment = makeStandard({
             ResponseType: 'Assessment',
-            Assessment: { Timing: 'Before Submission', Status: 'Pending', Source: null, RecordedAt: null, Score: null },
+            Assessment: { Timing: 'Before Submission', Status: 'Pending', Source: null, RecordedAt: null, Score: null, Session: null },
         });
         const passedAssessment = makeStandard({
             ResponseType: 'Assessment',
-            Assessment: { Timing: 'Before Submission', Status: 'Passed', Source: 'Exam', RecordedAt: '2026-12-08T10:00:00Z', Score: null },
+            Assessment: { Timing: 'Before Submission', Status: 'Passed', Source: 'Exam', RecordedAt: '2026-12-08T10:00:00Z', Score: null, Session: null },
         });
         expect(MatchesRunnerFilter(pendingAssessment, 'needs-review')).toBe(true);
         expect(MatchesRunnerFilter(pendingAssessment, 'confirmed')).toBe(false);
@@ -172,7 +173,7 @@ describe('runner-model filters and counts', () => {
                 StandardID: 'ST-ASSESS',
                 Code: '1.3',
                 ResponseType: 'Assessment',
-                Assessment: { Timing: 'During Review', Status: 'Pending', Source: null, RecordedAt: null, Score: null },
+                Assessment: { Timing: 'During Review', Status: 'Pending', Source: null, RecordedAt: null, Score: null, Session: null },
             }),
         );
         expect(SectionCounts(ws.Sections[0])).toEqual({
@@ -333,5 +334,13 @@ describe('runner-model prefill and citation formatting', () => {
         expect(
             FormatRefreshSummary({ Prefilled: 3, Located: 1, MarkedStale: 0, Cleared: 0, Unchanged: 0 }),
         ).toBe('3 answers drafted, 0 unchanged.');
+    });
+});
+
+describe('AssessmentAction', () => {
+    it('offers the interview when it is ready, and says staff are reviewing a finished one', () => {
+        expect(AssessmentAction('Ready')).toEqual({ Label: 'Start interview', Note: null });
+        expect(AssessmentAction('Awaiting Review')).toEqual({ Label: null, Note: 'Finished. Staff are reviewing it.' });
+        expect(AssessmentAction(null)).toEqual({ Label: null, Note: null });
     });
 });

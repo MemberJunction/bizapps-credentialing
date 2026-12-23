@@ -34,6 +34,7 @@ import { DocumentViewerComponent, type ViewerCitation, type ViewerTab } from '..
 import type { UploadResult } from '../../shared/evidence-client';
 import { UploadDropzoneComponent } from '../documents/upload-dropzone.component';
 import { ApplicantMessages } from '../shared/applicant-messages';
+import { AssessmentPanelComponent } from './assessment-panel.component';
 import {
     AssessmentStateLabel,
     FormatCitationChip,
@@ -65,6 +66,7 @@ const SELF_ASSESSMENT_OPTIONS: readonly { Value: SelfAssessment; Label: string }
         UploadDropzoneComponent,
         DocumentViewerComponent,
         ConversationComponent,
+        AssessmentPanelComponent,
     ],
     templateUrl: './standard-card.component.html',
     styleUrls: ['./standard-card.component.scss'],
@@ -99,6 +101,8 @@ export class StandardCardComponent extends BaseAngularComponent {
     }
 
     @Output() public readonly ResponseUpdated = new EventEmitter<WorkspaceStandardResponse>();
+    /** The applicant closed an online assessment, whose state may have changed. */
+    @Output() public readonly AssessmentClosed = new EventEmitter<void>();
 
     public readonly SelfAssessmentOptions = SELF_ASSESSMENT_OPTIONS;
     public readonly StaleSourceSentence = STALE_SOURCE_SENTENCE;
