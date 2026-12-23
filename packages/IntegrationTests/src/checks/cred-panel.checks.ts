@@ -1594,7 +1594,9 @@ const checks: NamedCheck[] = [
                 expectOk(await new GetApplicationDetailOperation().Execute({ ApplicationID: vote.ApplicationID }, { provider: ctx.Provider, user: plainStaff }), 'GetApplicationDetail').PanelVote;
             const open = await read();
             Assert(open != null, 'staff see the vote');
-            AssertEqual(`${open.Status} ${open.Turnout?.Cast}/${open.Turnout?.Eligible}`, 'Open 1/2', 'staff see how many voted');
+            const roll = await FindRows<{ ID: string }>(ctx, 'MJ_BizApps_Voting: Eligible Voters', `ElectionID = '${Quote(vote.ElectionID)}'`, ['ID'], sys());
+            Assert(roll.length >= vote.Voters.length, 'the roll holds the committee');
+            AssertEqual(`${open.Status} ${open.Turnout?.Cast}/${open.Turnout?.Eligible}`, `Open 1/${roll.length}`, 'staff see how many voted');
 
             const input = { ApplicationID: vote.ApplicationID, PanelVoteID: open.PanelVoteID };
             const refused = await new ClosePanelVoteOperation().Execute(input, { provider: ctx.Provider, user: plainStaff });
