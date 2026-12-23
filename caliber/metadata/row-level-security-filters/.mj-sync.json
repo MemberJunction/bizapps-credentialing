@@ -1,0 +1,7 @@
+{
+  "entity": "MJ: Row Level Security Filters",
+  "filePattern": "**/.*.json",
+  "pull": {
+    "filter": "Name LIKE 'Credentialing Caliber:%'"
+  }
+}

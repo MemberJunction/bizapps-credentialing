@@ -1,0 +1,114 @@
+[
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Credentialing Caliber: Interview Invites",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Caliber Service",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": true
+    },
+    "primaryKey": {
+      "ID": "355EB05C-5720-458E-8E9E-3E638568E175"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Credentialing Caliber: Interview Standards",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Caliber Service",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    },
+    "primaryKey": {
+      "ID": "A9C52E5F-5D48-4582-B401-122E2B58C163"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Actions",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Caliber Service",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing Caliber: Service Actions"
+    },
+    "primaryKey": {
+      "ID": "7E3C7D46-84F5-46C0-BD44-01DAC640558C"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Action Execution Logs",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Caliber Service",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Magic Link: Own Rows by UserID",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Magic Link: Own Rows by UserID",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Magic Link: Own Rows by UserID"
+    },
+    "primaryKey": {
+      "ID": "B792DBC5-8E94-4CA9-8EA1-66AAA92EE8F1"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ: Entity Permissions",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Caliber Service",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing Caliber: Interview Visitor Grants"
+    },
+    "primaryKey": {
+      "ID": "3B1A1C57-B46F-4ECD-93AE-859D72326F28"
+    },
+    "sync": {
+      "lastModified": "2026-12-23T04:18:44.504Z",
+      "checksum": "cc52ddf51d65c5e736852b3c7e93589cb00541aa2dc63b9d6e1275b26b33dd2e"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Credentialing Caliber: Interview Standards",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Admin",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing Caliber: Administrator Reach",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing Caliber: Administrator Reach",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing Caliber: Administrator Reach",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing Caliber: Administrator Reach"
+    },
+    "primaryKey": {
+      "ID": "FFE6E108-B9DB-4887-A971-FD94C14C73A8"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Credentialing Caliber: Interview Invites",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Admin",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing Caliber: Administrator Reach"
+    },
+    "primaryKey": {
+      "ID": "4CBD845D-DB1E-4FA2-91C5-A5625CC0E058"
+    }
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRDC-01 - Caliber interview as an assessment",
+    "Description": "Caliber interviews as Credentialing assessment results: the In Review hook target mints a Caliber invite for the application as the add-on service user, mails the link through MJ Communication, records the invite scope in InterviewInvite and marks the check Needs Review, with the token in no Credentialing or add-on row; a session on that invite scope closes and Caliber's evaluation writes an assessment awaiting review (stub LLM scorer only); the reviewer's Advance through Caliber.SubmitReviewDecision reaches CredentialingReviewAdvanceDriver, which records a passed AssessmentResult, so In Review can be left; a live Draft gets its Before Submission invitation from the scheduled job run as the service user, a historical one none.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All credcal-interview checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "credcal-interview"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "1FA79B37-1DD1-4920-9AA2-C88527911358"
+  }
+}

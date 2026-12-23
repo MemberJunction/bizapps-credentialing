@@ -1,0 +1,16 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing Caliber Service",
+      "FirstName": "Credentialing",
+      "LastName": "Caliber",
+      "Email": "credentialing.caliber@memberjunction.local",
+      "Type": "User",
+      "IsActive": true,
+      "LinkedRecordType": "None"
+    },
+    "primaryKey": {
+      "ID": "BC14E836-589C-4434-AE6D-39885DF956B5"
+    }
+  }
+]

@@ -1,0 +1,21 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing Caliber: Pre-Submission Invites",
+      "Description": "Every five minutes, invites the applicant of each live Draft application to the Caliber interviews of its Before Submission assessment standards that have no invitation yet. Runs as the Credentialing Caliber service user.",
+      "JobTypeID": "@lookup:MJ: Scheduled Job Types.DriverClass=ActionScheduledJobDriver",
+      "CronExpression": "0 */5 * * * *",
+      "Timezone": "UTC",
+      "Status": "Active",
+      "ConcurrencyMode": "Skip",
+      "OwnerUserID": "@lookup:MJ: Users.Email=credentialing.caliber@memberjunction.local",
+      "Configuration": {
+        "ActionID": "@lookup:MJ: Actions.Name=Credentialing Caliber: Send Pre-Submission Invites",
+        "Params": []
+      }
+    },
+    "primaryKey": {
+      "ID": "B6028CBC-FFFC-4992-9D38-84C6380C0458"
+    }
+  }
+]

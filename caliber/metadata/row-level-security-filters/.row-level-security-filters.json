@@ -1,0 +1,36 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing Caliber: Service Actions",
+      "Description": "The Actions the Credentialing Caliber service user resolves and runs: the add-on's two Actions (its scheduled job runs one) and Caliber's invite mint.",
+      "FilterText": "(Name IN (N'Credentialing Caliber: Send Interview Invite', N'Credentialing Caliber: Send Pre-Submission Invites', N'Caliber: Mint Widget Invite'))"
+    },
+    "primaryKey": {
+      "ID": "3B8CD632-94E3-45F3-A1A5-B306F263C025"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing Caliber: Interview Visitor Grants",
+      "Description": "The entity permissions of the role Caliber gives an interview's visitor (Caliber Widget Visitor). Caliber's invite mint checks, as the calling user, that those grants exist and are row-filtered before it issues a link. Attached to the Credentialing Caliber Service role's Read on Entity Permissions.",
+      "FilterText": "(RoleID = '365DD30A-9510-4BAE-8641-5E237D4AE8BA')"
+    },
+    "primaryKey": {
+      "ID": "91A84ABC-10E2-46E8-BB4A-3CFDEB9D8B77"
+    },
+    "sync": {
+      "lastModified": "2026-12-23T04:18:43.620Z",
+      "checksum": "6ffd9e68c975615d224f24f5734986bec9afdb709e6e2c961351704896a271d9"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing Caliber: Administrator Reach",
+      "Description": "Every row of the add-on's two tables (which Caliber Step satisfies which assessment standard, and the interview invitations sent). Credentialing Admin reads every accrediting organization, so this filter narrows nothing; it is present so a credentialing role holds no unfiltered grant outside Credentialing's schema (cred-isolation.8). Attached to Credentialing Admin's grants on Interview Standards and Interview Invites.",
+      "FilterText": "(1 = 1)"
+    },
+    "primaryKey": {
+      "ID": "5CC84820-2516-4859-8585-91E5674BA99B"
+    }
+  }
+]
