@@ -1,9 +1,9 @@
 /**
  * Staff interviews section inside a site-visit team card.
  *
- * Groups interviewed people by standard and due date, lets staff ask new people (1–50 per request),
- * send again / ask again (changing the due date), and cancel open interviews — asking first when an
- * interview is in progress or its status is unavailable.
+ * Controlled by `SiteVisitPanelComponent`: the panel owns the action buttons row, open form key,
+ * busy lock, and persistent messages. This component renders the grouped list, the ask and resend
+ * forms, and the confirmation dialogs for live or unavailable interviews.
  */
 import {
     ChangeDetectorRef,
@@ -19,7 +19,6 @@ import { FormsModule } from '@angular/forms';
 import { UUIDsEqual } from '@memberjunction/global';
 import { BaseAngularComponent } from '@memberjunction/ng-base-types';
 import {
-    MJAlertComponent,
     MJButtonDirective,
     MJDialogActionsComponent,
     MJDialogComponent,
@@ -32,7 +31,9 @@ import {
     type VisitInterviewTopic,
     type VisitInterviewView,
 } from '@mj-biz-apps/credentialing-core';
+import { FocusReturn } from '../../shared/focus-return';
 import { StudioMessages } from '../studio-messages';
+import { SiteVisitPanelModel } from './site-visit-panel.model';
 import {
     VisitInterviewsModel,
     type VisitInterviewActionAvailability,
@@ -61,40 +62,48 @@ export interface VisitInterviewConfirmState {
 @Component({
     standalone: true,
     selector: 'bizapps-cred-visit-interviews',
-    imports: [FormsModule, MJAlertComponent, MJButtonDirective, MJDialogComponent, MJDialogActionsComponent],
+    imports: [FormsModule, MJButtonDirective, MJDialogComponent, MJDialogActionsComponent],
     templateUrl: './visit-interviews.component.html',
     styleUrls: ['./visit-interviews.component.scss'],
 })
 export class VisitInterviewsComponent extends BaseAngularComponent implements OnDestroy {
     private readonly cdr = inject(ChangeDetectorRef);
     private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+    private readonly focus = new FocusReturn();
 
     private _activeFormKey: string | null = null;
-    private _controlledForm = false;
-    private _localFormKey: string | null = null;
     private _nextPersonKey = 1;
-    private _opener: HTMLElement | null = null;
-    private _destroyed = false;
 
     @Input() public ReviewTeamID = '';
     @Input() public Interviews: readonly VisitInterviewView[] = [];
     @Input() public Topics: readonly VisitInterviewTopic[] = [];
     @Input() public CanManage = false;
     @Input() public ApplicationStatus: ApplicationStatus | null = null;
-    @Input() public SiteVisitEnabled = true;
+    @Input() public SiteVisitEnabled = false;
     @Input() public Busy = false;
-    @Input() public ManagedMessages = false;
 
     @Input()
     public get ActiveFormKey(): string | null {
-        return this._controlledForm ? this._activeFormKey : this._localFormKey;
+        return this._activeFormKey;
     }
     public set ActiveFormKey(value: string | null) {
-        this._controlledForm = true;
         const previous = this._activeFormKey;
         this._activeFormKey = value;
-        if (previous !== value && !this.ownsFormKey(value)) {
-            this.ConfirmDialog = this.ConfirmDialog?.Action === 'send' ? null : this.ConfirmDialog;
+        if (value !== previous) {
+            if (value === this.AskFormKey && this.CanAsk) {
+                if (!this.Topics.some((t) => UUIDsEqual(t.StandardID, this.SelectedStandardID))) {
+                    this.SelectedStandardID = this.Topics[0]?.StandardID ?? '';
+                }
+                if (this.People.length === 0) {
+                    this.People = [this.newDraftPerson()];
+                }
+                this.ConfirmDialog = null;
+                this.focus.Schedule(() =>
+                    this.host.nativeElement.querySelector<HTMLElement>(`[id="cred-vi-std-${this.ReviewTeamID}"]`),
+                );
+            } else if (!this.ownsFormKey(value) && this.ConfirmDialog?.Action === 'send') {
+                this.ConfirmDialog = null;
+            }
         }
     }
 
@@ -112,16 +121,12 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
     public DueAtLocal = '';
     public People: VisitInterviewDraftPerson[] = [this.newDraftPerson()];
 
-    public ResendTarget: VisitInterviewView | null = null;
     public ResendDueAtLocal = '';
-
     public ConfirmDialog: VisitInterviewConfirmState | null = null;
     public LocalBusyKey: string | null = null;
-    public ErrorMessage = '';
-    public NoticeMessage = '';
 
     public ngOnDestroy(): void {
-        this._destroyed = true;
+        this.focus.Dispose();
     }
 
     public get AskFormKey(): string {
@@ -168,42 +173,9 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
         });
     }
 
-    public DismissError(): void {
-        this.ErrorMessage = '';
-    }
-
-    public DismissNotice(): void {
-        this.NoticeMessage = '';
-    }
-
-    public OpenAskForm(event?: Event): void {
-        if (!this.CanAsk || this.IsBusy) {
-            return;
-        }
-        this.captureOpener(event);
-        this.clearMessages();
-        this.ConfirmDialog = null;
-        this.ResendTarget = null;
-        if (!this.Topics.some((t) => UUIDsEqual(t.StandardID, this.SelectedStandardID))) {
-            this.SelectedStandardID = this.Topics[0]?.StandardID ?? '';
-        }
-        if (this.People.length === 0) {
-            this.People = [this.newDraftPerson()];
-        }
-        this.setActiveForm(this.AskFormKey);
-        this.cdr.markForCheck();
-        this.focusLater(() =>
-            this.host.nativeElement.querySelector<HTMLElement>(`[id="cred-vi-std-${this.ReviewTeamID}"]`),
-        );
-    }
-
-    public CloseAskForm(restoreFocus = true): void {
+    public CloseAskForm(): void {
         if (this.AskFormOpen) {
-            this.setActiveForm(null);
-        }
-        this.cdr.markForCheck();
-        if (restoreFocus) {
-            this.restoreFocusLater();
+            this.FormOpened.emit(null);
         }
     }
 
@@ -214,7 +186,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
         const row = this.newDraftPerson();
         this.People = [...this.People, row];
         this.cdr.markForCheck();
-        this.focusLater(() =>
+        this.focus.Schedule(() =>
             this.host.nativeElement.querySelector<HTMLInputElement>(
                 `input[data-role="person-name"][data-person-key="${row.Key}"]`,
             ),
@@ -232,7 +204,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
         const focusKey = this.People[focusIndex]?.Key;
         this.cdr.markForCheck();
         if (focusKey != null) {
-            this.focusLater(() =>
+            this.focus.Schedule(() =>
                 this.host.nativeElement.querySelector<HTMLInputElement>(
                     `input[data-role="person-name"][data-person-key="${focusKey}"]`,
                 ),
@@ -246,11 +218,11 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
         }
         const peopleInput = this.People.map((p) => ({
             Name: p.Name,
-            Title: this.trimmedOrNull(p.Title),
+            Title: SiteVisitPanelModel.TrimmedOrNull(p.Title),
             Email: p.Email,
         }));
         const validation = VisitInterviewsModel.ValidateRequest({
-            ApplicationStatus: this.effectiveStatus(),
+            ApplicationStatus: this.ApplicationStatus,
             SiteVisitEnabled: this.SiteVisitEnabled,
             TeamKind: 'Site Visit',
             TeamStatus: 'Active',
@@ -259,13 +231,13 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
             People: peopleInput,
         });
         if (validation !== null) {
-            this.publishError(validation);
+            this.ResultMessage.emit({ Variant: 'error', Message: validation });
             this.cdr.markForCheck();
             return;
         }
 
         const dueIso = VisitInterviewsModel.LocalInputToIso(this.DueAtLocal);
-        this.clearMessages();
+        this.ResultMessage.emit(null);
         this.setBusy(`ask:${this.ReviewTeamID}`);
         this.cdr.markForCheck();
         try {
@@ -279,25 +251,28 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
                 { provider: this.ProviderToUse },
             );
             if (!res.Success || res.Output == null) {
-                this.publishError(
-                    StudioMessages.ForUser(
+                this.ResultMessage.emit({
+                    Variant: 'error',
+                    Message: StudioMessages.ForUser(
                         res.ErrorMessage || 'Could not send interview invitations.',
                         'save',
                     ),
-                );
+                });
                 return;
             }
             const warning = VisitInterviewsModel.FormatRequestResultMessage(res.Output.Interviews);
             this.DueAtLocal = '';
             this.People = [this.newDraftPerson()];
-            this.setActiveForm(null);
+            this.FormOpened.emit(null);
             if (warning !== null) {
-                this.publishNotice(warning);
+                this.ResultMessage.emit({ Variant: 'warning', Message: warning });
             }
             this.Changed.emit();
-            this.restoreFocusLater();
         } catch (err: unknown) {
-            this.publishError(StudioMessages.FromError(err, 'save'));
+            this.ResultMessage.emit({
+                Variant: 'error',
+                Message: StudioMessages.FromError(err, 'save'),
+            });
         } finally {
             this.setBusy(null);
             this.cdr.markForCheck();
@@ -308,71 +283,81 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
         if (this.IsBusy || !this.ActionsFor(interview).CanSend) {
             return;
         }
-        this.captureOpener(event);
-        this.clearMessages();
+        if (this.IsResending(interview.SiteVisitInterviewID)) {
+            this.CloseResendForm();
+            return;
+        }
+        this.focus.Capture(event);
+        this.ResultMessage.emit(null);
         this.ConfirmDialog = null;
-        this.ResendTarget = interview;
         this.ResendDueAtLocal = VisitInterviewsModel.DefaultDueLocal(interview.DueAt);
-        this.setActiveForm(this.ResendFormKey(interview.SiteVisitInterviewID));
+        this.FormOpened.emit(this.ResendFormKey(interview.SiteVisitInterviewID));
         this.cdr.markForCheck();
-        this.focusLater(() =>
+        this.focus.Schedule(() =>
             this.host.nativeElement.querySelector<HTMLElement>(
                 `[id="cred-vi-resend-due-${interview.SiteVisitInterviewID}"]`,
             ),
         );
     }
 
-    public CloseResendForm(restoreFocus = true): void {
-        this.ResendTarget = null;
+    public CloseResendForm(): void {
         this.ResendDueAtLocal = '';
+        this.ConfirmDialog = null;
         if (this.ResendInterviewID !== null) {
-            this.setActiveForm(null);
+            this.FormOpened.emit(null);
         }
         this.cdr.markForCheck();
-        if (restoreFocus) {
-            this.restoreFocusLater();
-        }
+        this.restoreFocus();
     }
 
     public async SubmitResend(): Promise<void> {
-        const target = this.ResendTarget;
-        if (target == null || this.IsBusy) {
+        const interviewID = this.ResendInterviewID;
+        if (interviewID == null || this.IsBusy) {
+            return;
+        }
+        const current = this.Interviews.find((i) => UUIDsEqual(i.SiteVisitInterviewID, interviewID));
+        if (current == null || !this.ActionsFor(current).CanSend) {
+            this.CloseResendForm();
+            this.ResultMessage.emit({
+                Variant: 'error',
+                Message: VisitInterviewsModel.INTERVIEW_CHANGED_MESSAGE,
+            });
             return;
         }
         const validation = VisitInterviewsModel.ValidateResend({
-            ApplicationStatus: this.effectiveStatus(),
+            ApplicationStatus: this.ApplicationStatus,
             SiteVisitEnabled: this.SiteVisitEnabled,
             TeamKind: 'Site Visit',
             TeamStatus: 'Active',
             DueAtLocal: this.ResendDueAtLocal,
         });
         if (validation !== null) {
-            this.publishError(validation);
+            this.ResultMessage.emit({ Variant: 'error', Message: validation });
             this.cdr.markForCheck();
             return;
         }
         const dueIso = VisitInterviewsModel.LocalInputToIso(this.ResendDueAtLocal);
-        if (this.ActionsFor(target).NeedsConfirm) {
+        if (this.ActionsFor(current).NeedsConfirm) {
             this.ConfirmDialog = {
                 Action: 'send',
-                Interview: target,
+                Interview: current,
                 DueAtIso: dueIso,
                 Title: 'Send a new link?',
-                Prompt: VisitInterviewsModel.ConfirmPrompt(target.Label, 'send', target.PersonName),
+                Prompt: VisitInterviewsModel.ConfirmPrompt(current.Label, 'send', current.PersonName),
                 ConfirmLabel: 'Send new link',
             };
             this.cdr.markForCheck();
             return;
         }
-        await this.executeResend(target, dueIso);
+        await this.executeResend(current, dueIso);
     }
 
     public RequestCancel(interview: VisitInterviewView, event?: Event): void {
         if (this.IsBusy || !this.ActionsFor(interview).CanCancel) {
             return;
         }
-        this.captureOpener(event);
-        this.clearMessages();
+        this.focus.Capture(event);
+        this.ResultMessage.emit(null);
         if (this.ActionsFor(interview).NeedsConfirm) {
             this.ConfirmDialog = {
                 Action: 'cancel',
@@ -395,7 +380,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
         this.ConfirmDialog = null;
         this.cdr.markForCheck();
         if (!wasSend) {
-            this.restoreFocusLater();
+            this.restoreFocus();
         }
     }
 
@@ -413,7 +398,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
     }
 
     private async executeResend(interview: VisitInterviewView, dueIso: string): Promise<void> {
-        this.clearMessages();
+        this.ResultMessage.emit(null);
         this.setBusy(`resend:${interview.SiteVisitInterviewID}`);
         this.cdr.markForCheck();
         try {
@@ -425,22 +410,25 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
                 { provider: this.ProviderToUse },
             );
             if (!res.Success || res.Output == null) {
-                this.publishError(
-                    StudioMessages.ForUser(res.ErrorMessage || 'Could not send a new link.', 'save'),
-                );
+                this.ResultMessage.emit({
+                    Variant: 'error',
+                    Message: StudioMessages.ForUser(res.ErrorMessage || 'Could not send a new link.', 'save'),
+                });
                 return;
             }
             const warning = VisitInterviewsModel.FormatResendResultMessage(res.Output.Sent);
-            this.ResendTarget = null;
             this.ResendDueAtLocal = '';
-            this.setActiveForm(null);
+            this.FormOpened.emit(null);
             if (warning !== null) {
-                this.publishNotice(warning);
+                this.ResultMessage.emit({ Variant: 'warning', Message: warning });
             }
             this.Changed.emit();
-            this.restoreFocusLater();
+            this.restoreFocus();
         } catch (err: unknown) {
-            this.publishError(StudioMessages.FromError(err, 'save'));
+            this.ResultMessage.emit({
+                Variant: 'error',
+                Message: StudioMessages.FromError(err, 'save'),
+            });
         } finally {
             this.setBusy(null);
             this.cdr.markForCheck();
@@ -448,7 +436,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
     }
 
     private async executeCancel(interview: VisitInterviewView): Promise<void> {
-        this.clearMessages();
+        this.ResultMessage.emit(null);
         this.setBusy(`cancel:${interview.SiteVisitInterviewID}`);
         this.cdr.markForCheck();
         try {
@@ -457,31 +445,33 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
                 { provider: this.ProviderToUse },
             );
             if (!res.Success || res.Output == null) {
-                this.publishError(
-                    StudioMessages.ForUser(res.ErrorMessage || 'Could not cancel this interview.', 'save'),
-                );
+                this.ResultMessage.emit({
+                    Variant: 'error',
+                    Message: StudioMessages.ForUser(res.ErrorMessage || 'Could not cancel this interview.', 'save'),
+                });
                 return;
             }
             if (this.IsResending(interview.SiteVisitInterviewID)) {
-                this.ResendTarget = null;
                 this.ResendDueAtLocal = '';
-                this.setActiveForm(null);
+                this.FormOpened.emit(null);
             }
             if (!res.Output.LinkOff) {
-                this.publishNotice(VisitInterviewsModel.LINK_STILL_OFF_MESSAGE);
+                this.ResultMessage.emit({
+                    Variant: 'warning',
+                    Message: VisitInterviewsModel.LINK_STILL_OFF_MESSAGE,
+                });
             }
             this.Changed.emit();
-            this.restoreFocusLater();
+            this.restoreFocus();
         } catch (err: unknown) {
-            this.publishError(StudioMessages.FromError(err, 'save'));
+            this.ResultMessage.emit({
+                Variant: 'error',
+                Message: StudioMessages.FromError(err, 'save'),
+            });
         } finally {
             this.setBusy(null);
             this.cdr.markForCheck();
         }
-    }
-
-    private effectiveStatus(): ApplicationStatus {
-        return this.ApplicationStatus ?? 'Site Visit';
     }
 
     private ownsFormKey(key: string | null): boolean {
@@ -498,42 +488,9 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
         return false;
     }
 
-    private setActiveForm(key: string | null): void {
-        if (this._controlledForm) {
-            this.FormOpened.emit(key);
-        } else {
-            this._localFormKey = key;
-            this.FormOpened.emit(key);
-        }
-    }
-
     private setBusy(key: string | null): void {
         this.LocalBusyKey = key;
         this.BusyChange.emit(key);
-    }
-
-    private clearMessages(): void {
-        this.ErrorMessage = '';
-        this.NoticeMessage = '';
-        if (this.ManagedMessages) {
-            this.ResultMessage.emit(null);
-        }
-    }
-
-    private publishError(message: string): void {
-        if (this.ManagedMessages) {
-            this.ResultMessage.emit({ Variant: 'error', Message: message });
-        } else {
-            this.ErrorMessage = message;
-        }
-    }
-
-    private publishNotice(message: string): void {
-        if (this.ManagedMessages) {
-            this.ResultMessage.emit({ Variant: 'warning', Message: message });
-        } else {
-            this.NoticeMessage = message;
-        }
     }
 
     private newDraftPerson(): VisitInterviewDraftPerson {
@@ -542,37 +499,8 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
         return { Key: key, Name: '', Title: '', Email: '' };
     }
 
-    private trimmedOrNull(value: string): string | null {
-        const trimmed = value.trim();
-        return trimmed.length > 0 ? trimmed : null;
-    }
-
-    private captureOpener(event?: Event): void {
-        if (event?.currentTarget instanceof HTMLElement) {
-            this._opener = event.currentTarget;
-            return;
-        }
-        const active = typeof document !== 'undefined' ? document.activeElement : null;
-        this._opener = active instanceof HTMLElement && active !== document.body ? active : null;
-    }
-
-    private focusLater(resolveTarget: () => HTMLElement | null): void {
-        void Promise.resolve().then(() => {
-            if (this._destroyed) {
-                return;
-            }
-            const target = resolveTarget();
-            target?.focus();
-        });
-    }
-
-    private restoreFocusLater(): void {
-        const opener = this._opener;
-        this._opener = null;
-        this.focusLater(() => {
-            if (opener != null && opener.isConnected && !(opener instanceof HTMLButtonElement && opener.disabled)) {
-                return opener;
-            }
+    private restoreFocus(): void {
+        this.focus.Restore(() => {
             const cardHeading = this.host.nativeElement
                 .closest('.cred-sv-card')
                 ?.querySelector<HTMLElement>('.cred-sv-card__title');

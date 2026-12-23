@@ -90,7 +90,7 @@ export { FollowUpDialogComponent, type FollowUpResolutionDraft, type FollowUpSec
 export { TeamsPanelComponent } from './lib/staff/pipeline/teams-panel.component';
 export { TeamsPanelModel, type TeamKindOption } from './lib/staff/pipeline/teams-panel.model';
 export { SiteVisitPanelComponent } from './lib/staff/pipeline/site-visit-panel.component';
-export { SiteVisitPanelModel, type SiteVisitFormInput, type SiteVisitTeamCard } from './lib/staff/pipeline/site-visit-panel.model';
+export { SiteVisitPanelModel, type SiteVisitDisplayGroup, type SiteVisitFormInput, type SiteVisitTeamCard } from './lib/staff/pipeline/site-visit-panel.model';
 export { VisitInterviewsComponent, type VisitInterviewConfirmState, type VisitInterviewDraftPerson } from './lib/staff/pipeline/visit-interviews.component';
 export { VisitInterviewsModel, type ValidateVisitInterviewRequestInput, type ValidateVisitInterviewResendInput, type VisitInterviewActionAvailability, type VisitInterviewGroup, type VisitInterviewResultMessage } from './lib/staff/pipeline/visit-interviews.model';
 export { TeamReportComponent } from './lib/review/team-report/team-report.component';

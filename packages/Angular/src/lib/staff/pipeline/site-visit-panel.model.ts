@@ -48,6 +48,13 @@ export interface SiteVisitTeamCard {
     Interviews: VisitInterviewView[];
 }
 
+/** One non-empty display group (`On site` or `Virtual`) inside a visiting team card. */
+export interface SiteVisitDisplayGroup {
+    Key: 'on-site' | 'virtual';
+    Heading: 'On site' | 'Virtual';
+    Visits: DetailSiteVisitView[];
+}
+
 /**
  * Pure projection, formatting, and validation helpers for the staff Pipeline site-visit panel.
  */
@@ -74,6 +81,18 @@ export class SiteVisitPanelModel {
                 VISIT_STATUS_ORDER[a.Status] - VISIT_STATUS_ORDER[b.Status] ||
                 a.StartsAt.localeCompare(b.StartsAt),
         );
+    }
+
+    /** Returns the non-empty On site and Virtual groups for `card`. */
+    public static VisitGroups(card: SiteVisitTeamCard): SiteVisitDisplayGroup[] {
+        const groups: SiteVisitDisplayGroup[] = [];
+        if (card.OnSiteVisits.length > 0) {
+            groups.push({ Key: 'on-site', Heading: 'On site', Visits: card.OnSiteVisits });
+        }
+        if (card.VirtualVisits.length > 0) {
+            groups.push({ Key: 'virtual', Heading: 'Virtual', Visits: card.VirtualVisits });
+        }
+        return groups;
     }
 
     /**
@@ -166,6 +185,15 @@ export class SiteVisitPanelModel {
         return [...activeCards, ...inactiveCards];
     }
 
+    /** Formats a single ISO timestamp in the viewer's local time zone. */
+    public static FormatDateTime(iso: string): string {
+        const parsed = new Date(iso);
+        if (Number.isNaN(parsed.getTime())) {
+            return iso;
+        }
+        return SHORT_DATE_TIME.format(parsed);
+    }
+
     /** Formats a visit start/end ISO window for display. */
     public static FormatWindow(startsAt: string, endsAt: string): string {
         const start = new Date(startsAt);
@@ -187,6 +215,12 @@ export class SiteVisitPanelModel {
             `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}` +
             `T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`
         );
+    }
+
+    /** Returns trimmed text or `null` when blank. */
+    public static TrimmedOrNull(value: string): string | null {
+        const trimmed = value.trim();
+        return trimmed.length > 0 ? trimmed : null;
     }
 
     /** Validates schedule form fields and returns a user-facing refusal or `null`. */

@@ -135,6 +135,18 @@ describe('VisitInterviewsModel', () => {
             expect(groups[1].Statement).toBeNull();
             expect(groups[1].CountLabel).toBe('0 of 1 finished');
         });
+
+        it('returns null CountLabel when everyone in a block is cancelled', () => {
+            const groups = VisitInterviewsModel.GroupByStandardAndDue(
+                [
+                    makeInterview({ SiteVisitInterviewID: '1', Label: 'Cancelled' }),
+                    makeInterview({ SiteVisitInterviewID: '2', Label: 'Cancelled' }),
+                ],
+                [makeTopic()],
+            );
+            expect(groups).toHaveLength(1);
+            expect(groups[0].CountLabel).toBeNull();
+        });
     });
 
     describe('Due date helpers', () => {

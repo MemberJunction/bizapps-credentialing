@@ -49,30 +49,33 @@
                         }
                     </header>
 
-                    @if (card.OnSiteVisits.length > 0) {
+                    @for (group of VisitGroups(card); track group.Key) {
                         <div class="cred-sv-card__group">
-                            <h5 class="cred-sv-card__group-title">On site</h5>
+                            <h5 class="cred-sv-card__group-title">{{ group.Heading }}</h5>
                             <ul class="cred-site-visit-panel__list">
-                                @for (visit of card.OnSiteVisits; track visit.SiteVisitID) {
+                                @for (visit of group.Visits; track visit.SiteVisitID) {
+                                    @let windowLabel = FormatWindow(visit);
                                     <li
                                         class="cred-site-visit-panel__item"
                                         [class.cred-site-visit-panel__item--muted]="visit.Status === 'Cancelled'">
                                         <div class="cred-site-visit-panel__item-head">
                                             <div class="cred-site-visit-panel__item-titles">
-                                                <span class="cred-site-visit-panel__window">{{ FormatWindow(visit) }}</span>
+                                                <span class="cred-site-visit-panel__window">{{ windowLabel }}</span>
                                                 <span
                                                     class="cred-site-visit-panel__badge"
                                                     [class.cred-site-visit-panel__badge--muted]="visit.Status === 'Cancelled'">
                                                     {{ visit.Status }}
                                                 </span>
                                             </div>
-                                            @if (CanEditVisit(visit, card) && EditingVisitID !== visit.SiteVisitID) {
+                                            @if (CanEditVisit(visit, card)) {
                                                 <div class="cred-site-visit-panel__item-actions">
                                                     <button
                                                         mjButton
                                                         Variant="outline"
                                                         type="button"
                                                         [disabled]="IsBusy"
+                                                        [attr.aria-expanded]="EditingVisitID === visit.SiteVisitID"
+                                                        [attr.aria-label]="'Reschedule, ' + windowLabel"
                                                         (click)="BeginEdit(visit, $event)">
                                                         Reschedule
                                                     </button>
@@ -81,6 +84,7 @@
                                                         Variant="primary"
                                                         type="button"
                                                         [disabled]="IsBusy"
+                                                        [attr.aria-label]="(BusyKey === 'complete:' + visit.SiteVisitID ? 'Completing…' : 'Mark completed') + ', ' + windowLabel"
                                                         (click)="CompleteVisit(visit, $event)">
                                                         {{ BusyKey === 'complete:' + visit.SiteVisitID ? 'Completing…' : 'Mark completed' }}
                                                     </button>
@@ -89,6 +93,7 @@
                                                         Variant="outline"
                                                         type="button"
                                                         [disabled]="IsBusy"
+                                                        [attr.aria-label]="(BusyKey === 'cancel:' + visit.SiteVisitID ? 'Cancelling…' : 'Cancel visit') + ', ' + windowLabel"
                                                         (click)="CancelVisit(visit, $event)">
                                                         {{ BusyKey === 'cancel:' + visit.SiteVisitID ? 'Cancelling…' : 'Cancel visit' }}
                                                     </button>
@@ -177,7 +182,7 @@
                                                         {{ BusyKey === 'update:' + visit.SiteVisitID ? 'Saving…' : 'Save changes' }}
                                                     </button>
                                                     <button mjButton Variant="outline" type="button" [disabled]="IsBusy" (click)="CancelEdit(card.ReviewTeamID)">
-                                                        Keep current schedule
+                                                        Close
                                                     </button>
                                                 </div>
                                             </form>
@@ -188,146 +193,7 @@
                         </div>
                     }
 
-                    @if (card.VirtualVisits.length > 0) {
-                        <div class="cred-sv-card__group">
-                            <h5 class="cred-sv-card__group-title">Virtual</h5>
-                            <ul class="cred-site-visit-panel__list">
-                                @for (visit of card.VirtualVisits; track visit.SiteVisitID) {
-                                    <li
-                                        class="cred-site-visit-panel__item"
-                                        [class.cred-site-visit-panel__item--muted]="visit.Status === 'Cancelled'">
-                                        <div class="cred-site-visit-panel__item-head">
-                                            <div class="cred-site-visit-panel__item-titles">
-                                                <span class="cred-site-visit-panel__window">{{ FormatWindow(visit) }}</span>
-                                                <span
-                                                    class="cred-site-visit-panel__badge"
-                                                    [class.cred-site-visit-panel__badge--muted]="visit.Status === 'Cancelled'">
-                                                    {{ visit.Status }}
-                                                </span>
-                                            </div>
-                                            @if (CanEditVisit(visit, card) && EditingVisitID !== visit.SiteVisitID) {
-                                                <div class="cred-site-visit-panel__item-actions">
-                                                    <button
-                                                        mjButton
-                                                        Variant="outline"
-                                                        type="button"
-                                                        [disabled]="IsBusy"
-                                                        (click)="BeginEdit(visit, $event)">
-                                                        Reschedule
-                                                    </button>
-                                                    <button
-                                                        mjButton
-                                                        Variant="primary"
-                                                        type="button"
-                                                        [disabled]="IsBusy"
-                                                        (click)="CompleteVisit(visit, $event)">
-                                                        {{ BusyKey === 'complete:' + visit.SiteVisitID ? 'Completing…' : 'Mark completed' }}
-                                                    </button>
-                                                    <button
-                                                        mjButton
-                                                        Variant="outline"
-                                                        type="button"
-                                                        [disabled]="IsBusy"
-                                                        (click)="CancelVisit(visit, $event)">
-                                                        {{ BusyKey === 'cancel:' + visit.SiteVisitID ? 'Cancelling…' : 'Cancel visit' }}
-                                                    </button>
-                                                </div>
-                                            }
-                                        </div>
-                                        @if (visit.Location) {
-                                            <p class="cred-site-visit-panel__muted">Location: {{ visit.Location }}</p>
-                                        }
-                                        @if (visit.Agenda) {
-                                            <p class="cred-site-visit-panel__agenda">{{ visit.Agenda }}</p>
-                                        }
-                                        @if (EditingVisitID === visit.SiteVisitID) {
-                                            <form class="cred-site-visit-panel__form" (ngSubmit)="SaveEdit(visit.SiteVisitID, card.ReviewTeamID)">
-                                                <div class="cred-site-visit-panel__fields">
-                                                    <div class="cred-site-visit-panel__field">
-                                                        <label [for]="'cred-sv-edit-start-' + visit.SiteVisitID" class="cred-site-visit-panel__label">Starts at</label>
-                                                        <input
-                                                            [id]="'cred-sv-edit-start-' + visit.SiteVisitID"
-                                                            name="EditStartsAtLocal"
-                                                            type="datetime-local"
-                                                            class="mj-input"
-                                                            [disabled]="IsBusy"
-                                                            [(ngModel)]="EditStartsAtLocal" />
-                                                    </div>
-                                                    <div class="cred-site-visit-panel__field">
-                                                        <label [for]="'cred-sv-edit-end-' + visit.SiteVisitID" class="cred-site-visit-panel__label">Ends at</label>
-                                                        <input
-                                                            [id]="'cred-sv-edit-end-' + visit.SiteVisitID"
-                                                            name="EditEndsAtLocal"
-                                                            type="datetime-local"
-                                                            class="mj-input"
-                                                            [disabled]="IsBusy"
-                                                            [(ngModel)]="EditEndsAtLocal" />
-                                                    </div>
-                                                    <div class="cred-site-visit-panel__field">
-                                                        <label [for]="'cred-sv-edit-format-' + visit.SiteVisitID" class="cred-site-visit-panel__label">Format</label>
-                                                        <select
-                                                            [id]="'cred-sv-edit-format-' + visit.SiteVisitID"
-                                                            name="EditFormat"
-                                                            class="mj-input"
-                                                            [disabled]="IsBusy"
-                                                            [(ngModel)]="EditFormat">
-                                                            @for (fmt of Formats; track fmt) {
-                                                                <option [value]="fmt">{{ fmt }}</option>
-                                                            }
-                                                        </select>
-                                                    </div>
-                                                    <div class="cred-site-visit-panel__field">
-                                                        <label [for]="'cred-sv-edit-status-' + visit.SiteVisitID" class="cred-site-visit-panel__label">Status</label>
-                                                        <select
-                                                            [id]="'cred-sv-edit-status-' + visit.SiteVisitID"
-                                                            name="EditStatus"
-                                                            class="mj-input"
-                                                            [disabled]="IsBusy"
-                                                            [(ngModel)]="EditStatus">
-                                                            <option value="Planned">Planned</option>
-                                                            <option value="Confirmed">Confirmed</option>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="cred-site-visit-panel__field">
-                                                    <label [for]="'cred-sv-edit-loc-' + visit.SiteVisitID" class="cred-site-visit-panel__label">Location</label>
-                                                    <input
-                                                        [id]="'cred-sv-edit-loc-' + visit.SiteVisitID"
-                                                        name="EditLocation"
-                                                        type="text"
-                                                        class="mj-input"
-                                                        maxlength="500"
-                                                        placeholder="Address or meeting instructions"
-                                                        [disabled]="IsBusy"
-                                                        [(ngModel)]="EditLocation" />
-                                                </div>
-                                                <div class="cred-site-visit-panel__field">
-                                                    <label [for]="'cred-sv-edit-agenda-' + visit.SiteVisitID" class="cred-site-visit-panel__label">Agenda</label>
-                                                    <textarea
-                                                        [id]="'cred-sv-edit-agenda-' + visit.SiteVisitID"
-                                                        name="EditAgenda"
-                                                        rows="2"
-                                                        class="mj-input"
-                                                        [disabled]="IsBusy"
-                                                        [(ngModel)]="EditAgenda"></textarea>
-                                                </div>
-                                                <div class="cred-site-visit-panel__form-actions">
-                                                    <button mjButton Variant="primary" type="submit" [disabled]="IsBusy">
-                                                        {{ BusyKey === 'update:' + visit.SiteVisitID ? 'Saving…' : 'Save changes' }}
-                                                    </button>
-                                                    <button mjButton Variant="outline" type="button" [disabled]="IsBusy" (click)="CancelEdit(card.ReviewTeamID)">
-                                                        Keep current schedule
-                                                    </button>
-                                                </div>
-                                            </form>
-                                        }
-                                    </li>
-                                }
-                            </ul>
-                        </div>
-                    }
-
-                    @if (card.Interviews.length > 0 || (CanManage && card.IsActive && Topics.length > 0)) {
+                    @if (card.Interviews.length > 0 || IsAskFormOpen(card.ReviewTeamID)) {
                         <bizapps-cred-visit-interviews
                             [Provider]="ProviderToUse"
                             [ReviewTeamID]="card.ReviewTeamID"
@@ -338,7 +204,6 @@
                             [SiteVisitEnabled]="SiteVisitEnabled"
                             [Busy]="IsBusy"
                             [ActiveFormKey]="ActiveFormKey"
-                            [ManagedMessages]="true"
                             (FormOpened)="OnInterviewFormOpened($event)"
                             (BusyChange)="OnInterviewBusyChange($event)"
                             (ResultMessage)="OnInterviewResultMessage($event)"
@@ -353,6 +218,7 @@
                                 Variant="outline"
                                 type="button"
                                 [disabled]="IsBusy"
+                                [attr.aria-expanded]="IsAddFormOpen(card.ReviewTeamID, 'On Site')"
                                 (click)="BeginAddVisit(card, 'On Site', $event)">
                                 Add on-site time
                             </button>
@@ -361,9 +227,21 @@
                                 Variant="outline"
                                 type="button"
                                 [disabled]="IsBusy"
+                                [attr.aria-expanded]="IsAddFormOpen(card.ReviewTeamID, 'Virtual')"
                                 (click)="BeginAddVisit(card, 'Virtual', $event)">
                                 Add a call
                             </button>
+                            @if (Topics.length > 0) {
+                                <button
+                                    mjButton
+                                    Variant="outline"
+                                    type="button"
+                                    [disabled]="IsBusy"
+                                    [attr.aria-expanded]="IsAskFormOpen(card.ReviewTeamID)"
+                                    (click)="BeginAsk(card, $event)">
+                                    Interview staff
+                                </button>
+                            }
                         </div>
 
                         @if (IsAnyAddFormOpen(card.ReviewTeamID)) {
@@ -418,7 +296,7 @@
                                         {{ BusyKey === 'schedule' ? 'Saving…' : (NewFormat === 'Virtual' ? 'Add a call' : 'Add on-site time') }}
                                     </button>
                                     <button mjButton Variant="outline" type="button" [disabled]="IsBusy" (click)="CancelAddVisit()">
-                                        Cancel
+                                        Close
                                     </button>
                                 </div>
                             </form>

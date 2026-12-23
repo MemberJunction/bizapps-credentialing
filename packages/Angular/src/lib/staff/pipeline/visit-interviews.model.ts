@@ -8,11 +8,7 @@ import {
     type VisitInterviewTopic,
     type VisitInterviewView,
 } from '@mj-biz-apps/credentialing-core';
-
-const DUE_DATE_TIME = new Intl.DateTimeFormat('en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-});
+import { SiteVisitPanelModel } from './site-visit-panel.model';
 
 /** Action availability derived from an interview's label, management permission, and topic availability. */
 export interface VisitInterviewActionAvailability {
@@ -32,11 +28,12 @@ export interface VisitInterviewGroup {
     DueLabel: string;
     FinishedCount: number;
     ActiveCount: number;
-    CountLabel: string;
+    /** Null when everyone in the group is cancelled. */
+    CountLabel: string | null;
     People: VisitInterviewView[];
 }
 
-/** Pure helper message emitted from `VisitInterviewsComponent` to its parent panel. */
+/** Result message emitted from `VisitInterviewsComponent` to its parent panel. */
 export interface VisitInterviewResultMessage {
     Variant: 'error' | 'warning';
     Message: string;
@@ -44,7 +41,7 @@ export interface VisitInterviewResultMessage {
 
 /** Pure validation input for requesting staff interviews. */
 export interface ValidateVisitInterviewRequestInput {
-    ApplicationStatus: ApplicationStatus;
+    ApplicationStatus: ApplicationStatus | null;
     SiteVisitEnabled: boolean;
     TeamKind: string;
     TeamStatus: string;
@@ -56,7 +53,7 @@ export interface ValidateVisitInterviewRequestInput {
 
 /** Pure validation input for resending or asking again. */
 export interface ValidateVisitInterviewResendInput {
-    ApplicationStatus: ApplicationStatus;
+    ApplicationStatus: ApplicationStatus | null;
     SiteVisitEnabled: boolean;
     TeamKind: string;
     TeamStatus: string;
@@ -73,6 +70,8 @@ export class VisitInterviewsModel {
         'Each person gets an email with a link that works until the due date. They need no account.';
     public static readonly LINK_STILL_OFF_MESSAGE =
         'The interview is cancelled. Its link is still being turned off.';
+    public static readonly INTERVIEW_CHANGED_MESSAGE =
+        'This interview has changed. Check its status and try again.';
     public static readonly KEEP_INTERVIEW_LABEL = 'Keep the interview';
 
     /** True when `standardID` is still present in `topics`. */
@@ -165,7 +164,6 @@ export class VisitInterviewsModel {
                 StandardID: string;
                 StandardCode: string;
                 DueAt: string;
-                DueMs: number;
                 People: VisitInterviewView[];
             }
         >();
@@ -183,7 +181,6 @@ export class VisitInterviewsModel {
                     StandardID: interview.StandardID,
                     StandardCode: interview.StandardCode,
                     DueAt: interview.DueAt,
-                    DueMs: Number.isNaN(parsedMs) ? Number.MAX_SAFE_INTEGER : parsedMs,
                     People: [interview],
                 });
             }
@@ -210,10 +207,10 @@ export class VisitInterviewsModel {
                 StandardCode: bucket.StandardCode,
                 Statement: topic ? topic.Statement : null,
                 DueAt: bucket.DueAt,
-                DueLabel: VisitInterviewsModel.FormatDueAt(bucket.DueAt),
+                DueLabel: SiteVisitPanelModel.FormatDateTime(bucket.DueAt),
                 FinishedCount: finishedCount,
                 ActiveCount: activeCount,
-                CountLabel: `${finishedCount} of ${activeCount} finished`,
+                CountLabel: activeCount > 0 ? `${finishedCount} of ${activeCount} finished` : null,
                 People: people,
             });
         }
@@ -225,15 +222,6 @@ export class VisitInterviewsModel {
         );
     }
 
-    /** Formats an ISO due date for display in the viewer's local time zone. */
-    public static FormatDueAt(iso: string): string {
-        const parsed = new Date(iso);
-        if (Number.isNaN(parsed.getTime())) {
-            return iso;
-        }
-        return DUE_DATE_TIME.format(parsed);
-    }
-
     /** Returns the viewer's IANA time zone name for labelling due-date inputs. */
     public static LocalTimeZoneName(): string {
         try {
@@ -243,26 +231,13 @@ export class VisitInterviewsModel {
         }
     }
 
-    /** Converts an ISO timestamp to a `YYYY-MM-DDTHH:mm` value in local time. */
-    public static ToLocalInput(iso: string): string {
-        const parsed = new Date(iso);
-        if (Number.isNaN(parsed.getTime())) {
-            return '';
-        }
-        const pad = (n: number): string => String(n).padStart(2, '0');
-        return (
-            `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}` +
-            `T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`
-        );
-    }
-
     /** Returns the existing due date in local input form when still ahead, otherwise empty. */
     public static DefaultDueLocal(iso: string, now: Date = new Date()): string {
         const parsed = new Date(iso);
         if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= now.getTime()) {
             return '';
         }
-        return VisitInterviewsModel.ToLocalInput(iso);
+        return SiteVisitPanelModel.ToLocalInput(iso);
     }
 
     /** Converts a `datetime-local` input string in the viewer's time zone to a UTC ISO moment. */
@@ -277,6 +252,9 @@ export class VisitInterviewsModel {
 
     /** Validates the Ask people form with `VisitInterviewRules`. */
     public static ValidateRequest(input: ValidateVisitInterviewRequestInput): string | null {
+        if (input.ApplicationStatus == null) {
+            return 'Site visits can be scheduled while an application is under review.';
+        }
         if (input.StandardID.trim().length === 0) {
             return 'Choose a standard.';
         }
@@ -295,6 +273,9 @@ export class VisitInterviewsModel {
 
     /** Validates the Send again / Ask again due-date form with `VisitInterviewRules`. */
     public static ValidateResend(input: ValidateVisitInterviewResendInput): string | null {
+        if (input.ApplicationStatus == null) {
+            return 'Site visits can be scheduled while an application is under review.';
+        }
         const dueAt = VisitInterviewsModel.parseLocalDate(input.DueAtLocal);
         const result = VisitInterviewRules.CanResend({
             ApplicationStatus: input.ApplicationStatus,

@@ -198,6 +198,7 @@ describe('SiteVisitPanelComponent', () => {
     });
 
     afterEach(() => {
+        vi.useRealTimers();
         TestBed.resetTestingModule();
         vi.restoreAllMocks();
         document.body.innerHTML = '';
@@ -230,7 +231,7 @@ describe('SiteVisitPanelComponent', () => {
         return { fixture, comp: fixture.componentInstance, el: fixture.nativeElement as HTMLElement, show };
     }
 
-    it('renders title "Site visit", team card heading, and hides empty groups and Hybrid everywhere', () => {
+    it('renders title "Site visit", team card heading, action buttons in one row, and hides empty groups and Hybrid', () => {
         const { el } = render({
             Teams: [makeTeam({ Name: 'Cedar Grove site visit' })],
             SiteVisits: [makeVisit({ Format: 'On Site' })],
@@ -244,9 +245,13 @@ describe('SiteVisitPanelComponent', () => {
         expect(el.textContent).not.toContain('Virtual');
         expect(el.textContent).not.toContain('Staff interviews');
         expect(el.textContent).not.toContain('Hybrid');
-        expect(el.textContent).toContain('Add on-site time');
-        expect(el.textContent).toContain('Add a call');
-        expect(el.textContent).toContain('Interview staff');
+
+        const actionRow = el.querySelector('.cred-sv-card__actions')!;
+        expect(Array.from(actionRow.querySelectorAll('button')).map((b) => b.textContent?.trim())).toEqual([
+            'Add on-site time',
+            'Add a call',
+            'Interview staff',
+        ]);
     });
 
     it('keeps the empty-team sentence when there are no teams, visits, or interviews', () => {
@@ -268,46 +273,139 @@ describe('SiteVisitPanelComponent', () => {
         expect(el.querySelectorAll('button').length).toBe(0);
     });
 
-    it('opens Add on-site time and Add a call inside the card without team or format fields, moving and restoring focus', async () => {
-        const { comp, el, show } = render({
-            Teams: [makeTeam({ ReviewTeamID: 'T1', Name: 'Team One' }), makeTeam({ ReviewTeamID: 'T2', Name: 'Team Two' })],
-        });
-        const buttons = Array.from(el.querySelectorAll('button'));
-        const addCallBtn = buttons.find((b) => b.textContent?.trim() === 'Add a call')!;
+    it('waits for the timer (not microtasks) to focus a newly opened form field', async () => {
+        vi.useFakeTimers();
+        const { el, show } = render({ Teams: [makeTeam({ ReviewTeamID: 'T1' })] });
+        const addCallBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+            (b) => b.textContent?.trim() === 'Add a call',
+        )!;
         addCallBtn.focus();
         addCallBtn.click();
-        show();
-        await Promise.resolve();
 
-        expect(comp.NewTeamID).toBe('T1');
-        expect(comp.NewFormat).toBe('Virtual');
+        // Microtasks run before Angular renders: form is not in DOM yet and focus has not moved.
+        await Promise.resolve();
+        expect(el.querySelector('form')).toBeNull();
+        expect(document.activeElement).toBe(addCallBtn);
+
+        // Now Angular renders, then the timer fires and focuses the first field.
+        show();
+        vi.runAllTimers();
         const form = el.querySelector('form')!;
         expect(form).not.toBeNull();
-        expect(form.querySelector('select[name="NewTeamID"]')).toBeNull();
-        expect(form.querySelector('select[name="NewFormat"]')).toBeNull();
         expect(document.activeElement).toBe(form.querySelector('input[type="datetime-local"]'));
+    });
 
-        const addOnSiteSecond = Array.from(el.querySelectorAll('button')).filter(
+    it('keeps Add, Reschedule, and Interview staff buttons on the page with aria-expanded and restores focus on Close', () => {
+        vi.useFakeTimers();
+        const visit = makeVisit({ ReviewTeamID: 'T1' });
+        const { comp, el, show } = render({
+            Teams: [makeTeam({ ReviewTeamID: 'T1' })],
+            SiteVisits: [visit],
+            Topics: [makeTopic()],
+        });
+
+        const addCallBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+            (b) => b.textContent?.trim() === 'Add a call',
+        )!;
+        addCallBtn.click();
+        show();
+        vi.runAllTimers();
+        expect(addCallBtn.getAttribute('aria-expanded')).toBe('true');
+        expect(comp.NewTeamID).toBe('T1');
+        expect(comp.NewFormat).toBe('Virtual');
+        const addForm = el.querySelector('form')!;
+        expect(addForm.querySelector('select[name="NewTeamID"]')).toBeNull();
+        expect(addForm.querySelector('select[name="NewFormat"]')).toBeNull();
+
+        const closeAdd = Array.from(addForm.querySelectorAll<HTMLButtonElement>('button')).find(
+            (b) => b.textContent?.trim() === 'Close',
+        )!;
+        closeAdd.click();
+        show();
+        vi.runAllTimers();
+        expect(el.querySelector('form')).toBeNull();
+        expect(addCallBtn.getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(addCallBtn);
+
+        // Reschedule button stays on the page while editing and receives focus back on Close.
+        const rescheduleBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+            b.textContent?.trim() === 'Reschedule',
+        )!;
+        expect(rescheduleBtn.getAttribute('aria-label')).toBe(`Reschedule, ${SiteVisitPanelModel.FormatWindow(visit.StartsAt, visit.EndsAt)}`);
+        rescheduleBtn.click();
+        show();
+        vi.runAllTimers();
+        expect(rescheduleBtn.isConnected).toBe(true);
+        expect(rescheduleBtn.getAttribute('aria-expanded')).toBe('true');
+        const editClose = Array.from(el.querySelectorAll<HTMLButtonElement>('form button')).find(
+            (b) => b.textContent?.trim() === 'Close',
+        )!;
+        editClose.click();
+        show();
+        vi.runAllTimers();
+        expect(el.querySelector('form')).toBeNull();
+        expect(document.activeElement).toBe(rescheduleBtn);
+
+        // Interview staff button stays on the page while open and receives focus back on Close.
+        const interviewBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+            (b) => b.textContent?.trim() === 'Interview staff',
+        )!;
+        interviewBtn.click();
+        show();
+        vi.runAllTimers();
+        expect(interviewBtn.isConnected).toBe(true);
+        expect(interviewBtn.getAttribute('aria-expanded')).toBe('true');
+        const askClose = Array.from(el.querySelectorAll<HTMLButtonElement>('form button')).find(
+            (b) => b.textContent?.trim() === 'Close',
+        )!;
+        askClose.click();
+        show();
+        vi.runAllTimers();
+        expect(el.querySelector('form')).toBeNull();
+        expect(document.activeElement).toBe(interviewBtn);
+    });
+
+    it('includes the visit window in visit button accessible names', () => {
+        const visit = makeVisit();
+        const windowText = SiteVisitPanelModel.FormatWindow(visit.StartsAt, visit.EndsAt);
+        const { el } = render({ SiteVisits: [visit] });
+        const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('.cred-site-visit-panel__item-actions button'));
+        expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+            `Reschedule, ${windowText}`,
+            `Mark completed, ${windowText}`,
+            `Cancel visit, ${windowText}`,
+        ]);
+    });
+
+    it('only keeps one form open across cards and switches from interview form to visit form', () => {
+        vi.useFakeTimers();
+        const { comp, el, show } = render({
+            Teams: [makeTeam({ ReviewTeamID: 'T1', Name: 'One' }), makeTeam({ ReviewTeamID: 'T2', Name: 'Two' })],
+            Interviews: [makeInterview({ ReviewTeamID: 'T1' })],
+        });
+
+        const interviewBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+            (b) => b.textContent?.trim() === 'Interview staff',
+        )!;
+        interviewBtn.click();
+        show();
+        vi.runAllTimers();
+        expect(el.textContent).toContain('Each person gets an email');
+
+        const addOnSiteSecond = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).filter(
             (b) => b.textContent?.trim() === 'Add on-site time',
         )[1];
         addOnSiteSecond.click();
         show();
-        await Promise.resolve();
+        vi.runAllTimers();
 
+        expect(comp.ActiveFormKey).toBe('add-onsite:T2');
         expect(el.querySelectorAll('form').length).toBe(1);
-        expect(comp.NewTeamID).toBe('T2');
-        expect(comp.NewFormat).toBe('On Site');
-
-        const cancelBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('form button')).find((b) => b.textContent?.trim() === 'Cancel')!;
-        cancelBtn.click();
-        show();
-        await Promise.resolve();
-
-        expect(el.querySelector('form')).toBeNull();
-        expect(document.activeElement).toBe(addOnSiteSecond);
+        expect(el.textContent).not.toContain('Each person gets an email');
     });
 
     it('schedules a site visit using the format set by the button and emits Changed', async () => {
+        vi.useFakeTimers();
         const spy = vi.spyOn(ScheduleSiteVisitOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
             ResultCode: 'OK',
@@ -319,7 +417,9 @@ describe('SiteVisitPanelComponent', () => {
             changed += 1;
         });
 
-        const addVirtual = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Add a call')!;
+        const addVirtual = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+            (b) => b.textContent?.trim() === 'Add a call',
+        )!;
         addVirtual.click();
         show();
 
@@ -451,26 +551,5 @@ describe('SiteVisitPanelComponent', () => {
         comp.DismissNotice();
         show();
         expect(el.textContent).not.toContain('The interview is cancelled. Its link is still being turned off.');
-    });
-
-    it('closes an open interview form when opening a visit form in another card', () => {
-        const { comp, el, show } = render({
-            Teams: [makeTeam({ ReviewTeamID: 'T1', Name: 'One' }), makeTeam({ ReviewTeamID: 'T2', Name: 'Two' })],
-            Interviews: [makeInterview({ ReviewTeamID: 'T1' })],
-        });
-
-        const interviewBtn = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Interview staff')!;
-        interviewBtn.click();
-        show();
-        expect(el.textContent).toContain('Each person gets an email');
-
-        const addOnSiteSecond = Array.from(el.querySelectorAll('button')).filter(
-            (b) => b.textContent?.trim() === 'Add on-site time',
-        )[1];
-        addOnSiteSecond.click();
-        show();
-
-        expect(comp.ActiveFormKey).toBe('add-onsite:T2');
-        expect(el.textContent).not.toContain('Each person gets an email');
     });
 });

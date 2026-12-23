@@ -119,12 +119,6 @@
     color: var(--mj-text-secondary);
 }
 
-.cred-vi__trigger {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--mj-space-2, 0.5rem);
-}
-
 .cred-vi__form {
     display: flex;
     flex-direction: column;
@@ -194,7 +188,6 @@
 .cred-vi__field .mj-input,
 .cred-vi__person-actions button,
 .cred-vi__form-actions button,
-.cred-vi__trigger button,
 .cred-vi__remove-wrap button {
     min-height: 44px;
 }

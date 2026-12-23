@@ -1,25 +1,5 @@
-@if (ErrorMessage && !ManagedMessages) {
-    <mj-alert
-        Variant="error"
-        Role="alert"
-        [Message]="ErrorMessage"
-        [Dismissible]="true"
-        (Dismissed)="DismissError()">
-    </mj-alert>
-}
-
-@if (NoticeMessage && !ManagedMessages) {
-    <mj-alert
-        Variant="warning"
-        Role="alert"
-        [Message]="NoticeMessage"
-        [Dismissible]="true"
-        (Dismissed)="DismissNotice()">
-    </mj-alert>
-}
-
 @if (Groups.length > 0) {
-    <div class="cred-vi" aria-label="Staff interviews">
+    <div class="cred-vi" role="region" aria-label="Staff interviews">
         <h5 class="cred-vi__heading" data-role="vi-heading" tabindex="-1">Staff interviews</h5>
 
         @for (group of Groups; track group.Key) {
@@ -32,7 +12,9 @@
                         }
                         <span class="cred-vi__muted">, due {{ group.DueLabel }}</span>
                     </span>
-                    <span class="cred-vi__count">{{ group.CountLabel }}</span>
+                    @if (group.CountLabel) {
+                        <span class="cred-vi__count">{{ group.CountLabel }}</span>
+                    }
                 </div>
 
                 <ul class="cred-vi__list">
@@ -62,6 +44,8 @@
                                                 Variant="outline"
                                                 type="button"
                                                 [disabled]="IsBusy"
+                                                [attr.aria-expanded]="IsResending(person.SiteVisitInterviewID)"
+                                                [attr.aria-label]="actions.SendLabel + ', ' + person.PersonName"
                                                 (click)="OpenResendForm(person, $event)">
                                                 {{ actions.SendLabel }}
                                             </button>
@@ -72,8 +56,9 @@
                                                 Variant="outline"
                                                 type="button"
                                                 [disabled]="IsBusy"
+                                                [attr.aria-label]="'Cancel interview, ' + person.PersonName"
                                                 (click)="RequestCancel(person, $event)">
-                                                Cancel
+                                                Cancel interview
                                             </button>
                                         }
                                     </div>
@@ -107,7 +92,7 @@
                                             type="button"
                                             [disabled]="IsBusy"
                                             (click)="CloseResendForm()">
-                                            Cancel
+                                            Close
                                         </button>
                                     </div>
                                 </form>
@@ -117,19 +102,6 @@
                 </ul>
             </div>
         }
-    </div>
-}
-
-@if (CanAsk && !AskFormOpen) {
-    <div class="cred-vi__trigger">
-        <button
-            mjButton
-            Variant="outline"
-            type="button"
-            [disabled]="IsBusy"
-            (click)="OpenAskForm($event)">
-            Interview staff
-        </button>
     </div>
 }
 
@@ -237,7 +209,7 @@
                 type="button"
                 [disabled]="IsBusy"
                 (click)="CloseAskForm()">
-                Cancel
+                Close
             </button>
         </div>
     </form>

@@ -3,6 +3,7 @@ import '@angular/compiler';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { By } from '@angular/platform-browser';
 import { TestBed, getTestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,13 +11,28 @@ import {
     CancelVisitInterviewOperation,
     RequestVisitInterviewsOperation,
     ResendVisitInterviewOperation,
+    type DetailReviewTeamView,
     type VisitInterviewLabel,
     type VisitInterviewTopic,
     type VisitInterviewView,
 } from '@mj-biz-apps/credentialing-core';
+import { SiteVisitPanelComponent } from '../site-visit-panel.component';
 import { VisitInterviewsComponent } from '../visit-interviews.component';
 
-const TEMPLATE = resolve(dirname(fileURLToPath(import.meta.url)), '../visit-interviews.component.html');
+const HERE = dirname(fileURLToPath(import.meta.url));
+const PANEL_TEMPLATE = resolve(HERE, '../site-visit-panel.component.html');
+const INTERVIEWS_TEMPLATE = resolve(HERE, '../visit-interviews.component.html');
+
+function makeTeam(overrides: Partial<DetailReviewTeamView> = {}): DetailReviewTeamView {
+    return {
+        ReviewTeamID: 'TEAM-1',
+        Kind: 'Site Visit',
+        Name: 'Cedar Grove site visit',
+        Status: 'Active',
+        Members: [],
+        ...overrides,
+    };
+}
 
 function makeTopic(overrides: Partial<VisitInterviewTopic> = {}): VisitInterviewTopic {
     return {
@@ -45,7 +61,7 @@ function futureLocal(): string {
     return '2029-05-10T14:00';
 }
 
-describe('VisitInterviewsComponent', () => {
+describe('VisitInterviewsComponent (hosted by SiteVisitPanelComponent)', () => {
     beforeAll(() => {
         try {
             getTestBed().initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -55,56 +71,103 @@ describe('VisitInterviewsComponent', () => {
     });
 
     beforeEach(() => {
+        TestBed.overrideComponent(SiteVisitPanelComponent, {
+            set: { template: readFileSync(PANEL_TEMPLATE, 'utf8'), templateUrl: undefined, styles: [], styleUrls: undefined },
+        });
         TestBed.overrideComponent(VisitInterviewsComponent, {
-            set: { template: readFileSync(TEMPLATE, 'utf8'), templateUrl: undefined, styles: [], styleUrls: undefined },
+            set: { template: readFileSync(INTERVIEWS_TEMPLATE, 'utf8'), templateUrl: undefined, styles: [], styleUrls: undefined },
         });
     });
 
     afterEach(() => {
+        vi.useRealTimers();
         TestBed.resetTestingModule();
         vi.restoreAllMocks();
         document.body.innerHTML = '';
     });
 
     function render(inputs: {
-        ReviewTeamID?: string;
+        Teams?: readonly DetailReviewTeamView[];
         Interviews?: readonly VisitInterviewView[];
         Topics?: readonly VisitInterviewTopic[];
-        CanManage?: boolean;
-        Busy?: boolean;
+        ApplicationStatus?: SiteVisitPanelComponent['ApplicationStatus'];
+        SiteVisitEnabled?: boolean;
     } = {}) {
-        const fixture = TestBed.createComponent(VisitInterviewsComponent);
-        fixture.componentRef.setInput('ReviewTeamID', inputs.ReviewTeamID ?? 'TEAM-1');
+        const fixture = TestBed.createComponent(SiteVisitPanelComponent);
+        fixture.componentRef.setInput('ApplicationID', 'APP-1');
+        fixture.componentRef.setInput('ApplicationStatus', inputs.ApplicationStatus ?? 'Site Visit');
+        fixture.componentRef.setInput('SiteVisitEnabled', inputs.SiteVisitEnabled ?? true);
+        fixture.componentRef.setInput('Teams', inputs.Teams ?? [makeTeam()]);
+        fixture.componentRef.setInput('SiteVisits', []);
         fixture.componentRef.setInput('Interviews', inputs.Interviews ?? []);
         fixture.componentRef.setInput('Topics', inputs.Topics ?? [makeTopic()]);
-        fixture.componentRef.setInput('CanManage', inputs.CanManage ?? true);
-        if (inputs.Busy !== undefined) {
-            fixture.componentRef.setInput('Busy', inputs.Busy);
-        }
         fixture.detectChanges();
         document.body.append(fixture.nativeElement);
         const show = (): void => {
             fixture.changeDetectorRef.markForCheck();
             fixture.detectChanges();
         };
-        return { fixture, comp: fixture.componentInstance, el: fixture.nativeElement as HTMLElement, show };
+        const getInterviewsComp = (): VisitInterviewsComponent =>
+            fixture.debugElement.query(By.directive(VisitInterviewsComponent)).componentInstance;
+        return { fixture, panel: fixture.componentInstance, getInterviewsComp, el: fixture.nativeElement as HTMLElement, show };
     }
 
-    it('hides "Interview staff" when there are no topics', () => {
+    it('hides "Interview staff" when there are no topics and gives the group container role="region"', () => {
         const { el } = render({ Topics: [], Interviews: [makeInterview()] });
         expect(el.textContent).not.toContain('Interview staff');
+        const group = el.querySelector('.cred-vi')!;
+        expect(group.getAttribute('role')).toBe('region');
+        expect(group.getAttribute('aria-label')).toBe('Staff interviews');
         expect(el.textContent).toContain('4.2');
         expect(el.textContent).not.toContain('Send again');
-        expect(el.textContent).toContain('Cancel');
+        expect(el.textContent).toContain('Cancel interview');
     });
 
-    it('adds and removes people, moves focus properly, and keeps screen-reader labels with person numbers', async () => {
-        const { comp, el, show } = render();
-        const openBtn = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Interview staff')!;
+    it('hides the count when every person in a block is cancelled', () => {
+        const { el } = render({
+            Interviews: [
+                makeInterview({ SiteVisitInterviewID: 'I1', PersonName: 'Asha Patel', Label: 'Cancelled' }),
+                makeInterview({ SiteVisitInterviewID: 'I2', PersonName: 'Ben Cole', Label: 'Cancelled' }),
+            ],
+        });
+        expect(el.querySelector('.cred-vi__count')).toBeNull();
+        expect(el.textContent).not.toContain('0 of 0 finished');
+    });
+
+    it('gives row buttons distinct names including person name and uses Close for forms', () => {
+        vi.useFakeTimers();
+        const { el, show } = render({ Interviews: [makeInterview({ Label: 'Sent', PersonName: 'Rosa Diaz' })] });
+        const rowButtons = Array.from(el.querySelectorAll<HTMLButtonElement>('.cred-vi__person-actions button'));
+        expect(rowButtons.map((b) => b.textContent?.trim())).toEqual(['Send again', 'Cancel interview']);
+        expect(rowButtons.map((b) => b.getAttribute('aria-label'))).toEqual([
+            'Send again, Rosa Diaz',
+            'Cancel interview, Rosa Diaz',
+        ]);
+
+        rowButtons[0].click();
+        show();
+        vi.runAllTimers();
+        expect(rowButtons[0].getAttribute('aria-expanded')).toBe('true');
+        const formButtons = Array.from(el.querySelectorAll<HTMLButtonElement>('.cred-vi__form-actions button'));
+        expect(formButtons.map((b) => b.textContent?.trim())).toEqual(['Send again', 'Close']);
+
+        formButtons[1].click();
+        show();
+        vi.runAllTimers();
+        expect(document.activeElement).toBe(rowButtons[0]);
+    });
+
+    it('adds and removes people, moves focus with timer, and keeps screen-reader labels with person numbers', () => {
+        vi.useFakeTimers();
+        const { el, getInterviewsComp, show } = render();
+        const openBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+            (b) => b.textContent?.trim() === 'Interview staff',
+        )!;
         openBtn.click();
         show();
-        await Promise.resolve();
+        vi.runAllTimers();
 
+        const comp = getInterviewsComp();
         expect(el.textContent).toContain(
             'Each person gets an email with a link that works until the due date. They need no account.',
         );
@@ -116,10 +179,12 @@ describe('VisitInterviewsComponent', () => {
         const removeFirst = el.querySelector<HTMLButtonElement>('button[aria-label="Remove person 1"]')!;
         expect(removeFirst.disabled).toBe(true);
 
-        const addBtn = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Add person')!;
+        const addBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+            (b) => b.textContent?.trim() === 'Add person',
+        )!;
         addBtn.click();
         show();
-        await Promise.resolve();
+        vi.runAllTimers();
 
         expect(comp.People.length).toBe(2);
         expect(el.textContent).toContain('Person 2 name');
@@ -129,7 +194,7 @@ describe('VisitInterviewsComponent', () => {
         const removeSecond = el.querySelector<HTMLButtonElement>('button[aria-label="Remove person 2"]')!;
         removeSecond.click();
         show();
-        await Promise.resolve();
+        vi.runAllTimers();
 
         expect(comp.People.length).toBe(1);
         const remainingNames = el.querySelectorAll<HTMLInputElement>('input[data-role="person-name"]');
@@ -137,6 +202,7 @@ describe('VisitInterviewsComponent', () => {
     });
 
     it('sends DueAt as an ISO moment converted from local time and reports partial send failures', async () => {
+        vi.useFakeTimers();
         const spy = vi.spyOn(RequestVisitInterviewsOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
             ResultCode: 'OK',
@@ -147,14 +213,20 @@ describe('VisitInterviewsComponent', () => {
                 ],
             },
         });
-        const { comp, el, show } = render();
+        const { panel, getInterviewsComp, el, show } = render();
         let changed = 0;
-        comp.Changed.subscribe(() => {
+        panel.Changed.subscribe(() => {
             changed += 1;
         });
 
-        comp.OpenAskForm();
+        const openBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+            (b) => b.textContent?.trim() === 'Interview staff',
+        )!;
+        openBtn.click();
         show();
+        vi.runAllTimers();
+
+        const comp = getInterviewsComp();
         comp.SelectedStandardID = 'STD-42';
         comp.DueAtLocal = futureLocal();
         comp.People[0].Name = 'Rosa Diaz';
@@ -181,18 +253,27 @@ describe('VisitInterviewsComponent', () => {
             expect.anything(),
         );
         expect(changed).toBe(1);
-        expect(comp.AskFormOpen).toBe(false);
+        expect(panel.ActiveFormKey).toBeNull();
+        expect(el.querySelector('form')).toBeNull();
         expect(el.textContent).toContain('1 of 2 emails could not be sent. Use Send again on those people.');
     });
 
     it('shows the server refusal as-is and keeps everything typed', async () => {
+        vi.useFakeTimers();
         vi.spyOn(RequestVisitInterviewsOperation.prototype, 'Execute').mockResolvedValue({
             Success: false,
             ResultCode: 'REFUSED',
             ErrorMessage: 'Rosa Diaz has already been asked about this standard. Use Ask again.',
         });
-        const { comp, el, show } = render();
-        comp.OpenAskForm();
+        const { getInterviewsComp, el, show } = render();
+        const openBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+            (b) => b.textContent?.trim() === 'Interview staff',
+        )!;
+        openBtn.click();
+        show();
+        vi.runAllTimers();
+
+        const comp = getInterviewsComp();
         comp.SelectedStandardID = 'STD-42';
         comp.DueAtLocal = futureLocal();
         comp.People[0].Name = 'Rosa Diaz';
@@ -219,12 +300,48 @@ describe('VisitInterviewsComponent', () => {
         const ben = items.find((li) => li.textContent?.includes('Ben Cole'))!;
         expect(asha.textContent).toContain('Email failed');
         expect(asha.textContent).toContain('Send again');
-        expect(asha.textContent).toContain('Cancel');
+        expect(asha.textContent).toContain('Cancel interview');
         expect(ben.textContent).toContain('Sending');
         expect(ben.querySelectorAll('button').length).toBe(0);
     });
 
+    it('re-checks the live row on SubmitResend when the interview changes after the form opened', async () => {
+        vi.useFakeTimers();
+        const resendSpy = vi.spyOn(ResendVisitInterviewOperation.prototype, 'Execute');
+        const { fixture, getInterviewsComp, el, show } = render({
+            Interviews: [makeInterview({ Label: 'Sent' })],
+        });
+        const comp = getInterviewsComp();
+        const sendBtn = el.querySelector<HTMLButtonElement>('button[aria-label="Send again, Rosa Diaz"]')!;
+        sendBtn.click();
+        show();
+        vi.runAllTimers();
+
+        // Reload updates the row to In progress while the form is open: confirmation must now be asked!
+        fixture.componentRef.setInput('Interviews', [makeInterview({ Label: 'In progress' })]);
+        show();
+        await comp.SubmitResend();
+        show();
+        expect(resendSpy).not.toHaveBeenCalled();
+        expect(el.textContent).toContain(
+            'Rosa Diaz is being interviewed now. If you send a new link, this one stops working.',
+        );
+
+        comp.CloseConfirm();
+        show();
+
+        // Reload changes the row to Sending (no longer offers sending): form closes with message.
+        fixture.componentRef.setInput('Interviews', [makeInterview({ Label: 'Sending' })]);
+        show();
+        await comp.SubmitResend();
+        show();
+        expect(resendSpy).not.toHaveBeenCalled();
+        expect(comp.ResendInterviewID).toBeNull();
+        expect(el.textContent).toContain('This interview has changed. Check its status and try again.');
+    });
+
     it('asks before cancelling or sending again when In progress or Status unavailable, with Keep the interview', async () => {
+        vi.useFakeTimers();
         const cancelSpy = vi.spyOn(CancelVisitInterviewOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
             ResultCode: 'OK',
@@ -250,10 +367,9 @@ describe('VisitInterviewsComponent', () => {
         ];
 
         for (const c of cases) {
-            const { comp, el, show, fixture } = render({
-                Interviews: [makeInterview({ Label: c.label })],
-            });
             const row = makeInterview({ Label: c.label });
+            const { getInterviewsComp, el, show, fixture } = render({ Interviews: [row] });
+            const comp = getInterviewsComp();
 
             comp.RequestCancel(row);
             show();
@@ -273,6 +389,7 @@ describe('VisitInterviewsComponent', () => {
 
             comp.OpenResendForm(row);
             show();
+            vi.runAllTimers();
             expect(comp.ResendDueAtLocal).not.toBe('');
             const expectedDueAt = new Date(comp.ResendDueAtLocal).toISOString();
             await comp.SubmitResend();
@@ -296,28 +413,14 @@ describe('VisitInterviewsComponent', () => {
     });
 
     it('leaves resend due date empty when the existing due date is in the past', () => {
-        const { comp, show } = render({
+        vi.useFakeTimers();
+        const { getInterviewsComp, show } = render({
             Interviews: [makeInterview({ Label: 'Did not take part', DueAt: '2020-01-01T12:00:00.000Z' })],
         });
+        const comp = getInterviewsComp();
         comp.OpenResendForm(makeInterview({ Label: 'Did not take part', DueAt: '2020-01-01T12:00:00.000Z' }));
         show();
+        vi.runAllTimers();
         expect(comp.ResendDueAtLocal).toBe('');
-    });
-
-    it('disables controls when external Busy is true and keeps errors visible until dismissed', () => {
-        const { comp, el, show } = render({
-            Busy: true,
-            Interviews: [makeInterview({ Label: 'Sent' })],
-        });
-        for (const btn of Array.from(el.querySelectorAll('button'))) {
-            expect(btn.disabled).toBe(true);
-        }
-
-        comp.ErrorMessage = 'Something went wrong.';
-        show();
-        expect(el.textContent).toContain('Something went wrong.');
-        comp.DismissError();
-        show();
-        expect(el.textContent).not.toContain('Something went wrong.');
     });
 });
