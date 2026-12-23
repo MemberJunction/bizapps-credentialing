@@ -67,6 +67,7 @@ export class AssessmentPanelComponent extends BaseAngularComponent {
     private readonly sanitizer = inject(DomSanitizer);
 
     @ViewChild('panel') public PanelRef?: ElementRef<HTMLDialogElement>;
+    @ViewChild('opener', { read: ElementRef }) public OpenerRef?: ElementRef<HTMLButtonElement>;
 
     /** The heading's first button. Asking to close replaces it, so the keyboard moves to the new one. */
     @ViewChild('heading', { read: ElementRef }) public set HeadingButton(button: ElementRef<HTMLButtonElement> | undefined) {
@@ -130,6 +131,8 @@ export class AssessmentPanelComponent extends BaseAngularComponent {
         this.FrameUrl = null;
         this.IsAskingToClose = false;
         this.PanelRef?.nativeElement.close();
+        // The button was disabled while the interview opened, so the browser has nothing to give the keyboard back to.
+        this.OpenerRef?.nativeElement.focus();
         this.Closed.emit();
         this.cdr.markForCheck();
     }

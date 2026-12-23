@@ -2,7 +2,7 @@
     <p class="cred-assessment__note">{{ Action.Note }}</p>
 }
 @if (Action.Label) {
-    <button mjButton Variant="primary" type="button" [disabled]="IsStarting" (click)="Start()">
+    <button #opener mjButton Variant="primary" type="button" [disabled]="IsStarting" (click)="Start()">
         <i class="fa-solid fa-microphone" aria-hidden="true"></i>
         {{ IsStarting ? 'Opening...' : Action.Label }}
     </button>

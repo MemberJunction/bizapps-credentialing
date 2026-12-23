@@ -81,3 +81,16 @@ it('keeps the keyboard in the heading when Escape asks to close, and after Stay'
     expect(document.activeElement?.textContent?.trim()).toBe('Close');
     panel.Element.remove();
 });
+
+it('gives the keyboard back to the button that opened the interview', async () => {
+    const panel = render();
+    document.body.append(panel.Element);
+    const button = panel.Element.querySelector('button');
+    button?.focus();
+    await panel.Start();
+    button?.blur(); // A browser drops the focus of a button that gets disabled; jsdom does not.
+    panel.Element.querySelector('dialog')?.close();
+    panel.Show();
+    expect(document.activeElement).toBe(button);
+    panel.Element.remove();
+});
