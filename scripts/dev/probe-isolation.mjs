@@ -149,6 +149,11 @@ const {
   UpdateSiteVisitOperation,
   CompleteSiteVisitOperation,
   CancelSiteVisitOperation,
+  RequestVisitInterviewsOperation,
+  ResendVisitInterviewOperation,
+  CancelVisitInterviewOperation,
+  MarkVisitInterviewReadOperation,
+  GetVisitInterviewsOperation,
   ScheduleOralBoardSessionOperation,
   UpdateOralBoardSessionOperation,
   CancelOralBoardSessionOperation,
@@ -953,7 +958,7 @@ async function readReviewTargets(control, appTargets) {
   const reviewerAUserID = String(reviewerAUsers[0].ID);
 
   const orgAID = String(programs[0].AccreditingOrganizationID);
-  const [assignments, observations, extractions, orgAMessages, orgAObjections, orgADecisions, orgAConditions, orgAHookRuns, orgAChecks, orgAStaffTasks, orgAReviewTeams, orgASiteVisits, orgATeamReports, orgAOralBoardSessions] = await Promise.all([
+  const [assignments, observations, extractions, orgAMessages, orgAObjections, orgADecisions, orgAConditions, orgAHookRuns, orgAChecks, orgAStaffTasks, orgAReviewTeams, orgASiteVisits, orgAVisitInterviews, orgATeamReports, orgAOralBoardSessions] = await Promise.all([
     requireRows(control, CredentialingEntity.ReviewAssignment, `ApplicationID = '${quote(inReviewAppID)}' AND Status <> 'Withdrawn'`, ['ID', 'ReviewerUserID']),
     // Production rows only: the world also keeps an evaluation-lane finding here, which GetProvenance refuses by design.
     requireRows(control, CredentialingEntity.ReviewObservation, `ApplicationID = '${quote(inReviewAppID)}' AND IsSuperseded = 0 AND IsAutomatedResult = 0 AND EvaluationRunID IS NULL`, ['ID', 'ObservationType']),
@@ -974,6 +979,7 @@ async function readReviewTargets(control, appTargets) {
     requireRows(control, CredentialingEntity.StaffTask, `Status <> 'Open' AND SubjectID IN (SELECT s.ID FROM [__mj_BizAppsCredentialing].[vwSubjects] s WHERE s.AccreditingOrganizationID = '${quote(orgAID)}')`, ['ID'], 1),
     requireRows(control, CredentialingEntity.ReviewTeam, `Status = 'Dissolved' AND SubjectID IN (SELECT s.ID FROM [__mj_BizAppsCredentialing].[vwSubjects] s WHERE s.AccreditingOrganizationID = '${quote(orgAID)}')`, ['ID', 'ApplicationID'], 1),
     requireRows(control, CredentialingEntity.SiteVisit, `Status IN ('Completed', 'Cancelled') AND SubjectID IN (SELECT s.ID FROM [__mj_BizAppsCredentialing].[vwSubjects] s WHERE s.AccreditingOrganizationID = '${quote(orgAID)}')`, ['ID'], 1),
+    requireRows(control, CredentialingEntity.SiteVisitInterview, `Status IN ('Read', 'Cancelled') AND SubjectID IN (SELECT s.ID FROM [__mj_BizAppsCredentialing].[vwSubjects] s WHERE s.AccreditingOrganizationID = '${quote(orgAID)}')`, ['ID'], 1),
     requireRows(control, CredentialingEntity.TeamReport, `ApplicationID IN (SELECT a.ID FROM [__mj_BizAppsCredentialing].[vwApplications] a INNER JOIN [__mj_BizAppsCredentialing].[vwSubjects] s ON s.ID = a.SubjectID WHERE s.AccreditingOrganizationID = '${quote(orgAID)}')`, ['ID', 'ReviewTeamID', 'ApplicationID'], 1),
     requireRows(control, CredentialingEntity.OralBoardSession, `Status IN ('Completed', 'Cancelled') AND SubjectID IN (SELECT s.ID FROM [__mj_BizAppsCredentialing].[vwSubjects] s WHERE s.AccreditingOrganizationID = '${quote(orgAID)}')`, ['ID'], 1),
   ]);
@@ -1052,6 +1058,7 @@ async function readReviewTargets(control, appTargets) {
     ReviewTeamID: String(orgAReviewTeams[0].ID),
     ReviewTeamApplicationID: String(orgAReviewTeams[0].ApplicationID),
     SiteVisitID: String(orgASiteVisits[0].ID),
+    SiteVisitInterviewID: orgAVisitInterviews[0] ? String(orgAVisitInterviews[0].ID) : null,
     OralBoardSessionID: String(orgAOralBoardSessions[0].ID),
     TeamReportID: String(orgATeamReports[0].ID),
     TeamReportReviewTeamID: String(orgATeamReports[0].ReviewTeamID),
@@ -1219,6 +1226,8 @@ async function caseB2Operations(id, persona, actorKind, appTargets, reviewTarget
         if (returnedIDs.length !== 1 || returnedIDs[0] !== ownSubjectID.toLowerCase()) {
           problems.push(`GetMySubjects returned unexpected subjects: ${returnedIDs.join(', ')}`);
         }
+        const interviewShapeIssues = checkApplicantMySubjectsInterviews(mySubjects.Output);
+        problems.push(...interviewShapeIssues);
       }
     } else if (mySubjects.Success || mySubjects.ResultCode !== 'FORBIDDEN') {
       problems.push(`GetMySubjects for ${actorKind} expected FORBIDDEN, got ${describe(mySubjects)}`);
@@ -1758,6 +1767,46 @@ async function caseB2Operations(id, persona, actorKind, appTargets, reviewTarget
         expected: staffOnlyExpected,
         call: (f) => new CancelSiteVisitOperation().Execute({
           SiteVisitID: f ? reviewTargets.SiteVisitID : randomUUID().toUpperCase(),
+        }, { provider }),
+      },
+      {
+        key: CredentialingOperation.RequestVisitInterviews,
+        expected: staffOnlyExpected,
+        call: (f) => new RequestVisitInterviewsOperation().Execute({
+          ReviewTeamID: f ? reviewTargets.ReviewTeamID : randomUUID().toUpperCase(),
+          StandardID: f ? reviewTargets.Standard1ID : randomUUID().toUpperCase(),
+          DueAt: '2028-01-10T10:00:00.000Z',
+          People: [{ Name: 'Probe Person', Title: 'Nurse', Email: 'probe.person@cedargrove.example' }],
+        }, { provider }),
+      },
+      {
+        key: CredentialingOperation.ResendVisitInterview,
+        expected: staffOnlyExpected,
+        call: (f) => new ResendVisitInterviewOperation().Execute({
+          SiteVisitInterviewID: f && reviewTargets.SiteVisitInterviewID != null ? reviewTargets.SiteVisitInterviewID : randomUUID().toUpperCase(),
+          DueAt: '2028-01-15T10:00:00.000Z',
+        }, { provider }),
+      },
+      {
+        key: CredentialingOperation.CancelVisitInterview,
+        expected: staffOnlyExpected,
+        call: (f) => new CancelVisitInterviewOperation().Execute({
+          SiteVisitInterviewID: f && reviewTargets.SiteVisitInterviewID != null ? reviewTargets.SiteVisitInterviewID : randomUUID().toUpperCase(),
+        }, { provider }),
+      },
+      {
+        key: CredentialingOperation.MarkVisitInterviewRead,
+        expected: 'table',
+        call: (f) => new MarkVisitInterviewReadOperation().Execute({
+          SiteVisitInterviewID: f && reviewTargets.SiteVisitInterviewID != null ? reviewTargets.SiteVisitInterviewID : randomUUID().toUpperCase(),
+          AnswersReference: 'probe-ref',
+        }, { provider }),
+      },
+      {
+        key: CredentialingOperation.GetVisitInterviews,
+        expected: 'table',
+        call: (f) => new GetVisitInterviewsOperation().Execute({
+          ApplicationID: f ? foreignConversationAppID : randomUUID().toUpperCase(),
         }, { provider }),
       },
       {
@@ -2745,6 +2794,8 @@ async function captureApplicant(applicant, ids, ledger) {
   // Operations an applicant cannot call are scanned too: their refusal is what reaches the applicant.
   await read(CredentialingOperation.GetRecordHistory, { Entity: 'Application', RecordID: ids.ApplicationID }, 'GetRecordHistory (own application)');
   await read(CredentialingOperation.GetReviewWorkspace, { ApplicationID: ids.ApplicationID, SectionID: null }, 'GetReviewWorkspace (own application)');
+  await read(CredentialingOperation.GetVisitInterviews, app, 'GetVisitInterviews (own application)');
+  await read(CredentialingOperation.MarkVisitInterviewRead, { SiteVisitInterviewID: randomUUID().toUpperCase(), AnswersReference: 'probe-ref' }, 'MarkVisitInterviewRead (own application)');
   await read(CredentialingOperation.GetDocketSummary, app, 'GetDocketSummary (own application)');
   const notes = await readRows(applicant.Provider, 'MJ: User Notifications', '', ['ID', 'UserID', 'Title', 'Message', 'ResourceConfiguration', 'ResourceRecordID']);
   outputs.push({ Name: 'MJ: User Notifications', Output: notes.Success ? notes.Rows : `refused ${notes.ErrorMessage}` });
@@ -2820,19 +2871,72 @@ async function identitiesOf(control, userIDs) {
 }
 
 /**
+ * Verifies that every `VisitInterviews` entry inside `GetMySubjects` holds only `{ PersonName, Finished }`
+ * — never an email address, answer, answers reference, standard ID/code, label, or interview ID — and,
+ * when `interviewRows` are supplied from the control reader, scans the whole `GetMySubjects` output for
+ * each interview's email, ID and standard ID/code.
+ * @param {object | null | undefined} mySubjectsOutput
+ * @param {{ ID: string; PersonEmail: string; StandardID: string }[]} [interviewRows]
+ * @returns {string[]}
+ */
+function checkApplicantMySubjectsInterviews(mySubjectsOutput, interviewRows = []) {
+  const issues = [];
+  if (mySubjectsOutput == null || typeof mySubjectsOutput !== 'object') return issues;
+  const subjects = Array.isArray(mySubjectsOutput.Subjects) ? mySubjectsOutput.Subjects : [];
+  for (const subject of subjects) {
+    const apps = Array.isArray(subject?.Applications) ? subject.Applications : [];
+    for (const app of apps) {
+      if (app?.VisitInterviews == null) continue;
+      if (!Array.isArray(app.VisitInterviews)) {
+        issues.push(`GetMySubjects.VisitInterviews is not an array for application ${String(app.ApplicationID ?? '')}`);
+        continue;
+      }
+      for (const iv of app.VisitInterviews) {
+        if (iv == null || typeof iv !== 'object') {
+          issues.push('GetMySubjects.VisitInterviews contains a non-object entry');
+          continue;
+        }
+        const keys = Object.keys(iv).sort();
+        if (keys.length !== 2 || keys[0] !== 'Finished' || keys[1] !== 'PersonName') {
+          issues.push(`GetMySubjects.VisitInterviews entry has unexpected keys [${keys.join(', ')}]`);
+        }
+        if (typeof iv.PersonName !== 'string' || iv.PersonName.includes('@')) {
+          issues.push('GetMySubjects.VisitInterviews entry has invalid PersonName');
+        }
+        if (iv.Finished !== null && typeof iv.Finished !== 'boolean') {
+          issues.push(`GetMySubjects.VisitInterviews entry has non-boolean/null Finished (${typeof iv.Finished})`);
+        }
+      }
+    }
+  }
+  const needles = interviewRows
+    .flatMap((row) => [row.ID, row.PersonEmail, row.StandardID])
+    .filter((v) => typeof v === 'string' && v.trim().length >= 4);
+  if (needles.length > 0) {
+    const leaks = Anonymity.LeaksIn(mySubjectsOutput, needles);
+    if (leaks.length > 0) {
+      issues.push(`GetMySubjects leaked interview email/id/standard: ${leaks.slice(0, 3).join(' | ')}`);
+    }
+  }
+  return issues;
+}
+
+/**
  * IDs that must never reach the applicant of `applicationID`: every observation, review run, assignment,
- * objection, release and held/declined/rewritten message of the application, as the control reader sees them.
+ * objection, release, held/declined/rewritten message and staff interview ID/email of the application,
+ * as the control reader sees them.
  * @param {Session} control
  * @param {string} applicationID
  */
 async function internalIDsOf(control, applicationID) {
   const app = `ApplicationID = '${quote(applicationID)}'`;
-  const [observations, runs, assignments, objections, hidden] = await Promise.all([
+  const [observations, runs, assignments, objections, hidden, visitInterviews] = await Promise.all([
     requireRows(control, CredentialingEntity.ReviewObservation, app, ['ID', 'ReviewRunID', 'AIPromptRunID']),
     requireRows(control, CredentialingEntity.ReviewRun, app, ['ID']),
     requireRows(control, CredentialingEntity.ReviewAssignment, app, ['ID']),
     requireRows(control, CredentialingEntity.CommitteeObjection, app, ['ID']),
     requireRows(control, CredentialingEntity.ReviewMessage, `${app} AND (Lane = 'Internal' OR ReleaseState <> 'Not Required')`, ['ID']),
+    requireRows(control, CredentialingEntity.SiteVisitInterview, app, ['ID', 'PersonEmail']),
   ]);
   return [
     ...observations.flatMap((o) => [o.ID, o.ReviewRunID, o.AIPromptRunID]),
@@ -2840,6 +2944,7 @@ async function internalIDsOf(control, applicationID) {
     ...assignments.map((a) => a.ID),
     ...objections.map((o) => o.ID),
     ...hidden.map((h) => h.ID),
+    ...visitInterviews.flatMap((iv) => [iv.ID, iv.PersonEmail]),
   ].filter((v) => v != null && v !== '').map(String);
 }
 
@@ -2858,6 +2963,12 @@ async function caseApplicantLifecycle(gate, control, world) {
       ...Object.values(gate.InternalMarkers),
       ...(await internalIDsOf(control, gate.ApplicationID)),
     ];
+    const gateVisitInterviews = await requireRows(
+      control,
+      CredentialingEntity.SiteVisitInterview,
+      `ApplicationID = '${quote(gate.ApplicationID)}'`,
+      ['ID', 'PersonEmail', 'StandardID'],
+    );
     const problems = [];
     let scanned = 0;
     for (const stage of gate.Stages) {
@@ -2867,6 +2978,9 @@ async function caseApplicantLifecycle(gate, control, world) {
         // issues credentials"); the letter's PDF metadata names only the organization, so it is scanned like the rest.
         const leaks = Anonymity.LeaksIn(output.Output, needles);
         if (leaks.length > 0) problems.push(`${stage.Stage} / ${output.Name}: ${leaks.slice(0, 3).join(' | ')}`);
+        if (output.Name === 'GetMySubjects') {
+          problems.push(...checkApplicantMySubjectsInterviews(output.Output, gateVisitInterviews));
+        }
       }
     }
     const applicantKeys = Anonymity.OperationsServing('Applicant');
@@ -2890,11 +3004,20 @@ async function caseApplicantLifecycle(gate, control, world) {
     let scanned = 0;
     for (const applicationID of [world.InReviewApplicationID, world.IssuanceApplicationID]) {
       const needles = [...Anonymity.IdentityNeedles(...people), ...(await internalIDsOf(control, applicationID))];
+      const worldInterviews = await requireRows(
+        control,
+        CredentialingEntity.SiteVisitInterview,
+        `ApplicationID = '${quote(applicationID)}'`,
+        ['ID', 'PersonEmail', 'StandardID'],
+      );
       const outputs = await captureApplicant(world.ApplicantA, { ApplicationID: applicationID, SubjectID: world.SubjectOneID, StandardIDs: [] }, null);
       for (const output of outputs) {
         scanned += 1;
         const leaks = Anonymity.LeaksIn(output.Output, needles);
         if (leaks.length > 0) problems.push(`${applicationID} / ${output.Name}: ${leaks.slice(0, 3).join(' | ')}`);
+        if (output.Name === 'GetMySubjects') {
+          problems.push(...checkApplicantMySubjectsInterviews(output.Output, worldInterviews));
+        }
       }
     }
     return { passed: problems.length === 0, detail: problems.length ? `LEAK ${problems.join('; ')}` : `${scanned} outputs over the In Review and issued world applications: nothing found` };
@@ -2972,6 +3095,13 @@ async function casePositiveStanding(gate, actors, appTargets, reviewTargets) {
     await probe(O.UpdateSiteVisit, 'staff-a', callAs(s, O.UpdateSiteVisit, { SiteVisitID: reviewTargets.SiteVisitID, StartsAt: '2027-01-10T10:00:00.000Z', EndsAt: '2027-01-10T12:00:00.000Z', Format: 'Virtual', Location: null, Agenda: null }), callAs(s, O.UpdateSiteVisit, { SiteVisitID: rnd(), StartsAt: '2027-01-10T10:00:00.000Z', EndsAt: '2027-01-10T12:00:00.000Z', Format: 'Virtual', Location: null, Agenda: null }));
     await probe(O.CompleteSiteVisit, 'staff-a', callAs(s, O.CompleteSiteVisit, { SiteVisitID: reviewTargets.SiteVisitID }), callAs(s, O.CompleteSiteVisit, { SiteVisitID: rnd() }));
     await probe(O.CancelSiteVisit, 'staff-a', callAs(s, O.CancelSiteVisit, { SiteVisitID: reviewTargets.SiteVisitID }), callAs(s, O.CancelSiteVisit, { SiteVisitID: rnd() }));
+    await probe(O.RequestVisitInterviews, 'staff-a', callAs(s, O.RequestVisitInterviews, { ReviewTeamID: reviewTargets.ReviewTeamID, StandardID: reviewTargets.Standard1ID, DueAt: '2028-01-10T10:00:00.000Z', People: [{ Name: 'Probe Person', Title: 'Nurse', Email: 'probe.person@cedargrove.example' }] }), callAs(s, O.RequestVisitInterviews, { ReviewTeamID: rnd(), StandardID: reviewTargets.Standard1ID, DueAt: '2028-01-10T10:00:00.000Z', People: [{ Name: 'Probe Person', Title: 'Nurse', Email: 'probe.person@cedargrove.example' }] }));
+    if (reviewTargets.SiteVisitInterviewID != null) {
+      await probe(O.ResendVisitInterview, 'staff-a', callAs(s, O.ResendVisitInterview, { SiteVisitInterviewID: reviewTargets.SiteVisitInterviewID, DueAt: '2028-01-15T10:00:00.000Z' }), callAs(s, O.ResendVisitInterview, { SiteVisitInterviewID: rnd(), DueAt: '2028-01-15T10:00:00.000Z' }));
+      await probe(O.CancelVisitInterview, 'staff-a', callAs(s, O.CancelVisitInterview, { SiteVisitInterviewID: reviewTargets.SiteVisitInterviewID }), callAs(s, O.CancelVisitInterview, { SiteVisitInterviewID: rnd() }));
+      await probe(O.MarkVisitInterviewRead, 'staff-a', callAs(s, O.MarkVisitInterviewRead, { SiteVisitInterviewID: reviewTargets.SiteVisitInterviewID, AnswersReference: 'probe-ref' }), callAs(s, O.MarkVisitInterviewRead, { SiteVisitInterviewID: rnd(), AnswersReference: 'probe-ref' }));
+    }
+    await probe(O.GetVisitInterviews, 'staff-a', callAs(s, O.GetVisitInterviews, { ApplicationID: P.ApplicationID }), callAs(s, O.GetVisitInterviews, { ApplicationID: rnd() }));
     await probe(O.ScheduleOralBoardSession, 'staff-a', callAs(s, O.ScheduleOralBoardSession, { ApplicationID: reviewTargets.ReviewTeamApplicationID, ReviewTeamID: reviewTargets.ReviewTeamID, StartsAt: '2027-01-10T10:00:00.000Z', EndsAt: '2027-01-10T12:00:00.000Z', Format: 'Virtual', Location: null, Agenda: null }), callAs(s, O.ScheduleOralBoardSession, { ApplicationID: rnd(), ReviewTeamID: reviewTargets.ReviewTeamID, StartsAt: '2027-01-10T10:00:00.000Z', EndsAt: '2027-01-10T12:00:00.000Z', Format: 'Virtual', Location: null, Agenda: null }));
     await probe(O.UpdateOralBoardSession, 'staff-a', callAs(s, O.UpdateOralBoardSession, { OralBoardSessionID: reviewTargets.OralBoardSessionID, StartsAt: '2027-01-10T10:00:00.000Z', EndsAt: '2027-01-10T12:00:00.000Z', Format: 'Virtual', Location: null, Agenda: null }), callAs(s, O.UpdateOralBoardSession, { OralBoardSessionID: rnd(), StartsAt: '2027-01-10T10:00:00.000Z', EndsAt: '2027-01-10T12:00:00.000Z', Format: 'Virtual', Location: null, Agenda: null }));
     await probe(O.CancelOralBoardSession, 'staff-a', callAs(s, O.CancelOralBoardSession, { OralBoardSessionID: reviewTargets.OralBoardSessionID }), callAs(s, O.CancelOralBoardSession, { OralBoardSessionID: rnd() }));
@@ -3273,6 +3403,8 @@ async function caseReviewerScope(gate, reviewTargets, control, conflicted) {
       ['GetProvenance (reviewer 2 observation)', O.GetProvenance, { ObservationID: gate.ObservationTwoID }, { ObservationID: rnd() }],
       ['ResolveObservation (reviewer 2 observation)', O.ResolveObservation, { ObservationID: gate.ObservationTwoID }, { ObservationID: rnd() }],
       ['GetReviewWorkspace (unassigned world application)', O.GetReviewWorkspace, { ApplicationID: reviewTargets.InReviewApplicationID, SectionID: null }, { ApplicationID: rnd(), SectionID: null }],
+      ['GetVisitInterviews (non-visiting reviewer)', O.GetVisitInterviews, { ApplicationID: gate.ApplicationID }, { ApplicationID: rnd() }],
+      ['MarkVisitInterviewRead (non-visiting reviewer)', O.MarkVisitInterviewRead, { SiteVisitInterviewID: reviewTargets.SiteVisitInterviewID ?? rnd(), AnswersReference: 'probe-ref' }, { SiteVisitInterviewID: rnd(), AnswersReference: 'probe-ref' }],
       ['AttestNoConflict (reviewer 2 assignment)', O.AttestNoConflict, { ReviewAssignmentID: gate.AssignmentTwoID }, { ReviewAssignmentID: rnd() }],
     ];
     for (const [label, key, input, random] of outOfScope) {
@@ -3300,6 +3432,7 @@ async function caseReviewerScope(gate, reviewTargets, control, conflicted) {
     if (!mine.Success || mine.Output.Assignments.length !== 0) problems.push(`GetMyAssignments: ${mine.Success ? `${mine.Output.Assignments.length} assignments` : describe(mine)}`);
     for (const [label, key, input] of [
       ['GetReviewWorkspace (its world assignment)', O.GetReviewWorkspace, { ApplicationID: reviewTargets.InReviewApplicationID, SectionID: null }],
+      ['GetVisitInterviews (its world assignment)', O.GetVisitInterviews, { ApplicationID: reviewTargets.InReviewApplicationID }],
       ['AttestNoConflict (its world assignment)', O.AttestNoConflict, { ReviewAssignmentID: reviewTargets.ConflictedAssignmentID }],
       ['GetComparableAnswers', O.GetComparableAnswers, { ApplicationID: reviewTargets.InReviewApplicationID, StandardID: reviewTargets.Standard1ID }],
     ]) {
@@ -3698,6 +3831,11 @@ async function caseStaffAcrossOrganizations(staffA, appTargets, reviewTargets) {
       [O.RunStageHooks, (f) => ({ ApplicationID: f ? orgB.ApplicationID : rnd() })],
       [O.CreateReviewTeam, (f) => ({ ApplicationID: f ? orgB.ApplicationID : rnd(), Kind: 'Desk Review', Name: 'Probe Org B Team' })],
       [O.ScheduleSiteVisit, (f) => ({ ApplicationID: f ? orgB.ApplicationID : rnd(), ReviewTeamID: rnd(), StartsAt: '2027-01-10T10:00:00.000Z', EndsAt: '2027-01-10T12:00:00.000Z', Format: 'On Site', Location: null, Agenda: null })],
+      [O.RequestVisitInterviews, (f) => ({ ReviewTeamID: f ? orgB.ApplicationID : rnd(), StandardID: rnd(), DueAt: '2028-01-10T10:00:00.000Z', People: [{ Name: 'Probe Person', Title: 'Nurse', Email: 'probe.person@cedargrove.example' }] })],
+      [O.ResendVisitInterview, (f) => ({ SiteVisitInterviewID: f ? orgB.ApplicationID : rnd(), DueAt: '2028-01-15T10:00:00.000Z' })],
+      [O.CancelVisitInterview, (f) => ({ SiteVisitInterviewID: f ? orgB.ApplicationID : rnd() })],
+      [O.MarkVisitInterviewRead, (f) => ({ SiteVisitInterviewID: f ? orgB.ApplicationID : rnd(), AnswersReference: 'probe-ref' })],
+      [O.GetVisitInterviews, (f) => ({ ApplicationID: f ? orgB.ApplicationID : rnd() })],
       [O.CloseApplication, (f) => ({ ApplicationID: f ? orgB.ApplicationID : rnd() })],
       [O.GetPipeline, (f) => ({ AccreditingOrganizationID: f ? orgB.AccreditingOrganizationID : rnd(), Page: 1 })],
       [O.GetPeople, (f) => ({ AccreditingOrganizationID: f ? orgB.AccreditingOrganizationID : rnd() })],

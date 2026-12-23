@@ -156,6 +156,8 @@ import { CancelSiteVisitServerOperation } from './operations/CancelSiteVisitServ
 import { RequestVisitInterviewsServerOperation } from './operations/RequestVisitInterviewsServerOperation.js';
 import { ResendVisitInterviewServerOperation } from './operations/ResendVisitInterviewServerOperation.js';
 import { CancelVisitInterviewServerOperation } from './operations/CancelVisitInterviewServerOperation.js';
+import { MarkVisitInterviewReadServerOperation } from './operations/MarkVisitInterviewReadServerOperation.js';
+import { GetVisitInterviewsServerOperation } from './operations/GetVisitInterviewsServerOperation.js';
 import { ScheduleOralBoardSessionServerOperation } from './operations/ScheduleOralBoardSessionServerOperation.js';
 import { UpdateOralBoardSessionServerOperation } from './operations/UpdateOralBoardSessionServerOperation.js';
 import { CancelOralBoardSessionServerOperation } from './operations/CancelOralBoardSessionServerOperation.js';
@@ -441,6 +443,8 @@ export { CancelSiteVisitServerOperation } from './operations/CancelSiteVisitServ
 export { RequestVisitInterviewsServerOperation } from './operations/RequestVisitInterviewsServerOperation.js';
 export { ResendVisitInterviewServerOperation } from './operations/ResendVisitInterviewServerOperation.js';
 export { CancelVisitInterviewServerOperation } from './operations/CancelVisitInterviewServerOperation.js';
+export { MarkVisitInterviewReadServerOperation } from './operations/MarkVisitInterviewReadServerOperation.js';
+export { GetVisitInterviewsServerOperation } from './operations/GetVisitInterviewsServerOperation.js';
 export {
     BaseVisitInterviewProvider,
     VISIT_INTERVIEW_PROVIDER_KEY,
@@ -451,7 +455,10 @@ export {
 export {
     VisitInterviews,
     type VisitInterviewLookupRow,
+    type VisitInterviewReadAccess,
     type VisitInterviewSeams,
+    type VisitInterviewSectionOrderRow,
+    type VisitInterviewStandardOrderRow,
 } from './visits/VisitInterviews.js';
 export { ScheduleOralBoardSessionServerOperation } from './operations/ScheduleOralBoardSessionServerOperation.js';
 export { UpdateOralBoardSessionServerOperation } from './operations/UpdateOralBoardSessionServerOperation.js';
@@ -962,6 +969,8 @@ export function LoadBizAppsCredentialingEntitiesServer(): void {
         RequestVisitInterviewsServerOperation,
         ResendVisitInterviewServerOperation,
         CancelVisitInterviewServerOperation,
+        MarkVisitInterviewReadServerOperation,
+        GetVisitInterviewsServerOperation,
         ScheduleOralBoardSessionServerOperation,
         UpdateOralBoardSessionServerOperation,
         CancelOralBoardSessionServerOperation,

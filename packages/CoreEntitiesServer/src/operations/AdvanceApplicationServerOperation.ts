@@ -89,7 +89,7 @@ export class AdvanceApplicationServerOperation extends AdvanceApplicationOperati
         let prefetchedStates: Map<string, { UpdatedAtMs: number; State: VisitInterviewState }> | null = null;
         if (input.ExpectedStatus === 'Site Visit') {
             const beforeRows = await this.loadSiteVisitInterviews(initial.Application.ID, provider);
-            const readings = await VisitInterviews.Labels(beforeRows, provider);
+            const readings = await VisitInterviews.Readings(beforeRows, provider);
             prefetchedStates = new Map();
             for (const row of beforeRows) {
                 const updatedAt = ParseDateOrNull(row.__mj_UpdatedAt);

@@ -8,6 +8,7 @@ import type { TeamKind, TeamRole, TeamStatus } from '../rules/ReviewTeamRules.js
 import type { SiteVisitFormat, SiteVisitStatus } from '../rules/SiteVisitRules.js';
 import type { AttestationInput } from '../rules/SubmissionGate.js';
 import type { WorkspaceSection } from './GetApplicationWorkspaceOperation.js';
+import type { VisitInterviewTopic, VisitInterviewView } from './GetVisitInterviewsOperation.js';
 import type { GateDocumentItem } from './GetSubmissionGateOperation.js';
 import type { ObjectionStatus } from './GetDocketSummaryOperation.js';
 import { CredentialingOperation } from './OperationKeys.js';
@@ -186,6 +187,10 @@ export interface ApplicationDetail {
     Reviewers: DetailReviewerView[];
     Teams?: DetailReviewTeamView[];
     SiteVisits?: DetailSiteVisitView[];
+    /** All staff interviews on the application (including cancelled), with live labels and no answers. */
+    VisitInterviews: VisitInterviewView[];
+    /** Standards of the application's version with staff interview questions set up (never Assessment standards). */
+    VisitInterviewTopics: VisitInterviewTopic[];
     Objections: ApplicationObjectionView[];
     Sections: WorkspaceSection[];
     Checks: DetailCheckView[];

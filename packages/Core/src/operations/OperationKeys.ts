@@ -63,6 +63,8 @@ export const CredentialingOperation = {
     RequestVisitInterviews: 'Credentialing.RequestVisitInterviews',
     ResendVisitInterview: 'Credentialing.ResendVisitInterview',
     CancelVisitInterview: 'Credentialing.CancelVisitInterview',
+    MarkVisitInterviewRead: 'Credentialing.MarkVisitInterviewRead',
+    GetVisitInterviews: 'Credentialing.GetVisitInterviews',
     ScheduleOralBoardSession: 'Credentialing.ScheduleOralBoardSession',
     UpdateOralBoardSession: 'Credentialing.UpdateOralBoardSession',
     CancelOralBoardSession: 'Credentialing.CancelOralBoardSession',

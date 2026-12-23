@@ -111,12 +111,22 @@ import { UserCache } from '@memberjunction/generic-database-provider';
  *   its `Program`, and its `Subject.DisplayName` as the system user, returning only FR-12.6's
  *   whitelisted fields (never application content).
  * - Staff interviews on a site visit (`visits/VisitInterviews.ts`, `operations/RequestVisitInterviewsServerOperation.ts`,
- *   `operations/ResendVisitInterviewServerOperation.ts`, `operations/AdvanceApplicationServerOperation.ts`):
+ *   `operations/ResendVisitInterviewServerOperation.ts`, `operations/AdvanceApplicationServerOperation.ts`,
+ *   `operations/GetVisitInterviewsServerOperation.ts`, `operations/MarkVisitInterviewReadServerOperation.ts`,
+ *   `operations/GetMySubjectsServerOperation.ts`, `operations/PostObservationServerOperation.ts`):
  *   read the team, standard and `Site Visit Interviews` rows under the lock as the system user after caller
  *   authorization; `VisitInterviews.CancelOpen` cancels `Open` interviews as the system user inside
  *   `WithdrawApplication`, `CloseApplication` and `DissolveReviewTeam` because an applicant withdrawing holds
- *   no grant on `Site Visit Interviews`; and `VisitInterviews.TurnOffLinks` reads `Cancelled` interview IDs
- *   as the system user after commit so their links can be turned off.
+ *   no grant on `Site Visit Interviews`; `VisitInterviews.TurnOffLinks` reads `Cancelled` interview IDs
+ *   as the system user after commit so their links can be turned off; `VisitInterviews.RequireReadAccess`
+ *   checks a reviewer's `Site Visit` team kind as the system user and `GetVisitInterviews` reads interview,
+ *   section, standard and team rows as the system user because reviewers hold no grant on `Site Visit Interviews`;
+ *   `MarkVisitInterviewRead` reads the interview by ID as the system user before checking access (so missing
+ *   and unauthorized rows refuse identically) and saves as the system user for a reviewer (staff save as
+ *   themselves); `GetMySubjects` reads non-cancelled interview rows of the applicant's own applications as
+ *   the system user because applicants hold no grant, returning only `{ PersonName, Finished }`; and
+ *   `PostObservation` calls `VisitInterviews.ReviewerMayNoteStandard` inside the lock so an attested
+ *   visiting-team reviewer can post a new note on a standard their team has a non-cancelled interview on.
  *
  * Any new use must be added to that list.
  */

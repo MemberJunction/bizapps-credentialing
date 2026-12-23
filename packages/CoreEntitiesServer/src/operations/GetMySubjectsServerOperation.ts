@@ -15,7 +15,9 @@ import {
     CredentialingOperation,
     FollowUpRules,
     GetMySubjectsOperation,
+    VisitInterviewRules,
     type ApplicantSiteVisitView,
+    type ApplicantVisitInterviewView,
     type ApplicationKind,
     type ApplicationStatus,
     type GetMySubjectsInput,
@@ -24,10 +26,14 @@ import {
     type MySubject,
     type SiteVisitFormat,
     type SiteVisitStatus,
+    type VisitInterviewStatus,
 } from '@mj-biz-apps/credentialing-core';
 import { SystemUser } from '../guards/SystemUser.js';
+import type { VisitInterviewReading } from '../visits/BaseVisitInterviewProvider.js';
+import { VisitInterviews } from '../visits/VisitInterviews.js';
 import { ApplicationScopeSupport } from './ApplicationScopeSupport.js';
 import { OperationSupport } from './OperationSupport.js';
+import { ParseDateOrNull, PipelineSeams } from './PipelineSupport.js';
 import { RenewalBanners } from './RenewalBanners.js';
 
 interface RawSubjectRow {
@@ -78,6 +84,14 @@ interface RawApplicantSiteVisitRow {
     Format: SiteVisitFormat;
     Location: string | null;
     Status: SiteVisitStatus;
+}
+
+interface RawApplicantVisitInterviewRow {
+    ID: string;
+    ApplicationID: string;
+    PersonName: string;
+    DueAt: Date | string;
+    Status: VisitInterviewStatus;
 }
 
 const SUBJECT_CONTACT_VIEW = '[__mj_BizAppsCredentialing].[vwSubjectContacts]';
@@ -198,6 +212,15 @@ export class GetMySubjectsServerOperation extends GetMySubjectsOperation {
                     ResultType: 'simple',
                     SkipTotalRowCount: true,
                 },
+                {
+                    EntityName: CredentialingEntity.SiteVisitInterview,
+                    ExtraFilter: `ApplicationID IN (${appInList}) AND Status <> 'Cancelled'`,
+                    Fields: ['ID', 'ApplicationID', 'PersonName', 'DueAt', 'Status'],
+                    OrderBy: 'PersonName ASC',
+                    IgnoreMaxRows: true,
+                    ResultType: 'simple',
+                    SkipTotalRowCount: true,
+                },
             ],
             provider,
             system,
@@ -235,6 +258,7 @@ export class GetMySubjectsServerOperation extends GetMySubjectsOperation {
         const releasedReportApps = new Set<string>(
             ((systemResults[4] ?? []) as Array<{ ApplicationID: string }>).map((r) => r.ApplicationID.toLowerCase()),
         );
+        const rawVisitInterviews = (systemResults[5] ?? []) as RawApplicantVisitInterviewRow[];
 
         const responseCountsByApp = new Map<string, { Confirmed: number; Total: number }>();
         for (const r of rawResponses) {
@@ -247,7 +271,7 @@ export class GetMySubjectsServerOperation extends GetMySubjectsOperation {
             responseCountsByApp.set(key, entry);
         }
 
-        const [banners, scopedCounts, followUpInfo] = await Promise.all([
+        const [banners, scopedCounts, followUpInfo, visitInterviewReadings] = await Promise.all([
             RenewalBanners.For(
                 rawApps.map((a) => ({ ID: a.ID, SubjectID: a.SubjectID, ProgramVersionID: a.ProgramVersionID, CycleID: a.CycleID, Status: a.Status, CreatedAt: a.__mj_CreatedAt })),
                 provider,
@@ -260,7 +284,35 @@ export class GetMySubjectsServerOperation extends GetMySubjectsOperation {
                 }),
                 provider,
             ),
+            rawVisitInterviews.length > 0
+                ? VisitInterviews.Readings(rawVisitInterviews, provider)
+                : Promise.resolve(new Map<string, VisitInterviewReading>()),
         ]);
+
+        const now = PipelineSeams.Now();
+        const visitInterviewsByApp = new Map<string, ApplicantVisitInterviewView[]>();
+        for (const iv of rawVisitInterviews) {
+            const reading = visitInterviewReadings.get(iv.ID.toLowerCase()) ?? { State: 'Unknown', AnswersReference: null };
+            const label = VisitInterviewRules.Label({
+                Status: iv.Status,
+                State: reading.State,
+                DueAt: ParseDateOrNull(iv.DueAt) ?? new Date(Number.NaN),
+                Now: now,
+            });
+            const finished: boolean | null =
+                label === 'Read' || label === 'Finished'
+                    ? true
+                    : label === 'Status unavailable'
+                      ? null
+                      : false;
+            const key = iv.ApplicationID.toLowerCase();
+            const list = visitInterviewsByApp.get(key) ?? [];
+            list.push({ PersonName: iv.PersonName, Finished: finished });
+            visitInterviewsByApp.set(key, list);
+        }
+        for (const list of visitInterviewsByApp.values()) {
+            list.sort((a, b) => a.PersonName.localeCompare(b.PersonName));
+        }
         const appsBySubject = new Map<string, MyApplication[]>();
         for (const app of rawApps) {
             const version = versionsById.get(app.ProgramVersionID.toLowerCase());
@@ -285,6 +337,7 @@ export class GetMySubjectsServerOperation extends GetMySubjectsOperation {
                 RenewalBanner: banners.get(app.ID.toLowerCase()) ?? null,
                 FollowUpBanner: followUpInfo.get(app.ID.toLowerCase())?.Banner ?? null,
                 SiteVisits: siteVisitsByApp.get(app.ID.toLowerCase()) ?? [],
+                VisitInterviews: visitInterviewsByApp.get(app.ID.toLowerCase()) ?? [],
                 HasReleasedTeamReport: releasedReportApps.has(app.ID.toLowerCase()),
             };
             const subjectKey = app.SubjectID.toLowerCase();

@@ -1724,9 +1724,9 @@ describe('VisitInterviews helpers', () => {
         ).rejects.toThrow(/Loading open site visit interviews failed/);
     });
 
-    it('Labels skips provider with no Open rows, batches Open rows in one States call, and falls back to Unknown on missing provider, throw, or omitted ID', async () => {
+    it('Readings skips provider with no Open rows, batches Open rows in one States call, and falls back to Unknown on missing provider, throw, or omitted ID', async () => {
         const readRow = seedInterview({ Status: 'Read' });
-        const noOpen = await VisitInterviews.Labels([readRow], asProvider());
+        const noOpen = await VisitInterviews.Readings([readRow], asProvider());
         expect(interviewProvider.StatesCalls).toHaveLength(0);
         expect(noOpen.get(readRow.ID.toLowerCase())).toEqual({ State: 'Unknown', AnswersReference: null });
 
@@ -1734,7 +1734,7 @@ describe('VisitInterviews helpers', () => {
         const openB = seedInterview({ Status: 'Open', PersonEmail: 'b@cedargrove.example' });
         interviewProvider.OnStates = async () =>
             new Map([[openA.ID.toLowerCase(), { State: 'Finished', AnswersReference: 'ans-1' }]]);
-        const partial = await VisitInterviews.Labels([openA, openB, readRow], asProvider());
+        const partial = await VisitInterviews.Readings([openA, openB, readRow], asProvider());
         expect(interviewProvider.StatesCalls).toEqual([[openA.ID, openB.ID]]);
         expect(partial.get(openA.ID.toLowerCase())).toEqual({ State: 'Finished', AnswersReference: 'ans-1' });
         expect(partial.get(openB.ID.toLowerCase())).toEqual({ State: 'Unknown', AnswersReference: null });
@@ -1742,12 +1742,12 @@ describe('VisitInterviews helpers', () => {
         interviewProvider.OnStates = async () => {
             throw new Error('SECRET_STATES_ERR rosa.diaz@cedargrove.example');
         };
-        const failed = await VisitInterviews.Labels([openA], asProvider());
+        const failed = await VisitInterviews.Readings([openA], asProvider());
         expect(failed.get(openA.ID.toLowerCase())).toEqual({ State: 'Unknown', AnswersReference: null });
         assertLogsAreClean(['SECRET_STATES_ERR']);
 
         VisitInterviews.Seams.OverrideProvider = null;
-        const missing = await VisitInterviews.Labels([openA], asProvider());
+        const missing = await VisitInterviews.Readings([openA], asProvider());
         expect(missing.get(openA.ID.toLowerCase())).toEqual({ State: 'Unknown', AnswersReference: null });
     });
 });

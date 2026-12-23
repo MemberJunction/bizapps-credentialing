@@ -119,6 +119,7 @@ export * from './operations/CancelSiteVisitOperation.js';
 export * from './operations/RequestVisitInterviewsOperation.js';
 export * from './operations/ResendVisitInterviewOperation.js';
 export * from './operations/CancelVisitInterviewOperation.js';
+export * from './operations/MarkVisitInterviewReadOperation.js';
 export * from './operations/GetVisitInterviewsOperation.js';
 export * from './operations/ScheduleOralBoardSessionOperation.js';
 export * from './operations/UpdateOralBoardSessionOperation.js';
