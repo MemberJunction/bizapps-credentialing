@@ -57,3 +57,9 @@
     width: 100%;
     border: 0;
 }
+
+.cred-assessment__review {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}

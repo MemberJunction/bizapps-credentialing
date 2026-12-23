@@ -87,6 +87,7 @@ import { EvidenceClient } from '../../shared/evidence-client';
 import { FormatLibraryDate, FormatWhatWasRead } from '../../applicant/documents/library-model';
 import { RequirementLedgerComponent } from '../../applicant/documents/requirement-ledger.component';
 import { VersionHistoryComponent } from '../../applicant/documents/version-history.component';
+import { AssessmentReviewComponent } from '../../shared/assessment-review/assessment-review.component';
 import { AssessmentStateLabel, ResponseStateLabel } from '../../applicant/standards-runner/runner-model';
 import { FormatAssessmentScore } from '../../review/workspace/workspace-model';
 import type { StaffOrganization } from '../../application/area-nav';
@@ -157,6 +158,7 @@ export type RowActionPanelKind = 'pause' | 'withdraw' | 'links' | 'reopen' | 'as
     standalone: true,
     selector: 'bizapps-cred-pipeline',
     imports: [
+        AssessmentReviewComponent,
         FocusPanelDirective,
         FormsModule,
         SharedGenericModule,
@@ -1344,6 +1346,16 @@ export class PipelinePage extends BaseAngularComponent {
             std.ResponseType === 'Assessment' &&
             AssessmentRules.CanRecordOnApplication(detail.Application.Status, detail.Application.IsHistorical).Allowed
         );
+    }
+
+    /** The finished online assessment staff can open for `std`, or null. */
+    public AssessmentReviewReference(detail: ApplicationDetail, std: WorkspaceStandard): string | null {
+        return detail.AssessmentReviews.find((r) => UUIDsEqual(r.StandardID, std.StandardID))?.Reference ?? null;
+    }
+
+    /** Staff may have decided the assessment while it was open: read the application again. */
+    public async OnAssessmentReviewed(detail: ApplicationDetail): Promise<void> {
+        await this.refreshAfterMutation(detail.Application.ApplicationID, false);
     }
 
     public OralBoardForStandard(detail: ApplicationDetail, std: WorkspaceStandard): DetailOralBoardStandardView | null {

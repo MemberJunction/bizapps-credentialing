@@ -14,6 +14,7 @@ import {
     type ApplicationStageChangeView,
     type AssessmentTiming,
     type DecisionStatus,
+    type DetailAssessmentReviewView,
     type DetailCheckView,
     type DetailContactView,
     type DetailHookRunView,
@@ -36,6 +37,7 @@ import {
     type WorkspaceFlag,
     type WorkspaceStandard,
 } from '@mj-biz-apps/credentialing-core';
+import { AssessmentSessions } from '../assessments/BaseAssessmentSessionProvider.js';
 import { CommitteeWindow } from '../committee/CommitteeWindow.js';
 import { ReviewAccess, type ReviewApplicationAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
@@ -232,7 +234,8 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
         const appDocsView = this.view(CredentialingEntity.ApplicationDocument, provider);
         const system = SystemUser.Get('Reading program definition for staff application detail');
 
-        const [plan, scopedStandardIDs, followUpInfo, systemResults, callerResults] = await Promise.all([
+        const [assessmentReviews, plan, scopedStandardIDs, followUpInfo, systemResults, callerResults] = await Promise.all([
+            AssessmentSessions.ReviewsForScreen(access.Application.ID, provider),
             StagePlanLoader.ForVersion(access.Version.ID, provider, user),
             ApplicationScopeSupport.LoadScopedStandardIDs(
                 access.Application.ID,
@@ -525,6 +528,7 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
             plan,
             scopedStandardIDs,
             followUpInfo,
+            assessmentReviews,
             systemResults,
             callerResults,
             flags,
@@ -538,6 +542,7 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
         plan: StagePlan,
         scopedStandardIDs: Set<string> | null,
         followUpInfo: FollowUpCredentialInfo,
+        assessmentReviews: DetailAssessmentReviewView[],
         systemResults: unknown[][],
         callerResults: unknown[][],
         flags: ReadonlyMap<string, WorkspaceFlag[]>,
@@ -948,6 +953,7 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
             StaffTasks: staffTasks,
             HasMissingGateRun: hasMissingGateRun,
             OralBoardStandards: oralBoardStandards,
+            AssessmentReviews: assessmentReviews,
         };
     }
 

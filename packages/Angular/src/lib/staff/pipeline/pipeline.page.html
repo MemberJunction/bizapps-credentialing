@@ -958,6 +958,14 @@
                                                         }
                                                     </p>
                                                 }
+                                                @if (AssessmentReviewReference(detail, std); as reference) {
+                                                    <bizapps-cred-assessment-review
+                                                        [Provider]="ProviderToUse"
+                                                        [Reference]="reference"
+                                                        [Title]="std.Code"
+                                                        (Closed)="OnAssessmentReviewed(detail)">
+                                                    </bizapps-cred-assessment-review>
+                                                }
                                             }
                                         } @else {
                                             @if (std.Response.ResponseText) {

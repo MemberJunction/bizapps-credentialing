@@ -28,6 +28,7 @@ import {
     type DocumentLibrary,
     type GetPipelineOutput,
     type PipelineRow,
+    type WorkspaceStandard,
 } from '@mj-biz-apps/credentialing-core';
 import { PipelinePage } from '../pipeline.page';
 import { SampleApplicationDetail as sampleDetail } from '../../../__tests__/support/Fixtures';
@@ -722,6 +723,24 @@ describe('PipelinePage', () => {
             { ConditionID: 'COND-1', Reason: 'Covered by audit.' },
             expect.any(Object),
         );
+    });
+
+    it('opens the finished interview of its own standard only, and shows the recorded result once staff are done', async () => {
+        vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockResolvedValue({ Success: true, Output: samplePipeline([sampleRow()]) });
+        const detail = sampleDetail();
+        detail.AssessmentReviews = [{ StandardID: 'std-asm', Reference: 'review-1' }];
+        const reviewed = { ...sampleDetail(), AssessmentReviews: [] };
+        const load = vi.spyOn(GetApplicationDetailOperation.prototype, 'Execute').mockResolvedValue({ Success: true, Output: reviewed });
+        const page = createPage();
+        const standard = { StandardID: 'STD-ASM' } as WorkspaceStandard;
+        expect(page.AssessmentReviewReference(detail, standard)).toBe('review-1');
+        expect(page.AssessmentReviewReference(detail, { StandardID: 'STD-OTHER' } as WorkspaceStandard)).toBeNull();
+
+        page.Detail = detail;
+        page.DetailPanelOpen = true;
+        await page.OnAssessmentReviewed(detail);
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(page.Detail).toBe(reviewed);
     });
 
     it('validates and submits an assessment result from application detail', async () => {

@@ -84,6 +84,7 @@ class FakeSessions extends BaseAssessmentSessionProvider {
         this.Started.push(input);
         return LINK;
     }
+    public async ReviewReferences(): Promise<ReadonlyMap<string, string>> { return new Map([...this.states().keys()].map((id) => [id, 'review-1'])); }
 }
 
 const provider: IMetadataProvider = new DatabaseProviderStub();
@@ -164,5 +165,19 @@ describe('AssessmentSessions.StatesForScreen', () => {
         AssessmentSessions.Seams.OverrideProvider = new FakeSessions(() => { throw new Error('sessions unavailable'); });
         expect((await AssessmentSessions.StatesForScreen(APP, provider)).size).toBe(0);
         expect(logged).toEqual([`Reading the online assessments of application ${APP} failed: sessions unavailable`]);
+    });
+});
+
+describe('AssessmentSessions.ReviewsForScreen', () => {
+    it('lists each finished assessment staff can open, and none without a provider', async () => {
+        expect(await AssessmentSessions.ReviewsForScreen(APP, provider)).toEqual([{ StandardID: STD.toLowerCase(), Reference: 'review-1' }]);
+        AssessmentSessions.Seams.OverrideProvider = null;
+        expect(await AssessmentSessions.ReviewsForScreen(APP, provider)).toEqual([]);
+    });
+
+    it('logs a failed read and lists none, so the application still opens', async () => {
+        AssessmentSessions.Seams.OverrideProvider = new FakeSessions(() => { throw new Error('reviews unavailable'); });
+        expect(await AssessmentSessions.ReviewsForScreen(APP, provider)).toEqual([]);
+        expect(logged).toEqual([`Reading the finished assessments of application ${APP} failed: reviews unavailable`]);
     });
 });

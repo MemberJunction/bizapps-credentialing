@@ -49,6 +49,7 @@ import { LoadCredentialingMyApplicationsWidget } from './lib/widgets/credentiali
 import { LoadCredentialingActiveProgramsWidget } from './lib/widgets/credentialing-active-programs-widget.component';
 import { LoadCredentialingMissingDocumentsWidget } from './lib/widgets/credentialing-missing-documents-widget.component';
 
+export { ASSESSMENT_REVIEW_KEY, BaseAssessmentReviewPanel } from './lib/shared/assessment-review/base-assessment-review-panel';
 export * from './lib/application/area-nav';
 export { CredentialingApplication, LoadCredentialingApplication } from './lib/application/credentialing.application';
 export { StandingService, type StandingDataSource, type StandingUser } from './lib/shared/standing.service';

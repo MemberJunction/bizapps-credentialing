@@ -194,6 +194,15 @@ export interface ApplicationDetail {
     HasMissingGateRun?: boolean;
     /** During Review rubric-backed assessment standards, with anonymous evaluation counts for staff oral board closing. */
     OralBoardStandards?: DetailOralBoardStandardView[];
+    /** Assessments taken online that staff can open and decide. */
+    AssessmentReviews: DetailAssessmentReviewView[];
+}
+
+/** One finished online assessment. Staff only: the applicant's workspace never carries a reference. */
+export interface DetailAssessmentReviewView {
+    StandardID: string;
+    /** Names the assessment to the system that ran it. */
+    Reference: string;
 }
 
 /** One rubric-backed During Review assessment standard summarized for staff on the Pipeline detail panel. */

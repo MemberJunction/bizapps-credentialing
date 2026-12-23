@@ -23,6 +23,7 @@ tagged `caliber@<version>`. Until then, install it from a checkout: see [Develop
 | A `Before Submission` Assessment standard; hooks never fire on a Draft | The scheduled job `Credentialing Caliber: Pre-Submission Invites` (every five minutes, owned by the service user) runs `Credentialing Caliber: Send Pre-Submission Invites`, which sends the same invitations to every live Draft that has none yet. After a failed send it waits 30 minutes before it tries that application again | — |
 | `Assessments.RecordResult` records the standard's result; `During Review` results gate leaving In Review, `Before Submission` results gate submit | `CredentialingReviewAdvanceDriver` (`ReviewAdvanceDriverBase`, key `Credentialing`) maps the session's invite scope to its `InterviewInvite`, then records `Source: 'Interview'`, `Passed` from the disposition, the assessment's `RubricEvaluationID` and `OverallScore`, and the assessment ID as `ExternalReference` | The applicant interviews on the invite; Caliber evaluates; a reviewer decides through `Caliber.SubmitReviewDecision` |
 | The applicant opens an invited Assessment standard and starts the interview in place; it runs in a panel under its own invitation | `InterviewSessionProvider` (`BaseAssessmentSessionProvider`) reports each invited standard as ready or awaiting review, and mints a new link for the panel. No mail is sent and no `InterviewInvite` row is added | `Caliber: Mint Widget Invite` mints the link; the Step's attempt limit still counts every finished interview |
+| Staff open **Review the interview** on the application, read it and record the decision there | `InterviewReviewPanelComponent` (`BaseAssessmentReviewPanel`, client package `@mj-biz-apps/credentialing-caliber-ng`) shows Caliber's review, without its outcome form | Caliber checks the reviewer's own access and records the decision, which the review driver sends back to the standard |
 
 Disposition mapping: `Advance` records a passed result, `Reject` a failed one, `Hold` (or any other rung) records
 nothing until the reviewer decides. The score never decides pass or fail. A refusal from Credentialing (the
@@ -69,7 +70,9 @@ The references into Credentialing and Caliber are loose `UNIQUEIDENTIFIER` colum
    `Credentialing Caliber: Send Interview Invite` as an **`On Enter`** hook on **`In Review`**. Not as a `Gate`: the
    check it writes stays `Needs Review` (the hook run ends when the invitation is sent), and the assessment result is
    already what gates leaving In Review.
-5. **Mail** (host environment): `CREDENTIALING_CALIBER_MAIL_FROM` (falls back to Caliber's
+5. **Reviewers.** Give the staff who decide interviews Caliber's role `CaliberCompanyUser` for the Step's company.
+   Without it, opening an interview tells them to ask an administrator for access.
+6. **Mail** (host environment): `CREDENTIALING_CALIBER_MAIL_FROM` (falls back to Caliber's
    `CALIBER_COMMS_DEFAULT_FROM`), `CREDENTIALING_CALIBER_MAIL_PROVIDER` (default `SendGrid`, whose package the host
    must import), `CREDENTIALING_CALIBER_MAIL_MESSAGE_TYPE` (default `Email`) and, on a development host without a mail
    service, `CREDENTIALING_CALIBER_MAIL_DRY_RUN=true` (MJ Communication's dry run: the Communication Log is written

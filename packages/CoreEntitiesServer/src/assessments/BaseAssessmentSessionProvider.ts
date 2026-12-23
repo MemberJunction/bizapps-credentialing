@@ -1,6 +1,6 @@
 import { LogError, type IMetadataProvider } from '@memberjunction/core';
 import { MJGlobal } from '@memberjunction/global';
-import type { AssessmentSessionState, StartAssessmentInput, StartAssessmentOutput } from '@mj-biz-apps/credentialing-core';
+import type { AssessmentSessionState, DetailAssessmentReviewView, StartAssessmentInput, StartAssessmentOutput } from '@mj-biz-apps/credentialing-core';
 
 export const ASSESSMENT_SESSION_KEY = 'Assessment Session';
 
@@ -15,6 +15,9 @@ export abstract class BaseAssessmentSessionProvider {
 
     /** Issues a fresh link to the standard's assessment. */
     public abstract Start(input: StartAssessmentInput, provider: IMetadataProvider): Promise<StartAssessmentOutput>;
+
+    /** The reference staff open each standard's finished assessment by, keyed by lower-case standard ID. */
+    public abstract ReviewReferences(applicationID: string, provider: IMetadataProvider): Promise<ReadonlyMap<string, string>>;
 }
 
 /** Test seam for {@link AssessmentSessions}. */
@@ -39,10 +42,25 @@ export class AssessmentSessions {
 
     /** The states for an application's screen. A failed read is logged and offers no start; the application still opens. */
     public static async StatesForScreen(applicationID: string, provider: IMetadataProvider): Promise<ReadonlyMap<string, AssessmentSessionState>> {
+        return AssessmentSessions.readForScreen('online', applicationID, (sessions) => sessions.States(applicationID, provider));
+    }
+
+    /** The finished assessments for staff's view of an application. A failed read is logged and lists none; the application still opens. */
+    public static async ReviewsForScreen(applicationID: string, provider: IMetadataProvider): Promise<DetailAssessmentReviewView[]> {
+        const references = await AssessmentSessions.readForScreen('finished', applicationID, (sessions) => sessions.ReviewReferences(applicationID, provider));
+        return [...references].map(([StandardID, Reference]) => ({ StandardID, Reference }));
+    }
+
+    private static async readForScreen<T>(
+        what: string,
+        applicationID: string,
+        read: (sessions: BaseAssessmentSessionProvider) => Promise<ReadonlyMap<string, T>>,
+    ): Promise<ReadonlyMap<string, T>> {
         try {
-            return (await AssessmentSessions.GetProvider()?.States(applicationID, provider)) ?? new Map();
+            const sessions = AssessmentSessions.GetProvider();
+            return sessions == null ? new Map() : await read(sessions);
         } catch (err: unknown) {
-            LogError(`Reading the online assessments of application ${applicationID} failed: ${err instanceof Error ? err.message : String(err)}`);
+            LogError(`Reading the ${what} assessments of application ${applicationID} failed: ${err instanceof Error ? err.message : String(err)}`);
             return new Map();
         }
     }

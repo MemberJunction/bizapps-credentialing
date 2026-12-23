@@ -64,6 +64,7 @@ function sampleDetail(): ApplicationDetail {
         Sections: [],
         Checks: [],
         HookRuns: [],
+        AssessmentReviews: [],
         StaffTasks: [
             {
                 ID: 'ST-1',

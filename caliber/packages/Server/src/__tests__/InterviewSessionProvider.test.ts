@@ -11,6 +11,7 @@ const STEP = '11111111-1111-1111-1111-111111111111';
 const STEP_2 = '33333333-3333-3333-3333-333333333333';
 const STD = 'AAAAAAAA-4444-4444-4444-444444444444';
 const STD_2 = 'BBBBBBBB-6666-6666-6666-666666666666';
+const STD_3 = 'CCCCCCCC-7777-7777-7777-777777777777';
 const TOKEN = 'mj_ml_never_stored';
 const provider = {} as IMetadataProvider;
 const principal = { ID: 'service' } as UserInfo;
@@ -24,10 +25,11 @@ beforeEach(() => {
     minted = [];
     mailed = 0;
     claimed = 0;
-    reads = { Invites: [{ StandardID: STD, CaliberStepID: STEP }], FinishedStepIDs: [], Standard: { Code: '2.2', Statement: 'Interview', InviteTTLHours: 72 } };
+    reads = { Invites: [{ StandardID: STD, CaliberStepID: STEP }], FinishedStepIDs: [], Standard: { Code: '2.2', Statement: 'Interview', InviteTTLHours: 72 }, Assessments: [] };
     InterviewSessionProvider.Seams.LoadInvites = async () => reads.Invites;
     InterviewSessionProvider.Seams.LoadFinishedSteps = async () => reads.FinishedStepIDs;
     InterviewSessionProvider.Seams.LoadStandard = async () => reads.Standard;
+    InterviewSessionProvider.Seams.LoadAssessments = async () => reads.Assessments;
     InterviewInvites.Seams.InviteBase = () => 'https://api.example.test/interview';
     InterviewInvites.Seams.ServicePrincipal = () => principal;
     InterviewInvites.Seams.Mail = async () => { mailed++; return { Recipients: [], DryRun: true }; };
@@ -97,5 +99,14 @@ describe('InterviewSessionProvider', () => {
     it('refuses a standard that was never invited, without minting', async () => {
         await expect(new InterviewSessionProvider().Start({ ApplicationID: APP, StandardID: STD_2 }, provider)).rejects.toThrow('has no interview invitation');
         expect(minted).toEqual([]);
+    });
+
+    it('gives staff the newest assessment of every standard on the interviewed Step, and none for the others', async () => {
+        reads.Invites = [{ StandardID: STD, CaliberStepID: STEP }, { StandardID: STD_2, CaliberStepID: STEP }, { StandardID: STD_3, CaliberStepID: STEP_2 }];
+        reads.Assessments = [{ StepID: STEP.toUpperCase(), AssessmentID: 'newest' }, { StepID: STEP, AssessmentID: 'older' }];
+        expect([...(await new InterviewSessionProvider().ReviewReferences(APP, provider))]).toEqual([
+            [STD.toLowerCase(), 'newest'],
+            [STD_2.toLowerCase(), 'newest'],
+        ]);
     });
 });

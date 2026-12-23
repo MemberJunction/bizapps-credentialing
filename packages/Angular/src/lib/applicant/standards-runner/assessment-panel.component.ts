@@ -41,7 +41,7 @@ function isWebAddress(address: string): boolean {
     selector: 'bizapps-cred-assessment-panel',
     imports: [MJAlertComponent, MJButtonDirective],
     templateUrl: './assessment-panel.component.html',
-    styleUrls: ['./assessment-panel.component.scss'],
+    styleUrls: ['../../shared/assessment-review/assessment-dialog.scss'],
 })
 export class AssessmentPanelComponent extends BaseAngularComponent {
     private readonly cdr = inject(ChangeDetectorRef);

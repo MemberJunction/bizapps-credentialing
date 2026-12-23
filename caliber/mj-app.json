@@ -45,6 +45,13 @@
         "startupExport": "LoadBizAppsCredentialingCaliberServer"
       }
     ],
+    "client": [
+      {
+        "name": "@mj-biz-apps/credentialing-caliber-ng",
+        "role": "bootstrap",
+        "startupExport": "LoadBizAppsCredentialingCaliberClient"
+      }
+    ],
     "shared": [
       {
         "name": "@mj-biz-apps/credentialing-caliber-entities",

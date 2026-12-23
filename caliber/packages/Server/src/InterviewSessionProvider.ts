@@ -2,6 +2,7 @@ import { RunView, type IMetadataProvider } from '@memberjunction/core';
 import { RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import {
     APPLICATIONS_ENTITY,
+    CALIBER_ASSESSMENT_ENTITY,
     CALIBER_ASSESSMENT_SESSION_ENTITY,
     INTERVIEW_INVITE_ENTITY,
     INTERVIEW_STANDARD_ENTITY,
@@ -25,6 +26,8 @@ export interface SentInterview {
 export interface InterviewReads {
     Invites: SentInterview[];
     FinishedStepIDs: string[];
+    /** Newest first. */
+    Assessments: Array<{ StepID: string; AssessmentID: string }>;
     Standard: { Code: string; Statement: string; InviteTTLHours: number | null } | null;
 }
 
@@ -32,6 +35,7 @@ export interface InterviewReads {
 export interface InterviewSessionSeams {
     LoadInvites?: (applicationID: string, provider: IMetadataProvider) => Promise<InterviewReads['Invites']>;
     LoadFinishedSteps?: (applicationID: string, provider: IMetadataProvider) => Promise<InterviewReads['FinishedStepIDs']>;
+    LoadAssessments?: (applicationID: string, provider: IMetadataProvider) => Promise<InterviewReads['Assessments']>;
     LoadStandard?: (standardID: string, provider: IMetadataProvider) => Promise<InterviewReads['Standard']>;
 }
 
@@ -77,6 +81,17 @@ export class InterviewSessionProvider extends BaseAssessmentSessionProvider {
         );
     }
 
+    public async ReviewReferences(applicationID: string, provider: IMetadataProvider): Promise<ReadonlyMap<string, string>> {
+        const [invites, assessments] = await Promise.all([
+            this.invites(applicationID, provider),
+            (InterviewSessionProvider.Seams.LoadAssessments ?? InterviewSessionProvider.loadAssessments)(applicationID, provider),
+        ]);
+        return new Map(invites.flatMap((i): Array<[string, string]> => {
+            const taken = assessments.find((a) => UUIDsEqual(a.StepID, i.CaliberStepID));
+            return taken == null ? [] : [[i.StandardID.toLowerCase(), taken.AssessmentID]];
+        }));
+    }
+
     private invites(applicationID: string, provider: IMetadataProvider): Promise<SentInterview[]> {
         return (InterviewSessionProvider.Seams.LoadInvites ?? InterviewSessionProvider.loadInvites)(applicationID, provider);
     }
@@ -86,13 +101,33 @@ export class InterviewSessionProvider extends BaseAssessmentSessionProvider {
     }
 
     private static async loadFinishedSteps(applicationID: string, provider: IMetadataProvider): Promise<string[]> {
-        const sessions = await read<{ StepID: string }>(
+        return (await InterviewSessionProvider.finishedSessions(applicationID, provider)).map((s) => s.StepID);
+    }
+
+    private static async loadAssessments(applicationID: string, provider: IMetadataProvider): Promise<InterviewReads['Assessments']> {
+        const sessions = await InterviewSessionProvider.finishedSessions(applicationID, provider);
+        if (sessions.length === 0) {
+            return [];
+        }
+        const assessments = await read<{ ID: string; AssessmentSessionID: string }>(
+            provider,
+            CALIBER_ASSESSMENT_ENTITY,
+            `AssessmentSessionID IN (${sessions.map((s) => `'${QuoteSql(s.ID)}'`).join(', ')})`,
+            ['ID', 'AssessmentSessionID'],
+        );
+        return assessments.flatMap((a) => {
+            const session = sessions.find((s) => UUIDsEqual(s.ID, a.AssessmentSessionID));
+            return session == null ? [] : [{ StepID: session.StepID, AssessmentID: a.ID }];
+        });
+    }
+
+    private static finishedSessions(applicationID: string, provider: IMetadataProvider): Promise<Array<{ ID: string; StepID: string }>> {
+        return read(
             provider,
             CALIBER_ASSESSMENT_SESSION_ENTITY,
             `SubjectEntityName = N'${QuoteSql(APPLICATIONS_ENTITY)}' AND SubjectID = '${QuoteSql(applicationID)}' AND Status IN (N'Completed', N'Evaluated')`,
-            ['StepID'],
+            ['ID', 'StepID'],
         );
-        return sessions.map((s) => s.StepID);
     }
 
     private static async loadStandard(standardID: string, provider: IMetadataProvider): Promise<InterviewReads['Standard']> {
@@ -107,7 +142,7 @@ export class InterviewSessionProvider extends BaseAssessmentSessionProvider {
 
 async function read<T>(provider: IMetadataProvider, entityName: string, filter: string, fields: string[]): Promise<T[]> {
     const res = await RunView.FromMetadataProvider(provider).RunView<T>(
-        { EntityName: entityName, ExtraFilter: filter, Fields: fields, IgnoreMaxRows: true, BypassCache: true, ResultType: 'simple' },
+        { EntityName: entityName, ExtraFilter: filter, Fields: fields, OrderBy: '__mj_CreatedAt DESC', IgnoreMaxRows: true, BypassCache: true, ResultType: 'simple' },
         SystemUser.Get('Reading the interviews of an application'),
     );
     if (!res.Success) {
