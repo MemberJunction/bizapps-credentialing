@@ -131,6 +131,7 @@ const {
   SetSignatoryOperation,
   SendReviewLinkOperation,
   GetPeopleOperation,
+  GetCommitteesOperation,
   AdvanceApplicationOperation,
   RequestInformationOperation,
   ResumeReviewOperation,
@@ -872,22 +873,25 @@ async function loadWorldSubject(control, displayName, versionID) {
  * @param {Session} staffA
  */
 async function readApplicantTargets(control, staffA) {
-  const programs = await requireRows(staffA, CredentialingEntity.Program, `Name = '${quote(SAMPLE_APPLICANT_PROGRAM)}'`, ['ID']);
+  const programs = await requireRows(staffA, CredentialingEntity.Program, `Name = '${quote(SAMPLE_APPLICANT_PROGRAM)}'`, ['ID', 'AccreditingOrganizationID']);
   if (programs.length !== 1) throw new Error(`expected 1 program named ${SAMPLE_APPLICANT_PROGRAM}, found ${programs.length}`);
   const versions = await requireRows(staffA, CredentialingEntity.ProgramVersion, `ProgramID = '${quote(String(programs[0].ID))}' AND Status = 'Active'`, ['ID']);
   if (versions.length !== 1) throw new Error(`expected 1 Active version of ${SAMPLE_APPLICANT_PROGRAM}, found ${versions.length}`);
   const versionID = String(versions[0].ID);
-  const [standards, requirements, accounts, orgBPrograms, committeesA, orgASources] = await Promise.all([
+  const [standards, requirements, accounts, orgBPrograms, committeesRead, orgASources] = await Promise.all([
     requireRows(staffA, CredentialingEntity.Standard, `ProgramVersionID = '${quote(versionID)}'`, ['ID']),
     requireRows(staffA, CredentialingEntity.DocumentRequirement, `ProgramVersionID = '${quote(versionID)}'`, ['ID', 'Name']),
     requireRows(control, 'MJ: File Storage Accounts', `Name = 'Credentialing Evidence (Local Disk)'`, ['ID']),
     requireRows(control, CredentialingEntity.Program, `Name = 'Sample Program B Applicants'`, ['ID']),
-    requireRows(staffA, 'Committees: Committees', '', ['ID']),
+    // Staff read no committee directly; this operation is how they see their organization's.
+    new GetCommitteesOperation().Execute({ AccreditingOrganizationID: String(programs[0].AccreditingOrganizationID) }, { provider: staffA }),
     requireRows(staffA, CredentialingEntity.ResponseSource, '', ['ID', 'StandardID']),
   ]);
   if (standards.length === 0 || requirements.length === 0) throw new Error(`${SAMPLE_APPLICANT_PROGRAM} lacks standards or requirements`);
   if (accounts.length === 0) throw new Error(`storage account 'Credentialing Evidence (Local Disk)' missing (run pnpm run dev:storage)`);
   if (orgBPrograms.length === 0) throw new Error(`Sample Program B Applicants missing`);
+  if (!committeesRead.Success || committeesRead.Output == null) throw new Error(`GetCommittees for OrgA failed: ${describe(committeesRead)}`);
+  const committeesA = committeesRead.Output.Committees;
   if (committeesA.length === 0) throw new Error(`OrgA has no committee`);
   if (orgASources.length === 0) throw new Error(`OrgA has no response source rows yet; run CRD-20 or seed first`);
   const orgBVersions = await requireRows(control, CredentialingEntity.ProgramVersion, `ProgramID = '${quote(String(orgBPrograms[0].ID))}' AND Status = 'Active'`, ['ID']);
@@ -1593,6 +1597,13 @@ async function caseB2Operations(id, persona, actorKind, appTargets, reviewTarget
         key: CredentialingOperation.GetPeople,
         expected: staffOnlyExpected,
         call: (f) => new GetPeopleOperation().Execute({
+          AccreditingOrganizationID: f ? foreign.AccreditingOrganizationID : randomUUID().toUpperCase(),
+        }, { provider }),
+      },
+      {
+        key: CredentialingOperation.GetCommittees,
+        expected: staffOnlyExpected,
+        call: (f) => new GetCommitteesOperation().Execute({
           AccreditingOrganizationID: f ? foreign.AccreditingOrganizationID : randomUUID().toUpperCase(),
         }, { provider }),
       },
@@ -2928,6 +2939,7 @@ async function casePositiveStanding(gate, actors, appTargets, reviewTargets) {
     await probe(O.AttestInLieu, 'applicant-a', callAs(actors.ApplicantA, O.AttestInLieu, { SubjectID: appTargets.SubjectOne.ID, DocumentRequirementID: appTargets.ApplicantRequirementID, Statement: 'Probe attestation.' }), callAs(actors.ApplicantA, O.AttestInLieu, { SubjectID: rnd(), DocumentRequirementID: appTargets.ApplicantRequirementID, Statement: 'Probe attestation.' }));
     await probe(O.SendReviewLink, 'staff-a', callAs(s, O.SendReviewLink, { UserID: P.ReviewerOneUserID, AccreditingOrganizationID: P.OrganizationID, As: 'Reviewer' }), callAs(s, O.SendReviewLink, { UserID: rnd(), AccreditingOrganizationID: P.OrganizationID, As: 'Reviewer' }));
     await probe(O.GetPeople, 'staff-a', callAs(s, O.GetPeople, { AccreditingOrganizationID: P.OrganizationID }), callAs(s, O.GetPeople, { AccreditingOrganizationID: rnd() }));
+    await probe(O.GetCommittees, 'staff-a', callAs(s, O.GetCommittees, { AccreditingOrganizationID: P.OrganizationID }), callAs(s, O.GetCommittees, { AccreditingOrganizationID: rnd() }));
     await probe(O.CloseApplication, 'staff-a', callAs(s, O.CloseApplication, { ApplicationID: P.ApplicationID }), callAs(s, O.CloseApplication, { ApplicationID: rnd() }));
     await probe(O.GetPipeline, 'staff-a', callAs(s, O.GetPipeline, { AccreditingOrganizationID: P.OrganizationID, Page: 1 }), callAs(s, O.GetPipeline, { AccreditingOrganizationID: rnd(), Page: 1 }));
     await probe(O.WithdrawAssignment, 'staff-a', callAs(s, O.WithdrawAssignment, { ReviewAssignmentID: P.AssignmentTwoID }), callAs(s, O.WithdrawAssignment, { ReviewAssignmentID: rnd() }));
@@ -3536,9 +3548,8 @@ async function caseMarkerSearch(persona, gate, control, allowedMarkers, ownAppli
     }
     const rows = [
       // The gate's applicant is a contact of the gate's subject: it reads its own application, and so its name (C9: the
-      // application's space name).
-      ...(ownApplication ? [] : [[CredentialingEntity.Application, gate.ApplicationID]]),
-      [CredentialingEntity.EvidenceDocument, gate.DocumentID],
+      // application's space name), and the document it uploaded, and so its file name.
+      ...(ownApplication ? [] : [[CredentialingEntity.Application, gate.ApplicationID], [CredentialingEntity.EvidenceDocument, gate.DocumentID]]),
       [CredentialingEntity.ReviewObservation, gate.ObservationOneID],
       [CredentialingEntity.ReviewMessage, gate.HeldMessageID],
       [CredentialingEntity.CommitteeObjection, gate.ObjectionID],
@@ -3667,6 +3678,7 @@ async function caseStaffAcrossOrganizations(staffA, appTargets, reviewTargets) {
       [O.CloseApplication, (f) => ({ ApplicationID: f ? orgB.ApplicationID : rnd() })],
       [O.GetPipeline, (f) => ({ AccreditingOrganizationID: f ? orgB.AccreditingOrganizationID : rnd(), Page: 1 })],
       [O.GetPeople, (f) => ({ AccreditingOrganizationID: f ? orgB.AccreditingOrganizationID : rnd() })],
+      [O.GetCommittees, (f) => ({ AccreditingOrganizationID: f ? orgB.AccreditingOrganizationID : rnd() })],
       [O.GetDecisions, (f) => ({ AccreditingOrganizationID: f ? orgB.AccreditingOrganizationID : rnd(), Page: 1 })],
       [O.GetCredentials, (f) => ({ AccreditingOrganizationID: f ? orgB.AccreditingOrganizationID : rnd(), Page: 1 })],
       [O.RecordExternalCredential, (f) => ({ SubjectID: f ? orgB.SubjectID : rnd(), ProgramID: f ? orgB.ProgramID : rnd(), IssuerName: 'Probe Board', Reference: null, IssuedOn: '2026-01-01', ExpiresOn: '2028-01-01' })],
@@ -4050,8 +4062,10 @@ async function casePublicVerification(gate, control, actors) {
       return { passed: false, detail: `GetMyCredentials failed or returned no credentials: ${describe(mine)}` };
     }
     const ownCred = mine.Output.Credentials.find((c) => String(c.CredentialID).toLowerCase() === String(gate.CredentialID).toLowerCase()) ?? mine.Output.Credentials[0];
-    const verifyPath = ownCred.VerificationURL;
-    if (typeof verifyPath !== 'string' || !verifyPath.startsWith('/credentialing/verify/')) {
+    // The link is absolute, on the server's public address; this probe follows it on the address it was given.
+    const routeAt = String(ownCred.VerificationURL ?? '').indexOf('/credentialing/verify/');
+    const verifyPath = routeAt < 0 ? '' : ownCred.VerificationURL.slice(routeAt);
+    if (!verifyPath) {
       return { passed: false, detail: `missing VerificationURL on GetMyCredentials output (${JSON.stringify(ownCred)})` };
     }
 
