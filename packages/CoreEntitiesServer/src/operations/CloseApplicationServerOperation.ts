@@ -16,6 +16,7 @@ import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { RenewalCycles } from '../renewal/RenewalCycles.js';
 import { StagePlanLoader } from '../stages/StagePlanLoader.js';
 import { HookTriggers } from '../hooks/HookTriggers.js';
+import { VisitInterviews } from '../visits/VisitInterviews.js';
 import { OperationSupport } from './OperationSupport.js';
 import {
     LoadStaffMutableApplication,
@@ -39,7 +40,7 @@ export class CloseApplicationServerOperation extends CloseApplicationOperation {
         const initial = await ReviewAccess.Application(input.ApplicationID, provider, user);
         ReviewAccess.Require(initial, 'Staff');
 
-        return OperationWrite.Run(provider, async (scope) => {
+        const { output, applicationID } = await OperationWrite.Run(provider, async (scope) => {
             await AuthoringLock.ForSubject(initial.Subject.ID, provider, user);
             await AuthoringLock.ForApplication(initial.Application.ID, provider, user);
             await RenewalCycles.LockCredentialOf(initial.Application.CycleID, provider);
@@ -71,16 +72,24 @@ export class CloseApplicationServerOperation extends CloseApplicationOperation {
             await scope.Save(app);
             scope.CacheParentSubject(CredentialingEntity.Application, app.ID, fresh.Subject.ID);
 
+            await VisitInterviews.CancelOpen(scope, { ApplicationID: app.ID });
+
             await RecordStageChange(scope, provider, user, app, fromStatus, 'Closed', now, TrimmedOrNull(input.Note));
             await HookTriggers.EnqueueWithdrawalCleanup(scope, app.ID);
             // A closed renewal ends its cycle (FR-13.4).
             await RenewalCycles.Close(scope, app.CycleID, now);
 
             return {
-                Status: app.Status,
-                ClosedAt: now.toISOString(),
-                StageEnteredAt: now.toISOString(),
+                applicationID: app.ID,
+                output: {
+                    Status: app.Status,
+                    ClosedAt: now.toISOString(),
+                    StageEnteredAt: now.toISOString(),
+                },
             };
         });
+
+        await VisitInterviews.TurnOffLinks(applicationID, provider);
+        return output;
     }
 }

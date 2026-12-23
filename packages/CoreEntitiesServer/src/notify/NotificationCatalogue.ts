@@ -1,4 +1,4 @@
-import type { NotificationScreen, NotificationTarget } from '@mj-biz-apps/credentialing-core';
+import type { NotificationScreen, NotificationTarget, SiteVisitFormat } from '@mj-biz-apps/credentialing-core';
 
 /**
  * The notification catalogue (FRD Appendix C, plan Task 11): for each event, who receives it, its
@@ -97,7 +97,7 @@ export type NotificationEvent =
           SiteVisitID: string;
           StartsAt: string;
           EndsAt: string;
-          Format: 'On Site' | 'Virtual' | 'Hybrid';
+          Format: SiteVisitFormat;
           TeamUserIDs: readonly string[];
       })
     | (ApplicationWords & {
@@ -105,7 +105,7 @@ export type NotificationEvent =
           SiteVisitID: string;
           StartsAt: string;
           EndsAt: string;
-          Format: 'On Site' | 'Virtual' | 'Hybrid';
+          Format: SiteVisitFormat;
           Status: 'Planned' | 'Confirmed' | 'Cancelled';
           ChangeKey: string;
           TeamUserIDs: readonly string[];

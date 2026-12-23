@@ -21,6 +21,7 @@ import { SubjectAccess } from '../guards/SubjectAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { RenewalCycles } from '../renewal/RenewalCycles.js';
 import { DurableSteps, HookTriggers } from '../hooks/HookTriggers.js';
+import { VisitInterviews } from '../visits/VisitInterviews.js';
 import { OperationSupport } from './OperationSupport.js';
 import { RequireRule } from './ResponseWorkspaceHelper.js';
 
@@ -44,7 +45,7 @@ export class WithdrawApplicationServerOperation extends WithdrawApplicationOpera
             OperationSupport.Refuse(NOT_FOUND_REASON);
         }
 
-        return OperationWrite.Run(provider, async (scope) => {
+        const output = await OperationWrite.Run(provider, async (scope) => {
             await AuthoringLock.ForSubject(initial.Subject.ID, provider, user);
             await AuthoringLock.ForApplication(initial.Application.ID, provider, user);
             await RenewalCycles.LockCredentialOf(initial.Application.CycleID, provider);
@@ -62,6 +63,8 @@ export class WithdrawApplicationServerOperation extends WithdrawApplicationOpera
             fresh.Application.WithdrawalReason = trimmedReason;
             await scope.Save(fresh.Application);
             scope.CacheParentSubject(CredentialingEntity.Application, fresh.Application.ID, fresh.Subject.ID);
+
+            await VisitInterviews.CancelOpen(scope, { ApplicationID: fresh.Application.ID });
 
             const changeOwner =
                 actor === 'Staff' ? user : SystemUser.Get('Recording applicant withdrawal stage change');
@@ -120,5 +123,8 @@ export class WithdrawApplicationServerOperation extends WithdrawApplicationOpera
                 WithdrawalReason: trimmedReason,
             };
         });
+
+        await VisitInterviews.TurnOffLinks(output.ApplicationID, provider);
+        return output;
     }
 }

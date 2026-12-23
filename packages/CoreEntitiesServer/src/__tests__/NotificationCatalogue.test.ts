@@ -257,7 +257,7 @@ describe('NotificationCatalogue', () => {
             SiteVisitID: '11111111-1111-4111-8111-111111111111',
             StartsAt: '2027-02-13T14:00:00.000Z',
             EndsAt: '2027-02-13T17:00:00.000Z',
-            Format: 'Hybrid',
+            Format: 'On Site',
             Status: 'Confirmed',
             ChangeKey: 'digest-b',
             TeamUserIDs: [USER],

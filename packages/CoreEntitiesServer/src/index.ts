@@ -74,6 +74,7 @@ import { ApplicationCheckEntityServer } from './ApplicationCheckEntityServer.js'
 import { StaffTaskEntityServer } from './StaffTaskEntityServer.js';
 import { ReviewTeamEntityServer } from './ReviewTeamEntityServer.js';
 import { SiteVisitEntityServer } from './SiteVisitEntityServer.js';
+import { SiteVisitInterviewEntityServer } from './SiteVisitInterviewEntityServer.js';
 import { OralBoardSessionEntityServer } from './OralBoardSessionEntityServer.js';
 import { TeamReportEntityServer } from './TeamReportEntityServer.js';
 import { TeamReportFindingEntityServer } from './TeamReportFindingEntityServer.js';
@@ -152,6 +153,9 @@ import { ScheduleSiteVisitServerOperation } from './operations/ScheduleSiteVisit
 import { UpdateSiteVisitServerOperation } from './operations/UpdateSiteVisitServerOperation.js';
 import { CompleteSiteVisitServerOperation } from './operations/CompleteSiteVisitServerOperation.js';
 import { CancelSiteVisitServerOperation } from './operations/CancelSiteVisitServerOperation.js';
+import { RequestVisitInterviewsServerOperation } from './operations/RequestVisitInterviewsServerOperation.js';
+import { ResendVisitInterviewServerOperation } from './operations/ResendVisitInterviewServerOperation.js';
+import { CancelVisitInterviewServerOperation } from './operations/CancelVisitInterviewServerOperation.js';
 import { ScheduleOralBoardSessionServerOperation } from './operations/ScheduleOralBoardSessionServerOperation.js';
 import { UpdateOralBoardSessionServerOperation } from './operations/UpdateOralBoardSessionServerOperation.js';
 import { CancelOralBoardSessionServerOperation } from './operations/CancelOralBoardSessionServerOperation.js';
@@ -306,6 +310,7 @@ export { ApplicationCheckEntityServer } from './ApplicationCheckEntityServer.js'
 export { StaffTaskEntityServer } from './StaffTaskEntityServer.js';
 export { ReviewTeamEntityServer } from './ReviewTeamEntityServer.js';
 export { SiteVisitEntityServer } from './SiteVisitEntityServer.js';
+export { SiteVisitInterviewEntityServer } from './SiteVisitInterviewEntityServer.js';
 export { OralBoardSessionEntityServer } from './OralBoardSessionEntityServer.js';
 export { TeamReportEntityServer } from './TeamReportEntityServer.js';
 export { TeamReportFindingEntityServer } from './TeamReportFindingEntityServer.js';
@@ -433,6 +438,21 @@ export { ScheduleSiteVisitServerOperation } from './operations/ScheduleSiteVisit
 export { UpdateSiteVisitServerOperation } from './operations/UpdateSiteVisitServerOperation.js';
 export { CompleteSiteVisitServerOperation } from './operations/CompleteSiteVisitServerOperation.js';
 export { CancelSiteVisitServerOperation } from './operations/CancelSiteVisitServerOperation.js';
+export { RequestVisitInterviewsServerOperation } from './operations/RequestVisitInterviewsServerOperation.js';
+export { ResendVisitInterviewServerOperation } from './operations/ResendVisitInterviewServerOperation.js';
+export { CancelVisitInterviewServerOperation } from './operations/CancelVisitInterviewServerOperation.js';
+export {
+    BaseVisitInterviewProvider,
+    VISIT_INTERVIEW_PROVIDER_KEY,
+    type VisitInterviewReading,
+    type VisitInterviewResult,
+    type VisitInterviewSendOutcome,
+} from './visits/BaseVisitInterviewProvider.js';
+export {
+    VisitInterviews,
+    type VisitInterviewLookupRow,
+    type VisitInterviewSeams,
+} from './visits/VisitInterviews.js';
 export { ScheduleOralBoardSessionServerOperation } from './operations/ScheduleOralBoardSessionServerOperation.js';
 export { UpdateOralBoardSessionServerOperation } from './operations/UpdateOralBoardSessionServerOperation.js';
 export { CancelOralBoardSessionServerOperation } from './operations/CancelOralBoardSessionServerOperation.js';
@@ -815,6 +835,7 @@ export function LoadBizAppsCredentialingEntitiesServer(): void {
         StaffTaskEntityServer,
         ReviewTeamEntityServer,
         SiteVisitEntityServer,
+        SiteVisitInterviewEntityServer,
         OralBoardSessionEntityServer,
         TeamReportEntityServer,
         TeamReportFindingEntityServer,
@@ -938,6 +959,9 @@ export function LoadBizAppsCredentialingEntitiesServer(): void {
         UpdateSiteVisitServerOperation,
         CompleteSiteVisitServerOperation,
         CancelSiteVisitServerOperation,
+        RequestVisitInterviewsServerOperation,
+        ResendVisitInterviewServerOperation,
+        CancelVisitInterviewServerOperation,
         ScheduleOralBoardSessionServerOperation,
         UpdateOralBoardSessionServerOperation,
         CancelOralBoardSessionServerOperation,
