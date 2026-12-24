@@ -3,6 +3,7 @@ import {
     CredentialRules,
     type ManualCredentialStatus,
     type RecordExternalCredentialInput,
+    type StaffCredentialView,
     type Standing,
 } from '@mj-biz-apps/credentialing-core';
 
@@ -28,6 +29,59 @@ export function StandingActionLabel(to: Standing): string {
         case 'Probation':
             return 'Place on Probation';
     }
+}
+
+/** One thing staff can do to a credential from its row. */
+export type CredentialRowAction = { Label: string; IsDanger: boolean } & (
+    | { Kind: 'Status'; To: ManualCredentialStatus }
+    | { Kind: 'Standing'; To: Standing }
+    | { Kind: 'FollowUp' }
+    | { Kind: 'Certificate' }
+    | { Kind: 'History' }
+);
+
+/** A credential row's one visible action, and the rest in the order its `More` menu lists them. */
+export interface CredentialRowActionSet {
+    Primary: CredentialRowAction;
+    /** True when the credential is waiting for its primary action, false when that is only the handiest one. */
+    IsPrimaryDue: boolean;
+    More: CredentialRowAction[];
+}
+
+/**
+ * Sorts what staff can do to a credential into the next logical step and everything else. A suspended
+ * credential leads with its reinstatement, an active one that is not in full standing with the follow-up
+ * it owes, and one in full standing with its certificate; one that has ended leads with its history.
+ * A revocation is always last.
+ */
+export function CredentialRowActions(
+    credential: Pick<StaffCredentialView, 'Status' | 'Standing' | 'AllowedChanges' | 'AllowedStandingChanges'>,
+): CredentialRowActionSet {
+    const statusAction = (to: ManualCredentialStatus): CredentialRowAction => ({
+        Kind: 'Status',
+        To: to,
+        Label: StatusActionLabel(to),
+        IsDanger: to === 'Revoked',
+    });
+    const isActive = credential.Status === 'Active';
+    const history: CredentialRowAction = { Kind: 'History', Label: 'History', IsDanger: false };
+    const certificate: CredentialRowAction = { Kind: 'Certificate', Label: 'Download certificate', IsDanger: false };
+    const followUp: CredentialRowAction = { Kind: 'FollowUp', Label: 'Request follow-up', IsDanger: false };
+    const changes = credential.AllowedChanges.map(statusAction);
+    const actions: CredentialRowAction[] = [
+        ...(isActive ? [followUp] : []),
+        certificate,
+        history,
+        ...credential.AllowedStandingChanges.map(
+            (to): CredentialRowAction => ({ Kind: 'Standing', To: to, Label: StandingActionLabel(to), IsDanger: false }),
+        ),
+        ...changes.filter((action) => !action.IsDanger),
+        ...changes.filter((action) => action.IsDanger),
+    ];
+    const reinstate = actions.find((action) => action.Kind === 'Status' && action.To === 'Active');
+    const activeStep = credential.Standing === 'Full' ? certificate : followUp;
+    const primary = isActive ? activeStep : (reinstate ?? history);
+    return { Primary: primary, IsPrimaryDue: primary === reinstate || primary === followUp, More: actions.filter((action) => action !== primary) };
 }
 
 /** Revoking is the one change that cannot be undone: it asks twice (reason, then a confirmation). */

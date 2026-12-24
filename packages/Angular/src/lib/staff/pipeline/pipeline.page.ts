@@ -3,7 +3,7 @@
  * `GetPipeline`, row primary actions + More overflow, slide panels for row-scoped forms and
  * application detail (`GetApplicationDetail`), Invite Applicant wizard, and document/answer actions.
  */
-import { ChangeDetectorRef, Component, Input, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, Input, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { UUIDsEqual } from '@memberjunction/global';
 import { ApplicationManager } from '@memberjunction/ng-base-application';
@@ -300,6 +300,15 @@ export class PipelinePage extends BaseAngularComponent {
     public IsLoading = false;
     public ErrorMessage = '';
     public ActionError = '';
+    private shownActionAlert: ElementRef<Pick<HTMLElement, 'scrollIntoView'>> | undefined;
+    /** The alert stands at the top of the page; the row whose action failed can be far below it. */
+    @ViewChild('ActionAlert', { read: ElementRef })
+    public set ActionAlert(alert: ElementRef<Pick<HTMLElement, 'scrollIntoView'>> | undefined) {
+        if (alert != null && alert !== this.shownActionAlert) {
+            alert.nativeElement.scrollIntoView({ block: 'center' });
+        }
+        this.shownActionAlert = alert;
+    }
     public BusyRowApplicationID: string | null = null;
     public OpenOverflowApplicationID: string | null = null;
     public RequestedNotFoundMessage = '';

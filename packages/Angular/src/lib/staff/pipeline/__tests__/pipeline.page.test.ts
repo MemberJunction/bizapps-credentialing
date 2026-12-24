@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { ChangeDetectorRef, Injector, runInInjectionContext } from '@angular/core';
+import { ChangeDetectorRef, ElementRef, Injector, runInInjectionContext } from '@angular/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     AdvanceApplicationOperation,
@@ -582,6 +582,21 @@ describe('PipelinePage', () => {
 
         await page.RunPrimaryAction(sendRow);
         expect(sendSpy).toHaveBeenCalledWith({ DecisionID: 'DEC-SEND' }, expect.any(Object));
+    });
+
+    it('brings a new error into view, once, because the row that failed can be far below it', () => {
+        const page = createPage();
+        const scrollIntoView = vi.fn();
+        const alert = new ElementRef({ scrollIntoView });
+
+        page.ActionAlert = alert;
+        page.ActionAlert = alert;
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+
+        page.ActionAlert = undefined;
+        page.ActionAlert = alert;
+        expect(scrollIntoView).toHaveBeenCalledTimes(2);
     });
 
     it('loads TeamSpaces on detail open and shows empty-state text when none exist', async () => {

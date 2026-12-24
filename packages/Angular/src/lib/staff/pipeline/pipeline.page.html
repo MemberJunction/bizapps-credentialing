@@ -34,7 +34,7 @@
     }
 
     @if (ActionError) {
-        <mj-alert Variant="error" [Message]="ActionError" [Dismissible]="true" (Dismissed)="ActionError = ''"></mj-alert>
+        <mj-alert #ActionAlert Variant="error" Role="alert" [Message]="ActionError" [Dismissible]="true" (Dismissed)="ActionError = ''"></mj-alert>
     }
 
     <section class="cred-pipeline__kpis" aria-label="Pipeline key performance indicators">
