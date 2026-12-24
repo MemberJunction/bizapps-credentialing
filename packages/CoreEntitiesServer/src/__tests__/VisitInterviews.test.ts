@@ -904,8 +904,9 @@ class FakeVisitInterviewProvider extends BaseVisitInterviewProvider {
         );
     }
 
-    public async Results(): Promise<VisitInterviewResult[]> {
-        return [];
+    public OnResults: (ids: readonly string[]) => Promise<VisitInterviewResult[]> = async () => [];
+    public async Results(interviewIDs: readonly string[]): Promise<VisitInterviewResult[]> {
+        return this.OnResults(interviewIDs);
     }
 }
 
@@ -1873,5 +1874,39 @@ describe('VisitInterviews helpers', () => {
         VisitInterviews.Seams.OverrideProvider = null;
         const missing = await VisitInterviews.Readings([openA], asProvider());
         expect(missing.get(openA.ID.toLowerCase())).toEqual({ State: 'Unknown', AnswersReference: null });
+    });
+
+    it('FinishedResults asks once for every interview that is not cancelled and drops malformed entries', async () => {
+        const open = seedInterview({ Status: 'Open', PersonEmail: 'a@cedargrove.example' });
+        const read = seedInterview({ Status: 'Read', PersonEmail: 'b@cedargrove.example' });
+        const cancelled = seedInterview({ Status: 'Cancelled', PersonEmail: 'c@cedargrove.example' });
+        const asked: string[][] = [];
+        const answer: VisitInterviewResult = { SiteVisitInterviewID: read.ID, AnswersReference: 'ans-1', Answers: [] };
+        interviewProvider.OnResults = async (ids) => {
+            asked.push([...ids]);
+            return [answer, null as unknown as VisitInterviewResult];
+        };
+        expect(await VisitInterviews.FinishedResults([open, read, cancelled], asProvider())).toEqual({ Finished: [answer], Unavailable: 0 });
+        expect(asked).toEqual([[open.ID, read.ID]]);
+
+        expect(await VisitInterviews.FinishedResults([cancelled], asProvider())).toEqual({ Finished: [], Unavailable: 0 });
+        expect(asked).toHaveLength(1);
+    });
+
+    it('FinishedResults counts read interviews as unavailable without a provider', async () => {
+        VisitInterviews.Seams.OverrideProvider = null;
+        const open = seedInterview({ Status: 'Open', PersonEmail: 'a@cedargrove.example' });
+        const read = seedInterview({ Status: 'Read', PersonEmail: 'b@cedargrove.example' });
+        expect(await VisitInterviews.FinishedResults([open, read], asProvider())).toEqual({ Finished: [], Unavailable: 1 });
+    });
+
+    it('FinishedResults throws a plain reason when the answers cannot be read, and logs no personal details', async () => {
+        const open = seedInterview({ Status: 'Open' });
+        interviewProvider.OnResults = async () => {
+            throw new Error('SECRET_RESULTS_ERR rosa.diaz@cedargrove.example');
+        };
+        await expect(VisitInterviews.FinishedResults([open], asProvider())).rejects.toThrow(VisitInterviews.RESULTS_UNAVAILABLE_REASON);
+        expect(db.logged[0]).toContain(open.ID);
+        assertLogsAreClean(['SECRET_RESULTS_ERR']);
     });
 });

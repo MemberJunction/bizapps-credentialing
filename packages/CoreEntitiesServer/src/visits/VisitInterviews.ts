@@ -18,6 +18,7 @@ import {
     BaseVisitInterviewProvider,
     VISIT_INTERVIEW_PROVIDER_KEY,
     type VisitInterviewReading,
+    type VisitInterviewResult,
 } from './BaseVisitInterviewProvider.js';
 
 /** Minimal row returned when resolving a site visit interview to its parent application and standard. */
@@ -487,6 +488,40 @@ export class VisitInterviews {
             return false;
         }
         return VisitInterviews.TurnOffForIDs(ids, provider);
+    }
+
+    /**
+     * Reads the newest finished answers once for the rows that are not `Cancelled`. `Unavailable` counts
+     * the `Read` rows whose answers exist but have no provider to read them from. Throws
+     * `RESULTS_UNAVAILABLE_REASON` when the provider fails (logged by interview ID and error class name only).
+     */
+    public static async FinishedResults(
+        rows: readonly { ID: string; Status: VisitInterviewStatus }[],
+        provider: IMetadataProvider,
+    ): Promise<{ Finished: VisitInterviewResult[]; Unavailable: number }> {
+        const ids = rows.filter((r) => r.Status !== 'Cancelled').map((r) => r.ID);
+        if (ids.length === 0) {
+            return { Finished: [], Unavailable: 0 };
+        }
+        const visitProvider = VisitInterviews.GetProvider();
+        if (visitProvider == null) {
+            const unavailable = rows.filter((r) => r.Status === 'Read').length;
+            if (unavailable > 0) {
+                LogError(`No visit interview provider registered to read answers for interviews [${ids.join(', ')}].`);
+            }
+            return { Finished: [], Unavailable: unavailable };
+        }
+        let results: VisitInterviewResult[];
+        try {
+            results = await visitProvider.Results(ids, provider);
+        } catch (err: unknown) {
+            LogError(`Reading visit interview results for [${ids.join(', ')}] failed (${ErrorClassName(err)}).`);
+            throw new Error(VisitInterviews.RESULTS_UNAVAILABLE_REASON);
+        }
+        const finished = (Array.isArray(results) ? results : []).filter(
+            (r) => r != null && typeof r.SiteVisitInterviewID === 'string',
+        );
+        return { Finished: finished, Unavailable: 0 };
     }
 
     /**

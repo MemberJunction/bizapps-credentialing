@@ -14,7 +14,6 @@ import {
 import { SystemUser } from '../guards/SystemUser.js';
 import type { VisitInterviewReading, VisitInterviewResult } from '../visits/BaseVisitInterviewProvider.js';
 import {
-    ErrorClassName,
     IsUntrustedRecord,
     VisitInterviews,
     type VisitInterviewReadAccess,
@@ -106,7 +105,7 @@ export class GetVisitInterviewsServerOperation extends GetVisitInterviewsOperati
 
         const now = PipelineSeams.Now();
         const readings = await VisitInterviews.Readings(rows, provider);
-        const results = await this.loadResults(rows, readAccess.Access.Application.ID, provider);
+        const results = await this.loadResults(rows, provider);
         const standardByID = new Map(standards.map((st) => [st.ID.toLowerCase(), st]));
         const standardOrder = VisitInterviews.StandardOrderMap(sections, standards);
 
@@ -202,31 +201,12 @@ export class GetVisitInterviewsServerOperation extends GetVisitInterviewsOperati
      */
     private async loadResults(
         rows: readonly RawVisitInterviewRow[],
-        applicationID: string,
         provider: IMetadataProvider,
     ): Promise<ReadonlyMap<string, VisitInterviewResult>> {
-        const ids = rows.filter((r) => r.Status !== 'Cancelled').map((r) => r.ID);
-        if (ids.length === 0) {
-            return new Map();
-        }
-        const visitProvider = VisitInterviews.GetProvider();
-        if (visitProvider == null) {
-            if (rows.some((r) => r.Status === 'Read')) {
-                LogError(`No visit interview provider registered to read answers for application ${applicationID}.`);
-                OperationSupport.Refuse(VisitInterviews.RESULTS_UNAVAILABLE_REASON);
-            }
-            return new Map();
-        }
-        let results: VisitInterviewResult[];
-        try {
-            results = await visitProvider.Results(ids, provider);
-        } catch (err: unknown) {
-            LogError(`Reading visit interview results for [${ids.join(', ')}] failed (${ErrorClassName(err)}).`);
+        const results = await VisitInterviews.FinishedResults(rows, provider).catch(() => null);
+        if (results == null || results.Unavailable > 0) {
             OperationSupport.Refuse(VisitInterviews.RESULTS_UNAVAILABLE_REASON);
         }
-        const usable = (Array.isArray(results) ? results : []).filter(
-            (r) => r != null && typeof r.SiteVisitInterviewID === 'string',
-        );
-        return new Map(usable.map((r) => [r.SiteVisitInterviewID.toLowerCase(), r]));
+        return new Map(results.Finished.map((r) => [r.SiteVisitInterviewID.toLowerCase(), r]));
     }
 }

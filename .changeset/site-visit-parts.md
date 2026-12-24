@@ -15,4 +15,6 @@ A site visit is one visit made of optional parts: on-site sessions, virtual sess
 - `DissolveReviewTeam` also cancels the team's planned and confirmed site visits, with their meetings and notices, and its open staff interviews. Before, an open visit of a dissolved team kept the application in the Site Visit stage.
 - `RequestVisitInterviews` and `ResendVisitInterview` answer an `Outcome` per person: `Sent`, `Failed`, or `Superseded` when someone else sent the interview again or cancelled it meanwhile.
 - `GetApplicationDetail` returns `VisitInterviewTopicsUnavailable`, so a screen can tell questions that could not be read from none being set up.
+- The AI review of a standard also reads its finished staff interviews and reports an answer that disagrees with the others or with the documents. The finding never says whose answer it was.
+- The AI reviewer's own earlier discrepancies are no longer passed back to it as discrepancies recorded by staff.
 - Reviewers on the visiting team read the interview answers in the review workspace and can note on the standards they cover.

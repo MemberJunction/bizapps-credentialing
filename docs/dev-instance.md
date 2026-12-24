@@ -2109,6 +2109,13 @@ world is written. A later load finds both and the pass does nothing new. `CRD-15
 - **Unreadable documents in the packet.** `ContextPacket.UnreadableDocuments` lists the applicant's
   documents in scope for the standard with no usable text (name, requirement, the `TextNote` or a sentence
   for the `TextStatus`); the reviewer template renders it as "Documents supplied that could not be read".
+- **Staff interviews in the packet.** `ContextPacket.StaffInterviews` carries what each finished site visit
+  interview says about the standard (point, quotes, scorer's note), so an answer that disagrees with the
+  others or with the documents becomes a `Discrepancy`. It holds no name or job title, because every
+  reviewer of the standard reads the finding and only the visiting team may read the interviews. Interviews
+  past `MAX_INTERVIEW_CHARACTERS`, or without a provider to read them, are counted in `LeftOut`. When the
+  provider fails, the run is retried and the earlier findings stay. Finishing an interview does not start a
+  review: press `Re-run AI review` once they are in.
 
 ## Program Studio additions: handbook import, standard usage, and change history (review-to-release Task 19)
 
