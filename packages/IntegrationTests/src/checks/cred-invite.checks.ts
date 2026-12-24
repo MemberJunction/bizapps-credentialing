@@ -32,6 +32,7 @@ import {
 } from '@mj-biz-apps/credentialing-core';
 import {
     CredentialingServices,
+    SPACE_PARTICIPANT_ROLE,
     type InvitationIssuer,
 } from '@mj-biz-apps/credentialing-core-entities-server';
 import { CountRows, FindRows, Quote } from '../wire.js';
@@ -173,8 +174,13 @@ const checks: NamedCheck[] = [
                 Assert(users[0].LinkedEntityRecordID != null, 'User.LinkedEntityRecordID set');
 
                 const roles = await FindRows<{ Role: string }>(ctx, USER_ROLES_ENTITY, `UserID = '${Quote(out.ContactUserID)}'`, ['Role']);
-                AssertEqual(roles.length, 1, 'User holds one role');
-                AssertEqual(roles[0].Role, CREDENTIALING_APPLICANT_ROLE, 'User holds Credentialing Applicant role');
+                // A contact reads its application through its client-member seat, and Collaboration's own entities through
+                // Space Participant, granted when the contact is linked (spec, "Write boundary").
+                AssertEqual(
+                    roles.map((r) => r.Role).sort().join(', '),
+                    [CREDENTIALING_APPLICANT_ROLE, SPACE_PARTICIPANT_ROLE].sort().join(', '),
+                    'User holds Credentialing Applicant and Space Participant, and no other role',
+                );
 
                 const apps = await FindRows<{ Application: string }>(ctx, USER_APPLICATIONS_ENTITY, `UserID = '${Quote(out.ContactUserID)}'`, ['Application']);
                 AssertEqual(apps.length, 1, 'User has one application row');

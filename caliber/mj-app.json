@@ -1,0 +1,81 @@
+{
+  "$schema": "https://schema.memberjunction.org/mj-app/v1.json",
+  "manifestVersion": 1,
+  "name": "mj-bizapps-credentialing-caliber",
+  "displayName": "Credentialing Caliber",
+  "description": "Runs BizApps Credentialing's assessment standards as BizApps Caliber interviews: invites the applicant to the standard's Caliber Step and records the reviewed interview as the standard's assessment result.",
+  "version": "0.1.0",
+  "license": "BUSL-1.1",
+  "icon": "fa-solid fa-user-check",
+  "color": "#264FAF",
+  "publisher": {
+    "name": "MemberJunction",
+    "email": "hello@memberjunction.com",
+    "url": "https://memberjunction.com"
+  },
+  "repository": "https://github.com/MemberJunction/bizapps-credentialing",
+  "mjVersionRange": ">=6.3.0-edge.6 <7.0.0",
+  "schema": {
+    "name": "__mj_BizAppsCredentialingCaliber",
+    "createIfNotExists": true,
+    "entityPackage": "@mj-biz-apps/credentialing-caliber-entities"
+  },
+  "migrations": {
+    "directory": "migrations",
+    "engine": "skyway"
+  },
+  "dependencies": {
+    "mj-bizapps-credentialing": {
+      "version": ">=6.3.0-edge.1 <7.0.0",
+      "repository": "https://github.com/MemberJunction/bizapps-credentialing"
+    },
+    "mj-bizapps-caliber": {
+      "version": ">=7.1.0 <8.0.0",
+      "repository": "https://github.com/MemberJunction/bizapps-caliber"
+    }
+  },
+  "metadata": {
+    "directory": "metadata"
+  },
+  "packages": {
+    "server": [
+      {
+        "name": "@mj-biz-apps/credentialing-caliber-server",
+        "role": "bootstrap",
+        "startupExport": "LoadBizAppsCredentialingCaliberServer"
+      }
+    ],
+    "client": [
+      {
+        "name": "@mj-biz-apps/credentialing-caliber-ng",
+        "role": "bootstrap",
+        "startupExport": "LoadBizAppsCredentialingCaliberClient"
+      }
+    ],
+    "shared": [
+      {
+        "name": "@mj-biz-apps/credentialing-caliber-entities",
+        "role": "library"
+      },
+      {
+        "name": "@mj-biz-apps/credentialing-caliber-actions",
+        "role": "library"
+      }
+    ]
+  },
+  "code": {
+    "visibility": "public",
+    "sourceDirectory": "packages"
+  },
+  "categories": [
+    "Business",
+    "Credentialing",
+    "Assessment"
+  ],
+  "tags": [
+    "credentialing",
+    "caliber",
+    "assessment",
+    "interview"
+  ]
+}

@@ -16,7 +16,11 @@ export class mjBizAppsCredentialingExtractionFormComponent extends BaseFormCompo
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
+            { sectionKey: 'extractionReferences', sectionName: 'Extraction References', isExpanded: true },
+            { sectionKey: 'extractionContent', sectionName: 'Extraction Content', isExpanded: true },
+            { sectionKey: 'sourceLocation', sectionName: 'Source Location', isExpanded: true },
+            { sectionKey: 'reviewAndValidation', sectionName: 'Review and Validation', isExpanded: true },
+            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingResponseCitations', sectionName: 'Response Citations', isExpanded: false }
         ]);
     }

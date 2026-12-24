@@ -74,7 +74,7 @@ export class ReviewSubmitPage extends BaseAngularComponent {
         return this._subject;
     }
     public set Subject(value: MySubject | null) {
-        const changed = value?.SubjectID !== this._subject?.SubjectID;
+        const changed = !UUIDsEqual(value?.SubjectID, this._subject?.SubjectID);
         this._subject = value;
         if (changed) {
             this.Gate = null;
@@ -90,7 +90,7 @@ export class ReviewSubmitPage extends BaseAngularComponent {
     }
     public set ApplicationID(value: string | null) {
         const normalized = value?.trim() || null;
-        if (normalized !== this._applicationID) {
+        if (!UUIDsEqual(normalized, this._applicationID)) {
             this._applicationID = normalized;
             void this.ensureGateLoaded();
         }

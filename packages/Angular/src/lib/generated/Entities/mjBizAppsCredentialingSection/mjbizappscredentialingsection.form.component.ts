@@ -16,8 +16,11 @@ export class mjBizAppsCredentialingSectionFormComponent extends BaseFormComponen
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
-            { sectionKey: 'mJBizAppsCredentialingStandards', sectionName: 'Standards', isExpanded: false }
+            { sectionKey: 'sectionDetails', sectionName: 'Section Details', isExpanded: true },
+            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingStandards', sectionName: 'Standards', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingReviewAssignmentSections', sectionName: 'Review Assignment Sections', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingReviewRuns', sectionName: 'Review Runs', isExpanded: false }
         ]);
     }
 }

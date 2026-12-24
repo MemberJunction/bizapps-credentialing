@@ -111,7 +111,7 @@ written for people, a `primaryKey` on every metadata record) are in MJ's
    Explorer bootstrap import) are local-only — never commit them to MJ. The
    *linking* files are generated at the workspace parent, outside both repos, and
    are never committed anywhere.
-7. **Dependency schemas are read-only** — __mj_BizAppsCommon, __mj_BizAppsTasks and __mj_BizAppsCommittees belong to their apps; this repo never generates, migrates, or alters them (mj.config.cjs excludeSchemas + entityImportPackages).
+7. **Dependency schemas are read-only:** `__mj_BizAppsCommon`, `__mj_BizAppsTasks`, `__mj_BizAppsCommittees`, `__mj_BizAppsCollaboration`, and `__mj_BizAppsForms` belong to their apps; this repo never generates, migrates or alters them (mj.config.cjs excludeSchemas + entityImportPackages). Shipping our own data rows into a dependency's metadata — a space type, an election type, entity permissions on its entities — is allowed and goes through mj-sync like our other metadata.
 8. **Performance & caching (5-Rule Standard)** — see [`docs/claude/04-performance.md`](docs/claude/04-performance.md) and [`docs/isolation-read-paths.md`](docs/isolation-read-paths.md):
    - **Rule 1 (`BaseEngine` taxonomy)**: Use `CredentialingEngineBase.Instance` (`@mj-biz-apps/credentialing-entities`, `@RegisterForStartup({ deferred: true })`) for bounded reference metadata (`Accrediting Organizations`, `Programs`, `Program Versions`) with per-entity `CanRead` gating and `ObserveProperty` auto-invalidation. Never bulk-cache applicant/transactional entities or large authoring trees in a global engine.
    - **Rule 2 (Multi-provider / RLS `CacheLocal` safety)**: Always pass the active provider (`RunView.FromMetadataProvider(provider)`, `Config(forceRefresh, user, provider)`); never call bare `new RunView()`. Every RLS-scoped engine config MUST set `CacheLocal: false`, override active `ProviderToUse`, and clear/re-`Config` on persona or provider switch.
@@ -153,6 +153,5 @@ The model, and the Open App steps that differ from core (`--schema`, the `${mjSc
 
 ## Showcase & Screenshot Refresh Skill
 
-- **Public Showcase Guide**: [`docs/SHOWCASE_GUIDE.md`](docs/SHOWCASE_GUIDE.md) — International Cheese Federation (ICF) functional, AI, and security showcase.
 - **Screenshot Refresh Skill**: [`.claude/skills/refresh-readme-screenshots/SKILL.md`](.claude/skills/refresh-readme-screenshots/SKILL.md) (mirrored at [`.agents/skills/refresh-readme-screenshots/SKILL.md`](.agents/skills/refresh-readme-screenshots/SKILL.md)) and [`docs/README_SCREENSHOTS_PLAYBOOK.md`](docs/README_SCREENSHOTS_PLAYBOOK.md).
 - **Commands**: `pnpm run seed:showcase`, `pnpm run test:integration:live`, and `pnpm run screenshots:refresh`.

@@ -7,9 +7,12 @@
  */
 import { BaseEntity, type EntityDeleteOptions, type EntitySaveOptions } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
-import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
+import { CredentialingEntity, NOT_FOUND_REASON } from '@mj-biz-apps/credentialing-core';
 import { mjBizAppsCredentialingStandardResponseEntity } from '@mj-biz-apps/credentialing-entities';
+import { IMPORTED_RECORD_REASON } from './guards/AppendOnly.js';
 import { ApplicantRow } from './guards/ApplicantRow.js';
+import { LockedWrite } from './guards/LockedWrite.js';
+import { ReviewRow } from './guards/ReviewRow.js';
 
 @RegisterClass(BaseEntity, CredentialingEntity.StandardResponse)
 export class StandardResponseEntityServer extends mjBizAppsCredentialingStandardResponseEntity {
@@ -18,13 +21,28 @@ export class StandardResponseEntityServer extends mjBizAppsCredentialingStandard
     }
 
     public override async Delete(options?: EntityDeleteOptions): Promise<boolean> {
-        return ApplicantRow.Delete(this, () => super.Delete(options));
+        return ApplicantRow.Delete(this, async () => {
+            if ((await ReviewRow.IsHistoricalApplication(this, this.ApplicationID)) === true) {
+                LockedWrite.Refuse(this, 'delete', IMPORTED_RECORD_REASON);
+                return false;
+            }
+            return super.Delete(options);
+        });
     }
 
-    /** Restores the immutable columns, then gives a new row the subject of its parent. */
+    /** Restores the immutable columns, refuses updates on historical applications (BR-16), then copies SubjectID on create. */
     private async prepare(): Promise<string | null> {
         this.restoreImmutables();
-        return ApplicantRow.SubjectFromParent(this, this.ActiveUser, CredentialingEntity.Application, this.ApplicationID, (subjectID) => {
+        if (this.IsSaved) {
+            const historical = await ReviewRow.IsHistoricalApplication(this, this.ApplicationID);
+            if (historical == null) {
+                return NOT_FOUND_REASON;
+            }
+            if (historical) {
+                return IMPORTED_RECORD_REASON;
+            }
+        }
+        return ApplicantRow.SubjectFromParent(this, CredentialingEntity.Application, this.ApplicationID, (subjectID) => {
             this.SubjectID = subjectID;
         });
     }

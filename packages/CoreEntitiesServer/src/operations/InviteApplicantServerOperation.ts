@@ -21,15 +21,14 @@ import {
     InvitationRules,
     InviteApplicantOperation,
     NOT_FOUND_REASON,
+    type ApplicationKind,
     type ApplicationStatus,
     type InviteApplicantInput,
     type InviteApplicantOutput,
     type RuleResult,
 } from '@mj-biz-apps/credentialing-core';
 import type {
-    mjBizAppsCredentialingApplicationEntity,
     mjBizAppsCredentialingProgramEntity,
-    mjBizAppsCredentialingStandardResponseEntity,
     mjBizAppsCredentialingSubjectContactEntity,
     mjBizAppsCredentialingSubjectEntity,
 } from '@mj-biz-apps/credentialing-entities';
@@ -47,6 +46,7 @@ import {
     type IDRow,
     type UserAccountRow,
 } from './InvitationSupport.js';
+import { ApplicationCreation } from './ApplicationCreation.js';
 import { OperationSupport } from './OperationSupport.js';
 
 interface CommittedInvitation {
@@ -59,6 +59,7 @@ interface CommittedInvitation {
 interface ExistingApplicationRow {
     Status: ApplicationStatus;
     IsHistorical: boolean;
+    Kind: ApplicationKind;
 }
 
 interface ExistingContactRow {
@@ -107,15 +108,14 @@ export class InviteApplicantServerOperation extends InviteApplicantOperation {
             }
 
             InviteApplicantServerOperation.require(
-                ApplicationLifecycleRules.CanStart([], version.Status, program.SubjectType, program.SubjectType),
+                ApplicationLifecycleRules.CanStart([], version.Status, program.SubjectType, program.SubjectType, 'Initial'),
             );
 
             const subject = await this.findOrCreateSubject(input, program, contactEmail, provider, user, system, scope);
             const contactUserID = existingUser?.ID ?? (await this.createContactUser(input, contactEmail, subject, provider, system));
             await InvitationSupport.EnsureApplicantGrants(contactUserID, provider, system);
             await this.ensureSubjectContact(subject.ID, contactUserID, provider, user, scope);
-            const application = await this.createDraftApplication(subject.ID, version.ID, provider, user, scope);
-            await this.createEmptyResponses(application.ID, version.ID, subject.ID, provider, user, scope);
+            const application = await ApplicationCreation.CreateDraft({ SubjectID: subject.ID, ProgramVersionID: version.ID }, provider, user, scope);
 
             return {
                 SubjectID: subject.ID,
@@ -260,7 +260,7 @@ export class InviteApplicantServerOperation extends InviteApplicantOperation {
                 {
                     EntityName: CredentialingEntity.Application,
                     ExtraFilter: `SubjectID = '${EscapeSQLString(subjectID)}' AND ProgramVersionID = '${EscapeSQLString(versionID)}'`,
-                    Fields: ['Status', 'IsHistorical'],
+                    Fields: ['Status', 'IsHistorical', 'Kind'],
                     ResultType: 'simple',
                 },
             ],
@@ -269,7 +269,7 @@ export class InviteApplicantServerOperation extends InviteApplicantOperation {
             'existing applications',
         );
         InviteApplicantServerOperation.require(
-            ApplicationLifecycleRules.CanStart(existingApps, 'Active', programSubjectType, subjectType),
+            ApplicationLifecycleRules.CanStart(existingApps, 'Active', programSubjectType, subjectType, 'Initial'),
         );
     }
 
@@ -430,59 +430,6 @@ export class InviteApplicantServerOperation extends InviteApplicantOperation {
         contact.InvitedByUserID = user.ID;
         contact.LastInvitedAt = new Date();
         await scope.Save(contact);
-    }
-
-    private async createDraftApplication(
-        subjectID: string,
-        versionID: string,
-        provider: IMetadataProvider,
-        user: UserInfo,
-        scope: OperationWriteScope,
-    ): Promise<mjBizAppsCredentialingApplicationEntity> {
-        const application = await OperationSupport.NewRecord<mjBizAppsCredentialingApplicationEntity>(provider, CredentialingEntity.Application, user);
-        application.SubjectID = subjectID;
-        application.ProgramVersionID = versionID;
-        application.Status = 'Draft';
-        application.IsHistorical = false;
-        await scope.Save(application);
-        return application;
-    }
-
-    private async createEmptyResponses(
-        applicationID: string,
-        versionID: string,
-        subjectID: string,
-        provider: IMetadataProvider,
-        user: UserInfo,
-        scope: OperationWriteScope,
-    ): Promise<void> {
-        const [standards] = await InvitationSupport.Read<IDRow>(
-            [
-                {
-                    EntityName: CredentialingEntity.Standard,
-                    ExtraFilter: `ProgramVersionID = '${EscapeSQLString(versionID)}'`,
-                    Fields: ['ID'],
-                    OrderBy: 'Sequence, Code',
-                    ResultType: 'simple',
-                },
-            ],
-            provider,
-            user,
-            'version standards',
-        );
-        for (const standard of standards) {
-            const response = await OperationSupport.NewRecord<mjBizAppsCredentialingStandardResponseEntity>(
-                provider,
-                CredentialingEntity.StandardResponse,
-                user,
-            );
-            response.ApplicationID = applicationID;
-            response.StandardID = standard.ID;
-            response.SubjectID = subjectID;
-            response.Status = 'Empty';
-            response.AuthorType = 'Human';
-            await scope.Save(response);
-        }
     }
 
     private static splitDisplayName(displayName: string): { FirstName: string; LastName: string } {

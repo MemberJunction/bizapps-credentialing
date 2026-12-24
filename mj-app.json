@@ -14,19 +14,31 @@
     "url": "https://memberjunction.com"
   },
   "repository": "https://github.com/MemberJunction/bizapps-credentialing",
-  "mjVersionRange": ">=6.3.0-edge.1 <7.0.0",
+  "mjVersionRange": ">=6.3.0-edge.6 <7.0.0",
   "dependencies": {
     "mj-bizapps-common": {
-      "version": ">=5.62.0 <7.0.0",
+      "version": ">=7.1.0 <8.0.0",
       "repository": "https://github.com/MemberJunction/bizapps-common"
     },
     "mj-bizapps-tasks": {
-      "version": ">=1.13.0 <7.0.0",
+      "version": ">=7.1.0 <8.0.0",
       "repository": "https://github.com/MemberJunction/bizapps-tasks"
     },
     "mj-committees": {
-      "version": ">=1.5.0 <7.0.0",
+      "version": ">=7.3.0 <8.0.0",
       "repository": "https://github.com/MemberJunction/bizapps-committees"
+    },
+    "mj-bizapps-collaboration": {
+      "version": ">=7.2.0 <8.0.0",
+      "repository": "https://github.com/MemberJunction/bizapps-collaboration"
+    },
+    "mj-bizapps-forms": {
+      "version": ">=7.1.0 <8.0.0",
+      "repository": "https://github.com/MemberJunction/bizapps-forms"
+    },
+    "mj-bizapps-voting": {
+      "version": ">=7.0.0 <8.0.0",
+      "repository": "https://github.com/MemberJunction/bizapps-voting"
     }
   },
   "schema": {

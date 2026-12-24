@@ -89,6 +89,7 @@ describe('StudioMessages.MeansStaleView', () => {
         expect(StudioMessages.MeansStaleView(STALE)).toBe(true);
         expect(StudioMessages.MeansStaleView('Sections and standards can only be edited on a Draft version. Use "Edit in draft" to create one.')).toBe(true);
         expect(StudioMessages.MeansStaleView('Only a Draft version can be deleted.')).toBe(true);
+        expect(StudioMessages.MeansStaleView('Only a draft version can be changed.')).toBe(true);
         expect(StudioMessages.MeansStaleView('A version can only move from Draft to Active, or from Active to Retired.')).toBe(true);
     });
 

@@ -1,0 +1,46 @@
+<section class="cred-usage" aria-labelledby="cred-usage-heading">
+    <h4 id="cred-usage-heading" class="cred-usage__heading">What applicants cited &amp; lineage</h4>
+
+    @if (IsLoading) {
+        <mj-loading Text="Loading standard usage..."></mj-loading>
+    } @else if (ErrorMessage) {
+        <mj-alert Variant="error" [Message]="ErrorMessage"></mj-alert>
+    } @else if (Usage; as usage) {
+        <div class="cred-usage__summary">
+            <span class="cred-usage__metric-label">Confirmed answers</span>
+            <strong class="cred-usage__metric-value">{{ usage.ConfirmedAnswers }}</strong>
+        </div>
+
+        <div class="cred-usage__block">
+            <h5 class="cred-usage__subhead">Cited documents</h5>
+            @if (usage.CitedDocuments.length === 0) {
+                <p class="cred-usage__empty">No applicant citations recorded for this standard yet.</p>
+            } @else {
+                <ul class="cred-usage__list">
+                    @for (doc of usage.CitedDocuments; track $index) {
+                        <li class="cred-usage__row">
+                            <span>{{ doc.RequirementName ?? 'Other uploaded document' }}</span>
+                            <strong>{{ doc.Count }}</strong>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+
+        <div class="cred-usage__block">
+            <h5 class="cred-usage__subhead">Lineage across versions</h5>
+            @if (usage.Lineage.length === 0) {
+                <p class="cred-usage__empty">No version lineage recorded.</p>
+            } @else {
+                <ul class="cred-usage__list">
+                    @for (ver of usage.Lineage; track $index) {
+                        <li class="cred-usage__row">
+                            <span>{{ ver.VersionLabel }} · {{ ver.Code }}</span>
+                            <span>{{ ver.Observations }} {{ ver.Observations === 1 ? 'observation' : 'observations' }}</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+</section>

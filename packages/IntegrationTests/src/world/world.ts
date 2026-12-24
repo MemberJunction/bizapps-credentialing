@@ -1,5 +1,9 @@
 import type { UserInfo } from '@memberjunction/core';
+import type { WorldAccreditation } from './accreditation-world.js';
+import type { WorldBindableQuery } from './bindable-query.js';
 import type { ProgramTree } from './program-tree.js';
+import type { WorldRenewals } from './renewal-world.js';
+import type { WorldReplay } from './replay-world.js';
 
 /** An accrediting organization of the world, with the BizApps Common organization it stands for. */
 export interface WorldOrganization {
@@ -84,6 +88,55 @@ export interface WorldApplicants {
     SubjectReading: WorldSubject;
 }
 
+/**
+ * The review world (plan Task 3, `review-world.ts`). Each user holds exactly one credentialing role
+ * and nothing else.
+ */
+export interface WorldReview {
+    /** `reviewer.a@example.test`, `Credentialing Reviewer`; assigned to the first section of {@link InReviewApplicationID}. */
+    ReviewerA: UserInfo;
+    /** `reviewer.b@example.test`, `Credentialing Reviewer`; no assignment. */
+    ReviewerB: UserInfo;
+    /**
+     * `reviewer.conflicted@example.test`, `Credentialing Reviewer`, and a contact (no applicant role)
+     * of `Sample Applicant One`; given an assignment on {@link InReviewApplicationID} directly by the
+     * world, as no operation would.
+     */
+    ReviewerConflicted: UserInfo;
+    /** `committee.a@example.test`, `Credentialing Committee`; an active member of CommitteeA. */
+    CommitteeMemberA: UserInfo;
+    /** `committee.b@example.test`, `Credentialing Committee`; an active member of CommitteeA. */
+    CommitteeMemberB: UserInfo;
+    /** `committee.orgb@example.test`, `Credentialing Committee`; an active member of CommitteeB only. */
+    CommitteeMemberOrgB: UserInfo;
+    /** `signatory.a@example.test`, `Credentialing Committee`; the active signatory of OrgA. */
+    SignatoryA: UserInfo;
+    /** signatory-a's `OrganizationSignatory` row. */
+    SignatoryAID: string;
+    /** `Sample Applicant One`'s application on `Sample Review Program` 2026, at `In Review`. */
+    InReviewApplicationID: string;
+    /** `Sample Applicant Two`'s application on `Sample Review Program` 2026, at `Committee`. */
+    CommitteeApplicationID: string;
+    /** reviewer-a's assignment on the In Review application. */
+    ReviewerAAssignmentID: string;
+    /** The sections of reviewer-a's assignment (the program's first section). */
+    ReviewerASectionIDs: string[];
+    /** reviewer-conflicted's assignment on the In Review application (the program's second section). */
+    ConflictedAssignmentID: string;
+    /** Frozen evidence document on the In Review application for review workspace checks. */
+    ReviewFrozenDocumentID: string;
+    /** Open AI Finding citing the frozen evidence document on Standard 1.1. */
+    ReviewFindingID: string;
+    /** Open AI Comment on Standard 1.2. */
+    ReviewCommentID: string;
+    /** Open AI automated result on Standard 1.2. */
+    ReviewAutomatedResultID: string;
+    /** `Sample Applicant One`'s application on `Sample Issuance Program` 2026, carried to `Executive Sign-Off` (later `Decided`, once signed). */
+    IssuanceApplicationID: string;
+    /** Its decision: `With Executive` until signatory-a signs it, then `Signed` (left alone from then on). */
+    IssuanceDecisionID: string;
+}
+
 /** The organizations, committee and sample program the checks read. */
 export interface WorldData {
     OrgA: WorldOrganization;
@@ -125,12 +178,44 @@ export interface WorldData {
      * (Manual) unbound, and a requirement `Other record` no standard is bound to. Read-only to checks.
      */
     ReadingProgram: ProgramTree;
+    /**
+     * `Sample Review Program` in OrgA with Active version `2026` (deciding committee CommitteeA): two
+     * sections of two standards each. The review world's applications are on it. Read-only to checks.
+     */
+    ReviewProgram: ProgramTree;
+    /** `Sample Issuance Program` in OrgA, Active version `2026` (CommitteeA, executive approval on). Read-only to checks. */
+    IssuanceProgram: ProgramTree;
+    /** `Sample Gate Committee`, owned by OrgA's Common organization; the gate program's deciding committee. No world person sits on it. */
+    GateCommittee: WorldCommittee;
+    /**
+     * `Sample Gate Program` in OrgA, Active version `2026` (Sample Gate Committee, executive approval on):
+     * the isolation probe's lifecycle (review plan Task 21). No world subject applies to it; each world
+     * load closes the committee window of its applications at `Committee`. Read-only to checks.
+     */
+    GateProgram: ProgramTree;
+    /** Saved query in category `Credentialing Bindings` over Common people records (Task 9). */
+    BindableQuery: WorldBindableQuery;
+    /** `Sample Renewal Program` in OrgA, Active version `2026` (no executive approval, carry-forward on). Read-only to checks. */
+    RenewalProgram: ProgramTree;
+    /** `Sample Lapsed Program` in OrgA, Active version `2026` (as `Sample Renewal Program`). Read-only to checks. */
+    LapsedProgram: ProgramTree;
+    /** `Sample Replay Program` in OrgA, Active version `2026`: three standards, the replay world's history (review plan Task 17). Read-only to checks. */
+    ReplayProgram: ProgramTree;
+    /** `Sample Facility Accreditation` in OrgA, Active version `2026` (Organization subjects, all optional stages on). Read-only to checks. */
+    AccreditationProgram: ProgramTree;
 }
 
 /** Everything a credentialing check can rely on existing. */
 export interface CredentialingWorld extends WorldUsers, WorldData {
     Loaded: boolean;
     Applicants: WorldApplicants;
+    Review: WorldReview;
+    /** `Sample Applicant One`'s two renewal-world credentials (review plan Task 15). Read-only to checks. */
+    Renewals: WorldRenewals;
+    /** The two historical applications of `Sample Replay Program` with past reviewers' comments (review plan Task 17). Read-only to checks. */
+    Replay: WorldReplay;
+    /** The organization accreditation world (layering plan Task 27). */
+    Accreditation: WorldAccreditation;
 }
 
 let current: CredentialingWorld | null = null;

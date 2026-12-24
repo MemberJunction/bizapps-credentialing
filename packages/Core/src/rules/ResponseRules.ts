@@ -95,6 +95,13 @@ export class ResponseRules {
         citationCount: number,
         submittedAt: Date | null
     ): RuleResult {
+        if (standard.ResponseType === 'Assessment') {
+            return {
+                Allowed: false,
+                Reason: 'Assessment standards are completed by an assessment result, not an applicant answer.',
+            };
+        }
+
         const editCheck = ResponseRules.CanEdit(application, response, submittedAt);
         if (!editCheck.Allowed) {
             return editCheck;

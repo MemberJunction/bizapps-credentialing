@@ -1,7 +1,7 @@
 import { CompositeKey, type BaseEntity, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { Assert, type IntegrationCheckContext } from '@memberjunction/testing-integration/registry';
 import type { mjBizAppsCommonPersonEntity } from '@mj-biz-apps/common-entities';
-import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
+import { CredentialingEntity, type EvaluationMode } from '@mj-biz-apps/credentialing-core';
 import type {
     mjBizAppsCredentialingApplicationEntity,
     mjBizAppsCredentialingStandardResponseEntity,
@@ -21,9 +21,10 @@ type PersonEntity = mjBizAppsCommonPersonEntity;
 /** The BizApps Common entity a person subject's party record lives in. */
 const PEOPLE_ENTITY = 'MJ_BizApps_Common: People';
 
-/** The one write the applicant world makes through the server's operation-only path. */
+/** The writes the applicant world makes through the server's operation-only path. */
 export interface ApplicantWorldScope {
     Save(entity: BaseEntity): Promise<void>;
+    Delete(entity: BaseEntity): Promise<void>;
 }
 
 /**
@@ -38,6 +39,24 @@ export interface ApplicantWorldWriter {
     WriterUser(): UserInfo;
     /** Runs `work` in one transaction on `provider`, with its saves admitted as operation writes. */
     Run<T>(provider: IMetadataProvider, work: (scope: ApplicantWorldScope) => Promise<T>): Promise<T>;
+    /** Takes the subject lock inside {@link Run} (every writer of a contact row holds it). */
+    LockSubject(subjectID: string, provider: IMetadataProvider): Promise<void>;
+    /** Optional real-storage file writer used when seeding review sample documents. */
+    StoreEvidenceFile?(bytes: Buffer, fileName: string, contentType: string): Promise<{ FileID: string }>;
+    /** Sets a standard's evaluation mode through the sanctioned mode write (server process only; review plan Task 8). */
+    SetEvaluationMode?(ctx: IntegrationCheckContext, standardID: string, mode: EvaluationMode): Promise<void>;
+    /** Runs one pass of the renewal sweep as of `now`, limited to `credentialIDs` (server process only; review plan Task 15). */
+    RunRenewalSweep?(now: Date, credentialIDs: readonly string[]): Promise<WorldSweepCounts>;
+}
+
+/** What one renewal sweep pass did (the shape of `RenewalCounts` in the server package). */
+export interface WorldSweepCounts {
+    CyclesOpened: number;
+    RenewalsCreated: number;
+    RenewalsRepaired: number;
+    CarriedForward: number;
+    Expired: number;
+    RemindersSent: number;
 }
 
 let writer: ApplicantWorldWriter | null = null;
@@ -45,6 +64,11 @@ let writer: ApplicantWorldWriter | null = null;
 /** Registers the applicant-world writer (server process only). */
 export function SetApplicantWorldWriter(applicantWriter: ApplicantWorldWriter): void {
     writer = applicantWriter;
+}
+
+/** The registered writer, or null in a process that only finds the world (the client harness). */
+export function GetApplicantWorldWriter(): ApplicantWorldWriter | null {
+    return writer;
 }
 
 /** What one world subject is made of. */
@@ -299,4 +323,55 @@ export async function EnsureWorldApplication(
         }
     });
     return applicationID!;
+}
+
+/** Expected world subjects for one world persona that holds SubjectContact rows. */
+export interface WorldPersonaContacts {
+    User: UserInfo;
+    AllowedSubjectIDs: readonly string[];
+}
+
+/**
+ * Idempotently removes any `SubjectContact` row of a world persona on a subject outside its named
+ * world subjects. Runs only on the server transport (`writer != null`) through `OperationWrite` as
+ * the system user (`SubjectContactEntityServer.Delete` allows deletes inside `OperationWrite.Run`).
+ * When every persona already holds only its expected rows, zero writes are performed.
+ */
+export async function RepairWorldContactRows(
+    ctx: IntegrationCheckContext,
+    personas: readonly WorldPersonaContacts[],
+): Promise<void> {
+    if (writer == null) {
+        return;
+    }
+    const strayRowIDs: string[] = [];
+    for (const entry of personas) {
+        const allowed = new Set(entry.AllowedSubjectIDs.map((id) => id.toLowerCase()));
+        const rows = await FindRows<{ ID: string; SubjectID: string }>(
+            ctx,
+            CredentialingEntity.SubjectContact,
+            `UserID = '${Quote(entry.User.ID)}'`,
+            ['ID', 'SubjectID'],
+        );
+        for (const row of rows) {
+            if (!allowed.has(row.SubjectID.toLowerCase())) {
+                strayRowIDs.push(row.ID);
+            }
+        }
+    }
+    if (strayRowIDs.length === 0) {
+        return;
+    }
+    const activeWriter = writer;
+    const system = activeWriter.WriterUser();
+    await activeWriter.Run(ctx.Provider, async (scope) => {
+        for (const rowID of strayRowIDs) {
+            const contact = await ctx.Provider.GetEntityObject<SubjectContactEntity>(
+                CredentialingEntity.SubjectContact,
+                system,
+            );
+            Assert(await contact.InnerLoad(CompositeKey.FromID(rowID)), `loading stray SubjectContact ${rowID}`);
+            await scope.Delete(contact);
+        }
+    });
 }

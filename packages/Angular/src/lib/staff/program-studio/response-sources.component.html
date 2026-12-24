@@ -40,7 +40,6 @@
                                 <button
                                     mjButton
                                     Variant="outline"
-                                    Size="sm"
                                     type="button"
                                     [disabled]="IsSaving"
                                     (click)="Remove(i)">
@@ -79,7 +78,6 @@
                     <button
                         mjButton
                         Variant="outline"
-                        Size="sm"
                         type="button"
                         [disabled]="IsSaving || !SelectedRequirementID"
                         (click)="AddSelected()">
@@ -92,7 +90,6 @@
                 <button
                     mjButton
                     Variant="primary"
-                    Size="sm"
                     type="button"
                     [disabled]="!CanSave"
                     [attr.aria-busy]="IsSaving ? 'true' : null"

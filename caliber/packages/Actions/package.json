@@ -1,0 +1,67 @@
+{
+  "name": "@mj-biz-apps/credentialing-caliber-actions",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The Credentialing Caliber add-on's Actions: the In Review hook target that sends Caliber interview invitations, and the scheduled pre-submission invitations.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "/dist"
+  ],
+  "publishConfig": {
+    "access": "restricted"
+  },
+  "scripts": {
+    "build": "tsc && tsc-alias -f",
+    "test": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MemberJunction/bizapps-credentialing",
+    "directory": "caliber/packages/Actions"
+  },
+  "license": "BUSL-1.1",
+  "dependencies": {
+    "@mj-biz-apps/credentialing-caliber-entities": "0.1.0"
+  },
+  "peerDependencies": {
+    "@memberjunction/actions": "^6.3.0-edge.6",
+    "@memberjunction/actions-base": "^6.3.0-edge.6",
+    "@memberjunction/communication-engine": "^6.3.0-edge.6",
+    "@memberjunction/communication-types": "^6.3.0-edge.6",
+    "@memberjunction/core": "^6.3.0-edge.6",
+    "@memberjunction/core-entities": "^6.3.0-edge.6",
+    "@memberjunction/generic-database-provider": "^6.3.0-edge.6",
+    "@memberjunction/global": "^6.3.0-edge.6",
+    "@mj-biz-apps/caliber-entities": ">=7.1.0 <8.0.0",
+    "@mj-biz-apps/caliber-server": ">=7.1.0 <8.0.0",
+    "@mj-biz-apps/credentialing-core": ">=6.3.0-edge.1 <7.0.0",
+    "@mj-biz-apps/credentialing-core-entities-server": ">=6.3.0-edge.1 <7.0.0",
+    "@mj-biz-apps/credentialing-entities": ">=6.3.0-edge.1 <7.0.0"
+  },
+  "devDependencies": {
+    "@memberjunction/actions": "6.3.0-edge.6",
+    "@memberjunction/actions-base": "6.3.0-edge.6",
+    "@memberjunction/communication-engine": "6.3.0-edge.6",
+    "@memberjunction/communication-types": "6.3.0-edge.6",
+    "@memberjunction/core": "6.3.0-edge.6",
+    "@memberjunction/core-entities": "6.3.0-edge.6",
+    "@memberjunction/generic-database-provider": "6.3.0-edge.6",
+    "@memberjunction/global": "6.3.0-edge.6",
+    "@mj-biz-apps/caliber-entities": "7.1.0",
+    "@mj-biz-apps/caliber-server": "7.1.0",
+    "@mj-biz-apps/credentialing-core": "6.3.0-edge.1",
+    "@mj-biz-apps/credentialing-core-entities-server": "6.3.0-edge.1",
+    "@mj-biz-apps/credentialing-entities": "6.3.0-edge.1",
+    "@types/node": "^22.10.0",
+    "tsc-alias": "^1.8.16",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.18"
+  }
+}

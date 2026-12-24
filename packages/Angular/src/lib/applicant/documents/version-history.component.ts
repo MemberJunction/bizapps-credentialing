@@ -18,8 +18,9 @@ import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import { MJAlertComponent, MJButtonDirective } from '@memberjunction/ng-ui-components';
 import type { DocumentVersionInfo, LibraryDocument } from '@mj-biz-apps/credentialing-core';
 import { ApplicantMessages } from '../shared/applicant-messages';
-import { EvidenceClient } from './evidence-client';
+import { EvidenceClient } from '../../shared/evidence-client';
 import { FormatHashShort, FormatLibraryDate } from './library-model';
+import { UUIDsEqual } from '@memberjunction/global';
 
 @Component({
     standalone: true,
@@ -72,7 +73,7 @@ export class VersionHistoryComponent extends BaseAngularComponent {
     }
 
     public OnHashBlur(versionID: string): void {
-        if (this.ExpandedHashID === versionID) {
+        if (UUIDsEqual(this.ExpandedHashID, versionID)) {
             this.ExpandedHashID = null;
             this.cdr.markForCheck();
         }

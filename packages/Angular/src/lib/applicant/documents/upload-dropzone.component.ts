@@ -19,7 +19,7 @@ import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import { MJAlertComponent, MJButtonDirective } from '@memberjunction/ng-ui-components';
 import { EvidenceFileRules } from '@mj-biz-apps/credentialing-core';
 import { ApplicantMessages } from '../shared/applicant-messages';
-import { EvidenceClient, type UploadResult } from './evidence-client';
+import { EvidenceClient, type UploadResult } from '../../shared/evidence-client';
 import { UPLOAD_DOES_NOT_SUBMIT_SENTENCE } from './library-model';
 
 const ACCEPTED_EXTENSIONS = EvidenceFileRules.Accepted.map((a) => `.${a.Extension}`).join(',');

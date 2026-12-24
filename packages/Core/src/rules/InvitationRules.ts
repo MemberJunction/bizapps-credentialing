@@ -37,6 +37,44 @@ export class InvitationRules {
         return InvitationRules.validateContact(input.Contact);
     }
 
+    /**
+     * Validates a person's email, name, and optional title for reviewer, committee member, or signatory actions.
+     */
+    public static ValidatePersonFields(input: {
+        Email: string;
+        FirstName: string;
+        LastName: string;
+        RequireName?: boolean;
+        Title?: string;
+        RequireTitle?: boolean;
+    }): RuleResult {
+        if (RequiredTextRule.IsBlank(input.Email)) {
+            return { Allowed: false, Reason: "Enter the person's email address." };
+        }
+        if (!InvitationRules.IsValidEmail(input.Email)) {
+            return { Allowed: false, Reason: 'Enter a valid email address.' };
+        }
+        if (input.RequireName !== false) {
+            const namesCheck = RequiredTextRule.FirstBlank([
+                { Value: input.FirstName, Reason: "Enter the person's first name." },
+                { Value: input.LastName, Reason: "Enter the person's last name." },
+            ]);
+            if (!namesCheck.Allowed) {
+                return namesCheck;
+            }
+        }
+        if (input.RequireTitle && RequiredTextRule.IsBlank(input.Title)) {
+            return { Allowed: false, Reason: "Enter the signatory's title." };
+        }
+        return { Allowed: true };
+    }
+
+    /** True when `email` is non-empty after normalization, within length limits, and matches basic email syntax. */
+    public static IsValidEmail(email: string): boolean {
+        const normalized = InvitationRules.NormalizeEmail(email);
+        return normalized.length > 0 && normalized.length <= MAX_EMAIL_LENGTH && EMAIL_PATTERN.test(normalized);
+    }
+
     private static validateSubject(subject: InviteApplicantInput['Subject']): RuleResult {
         if ('ExistingSubjectID' in subject) {
             return RequiredTextRule.IsBlank(subject.ExistingSubjectID)
@@ -50,7 +88,7 @@ export class InvitationRules {
         if (RequiredTextRule.IsBlank(subject.PrimaryEmail)) {
             return { Allowed: false, Reason: "Enter the subject's email address." };
         }
-        if (!InvitationRules.isValidEmail(subject.PrimaryEmail)) {
+        if (!InvitationRules.IsValidEmail(subject.PrimaryEmail)) {
             return { Allowed: false, Reason: 'Enter a valid email address for the subject.' };
         }
         return { Allowed: true };
@@ -60,7 +98,7 @@ export class InvitationRules {
         if (RequiredTextRule.IsBlank(contact.Email)) {
             return { Allowed: false, Reason: "Enter the contact's email address." };
         }
-        if (!InvitationRules.isValidEmail(contact.Email)) {
+        if (!InvitationRules.IsValidEmail(contact.Email)) {
             return { Allowed: false, Reason: 'Enter a valid email address for the contact.' };
         }
         const namesCheck = RequiredTextRule.FirstBlank([
@@ -68,10 +106,5 @@ export class InvitationRules {
             { Value: contact.LastName, Reason: "Enter the contact's last name." },
         ]);
         return namesCheck;
-    }
-
-    private static isValidEmail(email: string): boolean {
-        const normalized = InvitationRules.NormalizeEmail(email);
-        return normalized.length <= MAX_EMAIL_LENGTH && EMAIL_PATTERN.test(normalized);
     }
 }

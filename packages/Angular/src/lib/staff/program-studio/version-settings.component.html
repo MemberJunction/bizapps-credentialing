@@ -1,5 +1,22 @@
 @if (Version) {
     <section class="cred-settings" aria-label="Version settings">
+        <bizapps-cred-stage-plan
+            [Provider]="Provider"
+            [Version]="Version"
+            [Stages]="Stages"
+            [Hooks]="Hooks"
+            (Saved)="Saved.emit($event)"
+            (ReloadRequested)="ReloadRequested.emit()">
+        </bizapps-cred-stage-plan>
+
+        <bizapps-cred-hooks
+            [Provider]="Provider"
+            [Version]="Version"
+            [Hooks]="Hooks"
+            (Changed)="Saved.emit($event)"
+            (ReloadRequested)="ReloadRequested.emit()">
+        </bizapps-cred-hooks>
+
         @for (g of Groups; track g.Tier) {
             <fieldset class="cred-settings__group" [attr.aria-describedby]="'cred-settings-note-' + g.Tier">
                 <legend class="cred-settings__heading">{{ g.Heading }}</legend>
@@ -29,6 +46,18 @@
                                     @if (FieldError(s.Field)) {
                                         <p [id]="ErrorID(s.Field)" class="cred-settings__error cred-settings__error--field" role="alert">{{ FieldError(s.Field) }}</p>
                                     }
+                                }
+                                @if (s.Kind === 'text') {
+                                    <label class="cred-settings__label" [for]="InputID(s.Field)">{{ s.Label }}</label>
+                                    <input class="mj-input" type="text" [id]="InputID(s.Field)" [name]="s.Field" [(ngModel)]="Version[s.Field]" [placeholder]="s.Placeholder" maxlength="100"
+                                        [attr.aria-invalid]="FieldError(s.Field) ? 'true' : null" [attr.aria-describedby]="FieldError(s.Field) ? ErrorID(s.Field) : null" />
+                                    @if (FieldError(s.Field)) {
+                                        <p [id]="ErrorID(s.Field)" class="cred-settings__error cred-settings__error--field" role="alert">{{ FieldError(s.Field) }}</p>
+                                    }
+                                }
+                                @if (s.Kind === 'readonly') {
+                                    <span class="cred-settings__label">{{ s.Label }}</span>
+                                    <span class="cred-settings__value" [attr.data-field]="s.Field">{{ ValueText(s) }}</span>
                                 }
                                 @if (s.Kind === 'committee') {
                                     <span class="cred-settings__label" [id]="InputID(s.Field) + '-label'">{{ s.Label }}</span>
@@ -68,6 +97,20 @@
                                             <p class="cred-settings__saved" role="status">{{ CommitteeMessage }}</p>
                                         }
                                     </div>
+                                }
+                                @if (s.Kind === 'intakeForm') {
+                                    <span class="cred-settings__label" [id]="InputID(s.Field) + '-label'">{{ s.Label }}</span>
+                                    <mj-dropdown
+                                        class="cred-settings__committee-pick"
+                                        [AriaLabelledBy]="InputID(s.Field) + '-label'"
+                                        [Data]="IntakeFormChoices"
+                                        TextField="Name"
+                                        ValueField="ID"
+                                        [ValuePrimitive]="true"
+                                        [DefaultItem]="{ ID: null, Name: 'None' }"
+                                        Placeholder="None"
+                                        [(ngModel)]="Version.IntakeFormID">
+                                    </mj-dropdown>
                                 }
                             } @else {
                                 <span class="cred-settings__label">{{ s.Label }}</span>

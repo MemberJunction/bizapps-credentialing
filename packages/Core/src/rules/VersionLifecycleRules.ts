@@ -1,5 +1,7 @@
 import type { mjBizAppsCredentialingProgramVersionEntity } from '@mj-biz-apps/credentialing-entities';
+import { PanelVoteRules } from './PanelVoteRules.js';
 import type { RuleResult } from './RuleResult.js';
+import { StagePlanRules, type StagePlan } from './StagePlanRules.js';
 
 /**
  * Lifecycle status values derived from the generated ProgramVersion entity.
@@ -32,7 +34,8 @@ export class VersionLifecycleRules {
     }
 
     /**
-     * Validates whether a program version can be activated, checking status, standards, empty sections, and committee in order.
+     * Validates whether a program version can be activated, checking status, standards, empty sections,
+     * committee, and stage plan in order.
      */
     public static CanActivate(input: {
         Status: VersionStatus;
@@ -40,6 +43,8 @@ export class VersionLifecycleRules {
         StandardCount: number;
         EmptySectionNumbers: string[];
         CommitteeID: string | null;
+        StagePlan?: StagePlan;
+        HasPanelVoteProvider?: boolean;
     }): RuleResult {
         if (input.Status !== 'Draft') {
             return {
@@ -67,6 +72,19 @@ export class VersionLifecycleRules {
                 Allowed: false,
                 Reason: VersionLifecycleRules.ChooseCommitteeReason,
             };
+        }
+
+        if (input.StagePlan != null) {
+            const planResult = StagePlanRules.Validate(input.StagePlan);
+            if (!planResult.Allowed) {
+                return planResult;
+            }
+            if (input.StagePlan.DecisionMode === 'Panel Vote' && input.HasPanelVoteProvider !== true) {
+                return {
+                    Allowed: false,
+                    Reason: PanelVoteRules.NoProviderActivationReason,
+                };
+            }
         }
 
         return { Allowed: true };

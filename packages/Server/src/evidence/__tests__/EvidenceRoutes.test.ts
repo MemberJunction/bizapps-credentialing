@@ -67,9 +67,24 @@ describe('EvidenceRoutes', () => {
     it('answers a malformed subject or document ID exactly like any record it cannot see', async () => {
         const upload = await configured.Upload(caller, { SubjectID: 'not-an-id', RequirementID: null, FileName: 'policy.pdf' }, { Bytes: Fixture('two-page-text.pdf'), TooLarge: false });
         const download = await configured.Download(caller, 'not-an-id', false);
-        for (const reply of [upload, download]) {
+        const reviewBadApp = await configured.DownloadForApplication(caller, 'not-an-id', SUBJECT, false);
+        const reviewBadDoc = await configured.DownloadForApplication(caller, SUBJECT, 'not-an-id', false);
+        const reviewTextBad = await configured.GetTextForApplication(caller, 'not-an-id', SUBJECT);
+        for (const reply of [upload, download, reviewBadApp, reviewBadDoc, reviewTextBad]) {
             expect(reply.Status).toBe(404);
             expect(reply.Kind === 'Json' ? reply.Body : null).toEqual({ Message: NOT_FOUND_REASON });
+            expect(reply.Headers['Cache-Control']).toBe('private, no-store');
+            expect(reply.Headers['X-Content-Type-Options']).toBe('nosniff');
+        }
+        expect(factory.Created).toBe(0);
+    });
+
+    it('answers 401 on review download and text routes without a signed-in caller before touching any provider', async () => {
+        const contentReply = await configured.DownloadForApplication(null, SUBJECT, SUBJECT, false);
+        const textReply = await configured.GetTextForApplication(null, SUBJECT, SUBJECT);
+        for (const reply of [contentReply, textReply]) {
+            expect(reply.Status).toBe(401);
+            expect(messageOf(reply)).toBe(SIGN_IN_REQUIRED_REASON);
             expect(reply.Headers['Cache-Control']).toBe('private, no-store');
             expect(reply.Headers['X-Content-Type-Options']).toBe('nosniff');
         }

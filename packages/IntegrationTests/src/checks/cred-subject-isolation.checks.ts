@@ -40,13 +40,13 @@ import {
     GetMySubjectsOperation,
     NOT_FOUND_REASON,
     OPERATION_REFUSED,
+    OPERATION_ONLY_REASON,
 } from '@mj-biz-apps/credentialing-core';
 import {
     APPLICATION_LOCK_BUSY_REASON,
     AuthoringLock,
     CredentialingServices,
     LOCK_TIMEOUT_MS,
-    OPERATION_ONLY_REASON,
     OperationWrite,
     SubjectAccess,
     SystemUser,
@@ -658,6 +658,7 @@ const checks: NamedCheck[] = [
                 provider.RunViews = origRunViews;
             }
             Assert(res.Success && res.Output != null, `GetApplicationWorkspace succeeds for 150-standard version (${res.ErrorMessage ?? ''})`);
+            console.log(`[cred-subject-isolation.12] providerCalls=${providerCalls}, sqlStatements=${sqlStatements}`);
             AssertEqual(res.Output.Sections.length, 10, '10 sections returned');
             AssertEqual(
                 res.Output.Sections.reduce((sum, s) => sum + s.Standards.length, 0),
@@ -665,7 +666,11 @@ const checks: NamedCheck[] = [
                 '150 standards returned',
             );
             Assert(providerCalls <= 6, `workspace produced in ${providerCalls} RunView/RunViews round trips (limit 6; ${sqlStatements} SQL statements)`);
-            Assert(sqlStatements <= 10, `workspace executed ${sqlStatements} SQL statements (expected constant O(1) <= 10 for 150 standards)`);
+            // 13 = the B2 read model's 10 statements plus one for the applicant-visible flags (review plan
+            // Task 8), one for the applicant-visible message counts of the collapsed conversations
+            // (Task 11) and one for the current assessment results (layering plan Task 36), all read in the
+            // same system-user batch, so the round trips are unchanged.
+            Assert(sqlStatements <= 13, `workspace executed ${sqlStatements} SQL statements (expected constant O(1) <= 13 for 150 standards)`);
         },
     },
 ];

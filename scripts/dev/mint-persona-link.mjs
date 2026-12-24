@@ -99,9 +99,13 @@ export async function ImportMJ() {
 
 /**
  * The credentialing contracts and client entity classes, as a browser loads them (the built
- * `Entities` and `Core` packages, by path: the repo root does not depend on them).
+ * `Entities` and `Core` packages, by path: the repo root does not depend on them), plus Collaboration's
+ * client entity classes, which Explorer registers and the `Entities` package only names in types — without
+ * them a Space Notes or Space Members object is a bare BaseEntity whose field properties set nothing.
  */
 export async function ImportCredentialing() {
+  const entitiesRequire = createRequire(path.join(REPO_ROOT, 'packages/Entities/package.json'));
+  await import(pathToFileURL(entitiesRequire.resolve('@mj-biz-apps/collaboration-entities')).href);
   await import(pathToFileURL(path.join(REPO_ROOT, 'packages/Entities/dist/index.js')).href);
   return import(pathToFileURL(path.join(REPO_ROOT, 'packages/Core/dist/index.js')).href);
 }
@@ -270,6 +274,30 @@ export async function RedeemMagicLink(rawToken, expectedEmail) {
   }
   return body.token;
 }
+
+/**
+ * Opens a session for an account the probe created through the product (an invited applicant,
+ * reviewer or committee member): redeems the invitation URL an operation returned and opens a
+ * GraphQL session on the resulting token.
+ * @param {string} label the name the probe reports the session under
+ * @param {string} email the invited email
+ * @param {string} invitationUrl the `InvitationUrl` the operation returned
+ */
+export async function OpenInvitationSession(label, email, invitationUrl) {
+  const rawToken = new URL(invitationUrl).searchParams.get('token');
+  if (rawToken == null) throw new Error(`the invitation URL for ${email} carries no token`);
+  const token = await RedeemMagicLink(rawToken, email);
+  const provider = await openSession(token, async () => token);
+  return { Name: label, Email: email, Token: token, Provider: provider };
+}
+
+/** The compiled anonymity table and scan of the integration checks (`packages/IntegrationTests/src/checks/anonymity.ts`). */
+export async function ImportAnonymity() {
+  return import(pathToFileURL(path.join(REPO_ROOT, 'packages/IntegrationTests/dist/checks/anonymity.js')).href);
+}
+
+/** The repository root, for scripts that run a check row (`mj test run`) as a world step. */
+export const REPOSITORY_ROOT = REPO_ROOT;
 
 /**
  * A GraphQL session as the persona: dev-login, or a magic link minted and redeemed.

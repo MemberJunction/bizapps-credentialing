@@ -1,4 +1,5 @@
-import { LogError, type UserInfo } from '@memberjunction/core';
+import { LogError, RunView, type UserInfo } from '@memberjunction/core';
+import { UUIDsEqual } from '@memberjunction/global';
 import type { ChatMessage } from '@memberjunction/ai';
 import { AIPromptParams } from '@memberjunction/ai-core-plus';
 import { AIEngineBase } from '@memberjunction/ai-engine-base';
@@ -93,5 +94,64 @@ export class MJStoredPromptRunner implements StoredPromptRunner {
             return raw;
         }
         return typeof parsed === 'string' ? parsed : '';
+    }
+}
+
+/** A stored prompt's configuration as a replay evaluation pins it: its composed template and its models in priority order. */
+export interface StoredPromptConfiguration {
+    Template: string;
+    /** `<model name>@<priority>`, highest priority first. */
+    Models: string[];
+}
+
+/** Reads a stored prompt's configuration; null when the prompt is not installed and active. */
+export interface StoredPromptConfigurationReader {
+    Read(promptName: string, contextUser: UserInfo): Promise<StoredPromptConfiguration | null>;
+}
+
+/** The row of a template's content that the prompt runner renders (the active one with the lowest `Priority` number). */
+interface TemplateContentRow {
+    TemplateText: string | null;
+    Priority: number;
+}
+
+/**
+ * {@link StoredPromptConfigurationReader} over MJ's AI engine cache (`AIEngineBase`: the prompt, its
+ * active prompt-model rows and the model names) and the prompt template's stored content
+ * (`MJ: Template Contents`, the highest-priority active row — what `GetHighestPriorityContent` gives
+ * the runner). A push of the prompt metadata reaches it after an MJAPI restart, as it reaches the runner.
+ */
+export class MJStoredPromptConfigurationReader implements StoredPromptConfigurationReader {
+    public async Read(promptName: string, contextUser: UserInfo): Promise<StoredPromptConfiguration | null> {
+        await AIEngineBase.Instance.Config(false, contextUser);
+        const engine = AIEngineBase.Instance;
+        const prompt = engine.Prompts.find((p) => p.Name === promptName && p.Status === 'Active');
+        if (prompt == null || prompt.TemplateID == null) {
+            return null;
+        }
+        const content = await RunView.FromMetadataProvider(engine.ProviderToUse).RunView<TemplateContentRow>(
+            {
+                EntityName: 'MJ: Template Contents',
+                ExtraFilter: `TemplateID = '${prompt.TemplateID.replace(/'/g, "''")}' AND IsActive = 1`,
+                Fields: ['TemplateText', 'Priority'],
+                OrderBy: 'Priority ASC',
+                ResultType: 'simple',
+                MaxRows: 1,
+                SkipTotalRowCount: true,
+            },
+            contextUser,
+        );
+        if (!content.Success) {
+            throw new Error(`Reading the template of ${promptName} failed: ${content.ErrorMessage ?? 'unknown error'}`);
+        }
+        const template = content.Results[0]?.TemplateText ?? null;
+        if (template == null) {
+            return null;
+        }
+        const models = (engine.PromptModelsByPromptID.get(prompt.ID) ?? [])
+            .filter((pm) => pm.Status === 'Active')
+            .sort((a, b) => (b.Priority ?? 0) - (a.Priority ?? 0))
+            .map((pm) => `${engine.Models.find((m) => UUIDsEqual(m.ID, pm.ModelID))?.Name ?? pm.ModelID}@${pm.Priority ?? 0}`);
+        return { Template: template, Models: models };
     }
 }

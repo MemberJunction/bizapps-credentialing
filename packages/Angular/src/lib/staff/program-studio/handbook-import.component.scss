@@ -1,0 +1,156 @@
+.cred-hb {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-3, 0.75rem);
+    max-height: 65vh;
+    overflow-y: auto;
+    color: var(--mj-text-primary);
+}
+
+.cred-hb__intro,
+.cred-hb__hint,
+.cred-hb__empty,
+.cred-hb__file-meta {
+    margin: 0;
+    font-size: var(--mj-text-sm, 0.875rem);
+    color: var(--mj-text-secondary);
+}
+
+.cred-hb__upload {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-2, 0.5rem);
+}
+
+.cred-hb__file-label {
+    font-size: var(--mj-text-sm, 0.875rem);
+    font-weight: var(--mj-font-medium, 500);
+}
+
+.cred-hb__file-input {
+    min-height: 44px;
+    padding: var(--mj-space-2, 0.5rem);
+    border: 1px dashed var(--mj-border-default);
+    border-radius: var(--mj-radius-md, 6px);
+    background: var(--mj-bg-surface-sunken, var(--mj-bg-surface));
+    color: var(--mj-text-primary);
+}
+
+.cred-hb__not-used {
+    padding: var(--mj-space-2, 0.5rem) var(--mj-space-3, 0.75rem);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-md, 6px);
+    background: var(--mj-bg-surface-sunken, var(--mj-bg-surface));
+    font-size: var(--mj-text-sm, 0.875rem);
+
+    ul {
+        margin: var(--mj-space-1, 0.25rem) 0 0;
+        padding-left: var(--mj-space-4, 1rem);
+    }
+}
+
+.cred-hb__subhead {
+    margin: 0;
+    font-size: var(--mj-text-sm, 0.875rem);
+    font-weight: var(--mj-font-semibold, 600);
+}
+
+.cred-hb__sections {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-3, 0.75rem);
+}
+
+.cred-hb__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-2, 0.5rem);
+    padding: var(--mj-space-3, 0.75rem);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-md, 6px);
+    background: var(--mj-bg-surface);
+}
+
+.cred-hb__section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mj-space-2, 0.5rem);
+}
+
+.cred-hb__section-fields {
+    display: flex;
+    flex: 1;
+    gap: var(--mj-space-2, 0.5rem);
+}
+
+.cred-hb__sec-num {
+    width: 6rem;
+}
+
+.cred-hb__sec-name {
+    flex: 1;
+    min-width: 10rem;
+}
+
+.cred-hb__check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mj-space-1, 0.25rem);
+    min-height: 44px;
+    font-size: var(--mj-text-sm, 0.875rem);
+}
+
+.cred-hb__standards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-2, 0.5rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cred-hb__standard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-2, 0.5rem);
+    padding: var(--mj-space-2, 0.5rem);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-sm, 4px);
+    background: var(--mj-bg-surface-sunken, var(--mj-bg-surface));
+
+    &--exists {
+        opacity: 0.8;
+    }
+}
+
+.cred-hb__std-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mj-space-2, 0.5rem);
+}
+
+.cred-hb__std-code {
+    width: 7rem;
+}
+
+.cred-hb__std-select {
+    min-height: 36px;
+}
+
+.cred-hb__badge {
+    padding: 0 var(--mj-space-2, 0.5rem);
+    border-radius: var(--mj-radius-full, 999px);
+    background: color-mix(in srgb, var(--mj-status-warning) 20%, transparent);
+    font-size: var(--mj-text-xs, 0.75rem);
+    color: var(--mj-text-primary);
+}
+
+/* 44 px targets for this component's text fields and pickers (release verification interface pass);
+   MJ's form controls are 38 px by default. */
+input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='file']),
+select {
+    min-height: 44px;
+    box-sizing: border-box;
+}

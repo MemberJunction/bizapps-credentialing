@@ -1,205 +1,348 @@
 #!/usr/bin/env node
 /**
- * Automated HiDPI (1440x900 @2x) Marketing Screenshot Capture for BizApps Credentialing.
- * Authenticates via local dev auth as Claire Dubois (claire.dubois@morecheese.org, CD)
- * and captures 7 crisp PNGs under docs/images/readme/ with zero console errors.
+ * README screenshots for BizApps Credentialing (`pnpm run screenshots:refresh`).
+ *
+ * Drives Chromium through Playwright at 1440x900 (deviceScaleFactor 2) against a running MJExplorer
+ * (`--url`, default http://localhost:4820) on the showcase world (`pnpm run seed:showcase`), signed in as
+ * each showcase persona through MJAPI's dev login (`--api`, default $MJAPI_URL, else http://localhost:4810):
+ * Explorer's own dev-login request is routed to name the persona's email (Explorer mints the token itself).
+ * Every shot must log zero console errors (MJ's `[WARNING]` lines excepted) and zero page errors; every PNG is brought under 500 KB.
+ *
+ *   01-staff-pipeline.png                 staff: the pipeline
+ *   02-application-space-staff.png        staff: the application space overview, with the Team card
+ *   03-application-space-applicant.png    applicant: the same space (Shared band only)
+ *   04-standards-tab.png                  staff: the space's Standards tab
+ *   05-team-space-review-workspace.png    reviewer: the desk review team space, review workspace
+ *   06-team-meetings-tab.png              staff: the site visit team space, Meetings tab
+ *   07-portal-my-applications.png         applicant: portal home, My applications
+ *   08-chief-of-staff-credentialing.png   staff: the Chief of Staff answering a credentialing question
+ *
+ * Pages are opened with `domcontentloaded` and then given a settle wait and an element wait; never
+ * `networkidle` (Explorer keeps a GraphQL websocket open, so the network is never idle).
+ *
+ * Usage:
+ *   pnpm run screenshots:refresh
+ *   node scripts/capture-readme-screenshots.mjs [--url <Explorer>] [--api <MJAPI>] [--out docs/images/readme] [--only 1,3,8] [--skip-chat]
  */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, statSync, existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(__dirname, '..');
-const OUT_DIR = join(REPO_ROOT, 'docs', 'images', 'readme');
-const WORK_DIR = '/tmp/pw-pod2-work';
-mkdirSync(OUT_DIR, { recursive: true });
-mkdirSync(WORK_DIR, { recursive: true });
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HELP = `capture-readme-screenshots: the 8 README screenshots of the Credentialing showcase.
 
-const BASE_URL = process.env.MJ_EXPLORER_URL ?? 'http://localhost:4207';
-const SESSION = process.env.PW_SESSION ?? 'pod2-pw';
-const PW_BIN = process.env.PLAYWRIGHT_CLI_BIN ??
-  (existsSync('/Users/amith/.nvm/versions/node/v20.20.1/bin/playwright-cli')
-    ? '/Users/amith/.nvm/versions/node/v20.20.1/bin/playwright-cli'
-    : 'playwright-cli');
+Usage:
+  node scripts/capture-readme-screenshots.mjs [options]
 
-const args = process.argv.slice(2);
-const SKIP_CHAT_LLM = args.includes('--skip-chat');
-const onlyArg = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
-const onlySet = onlyArg ? new Set(onlyArg.split(',').map((n) => Number(n.trim()))) : null;
-const shouldRun = (num) => !onlySet || onlySet.has(num);
+Options:
+  --url <url>      MJExplorer base URL (default http://localhost:4820)
+  --api <url>      MJAPI base URL for dev login and lookups (default $MJAPI_URL, else http://localhost:4810)
+  --out <dir>      output folder (default docs/images/readme)
+  --only <list>    capture only these shot numbers, e.g. 1,3,8
+  --skip-chat      skip shot 8 (no live LLM)
+  --settle <ms>    settle wait after each navigation (default 4500)
+  --help           print this text
 
-function pw(...cmdArgs) {
-  return execFileSync(PW_BIN, [`-s=${SESSION}`, ...cmdArgs], {
-    cwd: WORK_DIR,
-    encoding: 'utf8',
-    timeout: 180_000,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+Preconditions: seed:showcase, MJAPI with dev login, MJExplorer with local auth, Playwright installed in the workspace.`;
+
+const ARGS = process.argv.slice(2).filter((a) => a !== '--');
+if (ARGS.includes('--help') || ARGS.includes('-h')) {
+  console.log(HELP);
+  process.exit(0);
 }
+/** @param {string} flag @param {string | null} fallback */
+const argValue = (flag, fallback) => {
+  const i = ARGS.indexOf(flag);
+  return i >= 0 && i + 1 < ARGS.length ? ARGS[i + 1] : fallback;
+};
 
-function assertZeroConsoleErrors(label) {
-  const out = pw('console', 'error');
-  const lines = out.split(/\r?\n/).filter((l) => /\[ERROR\]|Error:/i.test(l) && !/favicon\.ico/i.test(l));
-  if (lines.length > 0) {
-    throw new Error(`[${label}] Browser console errors detected:\n${lines.join('\n')}`);
+const ENV_PATH = path.join(REPO_ROOT, '.env');
+if (existsSync(ENV_PATH) && typeof process.loadEnvFile === 'function') process.loadEnvFile(ENV_PATH);
+
+const BASE_URL = String(argValue('--url', 'http://localhost:4820')).replace(/\/+$/, '');
+const API_URL = String(argValue('--api', process.env.MJAPI_URL ?? 'http://localhost:4810')).replace(/\/+$/, '');
+const OUT_DIR = path.resolve(REPO_ROOT, String(argValue('--out', 'docs/images/readme')));
+/** Explorer's first load as a curated role takes about 20 s locally; leave room for a busy API. */
+const OPEN_TIMEOUT_MS = 90_000;
+const SETTLE_MS = Number(argValue('--settle', '4500'));
+const SKIP_CHAT = ARGS.includes('--skip-chat');
+const onlyArg = argValue('--only', null);
+const ONLY = onlyArg ? new Set(onlyArg.split(',').map((s) => Number(s.trim())).filter((n) => n > 0)) : null;
+const shouldRun = (/** @type {number} */ n) => (!ONLY || ONLY.has(n)) && !(n === 8 && SKIP_CHAT);
+const MAX_BYTES = 490 * 1024;
+/** A space page has loaded once its tab strip renders. */
+const SPACE_LOADED = 'mjc-space-tabs';
+/** The session storage key Explorer's local dev auth provider reads its token from. */
+
+const PERSONAS = {
+  Staff: 'staff.showcase@example.test',
+  Reviewer: 'reviewer.showcase@example.test',
+  Applicant: 'applicant.showcase@example.test',
+};
+const ORGANIZATION = 'Northfield Accreditation Council';
+const APPLICANT_SUBJECT = 'Harborview Community Clinic';
+const CHAT_PROMPT = `Using the Credentialing skill, brief me on ${ORGANIZATION}: applications in review, recent decisions with conditions, and credentials expiring in the next 60 days.`;
+
+/**
+ * Finds an installed package in this repository or in any sibling checkout of the workspace parent
+ * (Playwright and sharp live in the MJ host checkout's node_modules).
+ * @param {string} name @returns {string | null} the package directory
+ */
+function findPackage(name) {
+  try {
+    return path.dirname(createRequire(path.join(REPO_ROOT, 'package.json')).resolve(`${name}/package.json`));
+  } catch {
+    // not resolvable from this repository; search the workspace
   }
+  const parent = path.dirname(REPO_ROOT);
+  const candidates = [path.join(parent, 'node_modules', name), ...readdirSync(parent).map((d) => path.join(parent, d, 'node_modules', name))];
+  return candidates.find((c) => existsSync(path.join(c, 'package.json'))) ?? null;
 }
 
+/** @param {string} dir */
+const requireFrom = (dir) => createRequire(path.join(dir, 'package.json'));
+
+// ── MJAPI: dev login and the showcase IDs ────────────────────────────────────────────────────────────
+
+/** @param {string} email @returns {Promise<string>} */
+async function devLogin(email) {
+  const res = await fetch(`${API_URL}/auth/dev-login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+  /** @type {{ token?: string; error?: string }} */
+  const body = await res.json();
+  if (!res.ok || body.token == null) throw new Error(`dev-login as ${email} failed (${res.status}): ${body.error ?? 'no token'}`);
+  return body.token;
+}
+
+/**
+ * Rows of a dynamic view, as the token's user.
+ * @param {string} token @param {string} entityName @param {string} filter @param {string[]} fields
+ * @returns {Promise<Record<string, string | null>[]>}
+ */
+async function view(token, entityName, filter, fields) {
+  const query = `query RunDynamicView($input: RunDynamicViewInput!) { RunDynamicView(input: $input) { Success ErrorMessage Results { Data } } }`;
+  const res = await fetch(`${API_URL}/`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ query, variables: { input: { EntityName: entityName, ExtraFilter: filter, Fields: fields } } }) });
+  /** @type {{ data?: { RunDynamicView?: { Success: boolean; ErrorMessage?: string; Results?: { Data: string }[] } }; errors?: { message: string }[] }} */
+  const json = await res.json();
+  const rv = json.data?.RunDynamicView;
+  if (json.errors?.length || !rv?.Success) throw new Error(`RunDynamicView ${entityName}: ${json.errors?.map((e) => e.message).join('; ') ?? rv?.ErrorMessage}`);
+  return (rv.Results ?? []).map((r) => JSON.parse(r.Data));
+}
+
+/** @param {string} v */
+const quote = (v) => v.replace(/'/g, "''");
+
+async function showcaseIDs(staffToken) {
+  // Subjects is row-level-security filtered, so the subject is read on its own (not in a subquery of another view).
+  const subjects = await view(staffToken, 'MJ_BizApps_Credentialing: Subjects', `DisplayName = '${quote(APPLICANT_SUBJECT)}'`, ['ID']);
+  const subjectList = subjects.map((s) => `'${quote(String(s.ID))}'`).join(',');
+  const apps = subjectList === '' ? [] : await view(staffToken, 'MJ_BizApps_Credentialing: Applications', `IsHistorical = 0 AND SubjectID IN (${subjectList})`, ['ID']);
+  if (apps.length === 0) throw new Error(`${APPLICANT_SUBJECT}'s application is missing: run pnpm run seed:showcase`);
+  const applicationID = String(apps[0].ID);
+  // A team is an IS-A space with its Review Team's ID (nested under the application's review panel).
+  const teams = await view(staffToken, 'MJ_BizApps_Credentialing: Review Teams', `ApplicationID = '${quote(applicationID)}' AND Status = 'Active'`, ['ID', 'Kind']);
+  const teamOf = (/** @type {string} */ kind) => String(teams.find((t) => t.Kind === kind)?.ID ?? '');
+  const desk = teamOf('Desk Review');
+  const site = teamOf('Site Visit');
+  if (!desk || !site) throw new Error(`${APPLICANT_SUBJECT}'s review teams are missing: run pnpm run seed:showcase`);
+  return { ApplicationID: applicationID, DeskSpaceID: desk, SiteSpaceID: site };
+}
+
+// ── Images ───────────────────────────────────────────────────────────────────────────────────────────
+
+/** Brings a PNG under {@link MAX_BYTES}: sharp's palette PNG (2x, then 1x width), else macOS sips at 1440 wide. */
+async function optimizePng(file) {
+  let size = statSync(file).size;
+  if (size <= MAX_BYTES) return size;
+  const sharpDir = findPackage('sharp');
+  if (sharpDir != null) {
+    const sharp = requireFrom(sharpDir)('sharp');
+    for (const width of [2880, 2160, 1440]) {
+      const buf = await sharp(file).resize({ width, withoutEnlargement: true }).png({ compressionLevel: 9, palette: true, quality: 90, effort: 8 }).toBuffer();
+      if (buf.length < size) {
+        writeFileSync(file, buf);
+        size = buf.length;
+      }
+      if (size <= MAX_BYTES) return size;
+    }
+  } else if (process.platform === 'darwin') {
+    spawnSync('sips', ['--resampleWidth', '1440', file], { stdio: 'ignore' });
+    size = statSync(file).size;
+  }
+  if (size > MAX_BYTES) throw new Error(`${path.basename(file)} is ${Math.round(size / 1024)} KB after optimizing (limit 500 KB)`);
+  return size;
+}
+
+// ── The browser ──────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A browser context signed in as `email`, with its console and page errors collected.
+ * @param {import('playwright').Browser} browser @param {string} email
+ */
+async function personaPage(browser, email) {
+  await devLogin(email); // fails fast, naming the persona, when MJAPI's dev login refuses it
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  // Explorer's local dev auth mints its own token from POST /auth/dev-login on every start, for the email it was built
+  // with (LOCAL_DEV_EMAIL; MJAPI's default user when unset), and overwrites any token already in session storage. So the
+  // persona is chosen on that request: its body names the persona's email.
+  await context.route('**/auth/dev-login', (route) => route.continue({ postData: JSON.stringify({ email }) }));
+  const page = await context.newPage();
+  /** @type {string[]} */
+  const errors = [];
+  page.on('console', (msg) => {
+    // MJ's LogWarning writes through the error channel with a `[WARNING]` prefix (MJCore logging.ts), so a handled
+    // condition stays visible in production: an engine skipping a config the persona may not read is one. Not an error.
+    if (msg.type() === 'error' && !msg.text().startsWith('[WARNING]')) errors.push(`console: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  return { context, page, errors };
+}
+
+/**
+ * Opens a route and lets it settle.
+ * @param {import('playwright').Page} page @param {string} route @param {string | null} waitFor text or selector to wait for
+ */
+async function open(page, route, waitFor) {
+  await page.goto(`${BASE_URL}${route}`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+  if (waitFor) {
+    try {
+      await page.locator(waitFor).first().waitFor({ state: 'visible', timeout: OPEN_TIMEOUT_MS });
+    } catch (err) {
+      // What the page showed instead, for whoever reads the failure (outside the repository).
+      const debugShot = path.join(tmpdir(), `credentialing-screenshot-timeout-${Date.now()}.png`);
+      await page.screenshot({ path: debugShot, fullPage: true }).catch(() => undefined);
+      throw new Error(`${route}: ${waitFor} did not appear in ${OPEN_TIMEOUT_MS / 1000}s (page captured at ${debugShot}): ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`);
+    }
+  }
+  await page.waitForTimeout(SETTLE_MS);
+}
+
+/**
+ * Clicks a tab by its visible name and lets it settle.
+ * @param {import('playwright').Page} page @param {RegExp} name
+ */
+async function clickTab(page, name) {
+  const tab = page.getByRole('tab', { name }).first();
+  const target = (await tab.count()) > 0 ? tab : page.getByText(name).first();
+  await target.click({ timeout: 15_000 });
+  await page.waitForTimeout(2_500);
+}
+
+/** @type {{ file: string; caption: string; kb: number }[]} */
 const shots = [];
-async function recordShot(filename, caption) {
-  const fullPath = join(OUT_DIR, filename);
-  const bytes = statSync(fullPath).size;
-  const kb = Math.round(bytes / 1024);
-  shots.push({ filename, caption, kb });
-  console.log(`  ✔ ${filename} (${kb} KB) — ${caption}`);
+
+/**
+ * Takes one shot, asserts no errors since the persona's last shot, and optimizes it.
+ * @param {{ page: import('playwright').Page; errors: string[] }} persona @param {string} file @param {string} caption
+ */
+async function shoot(persona, file, caption) {
+  if (persona.errors.length > 0) throw new Error(`[${file}] ${persona.errors.length} console/page error(s):\n  ${persona.errors.join('\n  ')}`);
+  const out = path.join(OUT_DIR, file);
+  await persona.page.screenshot({ path: out, scale: 'device', type: 'png' });
+  if (persona.errors.length > 0) throw new Error(`[${file}] ${persona.errors.length} console/page error(s):\n  ${persona.errors.join('\n  ')}`);
+  const kb = Math.round((await optimizePng(out)) / 1024);
+  shots.push({ file, caption, kb });
+  console.log(`  ok  ${file} (${kb} KB) - ${caption}`);
 }
 
 async function main() {
-  console.log(`\n=== BizApps Credentialing README Screenshot Capture (${BASE_URL}) ===`);
-  console.log(`Output: ${OUT_DIR}\n`);
+  const playwrightDir = findPackage('playwright');
+  if (playwrightDir == null) throw new Error('Playwright is not installed in this repository or any sibling checkout of the workspace (pnpm add -D playwright at the host, then npx playwright install chromium).');
+  /** @type {typeof import('playwright')} */
+  const { chromium } = requireFrom(playwrightDir)('playwright');
+  mkdirSync(OUT_DIR, { recursive: true });
+  console.log(`\n=== Credentialing README screenshots (${BASE_URL}, API ${API_URL}) ===\nOutput: ${OUT_DIR}\n`);
 
-  try { pw('close'); } catch { /* ignore */ }
+  const staffToken = await devLogin(PERSONAS.Staff);
+  const ids = await showcaseIDs(staffToken);
+  const spaceRoute = (/** @type {string} */ id) => `/app/credentialing/Team%20spaces?view=space&space=${id}`;
 
+  const browser = await chromium.launch({ headless: true });
   try {
-    pw('open', `${BASE_URL}/app/credentialing/Program%20Studio`);
-    pw('resize', '1440', '900');
-
-    // Initial login/bootstrap settle (wait until workspace spinner is gone)
-    pw('run-code', `async page => {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.waitForFunction(() => {
-        const t = document.body.innerText || '';
-        return t.length > 80 && !t.includes('Loading workspace');
-      }, undefined, { timeout: 60000 });
-      await page.waitForTimeout(3500);
-    }`);
-
-    // 1. Program Studio (Hero)
+    const staff = await personaPage(browser, PERSONAS.Staff);
     if (shouldRun(1)) {
-      pw('run-code', `async page => {
-        const prog = page.getByText('Master Affineur', { exact: false }).first();
-        await prog.waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
-        if (await prog.isVisible().catch(() => false)) {
-          await prog.click().catch(() => {});
-          await page.waitForTimeout(3000);
-        }
-        await page.screenshot({ path: '${join(OUT_DIR, '01-credentialing-program-studio.png')}', scale: 'device', type: 'png' });
-      }`);
-      assertZeroConsoleErrors('01-credentialing-program-studio');
-      await recordShot('01-credentialing-program-studio.png', 'Program Studio — ICF Accreditation Programs, Versioned Standards & Document Requirements');
+      await open(staff.page, '/app/credentialing/Pipeline', `text=${APPLICANT_SUBJECT}`);
+      await shoot(staff, '01-staff-pipeline.png', 'Staff pipeline: every application of the body by stage');
     }
-
-    // 2. Pipeline (All 5 ICF Applications)
-    if (shouldRun(2)) {
-      pw('goto', `${BASE_URL}/app/credentialing/Pipeline`);
-      pw('run-code', `async page => {
-        await page.waitForTimeout(4500);
-        await page.screenshot({ path: '${join(OUT_DIR, '02-credentialing-pipeline.png')}', scale: 'device', type: 'png' });
-      }`);
-      assertZeroConsoleErrors('02-credentialing-pipeline');
-      await recordShot('02-credentialing-pipeline.png', 'Staff Pipeline — Applications Across Draft, Submitted, In Review & Committee Stages');
+    if (shouldRun(2) || shouldRun(4)) {
+      await open(staff.page, spaceRoute(ids.ApplicationID), `text=${APPLICANT_SUBJECT}`);
+      if (shouldRun(2)) await shoot(staff, '02-application-space-staff.png', 'Application space, staff view, with the Team card');
+      if (shouldRun(4)) {
+        await clickTab(staff.page, /Standards/i);
+        await shoot(staff, '04-standards-tab.png', 'Application space: the Standards tab');
+      }
     }
-
-    // 3. My Applications (Applicant Home)
-    if (shouldRun(3)) {
-      pw('goto', `${BASE_URL}/app/credentialing/My%20Applications`);
-      pw('run-code', `async page => {
-        await page.waitForTimeout(4500);
-        await page.screenshot({ path: '${join(OUT_DIR, '03-credentialing-my-applications.png')}', scale: 'device', type: 'png' });
-      }`);
-      assertZeroConsoleErrors('03-credentialing-my-applications');
-      await recordShot('03-credentialing-my-applications.png', 'Applicant Portal — Val d\'Isere Alpine Creamery Live MACS Application');
-    }
-
-    // 4. Standards & AI-Prefilled Responses
-    if (shouldRun(4)) {
-      pw('goto', `${BASE_URL}/app/credentialing/Standards`);
-      pw('run-code', `async page => {
-        await page.waitForTimeout(4500);
-        await page.screenshot({ path: '${join(OUT_DIR, '04-credentialing-standards-responses.png')}', scale: 'device', type: 'png' });
-      }`);
-      assertZeroConsoleErrors('04-credentialing-standards-responses');
-      await recordShot('04-credentialing-standards-responses.png', 'Standards Workspace — AI-Prefilled Responses, Provenance Citations & Confirmations');
-    }
-
-    // 5. Evidence Documents & Attestations
-    if (shouldRun(5)) {
-      pw('goto', `${BASE_URL}/app/credentialing/Documents`);
-      pw('run-code', `async page => {
-        await page.waitForTimeout(4500);
-        await page.screenshot({ path: '${join(OUT_DIR, '05-credentialing-documents-evidence.png')}', scale: 'device', type: 'png' });
-      }`);
-      assertZeroConsoleErrors('05-credentialing-documents-evidence');
-      await recordShot('05-credentialing-documents-evidence.png', 'Evidence Library — Extracted PDFs, AI Reading Status & Restricted Attestations');
-    }
-
-    // 6. Program Studio — Certified Master Cheesemaker (Draft Revision Authoring)
     if (shouldRun(6)) {
-      pw('goto', `${BASE_URL}/app/credentialing/Program%20Studio`);
-      pw('run-code', `async page => {
-        await page.waitForTimeout(4500);
-        const cmc = page.getByText('Certified Master Cheesemaker', { exact: false }).first();
-        if (await cmc.isVisible().catch(() => false)) {
-          await cmc.click().catch(() => {});
-          await page.waitForTimeout(2500);
-        }
-        // Make sure the version selector menu is closed (2027 Draft Revision is already selected by default)
-        await page.keyboard.press('Escape').catch(() => {});
-        await page.waitForTimeout(1000);
-        await page.screenshot({ path: '${join(OUT_DIR, '06-credentialing-draft-authoring.png')}', scale: 'device', type: 'png' });
-      }`);
-      assertZeroConsoleErrors('06-credentialing-draft-authoring');
-      await recordShot('06-credentialing-draft-authoring.png', 'Program Studio Draft Authoring — Certified Master Cheesemaker 2027 Revision');
+      await open(staff.page, spaceRoute(ids.SiteSpaceID), SPACE_LOADED);
+      await clickTab(staff.page, /Meetings/i);
+      await shoot(staff, '06-team-meetings-tab.png', 'Site visit team space: the Meetings tab with the scheduled visit');
+    }
+    if (shouldRun(8)) {
+      // Staff reach the Chief of Staff through Explorer's floating assistant on any Credentialing page;
+      // the Chat app is not among their applications.
+      await open(staff.page, '/app/credentialing/Pipeline', `text=${APPLICANT_SUBJECT}`);
+      await staff.page.locator('.chat-overlay-bubble').first().click();
+      const input = staff.page.locator('mj-chat-agents-overlay textarea, mj-chat-agents-overlay [contenteditable="true"]').first();
+      await input.waitFor({ state: 'visible', timeout: 60_000 });
+      await input.click();
+      await input.fill('');
+      // Address the Chief of Staff directly with an @mention, as a staff member picks it from the suggestions.
+      await input.pressSequentially('@Chief', { delay: 60 });
+      await staff.page.locator('[class*="suggestion"]').filter({ hasText: 'Chief of Staff' }).first().click({ timeout: 15_000 });
+      await staff.page.keyboard.type(` ${CHAT_PROMPT}`);
+      await input.press('Enter');
+      // Only the assistant panel counts: the Pipeline behind it names the same applicants.
+      const answered = await staff.page.waitForFunction(
+        ([names, userPrompt]) => {
+          const panel = document.querySelector('mj-chat-agents-overlay');
+          const text = panel instanceof HTMLElement ? panel.innerText : '';
+          if (/No agent is available/i.test(document.body.innerText || '')) return 'no-agent';
+          const reply = text.replace(userPrompt, '');
+          const working = /agent is working|thinking/i.test(text);
+          return !working && names.some((n) => reply.includes(n)) ? 'answered' : false;
+        },
+        [['Harborview', 'Lakeside', 'Riverside', 'Summit Imaging'], CHAT_PROMPT],
+        { timeout: 240_000 },
+      );
+      if ((await answered.jsonValue()) !== 'answered') throw new Error('08: no agent answered the Chief of Staff prompt');
+      await staff.page.waitForTimeout(2_500);
+      await shoot(staff, '08-chief-of-staff-credentialing.png', 'Chief of Staff answering a credentialing question');
+    }
+    await staff.context.close();
+
+    if (shouldRun(3) || shouldRun(7)) {
+      const applicant = await personaPage(browser, PERSONAS.Applicant);
+      if (shouldRun(7)) {
+        await open(applicant.page, '/app/credentialing/My%20Applications', `text=${APPLICANT_SUBJECT}`);
+        await shoot(applicant, '07-portal-my-applications.png', 'Applicant portal home: My applications');
+      }
+      if (shouldRun(3)) {
+        await open(applicant.page, spaceRoute(ids.ApplicationID), `text=${APPLICANT_SUBJECT}`);
+        await shoot(applicant, '03-application-space-applicant.png', 'The same application space as the applicant sees it');
+      }
+      await applicant.context.close();
     }
 
-    // 7. Chief of Staff AI Credentialing Briefing (/app/chat)
-    if (shouldRun(7) && !SKIP_CHAT_LLM) {
-      pw('goto', `${BASE_URL}/app/chat`);
-      pw('run-code', `async page => {
-        await page.waitForTimeout(4500);
-        const newBtn = page.locator('button[title*="New"], button:has-text("New Conversation"), button:has-text("New Chat"), [aria-label*="New conversation"]').first();
-        if (await newBtn.isVisible().catch(() => false)) {
-          await newBtn.click().catch(() => {});
-          await page.waitForTimeout(1500);
-        }
-        const prompt = '@Chief of Staff Give me a concise executive briefing in markdown bullets of our International Cheese Federation Accreditation Board credentialing programs and live applications: list our 3 programs with prefixes, summarize which subjects are in Draft, Submitted, In Review, or Committee stages, and highlight the AI-extracted cave humidity evidence for Val d\\'Isere Alpine Creamery. Do not modify any records.';
-        const input = page.locator('textarea, [contenteditable="true"]').first();
-        await input.waitFor({ state: 'visible', timeout: 20000 });
-        await input.click();
-        await input.fill(prompt);
-        await page.waitForTimeout(400);
-        await input.press('Control+Enter').catch(() => {});
-        await page.waitForTimeout(400);
-        const rem = await input.inputValue().catch(() => '');
-        if (rem.length > 10) await input.press('Enter').catch(() => {});
-        await page.waitForTimeout(15000);
-        await page.waitForFunction(() => {
-          const text = document.body.innerText || '';
-          const hasSpinner = document.querySelectorAll('.fa-spin, .fa-spinner').length > 0;
-          const working =
-            hasSpinner ||
-            text.includes('The agent is working') ||
-            text.includes('Analyzing results') ||
-            text.includes('thinking through') ||
-            text.includes('Executing');
-          const hasGroundedFacts = /ICF-CMC|ICF-MACS/i.test(text) && /Hokkaido|Somerset/i.test(text);
-          return !working && hasGroundedFacts;
-        }, undefined, { timeout: 120000 }).catch(() => {});
-        await page.waitForTimeout(3000);
-        await page.screenshot({ path: '${join(OUT_DIR, '07-chief-of-staff-ai-credentialing.png')}', scale: 'device', type: 'png' });
-      }`);
-      assertZeroConsoleErrors('07-chief-of-staff-ai-credentialing');
-      await recordShot('07-chief-of-staff-ai-credentialing.png', 'Chief of Staff AI Credentialing Copilot — Grounded ICF Program & Application Briefing');
+    if (shouldRun(5)) {
+      const reviewer = await personaPage(browser, PERSONAS.Reviewer);
+      await open(reviewer.page, spaceRoute(ids.DeskSpaceID), SPACE_LOADED);
+      const reviewTab = reviewer.page.getByRole('tab', { name: /Review/i }).first();
+      if ((await reviewTab.count()) > 0) {
+        await reviewTab.click();
+        await reviewer.page.waitForTimeout(2_500);
+      }
+      await shoot(reviewer, '05-team-space-review-workspace.png', 'Desk review team space with the review workspace');
+      await reviewer.context.close();
     }
-
-    console.log(`\nCaptured ${shots.length} screenshots cleanly (0 console errors).\n`);
   } finally {
-    try { pw('close'); } catch { /* ignore */ }
+    await browser.close();
   }
+  console.log(`\nPASS - ${shots.length} screenshots, 0 console errors, all under 500 KB.\n`);
 }
 
 main().catch((err) => {
-  console.error('[Screenshots] FATAL:', err);
+  console.error(`\n[screenshots:refresh] FAILED: ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
   process.exit(1);
 });

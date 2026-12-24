@@ -1,0 +1,137 @@
+<section class="cred-report-response" aria-label="Team report and applicant response">
+    <div class="cred-report-response__topbar">
+        <h1 class="cred-report-response__heading">Team report</h1>
+        <button mjButton Variant="outline" type="button" (click)="OnBack()">
+            Back to standards
+        </button>
+    </div>
+
+    @if (IsLoading) {
+        <mj-loading Text="Loading team report..."></mj-loading>
+    } @else if (ErrorMessage) {
+        <mj-alert
+            Variant="error"
+            [Message]="ErrorMessage"
+            [Dismissible]="true"
+            (Dismissed)="ErrorMessage = ''">
+        </mj-alert>
+    }
+
+    @if (NoticeMessage) {
+        <mj-alert
+            Variant="info"
+            Role="status"
+            [Message]="NoticeMessage"
+            [Dismissible]="true"
+            (Dismissed)="NoticeMessage = ''">
+        </mj-alert>
+    }
+
+    @if (!IsLoading && Report == null) {
+        <mj-empty-state
+            Icon="fa-solid fa-file-lines"
+            Message="No team report has been released for this application yet."
+            Role="status">
+        </mj-empty-state>
+    } @else if (Report; as report) {
+        <article class="cred-report-response__card">
+            <header class="cred-report-response__meta">
+                <span class="cred-report-response__badge">{{ report.AuthorLabel }}</span>
+                @if (FormatDate(report.ReleasedAt); as releasedAt) {
+                    <span class="cred-report-response__muted">Released {{ releasedAt }}</span>
+                }
+                @if (FormatDate(report.ResponseDueOn); as dueOn) {
+                    <span class="cred-report-response__muted">Response due {{ dueOn }}</span>
+                }
+            </header>
+
+            <p class="cred-report-response__body">{{ report.Body }}</p>
+
+            @if (report.Findings.length > 0) {
+                <section class="cred-report-response__section" aria-label="Findings">
+                    <h2 class="cred-report-response__subheading">Findings ({{ report.Findings.length }})</h2>
+                    <ul class="cred-report-response__findings">
+                        @for (finding of report.Findings; track $index) {
+                            <li class="cred-report-response__finding">
+                                <div class="cred-report-response__finding-head">
+                                    @if (finding.StandardCode) {
+                                        <strong>{{ finding.StandardCode }}</strong>
+                                    }
+                                    <span class="cred-report-response__badge">{{ finding.Severity }}</span>
+                                </div>
+                                <p class="cred-report-response__finding-body">{{ finding.Body }}</p>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </article>
+
+        @if (report.Response; as response) {
+            <section class="cred-report-response__card" aria-label="Submitted response">
+                <h2 class="cred-report-response__subheading">Your response</h2>
+                @if (FormatDate(response.SubmittedAt); as submittedAt) {
+                    <p class="cred-report-response__muted">Submitted {{ submittedAt }}</p>
+                }
+                <p class="cred-report-response__body">{{ response.Body }}</p>
+                @if (response.DocumentNames.length > 0) {
+                    <div class="cred-report-response__docs">
+                        <h3 class="cred-report-response__label">Cited documents</h3>
+                        <ul class="cred-report-response__doc-list">
+                            @for (name of response.DocumentNames; track name) {
+                                <li>{{ name }}</li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </section>
+        } @else if (CanRespond) {
+            <form class="cred-report-response__card cred-report-response__form" (ngSubmit)="Submit()">
+                <h2 class="cred-report-response__subheading">Respond to the team report</h2>
+                <div class="cred-report-response__field">
+                    <label for="cred-report-response-body" class="cred-report-response__label">Response</label>
+                    <textarea
+                        id="cred-report-response-body"
+                        name="responseBody"
+                        class="mj-input cred-report-response__textarea"
+                        rows="6"
+                        placeholder="Provide your organization's response to the team report findings..."
+                        [(ngModel)]="ResponseBody"></textarea>
+                </div>
+
+                @if (Documents.length > 0) {
+                    <div class="cred-report-response__field">
+                        <span class="cred-report-response__label">Attach documents from your library</span>
+                        <ul class="cred-report-response__picker">
+                            @for (doc of Documents; track doc.EvidenceDocumentID) {
+                                <li class="cred-report-response__picker-item">
+                                    <label class="cred-report-response__picker-label">
+                                        <input
+                                            type="checkbox"
+                                            class="cred-report-response__checkbox"
+                                            [checked]="IsDocumentSelected(doc.EvidenceDocumentID)"
+                                            (change)="ToggleDocument(doc.EvidenceDocumentID)" />
+                                        <span>
+                                            <strong>{{ doc.FileName }}</strong>
+                                            <span class="cred-report-response__muted"> · {{ doc.SourceLabel }}</span>
+                                        </span>
+                                    </label>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                <div class="cred-report-response__actions">
+                    <button
+                        mjButton
+                        Variant="primary"
+                        type="submit"
+                        [disabled]="IsSubmitting || ResponseBody.trim().length === 0">
+                        {{ IsSubmitting ? 'Submitting...' : 'Submit response' }}
+                    </button>
+                </div>
+            </form>
+        }
+    }
+</section>

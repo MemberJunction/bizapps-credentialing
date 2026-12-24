@@ -36,7 +36,7 @@ import {
 } from '@mj-biz-apps/credentialing-core-entities-server';
 import type { mjBizAppsCredentialingProgramVersionEntity } from '@mj-biz-apps/credentialing-entities';
 import { WithActors } from '../actors.js';
-import { FindRows, Quote, RequireSave } from '../wire.js';
+import { FindRows, LoadUserInfo, Quote, RequireSave } from '../wire.js';
 import { EnsureWorldSubject } from '../world/applicant-world.js';
 import {
     FixtureEvidenceStore,
@@ -46,6 +46,8 @@ import {
     FixtureTextExtractor,
 } from '../world/FixtureReading.js';
 import {
+    APPLICANT_ROLE,
+    EnsureUser,
     GetOrLoadWorld,
     READING_BOUND_REQUIREMENT,
     READING_UNBOUND_REQUIREMENT,
@@ -176,8 +178,8 @@ async function registerFixtures(ctx: IntegrationCheckContext): Promise<Fixtures>
 }
 
 async function scratchReadingSubject(ctx: IntegrationCheckContext, world: CredentialingWorld): Promise<Scratch> {
-    const contact = world.Applicants.SubjectReading.Contacts[0];
     const hex = runHex();
+    const contact = await EnsureUser(ctx, `prefill.contact.${hex}@example.test`, `Prefill${hex}`, [APPLICANT_ROLE], 'Applicant');
     const subject = await EnsureWorldSubject(ctx, {
         AccreditingOrganizationID: world.OrgA.ID,
         DisplayName: `Prefill Check ${hex}`,
@@ -337,12 +339,13 @@ const checks: NamedCheck[] = [
                     {
                         ProgramVersionID: tree.Version.ID,
                         Subject: { DisplayName: `Prefill Bound Subject ${hex}`, PrimaryEmail: `prefill.${hex}@example.test` },
-                        Contact: { Email: world.Applicants.SubjectReading.Contacts[0].Email, FirstName: 'Reading', LastName: 'Contact' },
+                        Contact: { Email: `prefill.bound.${hex}@example.test`, FirstName: 'Reading', LastName: 'Contact' },
                     },
                     { provider: ctx.Provider, user: world.StaffA },
                 ),
                 'InviteApplicant for bound program',
             );
+            const boundContact = await LoadUserInfo(ctx, `prefill.bound.${hex}@example.test`);
 
             await withQueueOn([invited.SubjectID], async () => {
                 fixtures.Text.Next = { Status: 'Extracted', Text: POLICY_TEXT, PageCount: 2, Note: null };
@@ -354,7 +357,7 @@ const checks: NamedCheck[] = [
                         Bytes: pdfBytes('bound'),
                     },
                     ctx.Provider,
-                    world.Applicants.SubjectReading.Contacts[0],
+                    boundContact,
                 );
                 await ReadingQueue.DrainOnce();
 
@@ -879,7 +882,7 @@ const checks: NamedCheck[] = [
             largeTree.Version.Status = 'Active';
             await RequireSave(largeTree.Version, 'activate large prefill version');
 
-            const contact = world.Applicants.SubjectReading.Contacts[0];
+            const contact = await EnsureUser(ctx, `prefill.large.${hex}@example.test`, `Large${hex}`, [APPLICANT_ROLE], 'Applicant');
             const subject = await EnsureWorldSubject(ctx, {
                 AccreditingOrganizationID: world.OrgA.ID,
                 DisplayName: `Large Prefill Subject ${hex}`,

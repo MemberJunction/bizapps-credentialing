@@ -16,7 +16,14 @@ import {
     type RunViewParams,
 } from '@memberjunction/core';
 import { IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
-import { CredentialingEntity, NOT_FOUND_REASON, ResponseSourceRules, type SourceDraft, type VersionStatus } from '@mj-biz-apps/credentialing-core';
+import {
+    CredentialingEntity,
+    NOT_FOUND_REASON,
+    ResponseSourceRules,
+    StandardAuthoringRules,
+    type SourceDraft,
+    type VersionStatus,
+} from '@mj-biz-apps/credentialing-core';
 import { mjBizAppsCredentialingResponseSourceEntity } from '@mj-biz-apps/credentialing-entities';
 import { LockedWrite, type StaleCheckRow } from './guards/LockedWrite.js';
 import { type LoadedVersion } from './guards/ParentVersionLoader.js';
@@ -43,6 +50,23 @@ interface SourceRow {
 
 @RegisterClass(BaseEntity, CredentialingEntity.ResponseSource)
 export class ResponseSourceEntityServer extends mjBizAppsCredentialingResponseSourceEntity {
+    private bindingWriteMarked = false;
+
+    /**
+     * Marks the next `Save` as a server-operation binding write (Draft or Active versions).
+     * Direct client writes remain restricted to Draft `Document Extraction` sources.
+     */
+    public MarkAsBindingWrite(): void {
+        this.bindingWriteMarked = true;
+    }
+
+    /** Narrows and marks a loaded `ResponseSource` entity for a server-operation binding write. */
+    public static MarkBindingWrite(entity: mjBizAppsCredentialingResponseSourceEntity): void {
+        if (entity instanceof ResponseSourceEntityServer) {
+            entity.MarkAsBindingWrite();
+        }
+    }
+
     /** Async validation carries the rules, so it must run on every save. */
     public override get DefaultSkipAsyncValidation(): boolean {
         return false;
@@ -50,18 +74,22 @@ export class ResponseSourceEntityServer extends mjBizAppsCredentialingResponseSo
 
     public override async Save(options?: EntitySaveOptions): Promise<boolean> {
         const kind = this.IsSaved ? 'update' : 'create';
-        return LockedWrite.Run(this, kind, async () => {
-            const standard = await this.loadStandard(this.IsSaved ? LockedWrite.LoadedString(this, 'StandardID') : this.StandardID);
-            if (standard == null) {
-                LockedWrite.Refuse(this, kind, NOT_FOUND_REASON);
-                return false;
-            }
-            if (!this.IsSaved || !UUIDsEqual(this.ProgramVersionID, standard.ProgramVersionID)) {
-                this.ProgramVersionID = standard.ProgramVersionID;
-            }
-            await VersionTree.LockVersion(standard.ProgramVersionID, this.ActiveUser, this.provider);
-            return super.Save(options);
-        });
+        try {
+            return await LockedWrite.Run(this, kind, async () => {
+                const standard = await this.loadStandard(this.IsSaved ? LockedWrite.LoadedString(this, 'StandardID') : this.StandardID);
+                if (standard == null) {
+                    LockedWrite.Refuse(this, kind, NOT_FOUND_REASON);
+                    return false;
+                }
+                if (!this.IsSaved || !UUIDsEqual(this.ProgramVersionID, standard.ProgramVersionID)) {
+                    this.ProgramVersionID = standard.ProgramVersionID;
+                }
+                await VersionTree.LockVersion(standard.ProgramVersionID, this.ActiveUser, this.provider);
+                return super.Save(options);
+            });
+        } finally {
+            this.bindingWriteMarked = false;
+        }
     }
 
     public override async Delete(options?: EntityDeleteOptions): Promise<boolean> {
@@ -173,10 +201,35 @@ export class ResponseSourceEntityServer extends mjBizAppsCredentialingResponseSo
         if (standard == null || version == null || !UUIDsEqual(version.ID, standard.ProgramVersionID)) {
             return NOT_FOUND_REASON;
         }
+        if (this.bindingWriteMarked) {
+            return this.bindingWriteRefusal(version.Status);
+        }
+        if (version.Status !== 'Draft') {
+            return LockedWrite.ReasonOf(StandardAuthoringRules.CanEditTree(version.Status));
+        }
+        if (this.SourceType !== 'Document Extraction' || (this.IsSaved && LockedWrite.LoadedString(this, 'SourceType') !== 'Document Extraction')) {
+            return 'Host-query and prior-response bindings can only be changed through the Data Bindings actions.';
+        }
         return this.listRefusal(standard, version.Status);
     }
 
-    /** Checks the standard's whole list of sources, with this row in it as it will be written. */
+    private bindingWriteRefusal(versionStatus: VersionStatus): string | null {
+        if (versionStatus === 'Retired') {
+            return LockedWrite.ReasonOf(StandardAuthoringRules.CanEditTree('Retired'));
+        }
+        if (this.IsSaved && LockedWrite.AnyChanged(this, ['SourceType'])) {
+            return 'A binding cannot change its source type.';
+        }
+        if (this.SourceType === 'Prior Response' && this.Mode !== 'Prefill Only') {
+            return 'Prior responses can be used only for prefill, never for verification.';
+        }
+        if (!Number.isInteger(this.Rank) || this.Rank < 1) {
+            return 'Rank must be a positive integer.';
+        }
+        return null;
+    }
+
+    /** Checks the standard's whole list of document extraction sources, with this row in it as it will be written. */
     private async listRefusal(standard: StandardRow, versionStatus: VersionStatus): Promise<string | null> {
         const params: RunViewParams[] = [
             {
@@ -191,7 +244,9 @@ export class ResponseSourceEntityServer extends mjBizAppsCredentialingResponseSo
         if (!sources.Success || !requirements.Success) {
             throw new Error(`reading the standard's sources failed: ${sources.ErrorMessage ?? requirements.ErrorMessage}`);
         }
-        const siblings = (sources.Results as SourceRow[]).filter((s) => !(this.IsSaved && UUIDsEqual(s.ID, this.ID)));
+        const siblings = (sources.Results as SourceRow[]).filter(
+            (s) => s.SourceType === 'Document Extraction' && !(this.IsSaved && UUIDsEqual(s.ID, this.ID)),
+        );
         const list: SourceDraft[] = [...siblings, this.asDraft()];
         const requirementIDs = requirements.Results.map((r) => r.ID);
         return LockedWrite.ReasonOf(ResponseSourceRules.Validate(list, { IntakeMode: standard.IntakeMode }, versionStatus, requirementIDs));

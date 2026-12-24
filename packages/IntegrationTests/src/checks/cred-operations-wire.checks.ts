@@ -11,7 +11,7 @@
  * `CRD-04 - Operations` on the server transport once, then restart MJAPI (docs/dev-instance.md).
  */
 import { randomUUID } from 'node:crypto';
-import type { IMetadataProvider, RemoteOpResult } from '@memberjunction/core';
+import { RunView, type IMetadataProvider, type RemoteOpResult } from '@memberjunction/core';
 import type { MJUserEntity } from '@memberjunction/core-entities';
 import { GetGlobalObjectStore } from '@memberjunction/global';
 import { GraphQLDataProvider, GraphQLProviderConfigData } from '@memberjunction/graphql-dataprovider';
@@ -26,11 +26,16 @@ import {
     CreateOrganizationOperation,
     CreateProgramOperation,
     CredentialingEntity,
+    GetCommitteesOperation,
+    NOT_FOUND_REASON,
     type CreateProgramInput,
 } from '@mj-biz-apps/credentialing-core';
 import { CountRows, FindRows, Quote, RequireSave } from '../wire.js';
 
 const ORG_A_NAME = 'Sample Accrediting Body A';
+const ORG_B_NAME = 'Sample Accrediting Body B';
+/** The committees entity, owned by BizApps Committees. */
+const COMMITTEES_ENTITY = 'Committees: Committees';
 /** The world's staff member of OrgA: holds only `Credentialing Staff` and a membership of OrgA. */
 const STAFF_A_EMAIL = 'staff.a@example.test';
 const ADMIN_EMAIL = 'admin@example.test';
@@ -102,11 +107,31 @@ async function openSession(ctx: IntegrationCheckContext, email: string): Promise
     return session;
 }
 
-/** OrgA's ID, which the server-transport run created. */
+/** An accrediting organization of the world, which the server-transport run created. */
+async function worldOrganization(ctx: IntegrationCheckContext, name: string): Promise<{ ID: string; OrganizationID: string }> {
+    const rows = await FindRows<{ ID: string; OrganizationID: string }>(
+        ctx,
+        CredentialingEntity.AccreditingOrganization,
+        `Name = '${Quote(name)}'`,
+        ['ID', 'OrganizationID'],
+    );
+    Assert(rows.length === 1, `${name} exists (run CRD-04 - Operations on the server transport first)`);
+    return rows[0];
+}
+
+/** OrgA's ID. */
 async function orgAID(ctx: IntegrationCheckContext): Promise<string> {
-    const rows = await FindRows<{ ID: string }>(ctx, CredentialingEntity.AccreditingOrganization, `Name = '${Quote(ORG_A_NAME)}'`, ['ID']);
-    Assert(rows.length === 1, `${ORG_A_NAME} exists (run CRD-04 - Operations on the server transport first)`);
-    return rows[0].ID;
+    return (await worldOrganization(ctx, ORG_A_NAME)).ID;
+}
+
+/** What a direct read of `entityName` through `session` gives: the refusal's message, or null when the read is allowed. */
+async function directReadRefusal(session: IMetadataProvider, entityName: string): Promise<string | null> {
+    try {
+        const result = await RunView.FromMetadataProvider(session).RunView<{ ID: string }>({ EntityName: entityName, Fields: ['ID'], MaxRows: 1, ResultType: 'simple' });
+        return result.Success ? null : (result.ErrorMessage ?? '');
+    } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+    }
 }
 
 function programInput(organizationID: string, label: string): CreateProgramInput {
@@ -227,6 +252,35 @@ const checks: NamedCheck[] = [
                 1,
                 'the membership returned',
             );
+        },
+    },
+    {
+        Id: 'cred-operations-wire.4',
+        Name: "over GraphQL, staff are given their organization's committees by Credentialing.GetCommittees, another organization's answer Record not found, and a direct read of Committees: Committees is refused",
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const orgA = await worldOrganization(ctx, ORG_A_NAME);
+            const orgB = await worldOrganization(ctx, ORG_B_NAME);
+            const owned = await FindRows<{ ID: string }>(ctx, COMMITTEES_ENTITY, `OrganizationID = '${Quote(orgA.OrganizationID)}'`, ['ID']);
+            const ownedIDs = owned.map((c) => c.ID.toLowerCase()).sort();
+            Assert(ownedIDs.length > 0, `${ORG_A_NAME} owns a committee (run CRD-04 - Operations on the server transport first)`);
+            await withSession(ctx, STAFF_A_EMAIL, async (session) => {
+                const given = await new GetCommitteesOperation().Execute({ AccreditingOrganizationID: orgA.ID }, { provider: session });
+                Assert(given.Success && given.Output != null, `GetCommittees as staff over GraphQL succeeds (${describe(given)})`);
+                AssertEqual(
+                    given.Output.Committees.map((c) => c.ID.toLowerCase()).sort().join(', '),
+                    ownedIDs.join(', '),
+                    "the committees staff are given (exactly their organization's)",
+                );
+
+                const other = await new GetCommitteesOperation().Execute({ AccreditingOrganizationID: orgB.ID }, { provider: session });
+                Assert(!other.Success, `GetCommittees for another organization is refused (${describe(other)})`);
+                AssertEqual(other.ResultCode, 'REFUSED', 'ResultCode');
+                AssertEqual(other.ErrorMessage, NOT_FOUND_REASON, 'ErrorMessage');
+
+                const refusal = await directReadRefusal(session, COMMITTEES_ENTITY);
+                Assert(refusal != null, `a direct read of ${COMMITTEES_ENTITY} as staff is refused`);
+                Assert(refusal.includes(`does not have read permissions on ${COMMITTEES_ENTITY}`), `the refusal is for want of permission, got "${refusal}"`);
+            });
         },
     },
 ];

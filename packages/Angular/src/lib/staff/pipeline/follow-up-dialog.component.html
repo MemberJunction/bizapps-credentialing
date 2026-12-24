@@ -1,0 +1,149 @@
+<mj-dialog [Visible]="Visible" [Title]="DialogTitle" Size="md" (Close)="Close()">
+    <div class="cred-followup">
+        @if (IsLoading) {
+            <mj-loading [Text]="Mode === 'start' ? 'Loading follow-up options...' : 'Loading linked conditions...'"></mj-loading>
+        } @else if (Mode === 'start' && Credential; as cred) {
+            <p class="cred-followup__context">
+                <strong>{{ cred.SubjectName }}</strong> — {{ cred.ProgramName }}
+            </p>
+
+            <fieldset class="cred-followup__fieldset">
+                <legend class="cred-followup__label">Follow-up type</legend>
+                <div class="cred-followup__kinds">
+                    @for (kind of FollowUpKinds; track kind) {
+                        <label class="cred-followup__radio">
+                            <input
+                                type="radio"
+                                name="FollowUpKind"
+                                [value]="kind"
+                                [checked]="SelectedKind === kind"
+                                (change)="SelectKind(kind)" />
+                            <span>{{ kind }}</span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+
+            @if (SelectedKind === 'Monitoring Report') {
+                <fieldset class="cred-followup__fieldset">
+                    <legend class="cred-followup__label">Conditions to monitor</legend>
+                    @if (OpenConditions.length === 0) {
+                        <p class="cred-followup__empty">This credential has no open decision conditions.</p>
+                    } @else {
+                        <div class="cred-followup__checklist">
+                            @for (cond of OpenConditions; track cond.ConditionID) {
+                                <label class="cred-followup__check" [class.cred-followup__check--disabled]="cond.MonitoringApplicationID !== null">
+                                    <input
+                                        type="checkbox"
+                                        [disabled]="cond.MonitoringApplicationID !== null || IsSubmitting"
+                                        [checked]="IsConditionSelected(cond.ConditionID)"
+                                        (change)="ToggleCondition(cond.ConditionID)" />
+                                    <span>
+                                        <strong>{{ cond.Body }}</strong>
+                                        <span class="cred-followup__meta">
+                                            Due {{ cond.DueOn }}
+                                            @if (cond.StandardCodes.length > 0) {
+                                                · {{ cond.StandardCodes.join(', ') }}
+                                            }
+                                            @if (cond.MonitoringApplicationID !== null) {
+                                                · Monitoring report in progress
+                                            }
+                                        </span>
+                                    </span>
+                                </label>
+                            }
+                        </div>
+                    }
+                </fieldset>
+            } @else {
+                <fieldset class="cred-followup__fieldset">
+                    <legend class="cred-followup__label">Sections to review</legend>
+                    @if (ActiveSections.length === 0) {
+                        <p class="cred-followup__empty">The active program version has no sections.</p>
+                    } @else {
+                        <div class="cred-followup__checklist">
+                            @for (sec of ActiveSections; track sec.ID) {
+                                <label class="cred-followup__check">
+                                    <input
+                                        type="checkbox"
+                                        [disabled]="IsSubmitting"
+                                        [checked]="IsSectionSelected(sec.ID)"
+                                        (change)="ToggleSection(sec.ID)" />
+                                    <span>{{ sec.Number }}. {{ sec.Name }}</span>
+                                </label>
+                            }
+                        </div>
+                    }
+                </fieldset>
+            }
+        } @else if (Mode === 'resolve' && ResolveTarget; as target) {
+            <p class="cred-followup__context">
+                <strong>{{ target.SubjectName }}</strong> — {{ target.ProgramName }} ({{ target.VersionLabel }})
+            </p>
+
+            @if (ResolutionDrafts.length === 0) {
+                <p class="cred-followup__empty">
+                    No conditions are linked to this follow-up application. Resolving marks the application Decided.
+                </p>
+            } @else {
+                <div class="cred-followup__resolutions">
+                    @for (draft of ResolutionDrafts; track draft.ConditionID) {
+                        <div class="cred-followup__resolution-card">
+                            <p class="cred-followup__cond-body">{{ draft.Body }}</p>
+                            <p class="cred-followup__meta">
+                                Due {{ draft.DueOn }}
+                                @if (draft.StandardCodes.length > 0) {
+                                    · {{ draft.StandardCodes.join(', ') }}
+                                }
+                            </p>
+                            <div class="cred-followup__outcome-row">
+                                <label class="cred-followup__radio">
+                                    <input
+                                        type="radio"
+                                        [name]="'Outcome_' + draft.ConditionID"
+                                        value="Met"
+                                        [disabled]="IsSubmitting"
+                                        [(ngModel)]="draft.Outcome" />
+                                    <span>Met</span>
+                                </label>
+                                <label class="cred-followup__radio">
+                                    <input
+                                        type="radio"
+                                        [name]="'Outcome_' + draft.ConditionID"
+                                        value="Not Met"
+                                        [disabled]="IsSubmitting"
+                                        [(ngModel)]="draft.Outcome" />
+                                    <span>Not Met</span>
+                                </label>
+                            </div>
+                            <textarea
+                                rows="2"
+                                class="cred-followup__textarea"
+                                [disabled]="IsSubmitting"
+                                placeholder="Resolution note (optional)"
+                                [(ngModel)]="draft.Note"></textarea>
+                        </div>
+                    }
+                </div>
+            }
+        }
+
+        @if (ErrorMessage) {
+            <mj-alert Variant="error" [Message]="ErrorMessage"></mj-alert>
+        }
+    </div>
+
+    <mj-dialog-actions>
+        <button
+            mjButton
+            Variant="primary"
+            type="button"
+            [disabled]="IsLoading || IsSubmitting"
+            (click)="Submit()">
+            {{ IsSubmitting ? 'Saving...' : Mode === 'start' ? 'Start follow-up' : 'Resolve follow-up' }}
+        </button>
+        <button mjButton Variant="outline" type="button" [disabled]="IsSubmitting" (click)="Close()">
+            Cancel
+        </button>
+    </mj-dialog-actions>
+</mj-dialog>

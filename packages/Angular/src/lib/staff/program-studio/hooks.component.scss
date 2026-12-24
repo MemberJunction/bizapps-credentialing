@@ -1,0 +1,167 @@
+:host {
+    display: block;
+}
+
+.cred-hooks {
+    margin: 0;
+    padding: var(--mj-space-4, 1rem);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-md, 6px);
+    background: var(--mj-bg-surface);
+    color: var(--mj-text-primary);
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-3, 0.75rem);
+}
+
+.cred-hooks__heading {
+    padding: 0 var(--mj-space-1, 0.25rem);
+    font-weight: var(--mj-font-semibold, 600);
+}
+
+.cred-hooks__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--mj-space-3, 0.75rem);
+    flex-wrap: wrap;
+}
+
+.cred-hooks__note {
+    margin: 0;
+    font-size: var(--mj-text-sm, 0.875rem);
+    color: var(--mj-text-secondary);
+}
+
+.cred-hooks__empty {
+    margin: 0;
+    font-size: var(--mj-text-sm, 0.875rem);
+    color: var(--mj-text-secondary);
+}
+
+.cred-hooks__saved {
+    margin: 0;
+    font-size: var(--mj-text-sm, 0.875rem);
+    color: var(--mj-status-success-text, var(--mj-status-success));
+}
+
+.cred-hooks__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-2, 0.5rem);
+}
+
+.cred-hooks__item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--mj-space-3, 0.75rem);
+    padding: var(--mj-space-2, 0.5rem) var(--mj-space-3, 0.75rem);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-sm, 4px);
+    background: var(--mj-bg-surface-elevated, var(--mj-bg-surface));
+    flex-wrap: wrap;
+}
+
+.cred-hooks__item-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-1, 0.25rem);
+    min-width: 0;
+}
+
+.cred-hooks__item-title {
+    display: flex;
+    align-items: center;
+    gap: var(--mj-space-2, 0.5rem);
+    flex-wrap: wrap;
+}
+
+.cred-hooks__name {
+    font-size: var(--mj-text-sm, 0.875rem);
+    font-weight: var(--mj-font-semibold, 600);
+}
+
+.cred-hooks__badge,
+.cred-hooks__stage,
+.cred-hooks__blocking {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px var(--mj-space-2, 0.5rem);
+    border-radius: var(--mj-radius-sm, 4px);
+    font-size: var(--mj-text-xs, 0.75rem);
+    background: var(--mj-bg-surface-muted, var(--mj-bg-surface-sunken));
+    border: 1px solid var(--mj-border-default);
+    color: var(--mj-text-secondary);
+}
+
+.cred-hooks__blocking {
+    color: var(--mj-status-warning-text, var(--mj-text-primary));
+    border-color: var(--mj-status-warning-border, var(--mj-border-default));
+    background: var(--mj-status-warning-bg, var(--mj-bg-surface-muted));
+}
+
+.cred-hooks__item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mj-space-3, 0.75rem);
+    font-size: var(--mj-text-xs, 0.75rem);
+    color: var(--mj-text-secondary);
+}
+
+.cred-hooks__item-actions {
+    display: flex;
+    gap: var(--mj-space-2, 0.5rem);
+}
+
+.cred-hooks__form {
+    padding: var(--mj-space-3, 0.75rem);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-sm, 4px);
+    background: var(--mj-bg-surface-sunken, var(--mj-bg-surface-elevated));
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-3, 0.75rem);
+}
+
+.cred-hooks__form-title {
+    margin: 0;
+    font-size: var(--mj-text-sm, 0.875rem);
+    font-weight: var(--mj-font-semibold, 600);
+}
+
+.cred-hooks__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--mj-space-3, 0.75rem);
+}
+
+.cred-hooks__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-1, 0.25rem);
+}
+
+.cred-hooks__field--full {
+    grid-column: 1 / -1;
+}
+
+.cred-hooks__label {
+    font-size: var(--mj-text-xs, 0.75rem);
+    font-weight: var(--mj-font-medium, 500);
+    color: var(--mj-text-secondary);
+}
+
+.cred-hooks__form-actions {
+    display: flex;
+    gap: var(--mj-space-2, 0.5rem);
+}
+
+.cred-hooks__field .mj-input,
+.cred-hooks__field mj-dropdown,
+.cred-hooks__field mj-numeric-input {
+    min-height: 44px;
+}

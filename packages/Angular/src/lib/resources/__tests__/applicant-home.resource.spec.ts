@@ -50,6 +50,8 @@ const SAMPLE_SUBJECTS: readonly MySubject[] = [
                 SubmittedAt: null,
                 ConfirmedCount: 2,
                 StandardCount: 5,
+                IsRenewal: false,
+                RenewalBanner: null,
             },
             {
                 ApplicationID: 'A2222222-2222-2222-2222-222222222222',
@@ -61,6 +63,8 @@ const SAMPLE_SUBJECTS: readonly MySubject[] = [
                 SubmittedAt: '2026-10-15T00:00:00.000Z',
                 ConfirmedCount: 5,
                 StandardCount: 5,
+                IsRenewal: false,
+                RenewalBanner: null,
             },
         ],
     },

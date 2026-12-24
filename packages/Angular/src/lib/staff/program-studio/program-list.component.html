@@ -1,7 +1,7 @@
 <nav class="cred-list" aria-labelledby="cred-list-heading">
     <div class="cred-list__header">
         <h2 id="cred-list-heading" class="cred-list__heading">Programs</h2>
-        <button mjButton Variant="primary" Size="sm" type="button" (click)="RequestNew()">
+        <button mjButton Variant="primary" type="button" (click)="RequestNew()">
             <i class="fa-solid fa-plus" aria-hidden="true"></i> New program
         </button>
     </div>
@@ -31,10 +31,10 @@
         </ul>
         @if (Page.TotalCount > PageSize) {
             <div class="cred-list__pager" role="navigation" aria-label="Programs pagination">
-                <span class="cred-list__pager-summary">{{ Page.StartIndex }}–{{ Page.EndIndex }} of {{ Page.TotalCount }}</span>
+                <span class="cred-list__pager-summary" id="cred-programs-pager-summary">{{ Page.StartIndex }}–{{ Page.EndIndex }} of {{ Page.TotalCount }}</span>
                 <div class="cred-list__pager-actions">
-                    <button mjButton Variant="outline" Size="sm" type="button" [disabled]="Page.PageIndex === 0" (click)="PreviousPage()">Previous</button>
-                    <button mjButton Variant="outline" Size="sm" type="button" [disabled]="Page.PageIndex + 1 >= Page.TotalPages" (click)="NextPage()">Next</button>
+                    <button mjButton Variant="outline" type="button" [disabled]="Page.PageIndex === 0" aria-describedby="cred-programs-pager-summary" (click)="PreviousPage()">Previous</button>
+                    <button mjButton Variant="outline" type="button" [disabled]="Page.PageIndex + 1 >= Page.TotalPages" aria-describedby="cred-programs-pager-summary" (click)="NextPage()">Next</button>
                 </div>
             </div>
         }
