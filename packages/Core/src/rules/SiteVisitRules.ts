@@ -1,6 +1,7 @@
 import type { mjBizAppsCredentialingSiteVisitEntity } from '@mj-biz-apps/credentialing-entities';
 import type { ApplicationStatus } from './ApplicationLifecycleRules.js';
 import type { RuleResult } from './RuleResult.js';
+import type { VisitInterviewLabel } from './VisitInterviewRules.js';
 
 /** Delivery format of a site visit, derived from the generated `SiteVisit` entity. */
 export type SiteVisitFormat = mjBizAppsCredentialingSiteVisitEntity['Format'];
@@ -9,7 +10,7 @@ export type SiteVisitFormat = mjBizAppsCredentialingSiteVisitEntity['Format'];
 export type SiteVisitStatus = mjBizAppsCredentialingSiteVisitEntity['Status'];
 
 /** Valid site visit formats. */
-export const SITE_VISIT_FORMATS: readonly SiteVisitFormat[] = ['On Site', 'Virtual', 'Hybrid'];
+export const SITE_VISIT_FORMATS: readonly SiteVisitFormat[] = ['On Site', 'Virtual'];
 
 /** Valid site visit lifecycle statuses. */
 export const SITE_VISIT_STATUSES: readonly SiteVisitStatus[] = ['Planned', 'Confirmed', 'Completed', 'Cancelled'];
@@ -20,6 +21,13 @@ const SCHEDULABLE_APPLICATION_STATUSES: ReadonlySet<ApplicationStatus> = new Set
     'In Review',
     'Info Requested',
     'Site Visit',
+]);
+
+const SETTLED_INTERVIEW_LABELS: ReadonlySet<VisitInterviewLabel> = new Set([
+    'Read',
+    'Cancelled',
+    'Did not take part',
+    'Status unavailable',
 ]);
 
 function validateWindowAndFormat(startsAt: string, endsAt: string, format: string): RuleResult {
@@ -42,7 +50,7 @@ function validateWindowAndFormat(startsAt: string, endsAt: string, format: strin
     if (!SITE_VISIT_FORMATS.includes(format as SiteVisitFormat)) {
         return {
             Allowed: false,
-            Reason: 'Choose On Site, Virtual, or Hybrid.',
+            Reason: 'Choose On Site or Virtual.',
         };
     }
     return { Allowed: true };
@@ -53,31 +61,51 @@ function validateWindowAndFormat(startsAt: string, endsAt: string, format: strin
  */
 export class SiteVisitRules {
     /**
-     * Validates whether an application may advance out of the `Site Visit` stage. Cancelled visits
-     * are ignored; at least one `Completed` visit is required.
+     * Validates whether an application may advance out of the `Site Visit` stage. Every visit must
+     * be `Completed` or `Cancelled`, every interview must be settled, no interview may have an
+     * unavailable status, and at least one visit must be `Completed` or one interview `Read`.
      */
-    public static CanLeaveStage(visits: readonly { Status: string }[]): RuleResult {
-        const hasCompleted = visits.some((v) => v.Status !== 'Cancelled' && v.Status === 'Completed');
-        if (!hasCompleted) {
+    public static CanLeaveStage(
+        visits: readonly { Status: string }[],
+        interviews: readonly VisitInterviewLabel[],
+    ): RuleResult {
+        if (visits.some((v) => v.Status !== 'Completed' && v.Status !== 'Cancelled')) {
             return {
                 Allowed: false,
-                Reason: 'Record the site visit as completed before moving on.',
+                Reason: 'Complete or cancel every part of the site visit before moving on.',
+            };
+        }
+        if (interviews.some((label) => !SETTLED_INTERVIEW_LABELS.has(label))) {
+            return {
+                Allowed: false,
+                Reason: 'Read or cancel every staff interview before moving on.',
+            };
+        }
+        if (interviews.some((label) => label === 'Status unavailable')) {
+            return {
+                Allowed: false,
+                Reason: 'Staff interviews could not be checked. Try again in a few minutes.',
+            };
+        }
+        const hasCompletedVisit = visits.some((v) => v.Status === 'Completed');
+        const hasReadInterview = interviews.some((label) => label === 'Read');
+        if (!hasCompletedVisit && !hasReadInterview) {
+            return {
+                Allowed: false,
+                Reason: 'Complete at least one part of the site visit before moving on.',
             };
         }
         return { Allowed: true };
     }
 
     /**
-     * Validates scheduling a new site visit for an application and review team.
+     * Validates whether a part (a scheduled visit or a staff interview) can be added to a site visit team.
      */
-    public static CanSchedule(input: {
+    public static CanAddPart(input: {
         ApplicationStatus: ApplicationStatus;
         SiteVisitEnabled: boolean;
         TeamKind: string;
         TeamStatus: string;
-        StartsAt: string;
-        EndsAt: string;
-        Format: string;
     }): RuleResult {
         if (!input.SiteVisitEnabled) {
             return {
@@ -102,6 +130,25 @@ export class SiteVisitRules {
                 Allowed: false,
                 Reason: 'Only an active Site Visit team can schedule a visit.',
             };
+        }
+        return { Allowed: true };
+    }
+
+    /**
+     * Validates scheduling a new site visit for an application and review team.
+     */
+    public static CanSchedule(input: {
+        ApplicationStatus: ApplicationStatus;
+        SiteVisitEnabled: boolean;
+        TeamKind: string;
+        TeamStatus: string;
+        StartsAt: string;
+        EndsAt: string;
+        Format: string;
+    }): RuleResult {
+        const canAdd = SiteVisitRules.CanAddPart(input);
+        if (!canAdd.Allowed) {
+            return canAdd;
         }
         return validateWindowAndFormat(input.StartsAt, input.EndsAt, input.Format);
     }

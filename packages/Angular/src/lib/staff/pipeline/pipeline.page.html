@@ -34,7 +34,7 @@
     }
 
     @if (ActionError) {
-        <mj-alert Variant="error" [Message]="ActionError" [Dismissible]="true" (Dismissed)="ActionError = ''"></mj-alert>
+        <mj-alert #ActionAlert Variant="error" Role="alert" [Message]="ActionError" [Dismissible]="true" (Dismissed)="ActionError = ''"></mj-alert>
     }
 
     <section class="cred-pipeline__kpis" aria-label="Pipeline key performance indicators">
@@ -687,7 +687,7 @@
                         (Changed)="OnTeamsChanged()">
                     </bizapps-cred-teams-panel>
 
-                    @if (detail.Application.SiteVisitEnabled || (detail.SiteVisits?.length ?? 0) > 0) {
+                    @if (detail.Application.SiteVisitEnabled || (detail.SiteVisits?.length ?? 0) > 0 || detail.VisitInterviews.length > 0) {
                         <bizapps-cred-site-visit-panel
                             [Provider]="ProviderToUse"
                             [ApplicationID]="detail.Application.ApplicationID"
@@ -695,6 +695,9 @@
                             [SiteVisitEnabled]="detail.Application.SiteVisitEnabled ?? false"
                             [Teams]="detail.Teams ?? []"
                             [SiteVisits]="detail.SiteVisits ?? []"
+                            [Interviews]="detail.VisitInterviews"
+                            [Topics]="detail.VisitInterviewTopics"
+                            [TopicsUnavailable]="detail.VisitInterviewTopicsUnavailable"
                             (Changed)="OnTeamsChanged()">
                         </bizapps-cred-site-visit-panel>
                     }

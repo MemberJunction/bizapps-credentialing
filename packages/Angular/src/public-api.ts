@@ -90,7 +90,9 @@ export { FollowUpDialogComponent, type FollowUpResolutionDraft, type FollowUpSec
 export { TeamsPanelComponent } from './lib/staff/pipeline/teams-panel.component';
 export { TeamsPanelModel, type TeamKindOption } from './lib/staff/pipeline/teams-panel.model';
 export { SiteVisitPanelComponent } from './lib/staff/pipeline/site-visit-panel.component';
-export { SiteVisitPanelModel, type SiteVisitFormInput } from './lib/staff/pipeline/site-visit-panel.model';
+export { SiteVisitPanelModel, type SiteVisitDisplayGroup, type SiteVisitFormInput, type SiteVisitTeamCard } from './lib/staff/pipeline/site-visit-panel.model';
+export { VisitInterviewsComponent, type VisitInterviewConfirmState, type VisitInterviewDraftPerson } from './lib/staff/pipeline/visit-interviews.component';
+export { VisitInterviewsModel, type ValidateVisitInterviewRequestInput, type ValidateVisitInterviewResendInput, type VisitInterviewActionAvailability, type VisitInterviewGroup, type VisitInterviewResultMessage } from './lib/staff/pipeline/visit-interviews.model';
 export { TeamReportComponent } from './lib/review/team-report/team-report.component';
 export { TeamReportModel } from './lib/review/team-report/team-report.model';
 export { ReportResponseComponent } from './lib/applicant/report-response/report-response.component';
@@ -179,6 +181,7 @@ export {
     FormatApplicationAction,
     FormatApplicationProgress,
     FormatSiteVisitSummary,
+    FormatVisitInterviewsSummary,
     VisibleSiteVisits,
     NO_SUBJECT_MESSAGE,
     NO_APPLICATIONS_MESSAGE,
@@ -267,6 +270,14 @@ export {
     type DocketTone,
 } from './lib/review/docket/docket-model';
 export { ReviewWorkspacePage, type ReviewWorkspaceSelection } from './lib/review/workspace/review-workspace.page';
+export { StaffInterviewsComponent } from './lib/review/workspace/staff-interviews.component';
+export {
+    StaffInterviewsModel,
+    type StaffInterviewNotePosted,
+    type StaffInterviewPointEntry,
+    type StaffInterviewPointGroup,
+    type StaffInterviewStandardGroup,
+} from './lib/review/workspace/staff-interviews.model';
 export {
     COMPARABLE_ANSWERS_NOTE,
     CONFLICT_ATTESTATION_PROMPT,

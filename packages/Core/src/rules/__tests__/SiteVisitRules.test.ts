@@ -1,35 +1,85 @@
 import { describe, expect, it } from 'vitest';
 import { SiteVisitRules } from '../SiteVisitRules.js';
 
+import type { VisitInterviewLabel } from '../VisitInterviewRules.js';
+
+function leave(visitStatuses: readonly string[], interviewLabels: readonly VisitInterviewLabel[]) {
+    return SiteVisitRules.CanLeaveStage(
+        visitStatuses.map((Status) => ({ Status })),
+        interviewLabels,
+    );
+}
+
 describe('SiteVisitRules', () => {
     describe('CanLeaveStage', () => {
-        it('refuses leaving Site Visit when no site visits exist', () => {
-            expect(SiteVisitRules.CanLeaveStage([])).toEqual({
+        it('refuses leaving Site Visit when no site visits or interviews exist', () => {
+            expect(leave([], [])).toEqual({
                 Allowed: false,
-                Reason: 'Record the site visit as completed before moving on.',
+                Reason: 'Complete at least one part of the site visit before moving on.',
             });
         });
 
-        it('refuses leaving Site Visit when only Planned, Confirmed, or Cancelled visits exist', () => {
-            expect(
-                SiteVisitRules.CanLeaveStage([
-                    { Status: 'Planned' },
-                    { Status: 'Confirmed' },
-                    { Status: 'Cancelled' },
-                ]),
-            ).toEqual({
+        it('refuses when any visit is neither Completed nor Cancelled', () => {
+            expect(leave(['Planned'], [])).toEqual({
                 Allowed: false,
-                Reason: 'Record the site visit as completed before moving on.',
+                Reason: 'Complete or cancel every part of the site visit before moving on.',
+            });
+            expect(leave(['Completed', 'Planned'], [])).toEqual({
+                Allowed: false,
+                Reason: 'Complete or cancel every part of the site visit before moving on.',
+            });
+            expect(leave(['Planned', 'Confirmed', 'Cancelled'], [])).toEqual({
+                Allowed: false,
+                Reason: 'Complete or cancel every part of the site visit before moving on.',
+            });
+            expect(leave(['Planned'], ['Finished'])).toEqual({
+                Allowed: false,
+                Reason: 'Complete or cancel every part of the site visit before moving on.',
             });
         });
 
-        it('allows leaving Site Visit when at least one visit is Completed, ignoring Cancelled visits', () => {
-            expect(
-                SiteVisitRules.CanLeaveStage([
-                    { Status: 'Cancelled' },
-                    { Status: 'Completed' },
-                ]),
-            ).toEqual({ Allowed: true });
+        it('refuses when an interview is not Read, Cancelled, Did not take part, or Status unavailable', () => {
+            expect(leave(['Completed'], ['Finished'])).toEqual({
+                Allowed: false,
+                Reason: 'Read or cancel every staff interview before moving on.',
+            });
+            expect(leave(['Completed'], ['Email failed'])).toEqual({
+                Allowed: false,
+                Reason: 'Read or cancel every staff interview before moving on.',
+            });
+            expect(leave(['Completed'], ['Being scored'])).toEqual({
+                Allowed: false,
+                Reason: 'Read or cancel every staff interview before moving on.',
+            });
+            expect(leave(['Completed'], ['Could not be scored'])).toEqual({
+                Allowed: false,
+                Reason: 'Read or cancel every staff interview before moving on.',
+            });
+            expect(leave(['Completed'], ['Finished', 'Status unavailable'])).toEqual({
+                Allowed: false,
+                Reason: 'Read or cancel every staff interview before moving on.',
+            });
+        });
+
+        it('refuses when an interview status is unavailable', () => {
+            expect(leave(['Completed'], ['Status unavailable'])).toEqual({
+                Allowed: false,
+                Reason: 'Staff interviews could not be checked. Try again in a few minutes.',
+            });
+        });
+
+        it('refuses when no visit is Completed and no interview is Read', () => {
+            expect(leave(['Cancelled'], ['Did not take part'])).toEqual({
+                Allowed: false,
+                Reason: 'Complete at least one part of the site visit before moving on.',
+            });
+        });
+
+        it('allows leaving Site Visit when at least one part is completed or read and none block', () => {
+            expect(leave(['Cancelled', 'Completed'], [])).toEqual({ Allowed: true });
+            expect(leave([], ['Read'])).toEqual({ Allowed: true });
+            expect(leave(['Completed'], ['Did not take part'])).toEqual({ Allowed: true });
+            expect(leave(['Completed'], ['Cancelled'])).toEqual({ Allowed: true });
         });
     });
 
@@ -47,7 +97,7 @@ describe('SiteVisitRules', () => {
         it('allows scheduling for an active Site Visit team with valid times and format', () => {
             expect(SiteVisitRules.CanSchedule(validBase)).toEqual({ Allowed: true });
             expect(SiteVisitRules.CanSchedule({ ...validBase, ApplicationStatus: 'In Review', Format: 'Virtual' })).toEqual({ Allowed: true });
-            expect(SiteVisitRules.CanSchedule({ ...validBase, ApplicationStatus: 'Submitted', Format: 'Hybrid' })).toEqual({ Allowed: true });
+            expect(SiteVisitRules.CanSchedule({ ...validBase, ApplicationStatus: 'Submitted', Format: 'On Site' })).toEqual({ Allowed: true });
         });
 
         it('refuses when the Site Visit stage is off on the version', () => {
@@ -114,7 +164,11 @@ describe('SiteVisitRules', () => {
             });
             expect(SiteVisitRules.CanSchedule({ ...validBase, Format: 'Phone' })).toEqual({
                 Allowed: false,
-                Reason: 'Choose On Site, Virtual, or Hybrid.',
+                Reason: 'Choose On Site or Virtual.',
+            });
+            expect(SiteVisitRules.CanSchedule({ ...validBase, Format: 'Hybrid' })).toEqual({
+                Allowed: false,
+                Reason: 'Choose On Site or Virtual.',
             });
         });
     });
@@ -161,6 +215,15 @@ describe('SiteVisitRules', () => {
             ).toEqual({
                 Allowed: false,
                 Reason: 'Choose Planned or Confirmed for a scheduled site visit.',
+            });
+            expect(
+                SiteVisitRules.CanUpdate(
+                    { Status: 'Planned' },
+                    { ...validUpdate, Format: 'Hybrid' },
+                ),
+            ).toEqual({
+                Allowed: false,
+                Reason: 'Choose On Site or Virtual.',
             });
         });
     });

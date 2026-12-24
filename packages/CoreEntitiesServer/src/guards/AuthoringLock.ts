@@ -54,6 +54,8 @@ export const PANEL_VOTE_OPEN_LOCK_BUSY_REASON = 'This panel vote is being opened
  *   lock still holds when the rows are written. Every writer of a `SubjectContact` row holds the
  *   subject lock (a contact row decides conflicts of interest, so assigning a reviewer and adding that
  *   reviewer as a contact cannot both pass); a brand-new subject has no one to race.
+ *   `RequestVisitInterviews`, `ResendVisitInterview` and `CancelVisitInterview` take the subject lock
+ *   then the application lock for their row writes and commit before calling `BaseVisitInterviewProvider`.
  * - `cred-credential:<id>` — taken by every write of a credential and its status changes and cycles.
  *   A unit that starts from a credential (the renewal sweep, a status change) first reads the
  *   credential's `SubjectID` without a lock, then takes subject → [application] → credential and

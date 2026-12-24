@@ -56,6 +56,7 @@ import type {
   mjBizAppsCredentialingReviewRunEntityType,
   mjBizAppsCredentialingReviewTeamEntityType,
   mjBizAppsCredentialingSectionEntityType,
+  mjBizAppsCredentialingSiteVisitInterviewEntityType,
   mjBizAppsCredentialingSiteVisitEntityType,
   mjBizAppsCredentialingStaffTaskEntityType,
   mjBizAppsCredentialingStandardResponseEntityType,
@@ -13726,6 +13727,271 @@ export class mjBizAppsCredentialingSectionEntity extends BaseEntity<mjBizAppsCre
 
 
 /**
+ * MJ_BizApps_Credentialing: Site Visit Interviews - strongly typed entity sub-class
+ * * Schema: __mj_BizAppsCredentialing
+ * * Base Table: SiteVisitInterview
+ * * Base View: vwSiteVisitInterviews
+ * * @description One person asked to take an AI interview about one standard as part of a site visit.
+ * * Primary Key: ID
+ * @extends {BaseEntity}
+ * @class
+ * @public
+ */
+@RegisterClass(BaseEntity, 'MJ_BizApps_Credentialing: Site Visit Interviews')
+export class mjBizAppsCredentialingSiteVisitInterviewEntity extends BaseEntity<mjBizAppsCredentialingSiteVisitInterviewEntityType> {
+    /**
+    * Loads the MJ_BizApps_Credentialing: Site Visit Interviews record from the database
+    * @param ID: string - primary key value to load the MJ_BizApps_Credentialing: Site Visit Interviews record.
+    * @param EntityRelationshipsToLoad - (optional) the relationships to load
+    * @returns {Promise<boolean>} - true if successful, false otherwise
+    * @public
+    * @async
+    * @memberof mjBizAppsCredentialingSiteVisitInterviewEntity
+    * @method
+    * @override
+    */
+    public async Load(ID: string, EntityRelationshipsToLoad?: string[]) : Promise<boolean> {
+        const compositeKey: CompositeKey = new CompositeKey();
+        compositeKey.KeyValuePairs.push({ FieldName: 'ID', Value: ID });
+        return await super.InnerLoad(compositeKey, EntityRelationshipsToLoad);
+    }
+
+    /**
+    * * Field Name: ID
+    * * Display Name: ID
+    * * SQL Data Type: uniqueidentifier
+    * * Default Value: newsequentialid()
+    * * Description: Unique identifier for the site visit interview.
+    */
+    get ID(): string {
+        return this.Get('ID');
+    }
+    set ID(value: string) {
+        this.Set('ID', value);
+    }
+
+    /**
+    * * Field Name: ApplicationID
+    * * Display Name: Application ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Applications (vwApplications.ID)
+    * * Description: The application being visited, set from the review team.
+    */
+    get ApplicationID(): string {
+        return this.Get('ApplicationID');
+    }
+    set ApplicationID(value: string) {
+        this.Set('ApplicationID', value);
+    }
+
+    /**
+    * * Field Name: SubjectID
+    * * Display Name: Subject ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Subjects (vwSubjects.ID)
+    * * Description: The subject of the application, server-set.
+    */
+    get SubjectID(): string {
+        return this.Get('SubjectID');
+    }
+    set SubjectID(value: string) {
+        this.Set('SubjectID', value);
+    }
+
+    /**
+    * * Field Name: ReviewTeamID
+    * * Display Name: Review Team ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Review Teams (vwReviewTeams.ID)
+    * * Description: The Site Visit review team that requested this interview.
+    */
+    get ReviewTeamID(): string {
+        return this.Get('ReviewTeamID');
+    }
+    set ReviewTeamID(value: string) {
+        this.Set('ReviewTeamID', value);
+    }
+
+    /**
+    * * Field Name: StandardID
+    * * Display Name: Standard ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Credentialing: Standards (vwStandards.ID)
+    * * Description: The standard the interview is about.
+    */
+    get StandardID(): string {
+        return this.Get('StandardID');
+    }
+    set StandardID(value: string) {
+        this.Set('StandardID', value);
+    }
+
+    /**
+    * * Field Name: PersonName
+    * * Display Name: Person Name
+    * * SQL Data Type: nvarchar(200)
+    * * Description: Full name of the person asked to be interviewed.
+    */
+    get PersonName(): string {
+        return this.Get('PersonName');
+    }
+    set PersonName(value: string) {
+        this.Set('PersonName', value);
+    }
+
+    /**
+    * * Field Name: PersonTitle
+    * * Display Name: Person Title
+    * * SQL Data Type: nvarchar(200)
+    * * Description: Optional job title or role of the person interviewed.
+    */
+    get PersonTitle(): string | null {
+        return this.Get('PersonTitle');
+    }
+    set PersonTitle(value: string | null) {
+        this.Set('PersonTitle', value);
+    }
+
+    /**
+    * * Field Name: PersonEmail
+    * * Display Name: Person Email
+    * * SQL Data Type: nvarchar(255)
+    * * Description: Email address where the interview invitation is sent.
+    */
+    get PersonEmail(): string {
+        return this.Get('PersonEmail');
+    }
+    set PersonEmail(value: string) {
+        this.Set('PersonEmail', value);
+    }
+
+    /**
+    * * Field Name: DueAt
+    * * Display Name: Due At
+    * * SQL Data Type: datetimeoffset
+    * * Description: When the interview is due; the interview link stops working then.
+    */
+    get DueAt(): Date {
+        return this.Get('DueAt');
+    }
+    set DueAt(value: Date) {
+        this.Set('DueAt', value);
+    }
+
+    /**
+    * * Field Name: Status
+    * * Display Name: Status
+    * * SQL Data Type: nvarchar(20)
+    * * Default Value: Open
+    * * Value List Type: List
+    * * Possible Values 
+    *   * Cancelled
+    *   * Open
+    *   * Read
+    * * Description: Whether staff still wait for it (Open), a person has read it (Read), or it was cancelled; whether it was sent, is in progress or finished is read live from the interview system.
+    */
+    get Status(): 'Cancelled' | 'Open' | 'Read' {
+        return this.Get('Status');
+    }
+    set Status(value: 'Cancelled' | 'Open' | 'Read') {
+        this.Set('Status', value);
+    }
+
+    /**
+    * * Field Name: ReadByUserID
+    * * Display Name: Read By User ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
+    * * Description: The user who marked this interview as read; set only when Status is Read.
+    */
+    get ReadByUserID(): string | null {
+        return this.Get('ReadByUserID');
+    }
+    set ReadByUserID(value: string | null) {
+        this.Set('ReadByUserID', value);
+    }
+
+    /**
+    * * Field Name: ReadAt
+    * * Display Name: Read At
+    * * SQL Data Type: datetimeoffset
+    * * Description: When this interview was marked as read; set only when Status is Read.
+    */
+    get ReadAt(): Date | null {
+        return this.Get('ReadAt');
+    }
+    set ReadAt(value: Date | null) {
+        this.Set('ReadAt', value);
+    }
+
+    /**
+    * * Field Name: __mj_CreatedAt
+    * * Display Name: Created At
+    * * SQL Data Type: datetimeoffset
+    * * Default Value: getutcdate()
+    */
+    get __mj_CreatedAt(): Date {
+        return this.Get('__mj_CreatedAt');
+    }
+
+    /**
+    * * Field Name: __mj_UpdatedAt
+    * * Display Name: Updated At
+    * * SQL Data Type: datetimeoffset
+    * * Default Value: getutcdate()
+    */
+    get __mj_UpdatedAt(): Date {
+        return this.Get('__mj_UpdatedAt');
+    }
+
+    /**
+    * * Field Name: Application
+    * * Display Name: Application
+    * * SQL Data Type: nvarchar(200)
+    */
+    get Application(): string | null {
+        return this.Get('Application');
+    }
+
+    /**
+    * * Field Name: Subject
+    * * Display Name: Subject
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Subject(): string | null {
+        return this.Get('Subject');
+    }
+
+    /**
+    * * Field Name: ReviewTeam
+    * * Display Name: Review Team
+    * * SQL Data Type: nvarchar(200)
+    */
+    get ReviewTeam(): string | null {
+        return this.Get('ReviewTeam');
+    }
+
+    /**
+    * * Field Name: Standard
+    * * Display Name: Standard
+    * * SQL Data Type: nvarchar(50)
+    */
+    get Standard(): string | null {
+        return this.Get('Standard');
+    }
+
+    /**
+    * * Field Name: ReadByUser
+    * * Display Name: Read By User
+    * * SQL Data Type: nvarchar(100)
+    */
+    get ReadByUser(): string | null {
+        return this.Get('ReadByUser');
+    }
+}
+
+
+/**
  * MJ_BizApps_Credentialing: Site Visits - strongly typed entity sub-class
  * * Schema: __mj_BizAppsCredentialing
  * * Base Table: SiteVisit
@@ -13875,15 +14141,14 @@ export class mjBizAppsCredentialingSiteVisitEntity extends BaseEntity<mjBizAppsC
     * * SQL Data Type: nvarchar(20)
     * * Value List Type: List
     * * Possible Values 
-    *   * Hybrid
     *   * On Site
     *   * Virtual
-    * * Description: Visit format: On Site, Virtual, or Hybrid.
+    * * Description: Visit format: On Site or Virtual.
     */
-    get Format(): 'Hybrid' | 'On Site' | 'Virtual' {
+    get Format(): 'On Site' | 'Virtual' {
         return this.Get('Format');
     }
-    set Format(value: 'Hybrid' | 'On Site' | 'Virtual') {
+    set Format(value: 'On Site' | 'Virtual') {
         this.Set('Format', value);
     }
 

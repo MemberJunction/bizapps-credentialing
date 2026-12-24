@@ -66,6 +66,9 @@ function sampleDetail(): ApplicationDetail {
         HookRuns: [],
         AssessmentReviews: [],
         PanelVote: null,
+        VisitInterviews: [],
+        VisitInterviewTopics: [],
+        VisitInterviewTopicsUnavailable: false,
         StaffTasks: [
             {
                 ID: 'ST-1',

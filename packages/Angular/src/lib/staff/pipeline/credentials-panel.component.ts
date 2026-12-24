@@ -7,7 +7,15 @@ import { ChangeDetectorRef, Component, EventEmitter, Input, Output, inject } fro
 import { FormsModule } from '@angular/forms';
 import { Metadata, type IMetadataProvider } from '@memberjunction/core';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
-import { MJAlertComponent, MJButtonDirective, MJDialogActionsComponent, MJDialogComponent } from '@memberjunction/ng-ui-components';
+import {
+    MJAlertComponent,
+    MJButtonDirective,
+    MJDialogActionsComponent,
+    MJDialogComponent,
+    MJMenuComponent,
+    MJMenuItemComponent,
+    MJMenuTriggerDirective,
+} from '@memberjunction/ng-ui-components';
 import {
     ChangeCredentialStandingOperation,
     ChangeCredentialStatusOperation,
@@ -31,6 +39,7 @@ import { FollowUpDialogComponent } from './follow-up-dialog.component';
 import { PipelineData, type PipelineSubjectOption } from './pipeline-data';
 import {
     BuildExternalCredentialPayload,
+    CredentialRowActions,
     NeedsSecondStep,
     REVOKE_CONFIRMATION,
     STANDING_REASON_REQUIRED,
@@ -38,6 +47,8 @@ import {
     StandingActionLabel,
     StatusActionLabel,
     SubjectsMatchingProgram,
+    type CredentialRowAction,
+    type CredentialRowActionSet,
     type ExternalCredentialDraft,
 } from './credentials-panel.model';
 import { UUIDsEqual } from '@memberjunction/global';
@@ -78,7 +89,19 @@ function emptyExternalDraft(): ExternalCredentialDraft {
 @Component({
     standalone: true,
     selector: 'bizapps-cred-credentials-panel',
-    imports: [FormsModule, SharedGenericModule, MJAlertComponent, MJButtonDirective, MJDialogComponent, MJDialogActionsComponent, RecordHistoryComponent, FollowUpDialogComponent],
+    imports: [
+        FormsModule,
+        SharedGenericModule,
+        MJAlertComponent,
+        MJButtonDirective,
+        MJDialogComponent,
+        MJDialogActionsComponent,
+        MJMenuComponent,
+        MJMenuItemComponent,
+        MJMenuTriggerDirective,
+        RecordHistoryComponent,
+        FollowUpDialogComponent,
+    ],
     templateUrl: './credentials-panel.component.html',
     styleUrls: ['./credentials-panel.component.scss'],
 })
@@ -128,6 +151,40 @@ export class CredentialsPanelComponent {
     public ExternalDraft: ExternalCredentialDraft = emptyExternalDraft();
 
     @Output() public readonly FollowUpStarted = new EventEmitter<string>();
+
+    /** The row's next logical step, and what its `More` menu lists. */
+    public RowActions(credential: StaffCredentialView): CredentialRowActionSet {
+        return CredentialRowActions(credential);
+    }
+
+    public RunAction(credential: StaffCredentialView, action: CredentialRowAction): void {
+        switch (action.Kind) {
+            case 'Status':
+                this.StartChange(credential, action.To);
+                break;
+            case 'Standing':
+                this.StartStandingChange(credential, action.To);
+                break;
+            case 'FollowUp':
+                this.OpenFollowUp(credential);
+                break;
+            case 'Certificate':
+                void this.DownloadCertificate(credential);
+                break;
+            case 'History':
+                this.OpenHistory(credential);
+                break;
+        }
+    }
+
+    /** One certificate downloads at a time; nothing else waits for it. */
+    public IsActionDisabled(action: CredentialRowAction): boolean {
+        return action.Kind === 'Certificate' && this.DownloadingID !== null;
+    }
+
+    public RowActionLabel(credential: StaffCredentialView, action: CredentialRowAction): string {
+        return action.Kind === 'Certificate' && this.DownloadingID === credential.CredentialID ? 'Downloading...' : action.Label;
+    }
 
     public OpenFollowUp(credential: StaffCredentialView): void {
         this.FollowUpCredential = credential;

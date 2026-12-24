@@ -16,8 +16,10 @@ import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite } from '../guards/OperationWrite.js';
 import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { DurableSteps } from '../hooks/HookTriggers.js';
+import { VisitInterviews } from '../visits/VisitInterviews.js';
 import { OperationSupport } from './OperationSupport.js';
 import { RequireRule } from './ResponseWorkspaceHelper.js';
+import { SiteVisitSupport } from './SiteVisitSupport.js';
 
 interface TeamLookupRow {
     ID: string;
@@ -64,7 +66,7 @@ export class DissolveReviewTeamServerOperation extends DissolveReviewTeamOperati
             OperationSupport.Refuse(IMPORTED_RECORD_REASON);
         }
 
-        return OperationWrite.Run(provider, async (scope) => {
+        const { output, applicationID } = await OperationWrite.Run(provider, async (scope) => {
             await AuthoringLock.ForSubject(initial.Subject.ID, provider, user);
             await AuthoringLock.ForApplication(initial.Application.ID, provider, user);
 
@@ -86,15 +88,25 @@ export class DissolveReviewTeamServerOperation extends DissolveReviewTeamOperati
 
             team.Status = 'Dissolved';
             await scope.Save(team);
+            scope.CacheParentSubject(CredentialingEntity.Application, fresh.Application.ID, fresh.Subject.ID);
+
+            await SiteVisitSupport.CancelOpenOfTeam(scope, team.ID, fresh.Subject.ID, user);
+            await VisitInterviews.CancelOpen(scope, { ReviewTeamID: team.ID });
 
             await DurableSteps.Enqueue(scope, 'Credentialing: Reconcile Team Spaces', {
                 ApplicationID: fresh.Application.ID,
             });
 
             return {
-                ReviewTeamID: team.ID,
-                Status: team.Status,
+                applicationID: fresh.Application.ID,
+                output: {
+                    ReviewTeamID: team.ID,
+                    Status: team.Status,
+                },
             };
         });
+
+        await VisitInterviews.TurnOffLinks(applicationID, provider);
+        return output;
     }
 }

@@ -17,10 +17,11 @@ import {
 } from './constants.js';
 import { InviteMailer, type MailOutcome } from './InviteMailer.js';
 import {
-    BuildMintParams,
+    BuildMintParamsFor,
     ComposeInvitationEmail,
     GroupTargetsByStep,
     MergeStepTargets,
+    MintRequestForAssessment,
     PlanPendingInvites,
     ReadMintOutput,
     ResolveRecipients,
@@ -30,6 +31,7 @@ import {
     type InterviewStandardRow,
     type InvitationEmail,
     type InviteTarget,
+    type MintInviteRequest,
     type MintedInvite,
     type StandardRow,
 } from './InviteMapping.js';
@@ -151,8 +153,8 @@ export class InterviewInvites {
         if (targets.length === 0) {
             return { Context: context, Sent: [] };
         }
-        const base = InterviewInvites.requiredBase();
-        const principal = (InterviewInvites.Seams.ServicePrincipal ?? InterviewInvites.ServicePrincipal)();
+        const base = InterviewInvites.RequiredBase();
+        const principal = InterviewInvites.ResolveServicePrincipal();
         const claim = InterviewInvites.Seams.ClaimPending ?? InterviewInvites.claimPending;
         const sent: SentInvite[] = [];
         for (const group of GroupTargetsByStep(targets)) {
@@ -189,7 +191,7 @@ export class InterviewInvites {
     /** The default `FindDueDrafts`, as the system user: one query per mapped `Before Submission` standard. */
     private static async findDueDrafts(now: Date, provider: IMetadataProvider): Promise<string[]> {
         const system = SystemUser.Get('Finding applications waiting for a Caliber interview invitation');
-        const mappings = await simple<{ StandardID: string }>(provider, system, INTERVIEW_STANDARD_ENTITY, '', ['StandardID']);
+        const mappings = await SimpleRead<{ StandardID: string }>(provider, system, INTERVIEW_STANDARD_ENTITY, '', ['StandardID']);
         if (mappings.length === 0) {
             return [];
         }
@@ -197,12 +199,12 @@ export class InterviewInvites {
         if (invites == null) {
             throw new Error(`The entity ${INTERVIEW_INVITE_ENTITY} is not in this server's metadata.`);
         }
-        const standards = await simple<{ ID: string; ProgramVersionID: string }>(provider, system, CredentialingEntity.Standard,
+        const standards = await SimpleRead<{ ID: string; ProgramVersionID: string }>(provider, system, CredentialingEntity.Standard,
             `ResponseType = N'Assessment' AND AssessmentTiming = N'Before Submission' AND ID IN (${mappings.map((m) => `'${QuoteSql(m.StandardID)}'`).join(',')})`,
             ['ID', 'ProgramVersionID']);
         const staleBefore = new Date(now.getTime() - STALE_PENDING_INVITE_MINUTES * 60_000).toISOString();
         const found = await Promise.all(standards.map((s) =>
-            simple<{ ID: string; __mj_CreatedAt: Date | string }>(provider, system, CredentialingEntity.Application,
+            SimpleRead<{ ID: string; __mj_CreatedAt: Date | string }>(provider, system, CredentialingEntity.Application,
                 `Status = N'Draft' AND IsHistorical = 0 AND ProgramVersionID = '${QuoteSql(s.ProgramVersionID)}' AND ID NOT IN (` +
                     `SELECT ApplicationID FROM [${invites.SchemaName}].[${invites.BaseView}] ` +
                     `WHERE StandardID = '${QuoteSql(s.ID)}' AND (SentAt IS NOT NULL OR __mj_CreatedAt >= '${staleBefore}'))`,
@@ -234,8 +236,7 @@ export class InterviewInvites {
                 Link: link,
                 ExpiresAt: invite.ExpiresAt,
             });
-            const mail = InterviewInvites.Seams.Mail ?? ((e, r, u, p) => new InviteMailer().Send(e, r, u, p));
-            outcome = await mail(email, context.Recipients, principal, provider);
+            outcome = await InterviewInvites.MailInvitation(email, context.Recipients, principal, provider);
         } catch (err: unknown) {
             if (!retryWhenStale) {
                 await InterviewInvites.releaseQuietly(pending, principal, provider);
@@ -263,8 +264,8 @@ export class InterviewInvites {
      * `InterviewInvite` row. The returned `Url` holds the token; the caller hands it to the applicant and keeps nothing.
      */
     public static async MintLink(target: InviteTarget, applicationID: string, provider: IMetadataProvider): Promise<Pick<StartAssessmentOutput, 'Url' | 'ExpiresAt'>> {
-        const base = InterviewInvites.requiredBase();
-        const principal = (InterviewInvites.Seams.ServicePrincipal ?? InterviewInvites.ServicePrincipal)();
+        const base = InterviewInvites.RequiredBase();
+        const principal = InterviewInvites.ResolveServicePrincipal();
         const { Invite, Link } = await InterviewInvites.mint(target, applicationID, base, principal, provider);
         return { Url: Link, ExpiresAt: Invite.ExpiresAt.toISOString() };
     }
@@ -274,7 +275,7 @@ export class InterviewInvites {
      * finds the interview by what it kept in that tab, and shows an expired link anywhere else.
      */
     public static ContinueLink(stepID: string): string {
-        const link = ComposeSessionLink(InterviewInvites.requiredBase(), stepID);
+        const link = ComposeSessionLink(InterviewInvites.RequiredBase(), stepID);
         if (link == null) {
             throw new Error('No address could be composed for the interview in progress.');
         }
@@ -283,33 +284,65 @@ export class InterviewInvites {
         return url.toString();
     }
 
-    /** Mints one invite for `target` with the application as its subject, and composes its link. */
-    private static async mint(
-        target: InviteTarget,
-        applicationID: string,
+    /** Mints one invite for any subject (application or visit interview invite) and composes its link. */
+    public static async MintInvite(
+        request: MintInviteRequest,
         base: string,
         principal: UserInfo,
         provider: IMetadataProvider,
     ): Promise<{ Invite: MintedInvite; Link: string }> {
         const run = InterviewInvites.Seams.RunAction ?? InterviewInvites.runAction;
-        const minted = await run(MINT_WIDGET_INVITE_ACTION, BuildMintParams(target, applicationID), principal, provider);
+        const minted = await run(MINT_WIDGET_INVITE_ACTION, BuildMintParamsFor(request), principal, provider);
         if (!minted.Success) {
-            throw new Error(`Caliber did not mint an interview invite for assessment ${target.StandardCode}: ${minted.Message ?? 'no reason was given'}`);
+            throw new Error(`Caliber did not mint an interview invite (${request.Label}): ${minted.Message ?? 'no reason was given'}`);
         }
         const invite = ReadMintOutput(minted.Params);
-        const link = ComposeSubjectLink(base, target.CaliberStepID, invite.InviteToken);
+        const link = ComposeSubjectLink(base, request.StepID, invite.InviteToken);
         if (link == null) {
             throw new Error('No interview link could be composed for the invitation.');
         }
         return { Invite: invite, Link: link };
     }
 
-    private static requiredBase(): string {
+    /** Mails an invitation email through MJ Communication (or the configured mail test seam). */
+    public static MailInvitation(
+        email: InvitationEmail,
+        recipients: readonly string[],
+        principal: UserInfo,
+        provider: IMetadataProvider,
+    ): Promise<MailOutcome> {
+        const mail = InterviewInvites.Seams.Mail ?? ((e, r, u, p) => new InviteMailer().Send(e, r, u, p));
+        return mail(email, recipients, principal, provider);
+    }
+
+    /** Mints one invite for `target` with the application as its subject, and composes its link. */
+    private static mint(
+        target: InviteTarget,
+        applicationID: string,
+        base: string,
+        principal: UserInfo,
+        provider: IMetadataProvider,
+    ): Promise<{ Invite: MintedInvite; Link: string }> {
+        return InterviewInvites.MintInvite(
+            MintRequestForAssessment(target, applicationID),
+            base,
+            principal,
+            provider,
+        );
+    }
+
+    /** Returns the public interview base URL, or throws if `MJAPI_PUBLIC_URL` is not configured. */
+    public static RequiredBase(): string {
         const base = (InterviewInvites.Seams.InviteBase ?? InterviewInvites.inviteBase)();
         if (base == null) {
             throw new Error('MJAPI_PUBLIC_URL is not set, so no interview link can be composed for the invitation.');
         }
         return base;
+    }
+
+    /** Returns the active service principal, honoring the test seam when set. */
+    public static ResolveServicePrincipal(): UserInfo {
+        return (InterviewInvites.Seams.ServicePrincipal ?? InterviewInvites.ServicePrincipal)();
     }
 
     private static async releaseQuietly(pending: readonly PendingInvite[], principal: UserInfo, provider: IMetadataProvider): Promise<void> {
@@ -365,16 +398,20 @@ export class InterviewInvites {
     }
 
     /**
-     * The default `ClaimPending`: in an entity transaction on `provider`, takes the application's invitation lock
-     * (`sp_getapplock`, transaction-owned, Credentialing's `AuthoringLock` pattern), re-reads the application's
-     * `InterviewInvite` rows, and inserts a pending row for each standard {@link PlanPendingInvites} admits.
+     * Runs `work` inside a single entity transaction holding a transaction-owned SQL Server application lock
+     * (`sp_getapplock`). Shared by certification and site-visit invitation flows.
      */
-    private static async claimPending(applicationID: string, targets: readonly InviteTarget[], user: UserInfo, provider: IMetadataProvider): Promise<PendingInvite[]> {
+    public static async WithAppLock<T>(
+        resource: string,
+        busyReason: string,
+        user: UserInfo,
+        provider: IMetadataProvider,
+        work: () => Promise<T>,
+    ): Promise<T> {
         if (!(provider instanceof DatabaseProviderBase) || !provider.SupportsEntityTransactions) {
             throw new Error('Interview invitations need a database provider; this run is not on the server.');
         }
         return RunInEntityTransaction(provider, async () => {
-            const resource = `credcal-invite:${applicationID.trim().toLowerCase()}`;
             const rows = await provider.ExecuteSQL<{ Result: number }>(
                 `DECLARE @Result INT;
                  EXEC @Result = sp_getapplock @Resource = N'${EscapeSQLString(resource)}', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = ${INVITE_LOCK_TIMEOUT_MS};
@@ -385,9 +422,21 @@ export class InterviewInvites {
             );
             const result = rows?.[0]?.Result;
             if (result == null || result < 0) {
-                throw new Error(result === -1 ? INVITE_LOCK_BUSY_REASON : `The interview invitation lock could not be taken (sp_getapplock returned ${result ?? 'nothing'}).`);
+                throw new Error(result === -1 ? busyReason : `The interview invitation lock could not be taken (sp_getapplock returned ${result ?? 'nothing'}).`);
             }
-            const existing = await simple<{ ID: string; StandardID: string; SentAt: Date | string | null; __mj_CreatedAt: Date | string }>(
+            return work();
+        });
+    }
+
+    /**
+     * The default `ClaimPending`: in an entity transaction on `provider`, takes the application's invitation lock
+     * (`sp_getapplock`, transaction-owned, Credentialing's `AuthoringLock` pattern), re-reads the application's
+     * `InterviewInvite` rows, and inserts a pending row for each standard {@link PlanPendingInvites} admits.
+     */
+    private static async claimPending(applicationID: string, targets: readonly InviteTarget[], user: UserInfo, provider: IMetadataProvider): Promise<PendingInvite[]> {
+        const resource = `credcal-invite:${applicationID.trim().toLowerCase()}`;
+        return InterviewInvites.WithAppLock(resource, INVITE_LOCK_BUSY_REASON, user, provider, async () => {
+            const existing = await SimpleRead<{ ID: string; StandardID: string; SentAt: Date | string | null; __mj_CreatedAt: Date | string }>(
                 provider, user, INTERVIEW_INVITE_ENTITY, `ApplicationID = '${QuoteSql(applicationID)}'`, ['ID', 'StandardID', 'SentAt', '__mj_CreatedAt']);
             const plan = PlanPendingInvites(
                 targets,
@@ -454,31 +503,31 @@ export class InterviewInvites {
     /** Reads the application, its mapped standards and its recipients as the system user. */
     private static async loadContext(applicationID: string, timing: AssessmentTiming, provider: IMetadataProvider): Promise<ApplicationInviteContext> {
         const system = SystemUser.Get('Reading an application for Caliber interview invitations');
-        const app = (await simple<AppHeader>(provider, system, CredentialingEntity.Application, `ID = '${QuoteSql(applicationID)}'`, [
+        const app = (await SimpleRead<AppHeader>(provider, system, CredentialingEntity.Application, `ID = '${QuoteSql(applicationID)}'`, [
             'ID', 'SubjectID', 'ProgramVersionID', 'Status', 'Kind', 'IsHistorical',
         ]))[0];
         if (app == null) {
             throw new Error(`Application ${applicationID} was not found.`);
         }
         const [versions, standards, invited, subjects, contacts] = await Promise.all([
-            simple<{ ProgramID: string }>(provider, system, CredentialingEntity.ProgramVersion, `ID = '${QuoteSql(app.ProgramVersionID)}'`, ['ProgramID']),
-            simple<StandardRow>(provider, system, CredentialingEntity.Standard, `ProgramVersionID = '${QuoteSql(app.ProgramVersionID)}' AND ResponseType = N'Assessment'`, [
+            SimpleRead<{ ProgramID: string }>(provider, system, CredentialingEntity.ProgramVersion, `ID = '${QuoteSql(app.ProgramVersionID)}'`, ['ProgramID']),
+            SimpleRead<StandardRow>(provider, system, CredentialingEntity.Standard, `ProgramVersionID = '${QuoteSql(app.ProgramVersionID)}' AND ResponseType = N'Assessment'`, [
                 'ID', 'Code', 'Statement', 'ResponseType', 'AssessmentTiming',
             ], 'Sequence'),
-            simple<{ StandardID: string }>(provider, system, INTERVIEW_INVITE_ENTITY, `ApplicationID = '${QuoteSql(app.ID)}'`, ['StandardID']),
-            simple<{ PrimaryEmail: string | null }>(provider, system, CredentialingEntity.Subject, `ID = '${QuoteSql(app.SubjectID)}'`, ['PrimaryEmail']),
-            simple<{ UserID: string }>(provider, system, CredentialingEntity.SubjectContact, `SubjectID = '${QuoteSql(app.SubjectID)}' AND UserID IS NOT NULL`, ['UserID']),
+            SimpleRead<{ StandardID: string }>(provider, system, INTERVIEW_INVITE_ENTITY, `ApplicationID = '${QuoteSql(app.ID)}'`, ['StandardID']),
+            SimpleRead<{ PrimaryEmail: string | null }>(provider, system, CredentialingEntity.Subject, `ID = '${QuoteSql(app.SubjectID)}'`, ['PrimaryEmail']),
+            SimpleRead<{ UserID: string }>(provider, system, CredentialingEntity.SubjectContact, `SubjectID = '${QuoteSql(app.SubjectID)}' AND UserID IS NOT NULL`, ['UserID']),
         ]);
         const programs = versions[0] == null
             ? []
-            : await simple<{ Name: string }>(provider, system, CredentialingEntity.Program, `ID = '${QuoteSql(versions[0].ProgramID)}'`, ['Name']);
+            : await SimpleRead<{ Name: string }>(provider, system, CredentialingEntity.Program, `ID = '${QuoteSql(versions[0].ProgramID)}'`, ['Name']);
         const mappings = standards.length === 0
             ? []
-            : await simple<InterviewStandardRow>(provider, system, INTERVIEW_STANDARD_ENTITY,
+            : await SimpleRead<InterviewStandardRow>(provider, system, INTERVIEW_STANDARD_ENTITY,
                 `StandardID IN (${standards.map((s) => `'${QuoteSql(s.ID)}'`).join(',')})`, ['StandardID', 'CaliberStepID', 'InviteTTLHours']);
         const users = contacts.length === 0
             ? []
-            : await simple<{ Email: string | null }>(provider, system, 'MJ: Users',
+            : await SimpleRead<{ Email: string | null }>(provider, system, 'MJ: Users',
                 `IsActive = 1 AND ID IN (${contacts.map((c) => `'${QuoteSql(c.UserID)}'`).join(',')})`, ['Email']);
         const scoped = await ApplicationScopeSupport.LoadScopedStandardIDs(app.ID, app.Kind ?? 'Initial', provider);
         return {
@@ -494,7 +543,8 @@ export class InterviewInvites {
     }
 }
 
-async function simple<T>(
+/** Reads rows from `entityName` with `ResultType: 'simple'`, `BypassCache: true`, and explicit `fields`. Throws on failure. */
+export async function SimpleRead<T>(
     provider: IMetadataProvider,
     user: UserInfo,
     entityName: string,
@@ -504,7 +554,16 @@ async function simple<T>(
     maxRows?: number,
 ): Promise<T[]> {
     const res = await RunView.FromMetadataProvider(provider).RunView<T>(
-        { EntityName: entityName, ExtraFilter: filter, Fields: fields, OrderBy: orderBy, ...(maxRows == null ? { IgnoreMaxRows: true } : { MaxRows: maxRows }), BypassCache: true, ResultType: 'simple' },
+        {
+            EntityName: entityName,
+            ExtraFilter: filter,
+            Fields: fields,
+            OrderBy: orderBy,
+            ...(maxRows == null ? { IgnoreMaxRows: true } : { MaxRows: maxRows }),
+            SkipTotalRowCount: true,
+            BypassCache: true,
+            ResultType: 'simple',
+        },
         user,
     );
     if (!res.Success) {

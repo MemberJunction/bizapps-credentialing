@@ -13,12 +13,16 @@ import {
     SiteVisitRules,
     StagePlanRules,
     TeamReportRules,
+    VisitInterviewRules,
     type AdvanceApplicationInput,
     type AdvanceApplicationOutput,
     type ApplicationKind,
     type ApplicationStatus,
     type StagePlan,
     type TeamReportStatus,
+    type VisitInterviewLabel,
+    type VisitInterviewState,
+    type VisitInterviewStatus,
 } from '@mj-biz-apps/credentialing-core';
 import { IMPORTED_RECORD_REASON } from '../guards/AppendOnly.js';
 import { AuthoringLock } from '../guards/AuthoringLock.js';
@@ -27,6 +31,7 @@ import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { StageGates } from '../hooks/StageGates.js';
 import { StagePlanLoader } from '../stages/StagePlanLoader.js';
+import { VisitInterviews } from '../visits/VisitInterviews.js';
 import { ApplicationScopeSupport } from './ApplicationScopeSupport.js';
 import { OperationSupport } from './OperationSupport.js';
 import {
@@ -43,6 +48,14 @@ interface AssessmentStandardRow {
     ID: string;
     Code: string;
     AssessmentTiming: string | null;
+}
+
+/** A `Site Visit Interview` row read before or under the lock when leaving `Site Visit`. */
+interface SiteVisitInterviewGateRow {
+    ID: string;
+    Status: VisitInterviewStatus;
+    DueAt: Date | string;
+    __mj_UpdatedAt: Date | string;
 }
 
 /** A current `Assessment Result` row read by the During Review assessment gate. */
@@ -72,6 +85,23 @@ export class AdvanceApplicationServerOperation extends AdvanceApplicationOperati
     ): Promise<AdvanceApplicationOutput> {
         const initial = await ReviewAccess.Application(input.ApplicationID, provider, user);
         ReviewAccess.Require(initial, 'Staff');
+
+        let prefetchedStates: Map<string, { UpdatedAtMs: number; State: VisitInterviewState }> | null = null;
+        if (input.ExpectedStatus === 'Site Visit') {
+            const beforeRows = await this.loadSiteVisitInterviews(initial.Application.ID, provider);
+            const readings = await VisitInterviews.Readings(beforeRows, provider);
+            prefetchedStates = new Map();
+            for (const row of beforeRows) {
+                const updatedAt = ParseDateOrNull(row.__mj_UpdatedAt);
+                const key = row.ID.toLowerCase();
+                if (updatedAt != null) {
+                    prefetchedStates.set(key, {
+                        UpdatedAtMs: updatedAt.getTime(),
+                        State: readings.get(key)?.State ?? 'Unknown',
+                    });
+                }
+            }
+        }
 
         return OperationWrite.Run(provider, async (scope) => {
             await AuthoringLock.ForSubject(initial.Subject.ID, provider, user);
@@ -103,8 +133,24 @@ export class AdvanceApplicationServerOperation extends AdvanceApplicationOperati
                 await this.checkDuringReviewAssessments(app.ID, app.ProgramVersionID, kind, provider);
             }
             if (fromStatus === 'Site Visit') {
-                const visits = await this.loadSiteVisitStatuses(app.ID, provider);
-                RequireRule(SiteVisitRules.CanLeaveStage(visits));
+                const { visits, interviews } = await this.loadSiteVisitStageRows(app.ID, provider);
+                const labels: VisitInterviewLabel[] = interviews.map((row) => {
+                    const key = row.ID.toLowerCase();
+                    const before = prefetchedStates?.get(key);
+                    const updatedAt = ParseDateOrNull(row.__mj_UpdatedAt);
+                    const state: VisitInterviewState =
+                        before != null && updatedAt != null && before.UpdatedAtMs === updatedAt.getTime()
+                            ? before.State
+                            : 'Unknown';
+                    const dueAt = ParseDateOrNull(row.DueAt) ?? new Date(Number.NaN);
+                    return VisitInterviewRules.Label({
+                        Status: row.Status,
+                        State: state,
+                        DueAt: dueAt,
+                        Now: now,
+                    });
+                });
+                RequireRule(SiteVisitRules.CanLeaveStage(visits, labels));
             }
             if (fromStatus === 'Team Report') {
                 const reports = await this.loadTeamReportStatuses(app.ID, provider);
@@ -174,16 +220,16 @@ export class AdvanceApplicationServerOperation extends AdvanceApplicationOperati
         }
     }
 
-    private async loadSiteVisitStatuses(
+    private async loadSiteVisitInterviews(
         applicationID: string,
         provider: IMetadataProvider,
-    ): Promise<Array<{ Status: string }>> {
-        const system = SystemUser.Get('Checking site visit completion before leaving Site Visit stage');
-        const res = await RunView.FromMetadataProvider(provider).RunView<{ Status: string }>(
+    ): Promise<SiteVisitInterviewGateRow[]> {
+        const system = SystemUser.Get('Checking staff interview states before leaving Site Visit stage');
+        const res = await RunView.FromMetadataProvider(provider).RunView<SiteVisitInterviewGateRow>(
             {
-                EntityName: CredentialingEntity.SiteVisit,
+                EntityName: CredentialingEntity.SiteVisitInterview,
                 ExtraFilter: `ApplicationID = '${EscapeSQLString(applicationID)}'`,
-                Fields: ['Status'],
+                Fields: ['ID', 'Status', 'DueAt', '__mj_UpdatedAt'],
                 IgnoreMaxRows: true,
                 SkipTotalRowCount: true,
                 BypassCache: true,
@@ -192,9 +238,50 @@ export class AdvanceApplicationServerOperation extends AdvanceApplicationOperati
             system,
         );
         if (!res.Success) {
-            throw new Error(`Could not load site visits: ${res.ErrorMessage ?? 'unknown error'}`);
+            throw new Error(`Could not load staff interviews: ${res.ErrorMessage ?? 'unknown error'}`);
         }
         return res.Results ?? [];
+    }
+
+    private async loadSiteVisitStageRows(
+        applicationID: string,
+        provider: IMetadataProvider,
+    ): Promise<{ visits: Array<{ Status: string }>; interviews: SiteVisitInterviewGateRow[] }> {
+        const system = SystemUser.Get('Checking site visit completion before leaving Site Visit stage');
+        const escapedID = EscapeSQLString(applicationID);
+        const [visitsRes, interviewsRes] = await RunView.FromMetadataProvider(provider).RunViews<unknown>(
+            [
+                {
+                    EntityName: CredentialingEntity.SiteVisit,
+                    ExtraFilter: `ApplicationID = '${escapedID}'`,
+                    Fields: ['Status'],
+                    IgnoreMaxRows: true,
+                    SkipTotalRowCount: true,
+                    BypassCache: true,
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: CredentialingEntity.SiteVisitInterview,
+                    ExtraFilter: `ApplicationID = '${escapedID}'`,
+                    Fields: ['ID', 'Status', 'DueAt', '__mj_UpdatedAt'],
+                    IgnoreMaxRows: true,
+                    SkipTotalRowCount: true,
+                    BypassCache: true,
+                    ResultType: 'simple',
+                },
+            ],
+            system,
+        );
+        if (!visitsRes?.Success) {
+            throw new Error(`Could not load site visits: ${visitsRes?.ErrorMessage ?? 'unknown error'}`);
+        }
+        if (!interviewsRes?.Success) {
+            throw new Error(`Could not load staff interviews: ${interviewsRes?.ErrorMessage ?? 'unknown error'}`);
+        }
+        return {
+            visits: (visitsRes.Results ?? []) as Array<{ Status: string }>,
+            interviews: (interviewsRes.Results ?? []) as SiteVisitInterviewGateRow[],
+        };
     }
 
     private async loadTeamReportStatuses(

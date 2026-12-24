@@ -56,6 +56,7 @@ export const CREDENTIALING_CYCLE_BREAK_UPDATES = [
 
 // Reverse topological order computed from sys.foreign_keys on 2026-12-04 (children before parents).
 export const CREDENTIALING_TABLES_IN_DELETE_ORDER = [
+  '[__mj_BizAppsCredentialingCaliber].[VisitInterviewInvite]',
   '[__mj_BizAppsCredentialingCaliber].[InterviewInvite]',
   '[__mj_BizAppsCredentialingCaliber].[InterviewStandard]',
   '[__mj_BizAppsCredentialing].[AgreementStatistic]',
@@ -87,6 +88,7 @@ export const CREDENTIALING_TABLES_IN_DELETE_ORDER = [
   '[__mj_BizAppsCredentialing].[ReviewAssignmentSection]',
   '[__mj_BizAppsCredentialing].[ReviewRunStandard]',
   '[__mj_BizAppsCredentialing].[SiteVisit]',
+  '[__mj_BizAppsCredentialing].[SiteVisitInterview]',
   '[__mj_BizAppsCredentialing].[StaffTask]',
   '[__mj_BizAppsCredentialing].[SubjectContact]',
   '[__mj_BizAppsCredentialing].[SweepRun]',

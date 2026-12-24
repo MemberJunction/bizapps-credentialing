@@ -59,7 +59,8 @@ export class mjBizAppsCredentialingSubjectFormComponent extends BaseFormComponen
             { sectionKey: 'mJBizAppsCredentialingCommitteeObjections', sectionName: 'Committee Objections', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingTeamReportFindings', sectionName: 'Team Report Findings', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingPanelVotes', sectionName: 'Panel Votes', isExpanded: false },
-            { sectionKey: 'mJBizAppsCredentialingReportResponses', sectionName: 'Report Responses', isExpanded: false }
+            { sectionKey: 'mJBizAppsCredentialingReportResponses', sectionName: 'Report Responses', isExpanded: false },
+            { sectionKey: 'mJBizAppsCredentialingSiteVisitInterviews', sectionName: 'Site Visit Interviews', isExpanded: false }
         ]);
     }
 }

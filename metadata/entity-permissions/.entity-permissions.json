@@ -1009,6 +1009,23 @@
   },
   {
     "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Site Visit Interviews",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Staff",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Staff Rows By Subject",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Staff Rows By Subject",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing: Staff Rows By Subject"
+    },
+    "primaryKey": {
+      "ID": "62CF072D-E418-47DB-991C-0A9CBB03ADB9"
+    }
+  },
+  {
+    "fields": {
       "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Team Reports",
       "RoleID": "@lookup:MJ: Roles.Name=Credentialing Staff",
       "Type": "Allow",

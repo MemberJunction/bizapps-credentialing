@@ -163,4 +163,18 @@ describe('MyApplicationsPage', () => {
         await page.LoadNeedsYou(S1);
         expect(page.NeedsYouOf(S1.Applications[0]).map((i) => i.Key)).toEqual(['confirm-standards']);
     });
+
+    it('returns the staff interviews summary line or null when absent', () => {
+        const { page } = createPage();
+        expect(page.VisitInterviewsText(S1.Applications[0])).toBeNull();
+        expect(
+            page.VisitInterviewsText({
+                ...S1.Applications[0],
+                VisitInterviews: [
+                    { PersonName: 'Rosa Diaz', Finished: true },
+                    { PersonName: 'Ben Cole', Finished: false },
+                ],
+            }),
+        ).toBe('Staff interviews: Rosa Diaz (finished), Ben Cole (not finished)');
+    });
 });

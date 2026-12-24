@@ -1,0 +1,197 @@
+@if (LoadError || Groups.length > 0) {
+    <section class="cred-si" aria-labelledby="cred-si-heading">
+        <div class="cred-si__header">
+            <h2 id="cred-si-heading" class="cred-si__heading" data-role="si-heading" tabindex="-1">
+                {{ Heading }}
+            </h2>
+        </div>
+
+        @if (LoadError) {
+            <div class="cred-si__load-error">
+                <mj-alert Variant="error" Role="alert" [Message]="LoadError"></mj-alert>
+                <button
+                    mjButton
+                    Variant="outline"
+                    type="button"
+                    [disabled]="IsBusy"
+                    (click)="ReloadInterviews()">
+                    Try again
+                </button>
+            </div>
+        } @else {
+            @if (ErrorMessage) {
+                <div class="cred-si__action-error">
+                    <mj-alert
+                        Variant="error"
+                        Role="alert"
+                        [Message]="ErrorMessage"
+                        [Dismissible]="true"
+                        (Dismissed)="DismissError()">
+                    </mj-alert>
+                    @if (NeedsReload) {
+                        <button
+                            mjButton
+                            Variant="outline"
+                            type="button"
+                            [disabled]="IsBusy"
+                            (click)="ReloadInterviews()">
+                            Reload interviews
+                        </button>
+                    }
+                </div>
+            }
+
+            @if (SuccessMessage && SavedNoteStandardID === null) {
+                <mj-alert
+                    Variant="success"
+                    Role="status"
+                    [Message]="SuccessMessage"
+                    [Dismissible]="true"
+                    (Dismissed)="DismissSuccess()">
+                </mj-alert>
+            }
+
+            @for (group of Groups; track group.StandardID) {
+                <article class="cred-si__standard" [attr.aria-label]="'Standard ' + group.StandardCode">
+                    <header class="cred-si__standard-head">
+                        <h3
+                            class="cred-si__standard-code"
+                            data-role="si-std-heading"
+                            [attr.data-standard-id]="group.StandardID"
+                            tabindex="-1">
+                            {{ group.StandardCode }}
+                            <span class="cred-si__standard-statement">{{ group.StandardStatement }}</span>
+                        </h3>
+
+                        @if (CanNote) {
+                            <button
+                                mjButton
+                                Variant="outline"
+                                type="button"
+                                [disabled]="IsBusy"
+                                [attr.aria-expanded]="IsNoteOpen(group.StandardID)"
+                                [attr.aria-label]="'Write a note, ' + group.StandardCode"
+                                (click)="OpenNote(group.StandardID, $event)">
+                                Write a note
+                            </button>
+                        }
+                    </header>
+
+                    @if (IsSavedNoteBlock(group.StandardID)) {
+                        <mj-alert
+                            Variant="success"
+                            Role="status"
+                            [Message]="NoteSavedMessage"
+                            [Dismissible]="true"
+                            (Dismissed)="DismissSuccess()">
+                        </mj-alert>
+                    }
+
+                    @if (IsNoteOpen(group.StandardID)) {
+                        <form class="cred-si__note-form" (submit)="$event.preventDefault(); SaveNote(group)">
+                            <label [for]="'cred-si-note-' + group.StandardID" class="cred-si__field-label">
+                                Note for {{ group.StandardCode }}
+                            </label>
+                            <textarea
+                                [id]="'cred-si-note-' + group.StandardID"
+                                [name]="'note-' + group.StandardID"
+                                class="cred-si__textarea"
+                                rows="3"
+                                [disabled]="IsBusy"
+                                [value]="NoteDraft(group.StandardID)"
+                                (input)="OnNoteInput(group.StandardID, $event)"></textarea>
+                            <div class="cred-si__note-actions">
+                                <button
+                                    mjButton
+                                    Variant="primary"
+                                    type="submit"
+                                    [disabled]="IsBusy"
+                                    [attr.aria-label]="'Save note, ' + group.StandardCode">
+                                    {{ BusyKey === 'note:' + group.StandardID ? 'Saving…' : 'Save note' }}
+                                </button>
+                                <button
+                                    mjButton
+                                    Variant="outline"
+                                    type="button"
+                                    [disabled]="IsBusy"
+                                    [attr.aria-label]="'Close, ' + group.StandardCode"
+                                    (click)="CloseNote()">
+                                    Close
+                                </button>
+                            </div>
+                        </form>
+                    }
+
+                    <ul class="cred-si__people" [attr.aria-label]="'People interviewed for ' + group.StandardCode">
+                        @for (person of group.People; track person.SiteVisitInterviewID) {
+                            <li
+                                class="cred-si__person"
+                                [class.cred-si__person--cancelled]="person.Label === 'Cancelled'">
+                                <div class="cred-si__person-main">
+                                    <div class="cred-si__person-line">
+                                        <span class="cred-si__person-name">{{ person.PersonName }}</span>
+                                        @if (person.PersonTitle) {
+                                            <span class="cred-si__muted">{{ person.PersonTitle }}</span>
+                                        }
+                                        <span class="cred-si__status">{{ person.Label }}</span>
+                                        @if (DueDateLabel(person.DueAt); as dueLabel) {
+                                            <span class="cred-si__muted">Due {{ dueLabel }}</span>
+                                        }
+                                    </div>
+                                    @if (HasNoRecordedAnswers(person)) {
+                                        <p class="cred-si__muted">{{ NoAnswersMessage }}</p>
+                                    }
+                                </div>
+
+                                @if (CanMarkRead(person)) {
+                                    <button
+                                        mjButton
+                                        Variant="outline"
+                                        type="button"
+                                        [disabled]="IsBusy"
+                                        [attr.aria-label]="'Mark as read, ' + person.PersonName"
+                                        (click)="MarkAsRead(person)">
+                                        {{ BusyKey === 'read:' + person.SiteVisitInterviewID ? 'Marking…' : 'Mark as read' }}
+                                    </button>
+                                }
+                            </li>
+                        }
+                    </ul>
+
+                    @if (group.Points.length > 0) {
+                        <div class="cred-si__points">
+                            @for (point of group.Points; track point.Point) {
+                                <section class="cred-si__point">
+                                    <h4 class="cred-si__point-title">{{ point.Point }}</h4>
+                                    <ul class="cred-si__entries">
+                                        @for (entry of point.Entries; track entry.TrackKey) {
+                                            <li class="cred-si__entry">
+                                                <div class="cred-si__entry-head">
+                                                    <span class="cred-si__person-name">{{ entry.PersonName }}</span>
+                                                    @if (entry.PersonTitle) {
+                                                        <span class="cred-si__muted">{{ entry.PersonTitle }}</span>
+                                                    }
+                                                    <span class="cred-si__level">{{ entry.LevelLabel }}</span>
+                                                </div>
+                                                @if (entry.Note !== null) {
+                                                    <p class="cred-si__note">{{ entry.Note }}</p>
+                                                }
+                                                @if (entry.Quotes.length > 0) {
+                                                    <div class="cred-si__quotes">
+                                                        @for (quote of entry.Quotes; track $index) {
+                                                            <blockquote class="cred-si__quote">{{ quote }}</blockquote>
+                                                        }
+                                                    </div>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
+                                </section>
+                            }
+                        </div>
+                    }
+                </article>
+            }
+        }
+    </section>
+}

@@ -15,10 +15,7 @@ import { IMPORTED_RECORD_REASON } from '../guards/AppendOnly.js';
 import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite } from '../guards/OperationWrite.js';
 import { ReviewAccess } from '../guards/ReviewAccess.js';
-import { SiteVisitMeetings } from '../meetings/SiteVisitMeetings.js';
-import { Notifications } from '../notify/Notifications.js';
 import { OperationSupport } from './OperationSupport.js';
-import { ParseDateOrNull } from './PipelineSupport.js';
 import { RequireRule } from './ResponseWorkspaceHelper.js';
 import { SiteVisitSupport } from './SiteVisitSupport.js';
 
@@ -60,30 +57,7 @@ export class CancelSiteVisitServerOperation extends CancelSiteVisitOperation {
 
             RequireRule(SiteVisitRules.CanCancel({ Status: visit.Status }));
 
-            visit.Status = 'Cancelled';
-            await scope.Save(visit);
-            scope.CacheParentSubject(CredentialingEntity.SiteVisit, visit.ID, fresh.Subject.ID);
-            await SiteVisitMeetings.Cancel(scope, visit.ID, user);
-
-            const startsAt = ParseDateOrNull(visit.StartsAt) ?? new Date(0);
-            const endsAt = ParseDateOrNull(visit.EndsAt) ?? new Date(0);
-            const teamUserIDs = await SiteVisitSupport.LoadTeamMemberUserIDs(
-                fresh.Application.ID,
-                visit.ReviewTeamID,
-                provider,
-            );
-            await Notifications.Queue(scope, {
-                Kind: 'Site visit changed',
-                ApplicationID: fresh.Application.ID,
-                ActorUserID: user.ID,
-                SiteVisitID: visit.ID,
-                StartsAt: startsAt.toISOString(),
-                EndsAt: endsAt.toISOString(),
-                Format: visit.Format,
-                Status: 'Cancelled',
-                ChangeKey: 'cancelled',
-                TeamUserIDs: teamUserIDs,
-            });
+            await SiteVisitSupport.Cancel(scope, visit, fresh.Subject.ID, user);
 
             return {
                 SiteVisitID: visit.ID,

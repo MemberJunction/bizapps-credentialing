@@ -15,8 +15,9 @@ export interface DissolveReviewTeamOutput {
 }
 
 /**
- * Dissolves an active review team and enqueues a Collaboration team-space reconcile to remove and
- * close any team sub-space.
+ * Dissolves an active review team, cancels its planned and confirmed site visits and its open staff
+ * interviews, and enqueues a Collaboration team-space reconcile to remove and close any team
+ * sub-space.
  *
  * Contract only; server body lives in `@mj-biz-apps/credentialing-core-entities-server`.
  */

@@ -5,7 +5,7 @@
  * from Angular templates so every rule is unit-tested without a DOM.
  */
 import { UUIDsEqual } from '@memberjunction/global';
-import type { ApplicantSiteVisitView, ApplicationStatus, DocumentLedger, MyApplication, MyCredential, MySubject } from '@mj-biz-apps/credentialing-core';
+import type { ApplicantSiteVisitView, ApplicantVisitInterviewView, ApplicationStatus, DocumentLedger, MyApplication, MyCredential, MySubject } from '@mj-biz-apps/credentialing-core';
 import { ApplicantCredentialFor, BuildNeedsYou, type NeedsYouItem } from '../../collaboration/credentialing-space.model';
 import { SUBJECT_ID_PARAM, SUBJECT_NOT_AVAILABLE_MESSAGE, SubjectContext } from '../../shared/subject-context.service';
 
@@ -22,8 +22,24 @@ export type ApplicantViewResolution =
     | { Kind: 'Applications'; Subject: MySubject; NeedsUrlSync: boolean; CanSwitch: boolean };
 
 /**
+ * The subject owning the application URL `params` name when they name no subject, or null. A person
+ * can act for several subjects, and a link to an application carries only the application.
+ */
+export function SubjectOwningApplication(
+    params: Readonly<Record<string, string | undefined>>,
+    subjects: readonly MySubject[],
+): MySubject | null {
+    const applicationID = (params['applicationId'] ?? '').trim();
+    if (applicationID.length === 0 || (params[SUBJECT_ID_PARAM] ?? '').trim().length > 0) {
+        return null;
+    }
+    return subjects.find((s) => s.Applications.some((a) => UUIDsEqual(a.ApplicationID, applicationID))) ?? null;
+}
+
+/**
  * Resolves which state the Applicant area shows given URL `params`, the caller's `subjects`, and
- * any previously chosen `contextSubjectID` from {@link SubjectContext}.
+ * any previously chosen `contextSubjectID` from {@link SubjectContext}. A subject the URL names wins,
+ * then the owner of the application the URL names, then the earlier choice.
  */
 export function ResolveApplicantView(
     params: Readonly<Record<string, string | undefined>>,
@@ -48,6 +64,11 @@ export function ResolveApplicantView(
             NeedsUrlSync: needsUrlSync,
             CanSwitch: subjects.length > 1,
         };
+    }
+
+    const owner = SubjectOwningApplication(params, subjects);
+    if (owner != null) {
+        return { Kind: 'Applications', Subject: owner, NeedsUrlSync: true, CanSwitch: subjects.length > 1 };
     }
 
     if (contextSubjectID != null) {
@@ -103,6 +124,25 @@ export function FormatSiteVisitSummary(
             ? `${visit.StartsAt} – ${visit.EndsAt}`
             : `${VISIT_DATE_TIME_FORMAT.format(start)} – ${VISIT_DATE_TIME_FORMAT.format(end)}`;
     return `Site visit (${visit.Status}): ${when} · ${visit.Format}`;
+}
+
+/** Formats the applicant-facing staff interviews summary line, or null when missing or empty. */
+export function FormatVisitInterviewsSummary(
+    interviews: readonly ApplicantVisitInterviewView[] | undefined,
+): string | null {
+    if (interviews == null || interviews.length === 0) {
+        return null;
+    }
+    const parts = interviews.map((interview) => {
+        const status =
+            interview.Finished === true
+                ? 'finished'
+                : interview.Finished === false
+                  ? 'not finished'
+                  : 'status unavailable';
+        return `${interview.PersonName} (${status})`;
+    });
+    return `Staff interviews: ${parts.join(', ')}`;
 }
 
 /**

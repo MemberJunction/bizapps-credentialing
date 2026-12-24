@@ -808,7 +808,7 @@ A user API key (`mj_sk_…`, `x-api-key` header) is not used by this harness.
 | `cred-stage-plan` | `CRD-35 - Stage plan` | server only (stage plan transitions, validation, cloning, Active freeze, entity guard) |
 | `cred-hooks` | `CRD-36 - Hooks` | server only (requires running MJAPI with `TaskGraphDispatcher` and Google LLM API key for `.36`) |
 | `cred-collaboration` | `CRD-37 - Collaboration` | server only (requires running MJAPI with `TaskGraphDispatcher` for durable space reconciliation) |
-| `cred-teams` | `CRD-38 - Review teams` | server only (requires running MJAPI with `TaskGraphDispatcher` for team sub-space reconciliation) |
+| `cred-teams` | `CRD-38 - Review teams` | server only (requires running MJAPI with `TaskGraphDispatcher` for team sub-space reconciliation; covers team creation, visits/oral board meetings, and multi-part site visit completion gating in `.13`) |
 | `cred-team-report` | `CRD-39 - Team report` | server only (team report authoring/submission/release, leak scan, applicant response freeze, stage window gates) |
 | `cred-follow-up` | `CRD-40 - Follow-up` | server only (monitoring, interim, and substantive-change follow-ups, scoping, Review Focus 5 scan, committee resolution) |
 | `cred-intake` | `CRD-41 - Intake` | server only (anonymous intake form action, `IntakeApplication.Create`, `ForPartyPerson` lock, idempotency, collision disambiguation, post-commit invitation) |
@@ -833,7 +833,7 @@ MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD
 MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-35 - Stage plan"        # 15 checks
 MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-36 - Hooks"             # 36 checks (needs MJAPI dispatcher + AI key)
 MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-37 - Collaboration"     # 12 checks (needs MJAPI dispatcher)
-MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-38 - Review teams"      # 6 checks (needs MJAPI dispatcher)
+MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-38 - Review teams"      # 13 checks (needs MJAPI dispatcher)
 MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-39 - Team report"       # 5 checks (server transport)
 MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-40 - Follow-up"         # 7 checks (server transport)
 MJ_INTEGRATION_TEST=1 RUN_MUTATION_TESTS=1 corepack pnpm mj test run --name "CRD-41 - Intake"            # 6 checks (server transport)
@@ -2109,6 +2109,13 @@ world is written. A later load finds both and the pass does nothing new. `CRD-15
 - **Unreadable documents in the packet.** `ContextPacket.UnreadableDocuments` lists the applicant's
   documents in scope for the standard with no usable text (name, requirement, the `TextNote` or a sentence
   for the `TextStatus`); the reviewer template renders it as "Documents supplied that could not be read".
+- **Staff interviews in the packet.** `ContextPacket.StaffInterviews` carries what each finished site visit
+  interview says about the standard (point, quotes, scorer's note), so an answer that disagrees with the
+  others or with the documents becomes a `Discrepancy`. It holds no name or job title, because every
+  reviewer of the standard reads the finding and only the visiting team may read the interviews. Interviews
+  past `MAX_INTERVIEW_CHARACTERS`, or without a provider to read them, are counted in `LeftOut`. When the
+  provider fails, the run is retried and the earlier findings stay. Finishing an interview does not start a
+  review: press `Re-run AI review` once they are in.
 
 ## Program Studio additions: handbook import, standard usage, and change history (review-to-release Task 19)
 

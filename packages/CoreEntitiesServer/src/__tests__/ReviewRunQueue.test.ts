@@ -166,6 +166,7 @@ class MemoryData implements ReviewRunData {
             Citations: [],
             Passages: [{ DocumentID: DOC, DocumentName: 'policy.pdf', Text: TEXT }],
             UnreadableDocuments: [],
+            StaffInterviews: { Interviews: [], LeftOut: 0 },
             OpenDiscrepancies: [],
             Comparables: [],
         };

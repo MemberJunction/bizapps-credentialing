@@ -26,6 +26,7 @@ import {
     FormatApplicationAction,
     FormatApplicationProgress,
     FormatSiteVisitSummary,
+    FormatVisitInterviewsSummary,
     NO_APPLICATIONS_MESSAGE,
     NO_SUBJECT_MESSAGE,
     NeedsYouBySubject,
@@ -216,6 +217,10 @@ export class MyApplicationsPage extends BaseAngularComponent implements OnInit {
 
     public SiteVisitText(visit: ApplicantSiteVisitView): string {
         return FormatSiteVisitSummary(visit);
+    }
+
+    public VisitInterviewsText(app: MyApplication): string | null {
+        return FormatVisitInterviewsSummary(app.VisitInterviews);
     }
 
     public FormatSubmitted(submittedAt: string | null): string | null {

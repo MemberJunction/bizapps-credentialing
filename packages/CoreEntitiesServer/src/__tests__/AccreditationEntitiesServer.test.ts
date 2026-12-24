@@ -207,6 +207,13 @@ vi.mock('@mj-biz-apps/credentialing-entities', async () => {
         SubjectID = SUBJECT_ID;
         ReviewTeamID = TEAM_ID;
     }
+    class SiteVisitInterviewBase extends FakeEntity {
+        ApplicationID = APP_ID;
+        SubjectID = SUBJECT_ID;
+        ReviewTeamID = TEAM_ID;
+        StandardID = '60000000-0000-0000-0000-000000000001';
+        PersonEmail = 'rosa.diaz@cedargrove.example';
+    }
     class OralBoardSessionBase extends FakeEntity {
         ApplicationID = APP_ID;
         SubjectID = SUBJECT_ID;
@@ -247,6 +254,7 @@ vi.mock('@mj-biz-apps/credentialing-entities', async () => {
         mjBizAppsCredentialingDecisionConditionStandardEntity: DecisionConditionStandardBase,
         mjBizAppsCredentialingReviewTeamEntity: ReviewTeamBase,
         mjBizAppsCredentialingSiteVisitEntity: SiteVisitBase,
+        mjBizAppsCredentialingSiteVisitInterviewEntity: SiteVisitInterviewBase,
         mjBizAppsCredentialingOralBoardSessionEntity: OralBoardSessionBase,
         mjBizAppsCredentialingTeamReportEntity: TeamReportBase,
         mjBizAppsCredentialingTeamReportFindingEntity: TeamReportFindingBase,
@@ -269,6 +277,7 @@ const { DecisionConditionEntityServer } = await import('../DecisionConditionEnti
 const { DecisionConditionStandardEntityServer } = await import('../DecisionConditionStandardEntityServer.js');
 const { ReviewTeamEntityServer } = await import('../ReviewTeamEntityServer.js');
 const { SiteVisitEntityServer } = await import('../SiteVisitEntityServer.js');
+const { SiteVisitInterviewEntityServer } = await import('../SiteVisitInterviewEntityServer.js');
 const { OralBoardSessionEntityServer } = await import('../OralBoardSessionEntityServer.js');
 const { IMPORTED_RECORD_REASON } = await import('../guards/AppendOnly.js');
 const { TeamReportEntityServer } = await import('../TeamReportEntityServer.js');
@@ -322,6 +331,7 @@ describe('Accreditation entity server subclasses', () => {
                 new DecisionConditionStandardEntityServer(ENTITY_INFO),
                 new ReviewTeamEntityServer(ENTITY_INFO),
                 new SiteVisitEntityServer(ENTITY_INFO),
+                new SiteVisitInterviewEntityServer(ENTITY_INFO),
                 new OralBoardSessionEntityServer(ENTITY_INFO),
                 new TeamReportEntityServer(ENTITY_INFO),
                 new TeamReportFindingEntityServer(ENTITY_INFO),
@@ -335,6 +345,44 @@ describe('Accreditation entity server subclasses', () => {
                 expect(await entity.Delete()).toBe(false);
                 expect(entity.LatestResult?.CompleteMessage).toBe(OPERATION_ONLY_REASON);
             }
+        });
+    });
+
+    describe('SiteVisitInterviewEntityServer', () => {
+        it('saves a new interview inside an operation, taking its subject from the application', async () => {
+            const interview = new SiteVisitInterviewEntityServer(ENTITY_INFO);
+            interview.SubjectID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+            await expect(OperationWrite.Run(provider, (scope) => scope.Save(interview))).resolves.toBeUndefined();
+            expect(interview.SubjectID).toBe(SUBJECT_ID);
+        });
+
+        it('keeps its application, subject, review team, standard and email once saved', async () => {
+            const interview = new SiteVisitInterviewEntityServer(ENTITY_INFO);
+            fake(interview).IsSaved = true;
+            interview.ApplicationID = '70000000-0000-0000-0000-000000000001';
+            interview.SubjectID = '70000000-0000-0000-0000-000000000002';
+            interview.ReviewTeamID = '70000000-0000-0000-0000-000000000003';
+            interview.StandardID = '70000000-0000-0000-0000-000000000004';
+            interview.PersonEmail = 'changed@other.example';
+            fake(interview).MarkDirty('ApplicationID', APP_ID);
+            fake(interview).MarkDirty('SubjectID', SUBJECT_ID);
+            fake(interview).MarkDirty('ReviewTeamID', TEAM_ID);
+            fake(interview).MarkDirty('StandardID', '60000000-0000-0000-0000-000000000001');
+            fake(interview).MarkDirty('PersonEmail', 'rosa.diaz@cedargrove.example');
+            await expect(OperationWrite.Run(provider, (scope) => scope.Save(interview))).resolves.toBeUndefined();
+            expect(interview.ApplicationID).toBe(APP_ID);
+            expect(interview.SubjectID).toBe(SUBJECT_ID);
+            expect(interview.ReviewTeamID).toBe(TEAM_ID);
+            expect(interview.StandardID).toBe('60000000-0000-0000-0000-000000000001');
+            expect(interview.PersonEmail).toBe('rosa.diaz@cedargrove.example');
+        });
+
+        it('refuses changing an interview of an imported application', async () => {
+            db.applicationHistorical = true;
+            const interview = new SiteVisitInterviewEntityServer(ENTITY_INFO);
+            fake(interview).IsSaved = true;
+            fake(interview).MarkDirty('Status', 'Open');
+            await expect(OperationWrite.Run(provider, (scope) => scope.Save(interview))).rejects.toThrow(IMPORTED_RECORD_REASON);
         });
     });
 

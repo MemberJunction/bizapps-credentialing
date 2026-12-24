@@ -17,7 +17,7 @@ import { MaxLength } from 'class-validator';
 import * as mj_core_schema_server_object_types from '@memberjunction/server'
 
 
-import { mjBizAppsCredentialingvwCredentialRegistryEntity, mjBizAppsCredentialingAccreditingOrganizationEntity, mjBizAppsCredentialingAgreementStatisticEntity, mjBizAppsCredentialingApplicationCheckEntity, mjBizAppsCredentialingApplicationClockPauseEntity, mjBizAppsCredentialingApplicationDocumentEntity, mjBizAppsCredentialingApplicationStageChangeEntity, mjBizAppsCredentialingApplicationStandardScopeEntity, mjBizAppsCredentialingApplicationEntity, mjBizAppsCredentialingAssessmentResultEntity, mjBizAppsCredentialingCommitteeObjectionEntity, mjBizAppsCredentialingCredentialScopeEntity, mjBizAppsCredentialingCredentialStatusChangeEntity, mjBizAppsCredentialingCredentialEntity, mjBizAppsCredentialingCycleEntity, mjBizAppsCredentialingDecisionConditionStandardEntity, mjBizAppsCredentialingDecisionConditionEntity, mjBizAppsCredentialingDecisionScopeEntity, mjBizAppsCredentialingDecisionEntity, mjBizAppsCredentialingDocumentAttestationEntity, mjBizAppsCredentialingDocumentRequirementEntity, mjBizAppsCredentialingEvaluationMatchEntity, mjBizAppsCredentialingEvaluationRunEntity, mjBizAppsCredentialingEvidenceDocumentEntity, mjBizAppsCredentialingExtractionEntity, mjBizAppsCredentialingHookRunEntity, mjBizAppsCredentialingImportBatchEntity, mjBizAppsCredentialingMessageReleaseEntity, mjBizAppsCredentialingModeChangeEntity, mjBizAppsCredentialingNotificationLogEntity, mjBizAppsCredentialingObservationReactionEntity, mjBizAppsCredentialingOralBoardSessionEntity, mjBizAppsCredentialingOrganizationMembershipEntity, mjBizAppsCredentialingOrganizationReviewerEntity, mjBizAppsCredentialingOrganizationSignatoryEntity, mjBizAppsCredentialingOrganizationTemplateEntity, mjBizAppsCredentialingPanelVoteEntity, mjBizAppsCredentialingProgramOutcomeEntity, mjBizAppsCredentialingProgramVersionHookEntity, mjBizAppsCredentialingProgramVersionStageEntity, mjBizAppsCredentialingProgramVersionEntity, mjBizAppsCredentialingProgramEntity, mjBizAppsCredentialingRecommendationEntity, mjBizAppsCredentialingReportResponseEntity, mjBizAppsCredentialingResponseCitationEntity, mjBizAppsCredentialingResponseSourceEntity, mjBizAppsCredentialingReviewAssignmentSectionEntity, mjBizAppsCredentialingReviewAssignmentEntity, mjBizAppsCredentialingReviewMessageEntity, mjBizAppsCredentialingReviewObservationEntity, mjBizAppsCredentialingReviewRunStandardEntity, mjBizAppsCredentialingReviewRunEntity, mjBizAppsCredentialingReviewTeamEntity, mjBizAppsCredentialingSectionEntity, mjBizAppsCredentialingSiteVisitEntity, mjBizAppsCredentialingStaffTaskEntity, mjBizAppsCredentialingStandardResponseEntity, mjBizAppsCredentialingStandardEntity, mjBizAppsCredentialingSubjectContactEntity, mjBizAppsCredentialingSubjectEntity, mjBizAppsCredentialingSweepRunEntity, mjBizAppsCredentialingTeamReportFindingEntity, mjBizAppsCredentialingTeamReportEntity } from '@mj-biz-apps/credentialing-entities';
+import { mjBizAppsCredentialingvwCredentialRegistryEntity, mjBizAppsCredentialingAccreditingOrganizationEntity, mjBizAppsCredentialingAgreementStatisticEntity, mjBizAppsCredentialingApplicationCheckEntity, mjBizAppsCredentialingApplicationClockPauseEntity, mjBizAppsCredentialingApplicationDocumentEntity, mjBizAppsCredentialingApplicationStageChangeEntity, mjBizAppsCredentialingApplicationStandardScopeEntity, mjBizAppsCredentialingApplicationEntity, mjBizAppsCredentialingAssessmentResultEntity, mjBizAppsCredentialingCommitteeObjectionEntity, mjBizAppsCredentialingCredentialScopeEntity, mjBizAppsCredentialingCredentialStatusChangeEntity, mjBizAppsCredentialingCredentialEntity, mjBizAppsCredentialingCycleEntity, mjBizAppsCredentialingDecisionConditionStandardEntity, mjBizAppsCredentialingDecisionConditionEntity, mjBizAppsCredentialingDecisionScopeEntity, mjBizAppsCredentialingDecisionEntity, mjBizAppsCredentialingDocumentAttestationEntity, mjBizAppsCredentialingDocumentRequirementEntity, mjBizAppsCredentialingEvaluationMatchEntity, mjBizAppsCredentialingEvaluationRunEntity, mjBizAppsCredentialingEvidenceDocumentEntity, mjBizAppsCredentialingExtractionEntity, mjBizAppsCredentialingHookRunEntity, mjBizAppsCredentialingImportBatchEntity, mjBizAppsCredentialingMessageReleaseEntity, mjBizAppsCredentialingModeChangeEntity, mjBizAppsCredentialingNotificationLogEntity, mjBizAppsCredentialingObservationReactionEntity, mjBizAppsCredentialingOralBoardSessionEntity, mjBizAppsCredentialingOrganizationMembershipEntity, mjBizAppsCredentialingOrganizationReviewerEntity, mjBizAppsCredentialingOrganizationSignatoryEntity, mjBizAppsCredentialingOrganizationTemplateEntity, mjBizAppsCredentialingPanelVoteEntity, mjBizAppsCredentialingProgramOutcomeEntity, mjBizAppsCredentialingProgramVersionHookEntity, mjBizAppsCredentialingProgramVersionStageEntity, mjBizAppsCredentialingProgramVersionEntity, mjBizAppsCredentialingProgramEntity, mjBizAppsCredentialingRecommendationEntity, mjBizAppsCredentialingReportResponseEntity, mjBizAppsCredentialingResponseCitationEntity, mjBizAppsCredentialingResponseSourceEntity, mjBizAppsCredentialingReviewAssignmentSectionEntity, mjBizAppsCredentialingReviewAssignmentEntity, mjBizAppsCredentialingReviewMessageEntity, mjBizAppsCredentialingReviewObservationEntity, mjBizAppsCredentialingReviewRunStandardEntity, mjBizAppsCredentialingReviewRunEntity, mjBizAppsCredentialingReviewTeamEntity, mjBizAppsCredentialingSectionEntity, mjBizAppsCredentialingSiteVisitInterviewEntity, mjBizAppsCredentialingSiteVisitEntity, mjBizAppsCredentialingStaffTaskEntity, mjBizAppsCredentialingStandardResponseEntity, mjBizAppsCredentialingStandardEntity, mjBizAppsCredentialingSubjectContactEntity, mjBizAppsCredentialingSubjectEntity, mjBizAppsCredentialingSweepRunEntity, mjBizAppsCredentialingTeamReportFindingEntity, mjBizAppsCredentialingTeamReportEntity } from '@mj-biz-apps/credentialing-entities';
     
 
 //****************************************************************************
@@ -10409,6 +10409,216 @@ export class mjBizAppsCredentialingSectionResolver extends ResolverBase {
 }
 
 //****************************************************************************
+// ENTITY CLASS for MJ_BizApps_Credentialing: Site Visit Interviews
+//****************************************************************************
+@ObjectType({ description: "One person asked to take an AI interview about one standard as part of a site visit." })
+export class mjBizAppsCredentialingSiteVisitInterview_ {
+    @Field({description: "Unique identifier for the site visit interview."}) 
+    @MaxLength(36)
+    ID: string;
+        
+    @Field({nullable: true, description: "The application being visited, set from the review team."}) 
+    @MaxLength(36)
+    ApplicationID?: string;
+        
+    @Field({nullable: true, description: "The subject of the application, server-set."}) 
+    @MaxLength(36)
+    SubjectID?: string;
+        
+    @Field({nullable: true, description: "The Site Visit review team that requested this interview."}) 
+    @MaxLength(36)
+    ReviewTeamID?: string;
+        
+    @Field({nullable: true, description: "The standard the interview is about."}) 
+    @MaxLength(36)
+    StandardID?: string;
+        
+    @Field({nullable: true, description: "Full name of the person asked to be interviewed."}) 
+    @MaxLength(200)
+    PersonName?: string;
+        
+    @Field({nullable: true, description: "Optional job title or role of the person interviewed."}) 
+    @MaxLength(200)
+    PersonTitle?: string;
+        
+    @Field({nullable: true, description: "Email address where the interview invitation is sent."}) 
+    @MaxLength(255)
+    PersonEmail?: string;
+        
+    @Field({nullable: true, description: "When the interview is due; the interview link stops working then."}) 
+    DueAt?: Date;
+        
+    @Field({nullable: true, description: "Whether staff still wait for it (Open), a person has read it (Read), or it was cancelled; whether it was sent, is in progress or finished is read live from the interview system."}) 
+    @MaxLength(20)
+    Status?: string;
+        
+    @Field({nullable: true, description: "The user who marked this interview as read; set only when Status is Read."}) 
+    @MaxLength(36)
+    ReadByUserID?: string;
+        
+    @Field({nullable: true, description: "When this interview was marked as read; set only when Status is Read."}) 
+    ReadAt?: Date;
+        
+    @Field() 
+    _mj__CreatedAt: Date;
+        
+    @Field() 
+    _mj__UpdatedAt: Date;
+        
+    @Field({nullable: true}) 
+    @MaxLength(200)
+    Application?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(255)
+    Subject?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(200)
+    ReviewTeam?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(50)
+    Standard?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(100)
+    ReadByUser?: string;
+        
+    @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
+    ReadableFields___?: string[];
+        
+}
+
+//****************************************************************************
+// INPUT TYPE for MJ_BizApps_Credentialing: Site Visit Interviews
+//****************************************************************************
+@InputType()
+export class CreatemjBizAppsCredentialingSiteVisitInterviewInput {
+    @Field({ nullable: true })
+    ID?: string;
+
+    @Field({ nullable: true })
+    ApplicationID?: string;
+
+    @Field({ nullable: true })
+    SubjectID?: string;
+
+    @Field({ nullable: true })
+    ReviewTeamID?: string;
+
+    @Field({ nullable: true })
+    StandardID?: string;
+
+    @Field({ nullable: true })
+    PersonName?: string;
+
+    @Field({ nullable: true })
+    PersonTitle: string | null;
+
+    @Field({ nullable: true })
+    PersonEmail?: string;
+
+    @Field({ nullable: true })
+    DueAt?: Date;
+
+    @Field({ nullable: true })
+    Status?: string;
+
+    @Field({ nullable: true })
+    ReadByUserID: string | null;
+
+    @Field({ nullable: true })
+    ReadAt: Date | null;
+
+    @Field(() => RestoreContextInput, { nullable: true })
+    RestoreContext___?: RestoreContextInput;
+}
+    
+
+//****************************************************************************
+// INPUT TYPE for MJ_BizApps_Credentialing: Site Visit Interviews
+//****************************************************************************
+@InputType()
+export class UpdatemjBizAppsCredentialingSiteVisitInterviewInput {
+    @Field()
+    ID: string;
+
+    @Field({ nullable: true })
+    ApplicationID?: string;
+
+    @Field({ nullable: true })
+    SubjectID?: string;
+
+    @Field({ nullable: true })
+    ReviewTeamID?: string;
+
+    @Field({ nullable: true })
+    StandardID?: string;
+
+    @Field({ nullable: true })
+    PersonName?: string;
+
+    @Field({ nullable: true })
+    PersonTitle?: string | null;
+
+    @Field({ nullable: true })
+    PersonEmail?: string;
+
+    @Field({ nullable: true })
+    DueAt?: Date;
+
+    @Field({ nullable: true })
+    Status?: string;
+
+    @Field({ nullable: true })
+    ReadByUserID?: string | null;
+
+    @Field({ nullable: true })
+    ReadAt?: Date | null;
+
+    @Field(() => [KeyValuePairInput], { nullable: true })
+    OldValues___?: KeyValuePairInput[];
+
+    @Field(() => RestoreContextInput, { nullable: true })
+    RestoreContext___?: RestoreContextInput;
+}
+    
+//****************************************************************************
+// RESOLVER for MJ_BizApps_Credentialing: Site Visit Interviews
+//****************************************************************************
+@Resolver(mjBizAppsCredentialingSiteVisitInterview_)
+export class mjBizAppsCredentialingSiteVisitInterviewResolver extends ResolverBase {
+    @Mutation(() => mjBizAppsCredentialingSiteVisitInterview_)
+    async CreatemjBizAppsCredentialingSiteVisitInterview(
+        @Arg('input', () => CreatemjBizAppsCredentialingSiteVisitInterviewInput) input: CreatemjBizAppsCredentialingSiteVisitInterviewInput,
+        @Ctx() { providers, userPayload }: AppContext,
+        @PubSub() pubSub: PubSubEngine
+    ) {
+        const provider = GetReadWriteProvider(providers);
+        return this.CreateRecord('MJ_BizApps_Credentialing: Site Visit Interviews', input, provider, userPayload, pubSub)
+    }
+        
+    @Mutation(() => mjBizAppsCredentialingSiteVisitInterview_)
+    async UpdatemjBizAppsCredentialingSiteVisitInterview(
+        @Arg('input', () => UpdatemjBizAppsCredentialingSiteVisitInterviewInput) input: UpdatemjBizAppsCredentialingSiteVisitInterviewInput,
+        @Ctx() { providers, userPayload }: AppContext,
+        @PubSub() pubSub: PubSubEngine
+    ) {
+        const provider = GetReadWriteProvider(providers);
+        return this.UpdateRecord('MJ_BizApps_Credentialing: Site Visit Interviews', input, provider, userPayload, pubSub);
+    }
+    
+    @Mutation(() => mjBizAppsCredentialingSiteVisitInterview_)
+    async DeletemjBizAppsCredentialingSiteVisitInterview(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
+        const provider = GetReadWriteProvider(providers);
+        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
+        return this.DeleteRecord('MJ_BizApps_Credentialing: Site Visit Interviews', key, options, provider, userPayload, pubSub);
+    }
+    
+}
+
+//****************************************************************************
 // ENTITY CLASS for MJ_BizApps_Credentialing: Site Visits
 //****************************************************************************
 @ObjectType({ description: "A scheduled site visit conducted by a Site Visit review team for an application." })
@@ -10435,7 +10645,7 @@ export class mjBizAppsCredentialingSiteVisit_ {
     @Field({nullable: true, description: "Scheduled end timestamp of the site visit."}) 
     EndsAt?: Date;
         
-    @Field({nullable: true, description: "Visit format: On Site, Virtual, or Hybrid."}) 
+    @Field({nullable: true, description: "Visit format: On Site or Virtual."}) 
     @MaxLength(20)
     Format?: string;
         

@@ -111,9 +111,24 @@ function listOr(lines: readonly string[], none: string): string {
     return lines.length > 0 ? lines.join('\n') : none;
 }
 
+/** The finished staff interviews, numbered so answers can be counted and compared; people are never named. */
+function staffInterviewText({ Interviews: interviews, LeftOut: leftOut }: ContextPacket['StaffInterviews']): string {
+    const blocks = interviews.map((answers, index) => {
+        const lines = answers.map((a) => {
+            const quotes = a.Quotes.length > 0 ? a.Quotes.map((q) => `"${q}"`).join(' ') : '(no answer recorded)';
+            return `- ${a.Point}: ${quotes}${a.Note != null ? ` (scorer's note: ${a.Note})` : ''}`;
+        });
+        return [`<interview number="${index + 1}" of="${interviews.length}">`, ...lines, '</interview>'].join('\n');
+    });
+    if (leftOut > 0) {
+        blocks.push(`(${leftOut} finished interviews could not be included here. Do not treat them as missing.)`);
+    }
+    return listOr(blocks, '(none)');
+}
+
 /**
  * The reviewer template's variables for a packet. The applicant's material (answer, citations, the
- * text of documents, comparable answers) is passed as delimited text the template marks as evidence,
+ * text of documents, comparable answers, staff interviews) is passed as delimited text the template marks as evidence,
  * never as instructions; every program word is its own parameter.
  */
 export function ReviewerTemplateData(packet: ContextPacket): Record<string, string | null> {
@@ -141,6 +156,7 @@ export function ReviewerTemplateData(packet: ContextPacket): Record<string, stri
         ),
         Discrepancies: listOr(packet.OpenDiscrepancies.map((d) => `- Instance data says "${d.Expected ?? ''}"; the answer says "${d.Found ?? ''}".`), '(none)'),
         Comparables: listOr(packet.Comparables.map((c) => `<comparable>\n${c}\n</comparable>`), '(none)'),
+        StaffInterviews: staffInterviewText(packet.StaffInterviews),
     };
 }
 

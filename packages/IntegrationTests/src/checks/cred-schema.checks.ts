@@ -33,6 +33,7 @@ import type {
     mjBizAppsCredentialingReviewTeamEntity,
     mjBizAppsCredentialingSectionEntity,
     mjBizAppsCredentialingSiteVisitEntity,
+    mjBizAppsCredentialingSiteVisitInterviewEntity,
     mjBizAppsCredentialingStandardEntity,
     mjBizAppsCredentialingSubjectEntity,
     mjBizAppsCredentialingTeamReportEntity,
@@ -265,10 +266,10 @@ async function cleanupScratch(scratch: ScratchVersion | null, extras: BaseEntity
 const checks: NamedCheck[] = [
     {
         Id: 'cred-schema.1',
-        Name: 'all 63 entities are registered',
+        Name: 'all 64 entities are registered',
         Fn: async (ctx: IntegrationCheckContext) => {
             const names = Object.values(CredentialingEntity);
-            AssertEqual(names.length, 63, 'CredentialingEntity count');
+            AssertEqual(names.length, 64, 'CredentialingEntity count');
             for (const name of names) {
                 Assert(ctx.Provider.EntityByName(name) != null, `entity registered: ${name}`);
             }
@@ -945,6 +946,37 @@ const checks: NamedCheck[] = [
                     system,
                 );
                 if (sections.length > 0 && standards.length > 0) {
+                    const newInterview = async (email: string): Promise<mjBizAppsCredentialingSiteVisitInterviewEntity> => {
+                        const row = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingSiteVisitInterviewEntity>(
+                            CredentialingEntity.SiteVisitInterview,
+                            system,
+                        );
+                        row.NewRecord();
+                        row.ApplicationID = app.ID;
+                        row.ReviewTeamID = team.ID;
+                        row.StandardID = standards[0].ID;
+                        row.PersonName = 'Schema Person';
+                        row.PersonEmail = email;
+                        row.DueAt = new Date('2027-02-01T10:00:00Z');
+                        return row;
+                    };
+                    const interview = await newInterview(`schema-${hex}@example.test`);
+                    await scope.Save(interview);
+                    AssertEqual(interview.Status, 'Open', 'SiteVisitInterview.Status defaults to Open');
+                    Assert(UUIDsEqual(interview.SubjectID, subject.ID), 'SiteVisitInterview.SubjectID copied from Application');
+
+                    const dupInterview = await newInterview(interview.PersonEmail);
+                    await expectScopeRefused(
+                        scope,
+                        dupInterview,
+                        'the same person asked twice about one standard',
+                        UniqueKey('ReviewTeamID', 'StandardID', 'PersonEmail'),
+                    );
+
+                    const unsignedRead = await newInterview(`schema-read-${hex}@example.test`);
+                    unsignedRead.Status = 'Read';
+                    await expectScopeRefused(scope, unsignedRead, 'SiteVisitInterview Read without a reader and time', 'CK_SiteVisitInterview_Read');
+
                     const obs = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingReviewObservationEntity>(
                         CredentialingEntity.ReviewObservation,
                         system,

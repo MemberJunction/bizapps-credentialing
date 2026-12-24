@@ -15,6 +15,35 @@
   },
   {
     "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Credentialing Caliber: Visit Interview Invites",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Caliber Service",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": true
+    },
+    "primaryKey": {
+      "ID": "5328A756-A465-49B2-B4EA-0F0BDFCC6317"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Caliber: Invite Scopes",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Caliber Service",
+      "Type": "Allow",
+      "CanRead": false,
+      "CanCreate": false,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing Caliber: Visit Interview Invite Scopes"
+    },
+    "primaryKey": {
+      "ID": "178E7D67-13C0-4BF0-82D6-01968422C417"
+    }
+  },
+  {
+    "fields": {
       "EntityID": "@lookup:MJ: Entities.Name=Credentialing Caliber: Interview Standards",
       "RoleID": "@lookup:MJ: Roles.Name=Credentialing Caliber Service",
       "Type": "Allow",
@@ -72,10 +101,6 @@
     },
     "primaryKey": {
       "ID": "3B1A1C57-B46F-4ECD-93AE-859D72326F28"
-    },
-    "sync": {
-      "lastModified": "2026-12-23T04:18:44.504Z",
-      "checksum": "cc52ddf51d65c5e736852b3c7e93589cb00541aa2dc63b9d6e1275b26b33dd2e"
     }
   },
   {
@@ -109,6 +134,21 @@
     },
     "primaryKey": {
       "ID": "4CBD845D-DB1E-4FA2-91C5-A5625CC0E058"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Credentialing Caliber: Visit Interview Invites",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Admin",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Credentialing Caliber: Administrator Reach"
+    },
+    "primaryKey": {
+      "ID": "B2838003-68E8-433E-86E5-224F46D75EB4"
     }
   }
 ]

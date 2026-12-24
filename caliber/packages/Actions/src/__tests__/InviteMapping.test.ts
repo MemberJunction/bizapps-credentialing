@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
     BuildMintParams,
+    BuildMintParamsFor,
     ComposeInvitationEmail,
+    ComposeVisitInvitationEmail,
+    FormatVisitDueAtUTC,
     GroupTargetsByStep,
     MergeStepTargets,
+    MintRequestForAssessment,
     ParseHookContext,
     PlanPendingInvites,
     WITHHELD_LINK_TEXT,
@@ -15,6 +19,7 @@ import {
     type InterviewStandardRow,
     type StandardRow,
 } from '../InviteMapping.js';
+import { VISIT_INTERVIEW_INVITE_ENTITY } from '../constants.js';
 import { ReadMailSettings } from '../InviteMailer.js';
 
 const STEP = '11111111-1111-1111-1111-111111111111';
@@ -72,6 +77,16 @@ describe('BuildMintParams', () => {
 
     it('omits TTLHours so the Step lifetime applies when the mapping has none', () => {
         expect(BuildMintParams({ ...target, InviteTTLHours: null }, APP).some((p) => p.Name === 'TTLHours')).toBe(false);
+    });
+
+    it('builds the same MintInviteRequest via MintRequestForAssessment', () => {
+        expect(MintRequestForAssessment(target, APP)).toEqual({
+            StepID: STEP,
+            Subject: { EntityName: 'MJ_BizApps_Credentialing: Applications', ID: APP },
+            Label: 'Credentialing assessment 2.1',
+            TTLHours: 48,
+        });
+        expect(BuildMintParamsFor(MintRequestForAssessment(target, APP))).toEqual(BuildMintParams(target, APP));
     });
 });
 
@@ -205,5 +220,87 @@ describe('PlanPendingInvites', () => {
     it('replaces a pending row a stopped run left past the stale window', () => {
         const plan = PlanPendingInvites([target('a', STEP)], [{ ID: 'r1', StandardID: 'a', SentAt: null, CreatedAt: minutesAgo(31) }], now, 30);
         expect(plan).toEqual({ Claim: [target('a', STEP)], ReplaceIDs: ['r1'] });
+    });
+});
+
+describe('BuildMintParamsFor', () => {
+    it('accepts a custom subject entity and fractional TTLHours as plain values', () => {
+        expect(BuildMintParamsFor({
+            StepID: STEP,
+            Subject: { EntityName: VISIT_INTERVIEW_INVITE_ENTITY, ID: 'invite-row-1' },
+            Label: 'Site visit interview 4.2',
+            TTLHours: 1.5,
+        })).toEqual([
+            { Name: 'StepID', Type: 'Input', Value: STEP },
+            { Name: 'SubjectEntityName', Type: 'Input', Value: VISIT_INTERVIEW_INVITE_ENTITY },
+            { Name: 'SubjectID', Type: 'Input', Value: 'invite-row-1' },
+            { Name: 'Label', Type: 'Input', Value: 'Site visit interview 4.2' },
+            { Name: 'TTLHours', Type: 'Input', Value: 1.5 },
+        ]);
+        expect(BuildMintParamsFor({
+            StepID: STEP,
+            Subject: { EntityName: VISIT_INTERVIEW_INVITE_ENTITY, ID: 'invite-row-1' },
+            Label: 'Site visit interview 4.2',
+            TTLHours: null,
+        }).some((p) => p.Name === 'TTLHours')).toBe(false);
+    });
+});
+
+describe('FormatVisitDueAtUTC & ComposeVisitInvitationEmail', () => {
+    it('formats the due time in UTC regardless of locale or host time zone', () => {
+        expect(FormatVisitDueAtUTC(new Date('2027-01-15T17:00:00.000Z'))).toBe('Friday, January 15, 2027 at 5:00 PM UTC');
+        expect(FormatVisitDueAtUTC(new Date('2027-01-15T00:05:00.000Z'))).toBe('Friday, January 15, 2027 at 12:05 AM UTC');
+        expect(FormatVisitDueAtUTC(new Date('2027-01-15T12:00:00.000Z'))).toBe('Friday, January 15, 2027 at 12:00 PM UTC');
+    });
+
+    it('renders the exact site visit email with rounded-up minutes, single-line subject, escaped HTML, and withheld link and token', () => {
+        const token = 'mj_ml_visit_tok';
+        const link = `https://api.example.test/interview?blueprint=${STEP}&ct=${token}`;
+        const email = ComposeVisitInvitationEmail({
+            Organization: 'Northwind\r\n<Accreditation>',
+            Applicant: 'Cedar & Grove',
+            Program: 'Safety "Plus"',
+            StandardStatement: 'Emergency <drills> are held.',
+            MaxDurationSeconds: 901, // 15m 1s -> 16 minutes
+            DueAt: new Date('2027-01-15T17:00:00.000Z'),
+            Link: link,
+            InviteToken: token,
+        });
+
+        expect(email.Subject).toBe('Northwind <Accreditation> would like to interview you');
+        expect(email.Subject).not.toMatch(/[\r\n]/);
+        expect(email.Body).toBe([
+            'Northwind <Accreditation> is visiting Cedar & Grove for Safety "Plus". As part of the visit, you are invited to an interview with an AI interviewer.',
+            '',
+            'It is about: Emergency <drills> are held.',
+            'It takes up to 16 minutes. Please finish by Friday, January 15, 2027 at 5:00 PM UTC.',
+            '',
+            `Start here: ${link}`,
+            '',
+            'Your answers are scored by AI and read by a person. Your employer can see whether you finished, but not your answers. The visiting team may use what it learns in its report. This link is only for you.',
+        ].join('\n'));
+        expect(email.HTMLBody).toContain('Northwind &lt;Accreditation&gt;');
+        expect(email.HTMLBody).toContain('Cedar &amp; Grove');
+        expect(email.HTMLBody).toContain('Safety &quot;Plus&quot;');
+        expect(email.HTMLBody).toContain('Emergency &lt;drills&gt; are held.');
+        expect(email.HTMLBody).toContain('It takes up to 16 minutes. Please finish by Friday, January 15, 2027 at 5:00 PM UTC.');
+        expect(email.HTMLBody).toContain(`href="https://api.example.test/interview?blueprint=${STEP}&amp;ct=${token}"`);
+        expect(WithholdFromLog(email.Body, email.WithheldFromLog)).not.toContain(token);
+        expect(WithholdFromLog(email.HTMLBody, email.WithheldFromLog)).not.toContain(token);
+        expect(WithholdFromLog(email.Body, email.WithheldFromLog)).toContain(WITHHELD_LINK_TEXT);
+    });
+
+    it('omits the duration sentence when MaxDurationSeconds is null', () => {
+        const email = ComposeVisitInvitationEmail({
+            Organization: 'Northwind',
+            Applicant: 'Cedar Grove',
+            Program: 'Safety',
+            StandardStatement: 'Emergency drills.',
+            MaxDurationSeconds: null,
+            DueAt: new Date('2027-01-15T17:00:00.000Z'),
+            Link: 'https://api.example.test/interview?blueprint=s&ct=t',
+        });
+        expect(email.Body).toContain('It is about: Emergency drills.\nPlease finish by Friday, January 15, 2027 at 5:00 PM UTC.');
+        expect(email.Body).not.toContain('It takes up to');
     });
 });

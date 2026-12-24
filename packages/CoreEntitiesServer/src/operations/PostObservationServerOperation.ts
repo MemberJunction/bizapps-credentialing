@@ -1,10 +1,11 @@
-import { BaseRemotableOperation, CompositeKey, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
+import { BaseRemotableOperation, CompositeKey, RemoteOperationError, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import {
     AssignmentRules,
     CredentialingEntity,
     CredentialingOperation,
     NOT_FOUND_REASON,
+    OPERATION_REFUSED,
     type ObservationLane,
     ObservationRules,
     type ObservationView,
@@ -16,6 +17,7 @@ import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite } from '../guards/OperationWrite.js';
 import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
+import { VisitInterviews } from '../visits/VisitInterviews.js';
 import { OperationSupport } from './OperationSupport.js';
 import { CleanMentions, ResolveMentions } from '../conversation/Mentions.js';
 import { ReadAssignments } from '../conversation/ConversationSupport.js';
@@ -125,14 +127,37 @@ export class PostObservationServerOperation extends PostObservationOperation {
             } else {
                 const stdInput = TrimmedOrNull(input.StandardID);
                 if (stdInput != null) {
-                    const std = await RequireStandardInScope(
-                        provider,
-                        stdInput,
-                        access.Version.ID,
-                        standing,
-                        system,
-                    );
-                    standardID = std.ID;
+                    try {
+                        const std = await RequireStandardInScope(
+                            provider,
+                            stdInput,
+                            access.Version.ID,
+                            standing,
+                            system,
+                        );
+                        standardID = std.ID;
+                    } catch (err: unknown) {
+                        if (
+                            standing.Audience === 'Reviewer' &&
+                            err instanceof RemoteOperationError &&
+                            err.ResultCode === OPERATION_REFUSED
+                        ) {
+                            const interviewed = await VisitInterviews.ReviewerMayNoteStandard(
+                                access.Application.ID,
+                                access.Version.ID,
+                                stdInput,
+                                standing,
+                                provider,
+                            );
+                            if (interviewed != null) {
+                                standardID = interviewed.ID;
+                            } else {
+                                throw err;
+                            }
+                        } else {
+                            throw err;
+                        }
+                    }
                 }
             }
 

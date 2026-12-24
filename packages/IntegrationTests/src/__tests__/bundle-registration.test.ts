@@ -164,9 +164,9 @@ describe('Credentialing Integration Test Bundles', () => {
         expect(ids).toEqual(Array.from({ length: 12 }, (_, i) => `cred-collaboration.${i + 1}`));
     });
 
-    it('registers the cred-teams bundle with its twelve checks', () => {
+    it('registers the cred-teams bundle with its thirteen checks', () => {
         const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-teams').map((c) => c.Id);
-        expect(ids).toEqual(Array.from({ length: 12 }, (_, i) => `cred-teams.${i + 1}`));
+        expect(ids).toEqual(Array.from({ length: 13 }, (_, i) => `cred-teams.${i + 1}`));
     });
 
     it('registers the cred-team-report bundle with its five checks', () => {

@@ -17,6 +17,12 @@ export interface ApplicantSiteVisitView {
     Status: SiteVisitStatus;
 }
 
+/** Applicant-safe staff interview summary (person name and completion state only; never email, answers, or standard). */
+export interface ApplicantVisitInterviewView {
+    PersonName: string;
+    Finished: boolean | null;
+}
+
 /** One application summary shown on the applicant's My Applications screen. */
 export interface MyApplication {
     ApplicationID: string;
@@ -38,6 +44,8 @@ export interface MyApplication {
     FollowUpBanner?: string | null;
     /** Scheduled or completed site visits for this application (dates and format only; never team names or members). */
     SiteVisits?: ApplicantSiteVisitView[];
+    /** Non-cancelled staff interviews for this application (person name and whether finished; null when unavailable). */
+    VisitInterviews?: ApplicantVisitInterviewView[];
     /** True once a team report on this application has been released to the applicant. */
     HasReleasedTeamReport?: boolean;
 }

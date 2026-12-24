@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ContextPacketBuilder, MAX_PASSAGE_CHARACTERS, type PacketRows } from '../review/ContextPacket.js';
+import { ContextPacketBuilder, MAX_INTERVIEW_CHARACTERS, MAX_PASSAGE_CHARACTERS, type PacketRows } from '../review/ContextPacket.js';
+import type { VisitInterviewResult } from '../visits/BaseVisitInterviewProvider.js';
 import { UUIDsEqual } from '@memberjunction/global';
 
 const APP = 'A0000000-0000-4000-8000-0000000000A1';
@@ -39,7 +40,12 @@ function rows(): PacketRows {
         BoundRequirementIDs: [],
         Discrepancies: [{ SubjectID: SUBJECT, ExpectedValue: '12', FoundValue: '10' }],
         Comparables: ['[applicant] keeps a policy.'],
+        Interviews: { Finished: [], Unavailable: 0 },
     };
+}
+
+function interview(id: string, quote: string): VisitInterviewResult {
+    return { SiteVisitInterviewID: id, AnswersReference: `ref-${id}`, Answers: [{ Point: 'Knows where the policy is kept', Level: 'Clear', LevelRank: 2, Note: 'Names a place.', Quotes: [quote] }] };
 }
 
 describe('ContextPacketBuilder', () => {
@@ -163,5 +169,40 @@ describe('ContextPacketBuilder', () => {
             expect(ContextPacketBuilder.Hash(ContextPacketBuilder.Assemble(r))).not.toBe(ContextPacketBuilder.Hash(ContextPacketBuilder.Assemble(rows())));
             expect(ContextPacketBuilder.Assemble(rows()).UnreadableDocuments).toEqual([]);
         });
+    });
+
+    describe('staff interviews of the standard', () => {
+        function withInterviews(finished: VisitInterviewResult[], unavailable = 0): PacketRows {
+            return { ...rows(), Interviews: { Finished: finished, Unavailable: unavailable } };
+        }
+
+        it('carries what each person said, point by point, without the level another assistant gave it', () => {
+            expect(ContextPacketBuilder.Assemble(withInterviews([interview('i-1', 'In the front office.')])).StaffInterviews).toEqual({
+                Interviews: [[{ Point: 'Knows where the policy is kept', Note: 'Names a place.', Quotes: ['In the front office.'] }]],
+                LeftOut: 0,
+            });
+        });
+
+        it('does not depend on the order they were read in, and changes the hash', () => {
+            const a = interview('i-1', 'In the front office.');
+            const b = interview('I-2', 'In the back office.');
+            const hash = ContextPacketBuilder.Hash(ContextPacketBuilder.Assemble(withInterviews([a, b])));
+            expect(ContextPacketBuilder.Hash(ContextPacketBuilder.Assemble(withInterviews([b, a])))).toBe(hash);
+            expect(ContextPacketBuilder.Hash(ContextPacketBuilder.Assemble(rows()))).not.toBe(hash);
+        });
+
+        it('leaves out an interview that would pass the limit and says how many were left out', () => {
+            const long = interview('i-1', 'x'.repeat(MAX_INTERVIEW_CHARACTERS));
+            const short = interview('i-2', 'In the back office.');
+            const { Interviews, LeftOut } = ContextPacketBuilder.Assemble(withInterviews([long, short], 2)).StaffInterviews;
+            expect(Interviews.map((answers) => answers[0].Quotes)).toEqual([['In the back office.']]);
+            expect(LeftOut).toBe(3);
+        });
+    });
+
+    it('leaves out a discrepancy that names neither value: the reviewer wrote it, staff did not record it', () => {
+        const r = rows();
+        r.Discrepancies.push({ SubjectID: SUBJECT, ExpectedValue: null, FoundValue: null });
+        expect(ContextPacketBuilder.Assemble(r).OpenDiscrepancies).toEqual([{ Expected: '12', Found: '10' }]);
     });
 });

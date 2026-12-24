@@ -228,5 +228,63 @@
         }
       ]
     }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing Caliber: Turn Off Cancelled Visit Links",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Turns off every interview link that is still on although its site visit interview was cancelled. Run every five minutes by the add-on's scheduled job as the Credentialing Caliber service user. Does nothing to an interview that was sent again.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing Caliber: Turn Off Cancelled Visit Links",
+      "IconClass": "fa-solid fa-link-slash",
+      "UserPrompt": "Turn off interview links that are still active for cancelled site visit interviews.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active"
+    },
+    "primaryKey": {
+      "ID": "607D7FDA-EB7E-41AA-BBA9-FAA7E3BFA86B"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "LinksTurnedOff",
+            "Type": "Output",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "How many cancelled site visit interview links were turned off."
+          },
+          "primaryKey": {
+            "ID": "E928FBBA-16A3-444E-9D8D-2A993BC6C601"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Checked cancelled site visit interviews and turned off any active links."
+          },
+          "primaryKey": {
+            "ID": "06F696A4-7A37-4B98-A6EC-B446D76E8FE5"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "One or more cancelled site visit interview links could not be turned off."
+          },
+          "primaryKey": {
+            "ID": "9028FDFE-B3DE-4027-9695-F6FA65169883"
+          }
+        }
+      ]
+    }
   }
 ]

@@ -71,6 +71,9 @@ function detail(overrides: Partial<ApplicationDetail['Application']> = {}, extra
         AssessmentReviews: [],
         PanelVote: null,
         StaffTasks: [],
+        VisitInterviews: [],
+        VisitInterviewTopics: [],
+        VisitInterviewTopicsUnavailable: false,
         ...extra,
     };
 }

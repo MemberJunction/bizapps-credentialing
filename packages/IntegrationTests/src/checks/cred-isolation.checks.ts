@@ -70,6 +70,7 @@ import type {
     mjBizAppsCredentialingReviewTeamEntity,
     mjBizAppsCredentialingSectionEntity,
     mjBizAppsCredentialingSiteVisitEntity,
+    mjBizAppsCredentialingSiteVisitInterviewEntity,
     mjBizAppsCredentialingStaffTaskEntity,
     mjBizAppsCredentialingStandardEntity,
     mjBizAppsCredentialingStandardResponseEntity,
@@ -1489,6 +1490,7 @@ const checks: NamedCheck[] = [
             const newEntities: readonly string[] = [
                 CredentialingEntity.ReviewTeam,
                 CredentialingEntity.SiteVisit,
+                CredentialingEntity.SiteVisitInterview,
                 CredentialingEntity.TeamReport,
                 CredentialingEntity.TeamReportFinding,
                 CredentialingEntity.ReportResponse,
@@ -1546,6 +1548,19 @@ const checks: NamedCheck[] = [
                     visit.EndsAt = new Date('2027-03-02T10:00:00Z');
                     visit.Format = 'On Site';
                     await scope.Save(visit);
+
+                    const interview = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingSiteVisitInterviewEntity>(
+                        CredentialingEntity.SiteVisitInterview,
+                        system,
+                    );
+                    interview.NewRecord();
+                    interview.ApplicationID = appID;
+                    interview.ReviewTeamID = team.ID;
+                    interview.StandardID = standard.ID;
+                    interview.PersonName = 'Isolation Person';
+                    interview.PersonEmail = `isolation-${hex}@example.test`;
+                    interview.DueAt = new Date('2027-03-01T10:00:00Z');
+                    await scope.Save(interview);
 
                     const report = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingTeamReportEntity>(CredentialingEntity.TeamReport, system);
                     report.NewRecord();
@@ -1676,6 +1691,7 @@ const checks: NamedCheck[] = [
                     const createdIDs = new Map<string, string>([
                         [CredentialingEntity.ReviewTeam, team.ID],
                         [CredentialingEntity.SiteVisit, visit.ID],
+                        [CredentialingEntity.SiteVisitInterview, interview.ID],
                         [CredentialingEntity.TeamReport, report.ID],
                         [CredentialingEntity.TeamReportFinding, finding.ID],
                         [CredentialingEntity.ReportResponse, response.ID],

@@ -197,6 +197,12 @@
     color: var(--mj-text-secondary);
 }
 
+.cred-my-apps__visit-interviews {
+    margin: var(--mj-space-1, 0.25rem) 0 0;
+    font-size: var(--mj-text-sm, 0.875rem);
+    color: var(--mj-text-primary);
+}
+
 .cred-my-apps__needs {
     display: flex;
     flex-direction: column;

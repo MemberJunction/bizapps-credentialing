@@ -3,7 +3,8 @@ import { RegisterClass } from "@memberjunction/global";
 export * from '../schemas/__mj_BizAppsCredentialingCaliber.js';
 import type {
   mjBizAppsCredentialingCaliberInterviewInviteEntityType,
-  mjBizAppsCredentialingCaliberInterviewStandardEntityType
+  mjBizAppsCredentialingCaliberInterviewStandardEntityType,
+  mjBizAppsCredentialingCaliberVisitInterviewInviteEntityType
 } from '../schemas/__mj_BizAppsCredentialingCaliber.js';
 
 /**
@@ -282,6 +283,124 @@ export class mjBizAppsCredentialingCaliberInterviewStandardEntity extends BaseEn
     }
     set InviteTTLHours(value: number | null) {
         this.Set('InviteTTLHours', value);
+    }
+
+    /**
+    * * Field Name: __mj_CreatedAt
+    * * Display Name: Created At
+    * * SQL Data Type: datetimeoffset
+    * * Default Value: getutcdate()
+    */
+    get __mj_CreatedAt(): Date {
+        return this.Get('__mj_CreatedAt');
+    }
+
+    /**
+    * * Field Name: __mj_UpdatedAt
+    * * Display Name: Updated At
+    * * SQL Data Type: datetimeoffset
+    * * Default Value: getutcdate()
+    */
+    get __mj_UpdatedAt(): Date {
+        return this.Get('__mj_UpdatedAt');
+    }
+}
+
+
+/**
+ * Credentialing Caliber: Visit Interview Invites - strongly typed entity sub-class
+ * * Schema: __mj_BizAppsCredentialingCaliber
+ * * Base Table: VisitInterviewInvite
+ * * Base View: vwVisitInterviewInvites
+ * * @description One row per link sent to a person interviewed for a site visit; asking again adds a row; the row is the interview's subject in Caliber, because Caliber's attempt limit counts per subject; never holds the invite token. The scope is recorded before the mail goes out, so InviteScopeID can be set while SentAt is NULL.
+ * * Primary Key: ID
+ * @extends {BaseEntity}
+ * @class
+ * @public
+ */
+@RegisterClass(BaseEntity, 'Credentialing Caliber: Visit Interview Invites')
+export class mjBizAppsCredentialingCaliberVisitInterviewInviteEntity extends BaseEntity<mjBizAppsCredentialingCaliberVisitInterviewInviteEntityType> {
+    /**
+    * Loads the Credentialing Caliber: Visit Interview Invites record from the database
+    * @param ID: string - primary key value to load the Credentialing Caliber: Visit Interview Invites record.
+    * @param EntityRelationshipsToLoad - (optional) the relationships to load
+    * @returns {Promise<boolean>} - true if successful, false otherwise
+    * @public
+    * @async
+    * @memberof mjBizAppsCredentialingCaliberVisitInterviewInviteEntity
+    * @method
+    * @override
+    */
+    public async Load(ID: string, EntityRelationshipsToLoad?: string[]) : Promise<boolean> {
+        const compositeKey: CompositeKey = new CompositeKey();
+        compositeKey.KeyValuePairs.push({ FieldName: 'ID', Value: ID });
+        return await super.InnerLoad(compositeKey, EntityRelationshipsToLoad);
+    }
+
+    /**
+    * * Field Name: ID
+    * * Display Name: ID
+    * * SQL Data Type: uniqueidentifier
+    * * Default Value: newsequentialid()
+    * * Description: Unique identifier for the visit interview invite. Also the Caliber subject ID of the invite.
+    */
+    get ID(): string {
+        return this.Get('ID');
+    }
+    set ID(value: string) {
+        this.Set('ID', value);
+    }
+
+    /**
+    * * Field Name: SiteVisitInterviewID
+    * * Display Name: Site Visit Interview ID
+    * * SQL Data Type: uniqueidentifier
+    * * Description: The Credentialing site visit interview this link is for (MJ_BizApps_Credentialing: Site Visit Interviews.ID; a loose reference, not a foreign key).
+    */
+    get SiteVisitInterviewID(): string {
+        return this.Get('SiteVisitInterviewID');
+    }
+    set SiteVisitInterviewID(value: string) {
+        this.Set('SiteVisitInterviewID', value);
+    }
+
+    /**
+    * * Field Name: CaliberStepID
+    * * Display Name: Caliber Step ID
+    * * SQL Data Type: uniqueidentifier
+    * * Description: The Caliber Step the invitation is for (Caliber: Steps.ID; a loose reference, not a foreign key).
+    */
+    get CaliberStepID(): string {
+        return this.Get('CaliberStepID');
+    }
+    set CaliberStepID(value: string) {
+        this.Set('CaliberStepID', value);
+    }
+
+    /**
+    * * Field Name: InviteScopeID
+    * * Display Name: Invite Scope ID
+    * * SQL Data Type: uniqueidentifier
+    * * Description: The Caliber invite scope the invitation was minted on (Caliber: Invite Scopes.ID; a loose reference, not a foreign key), or NULL before minting finishes. Recorded before mail is sent so a failed send can still be turned off.
+    */
+    get InviteScopeID(): string | null {
+        return this.Get('InviteScopeID');
+    }
+    set InviteScopeID(value: string | null) {
+        this.Set('InviteScopeID', value);
+    }
+
+    /**
+    * * Field Name: SentAt
+    * * Display Name: Sent At
+    * * SQL Data Type: datetimeoffset
+    * * Description: When the invitation was mailed, or NULL while it has not been sent yet.
+    */
+    get SentAt(): Date | null {
+        return this.Get('SentAt');
+    }
+    set SentAt(value: Date | null) {
+        this.Set('SentAt', value);
     }
 
     /**

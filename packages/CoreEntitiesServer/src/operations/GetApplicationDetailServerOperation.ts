@@ -1,4 +1,4 @@
-import { BaseRemotableOperation, RunView, type IMetadataProvider, type RunViewParams, type UserInfo } from '@memberjunction/core';
+import { BaseRemotableOperation, LogError, RunView, type IMetadataProvider, type RunViewParams, type UserInfo } from '@memberjunction/core';
 import { EscapeSQLString, RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import {
     CREDENTIALING_STAFF_ROLE,
@@ -8,6 +8,7 @@ import {
     GetApplicationDetailOperation,
     PipelineRules,
     StagePlanRules,
+    VisitInterviewRules,
     type ApplicationClockPauseView,
     type ApplicationDetail,
     type ApplicationObjectionView,
@@ -34,6 +35,9 @@ import {
     type TeamKind,
     type TeamRole,
     type TeamStatus,
+    type VisitInterviewStatus,
+    type VisitInterviewTopic,
+    type VisitInterviewView,
     type WorkspaceSection,
     type WorkspaceFlag,
     type WorkspaceStandard,
@@ -44,6 +48,8 @@ import { PanelVotes } from '../panel/PanelVotes.js';
 import { ReviewAccess, type ReviewApplicationAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { StagePlanLoader } from '../stages/StagePlanLoader.js';
+import type { VisitInterviewReading } from '../visits/BaseVisitInterviewProvider.js';
+import { ErrorClassName, VisitInterviews } from '../visits/VisitInterviews.js';
 import { QuoteSql } from './WorkspaceSupport.js';
 import { ApplicantFlagsParams, CountApplicantMessages, ProjectApplicantFlags, type ApplicantFlagRow, type ApplicantMessageRow } from './ApplicantFlags.js';
 import { ApplicationScopeSupport, type FollowUpCredentialInfo } from './ApplicationScopeSupport.js';
@@ -153,6 +159,15 @@ interface RawSiteVisitRow {
     Status: SiteVisitStatus;
     CompletedAt: Date | string | null;
 }
+interface RawSiteVisitInterviewRow {
+    ID: string;
+    ReviewTeamID: string;
+    StandardID: string;
+    PersonName: string;
+    PersonTitle: string | null;
+    DueAt: Date | string;
+    Status: VisitInterviewStatus;
+}
 interface RawFrozenLinkRow {
     EvidenceDocumentID: string | null;
     DocumentAttestationID: string | null;
@@ -213,6 +228,11 @@ interface RawDetailStaffTaskRow {
     Instructions: string | null;
     DueAt: Date | string | null;
     Status: DetailStaffTaskView['Status'];
+}
+
+interface VisitInterviewTopicIDs {
+    IDs: readonly string[];
+    Unavailable: boolean;
 }
 
 @RegisterClass(BaseRemotableOperation, CredentialingOperation.GetApplicationDetail)
@@ -517,10 +537,30 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
                         SkipTotalRowCount: true,
                         ResultType: 'simple',
                     },
+                    {
+                        EntityName: CredentialingEntity.SiteVisitInterview,
+                        ExtraFilter: `ApplicationID = '${applicationID}'`,
+                        Fields: ['ID', 'ReviewTeamID', 'StandardID', 'PersonName', 'PersonTitle', 'DueAt', 'Status'],
+                        IgnoreMaxRows: true,
+                        SkipTotalRowCount: true,
+                        ResultType: 'simple',
+                    },
                 ],
                 provider,
                 user,
             ),
+        ]);
+
+        const rawTeams = (callerResults[17] ?? []) as RawReviewTeamRow[];
+        const rawVisitInterviews = (callerResults[19] ?? []) as RawSiteVisitInterviewRow[];
+        const needsTopics =
+            plan.Enabled.has('Site Visit') && rawTeams.some((t) => t.Kind === 'Site Visit' && t.Status === 'Active');
+
+        const [visitInterviewReadings, interviewTopicIDs] = await Promise.all([
+            rawVisitInterviews.length > 0
+                ? VisitInterviews.Readings(rawVisitInterviews, provider)
+                : Promise.resolve(new Map<string, VisitInterviewReading>()),
+            needsTopics ? this.loadVisitInterviewTopicIDs(access.Version.ID, provider) : Promise.resolve<VisitInterviewTopicIDs>({ IDs: [], Unavailable: false }),
         ]);
 
         const flags = ProjectApplicantFlags((systemResults[4] ?? []) as ApplicantFlagRow[]);
@@ -538,7 +578,29 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
             flags,
             flaggedStandards,
             messageCounts,
+            visitInterviewReadings,
+            interviewTopicIDs,
         );
+    }
+
+    /** Standards with staff interview questions; `Unavailable` when they could not be read (not when nothing is registered). */
+    private async loadVisitInterviewTopicIDs(
+        programVersionID: string,
+        provider: IMetadataProvider,
+    ): Promise<VisitInterviewTopicIDs> {
+        const visitProvider = VisitInterviews.GetProvider();
+        if (visitProvider == null) {
+            return { IDs: [], Unavailable: false };
+        }
+        try {
+            const ids = await visitProvider.TopicStandardIDs(programVersionID, provider);
+            return Array.isArray(ids) ? { IDs: ids, Unavailable: false } : { IDs: [], Unavailable: true };
+        } catch (err: unknown) {
+            LogError(
+                `Reading visit interview topics for program version ${programVersionID} failed (${ErrorClassName(err)}).`,
+            );
+            return { IDs: [], Unavailable: true };
+        }
     }
 
     private assembleDetail(
@@ -553,6 +615,8 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
         flags: ReadonlyMap<string, WorkspaceFlag[]>,
         flaggedStandards: ReadonlySet<string>,
         messageCounts: ReadonlyMap<string, number>,
+        visitInterviewReadings: ReadonlyMap<string, VisitInterviewReading>,
+        interviewTopicIDs: VisitInterviewTopicIDs,
     ): ApplicationDetail {
         const allSections = systemResults[0] as RawSectionRow[];
         const allStandards = systemResults[1] as RawStandardRow[];
@@ -592,6 +656,7 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
         const rawStaffTasks = callerResults[16] as RawDetailStaffTaskRow[];
         const rawTeams = callerResults[17] as RawReviewTeamRow[];
         const rawSiteVisits = callerResults[18] as RawSiteVisitRow[];
+        const rawVisitInterviews = (callerResults[19] ?? []) as RawSiteVisitInterviewRow[];
 
         const now = PipelineSeams.Now();
         const app = access.Application;
@@ -730,6 +795,46 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
             Status: v.Status,
             CompletedAt: IsoStringOrNull(v.CompletedAt),
         }));
+
+        const allStandardOrder = VisitInterviews.StandardOrderMap(allSections, allStandards);
+        const standardByID = new Map(allStandards.map((st) => [st.ID.toLowerCase(), st]));
+        const visitInterviews: VisitInterviewView[] = rawVisitInterviews
+            .map((iv): VisitInterviewView => {
+                const reading = visitInterviewReadings.get(iv.ID.toLowerCase()) ?? { State: 'Unknown', AnswersReference: null };
+                const dueAt = ParseDateOrNull(iv.DueAt) ?? new Date(Number.NaN);
+                const standard = standardByID.get(iv.StandardID.toLowerCase());
+                return {
+                    SiteVisitInterviewID: iv.ID,
+                    ReviewTeamID: iv.ReviewTeamID,
+                    StandardID: iv.StandardID,
+                    StandardCode: standard?.Code ?? '',
+                    StandardStatement: standard?.Statement ?? '',
+                    PersonName: iv.PersonName,
+                    PersonTitle: iv.PersonTitle ?? null,
+                    DueAt: IsoStringOrNull(iv.DueAt) ?? '',
+                    Label: VisitInterviewRules.Label({
+                        Status: iv.Status,
+                        State: reading.State,
+                        DueAt: dueAt,
+                        Now: now,
+                    }),
+                };
+            })
+            .sort((a, b) => VisitInterviews.CompareViews(a, b, allStandardOrder));
+
+        const topicSet = new Set(
+            interviewTopicIDs.IDs.filter((id): id is string => typeof id === 'string').map((id) => id.toLowerCase()),
+        );
+        const visitInterviewTopics: VisitInterviewTopic[] =
+            topicSet.size === 0
+                ? []
+                : VisitInterviews.OrderStandards(rawSections, rawStandards)
+                      .filter((st) => st.ResponseType !== 'Assessment' && topicSet.has(st.ID.toLowerCase()))
+                      .map((st) => ({
+                          StandardID: st.ID,
+                          Code: st.Code,
+                          Statement: st.Statement,
+                      }));
 
         const reqNameByID = new Map(rawRequirements.map((r) => [r.ID.toLowerCase(), r.Name]));
         const docByID = new Map(rawFrozenDocs.map((d) => [d.ID.toLowerCase(), d]));
@@ -951,6 +1056,9 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
             Reviewers: reviewers,
             Teams: teams,
             SiteVisits: siteVisits,
+            VisitInterviews: visitInterviews,
+            VisitInterviewTopics: visitInterviewTopics,
+            VisitInterviewTopicsUnavailable: interviewTopicIDs.Unavailable,
             Objections: objections,
             Sections: sections,
             Checks: checks,

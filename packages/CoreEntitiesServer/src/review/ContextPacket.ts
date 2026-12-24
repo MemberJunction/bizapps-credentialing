@@ -1,24 +1,28 @@
 import { createHash } from 'node:crypto';
 import type { IMetadataProvider, RunViewParams, UserInfo } from '@memberjunction/core';
-import { CredentialingEntity, FollowUpRules, NOT_FOUND_REASON, type ApplicationKind } from '@mj-biz-apps/credentialing-core';
+import { CredentialingEntity, FollowUpRules, NOT_FOUND_REASON, type ApplicationKind, type VisitInterviewAnswer, type VisitInterviewStatus } from '@mj-biz-apps/credentialing-core';
 import type { mjBizAppsCredentialingEvidenceDocumentEntity, mjBizAppsCredentialingProgramEntity, mjBizAppsCredentialingStandardEntity } from '@mj-biz-apps/credentialing-entities';
 import { ApplicationScopeSupport } from '../operations/ApplicationScopeSupport.js';
 import { LoadComparableAnswers } from '../operations/ComparableAnswers.js';
 import { AssertUuid, QuoteSql, RunSimpleViews } from '../operations/WorkspaceSupport.js';
 import { UUIDsEqual } from '@memberjunction/global';
+import type { VisitInterviewResult } from '../visits/BaseVisitInterviewProvider.js';
+import { VisitInterviews } from '../visits/VisitInterviews.js';
 
 /** The longest stretch of one document's text a packet carries. */
 export const MAX_PASSAGE_CHARACTERS = 60_000;
 /** The most document text one packet carries in all. */
 export const MAX_PACKET_PASSAGE_CHARACTERS = 150_000;
+/** The most staff interview text one packet carries in all. */
+export const MAX_INTERVIEW_CHARACTERS = 60_000;
 /** Appended to a passage that was cut at a limit. */
 export const PASSAGE_CUT_NOTE = '\n[The rest of this document is not included.]';
 
 /**
  * Everything the Standards Reviewer reads for one standard of one application (FR-8.5): the program's
  * words (every one reaches the prompt as a parameter), the standard, the applicant's answer with its
- * citations, the text of the applicant's own documents, open discrepancies and anonymized comparable
- * answers. Assembled deterministically: identical data yields an identical packet and hash.
+ * citations, the text of the applicant's own documents, open discrepancies, anonymized comparable
+ * answers and what the applicant's staff said in site visit interviews. Assembled deterministically: identical data yields an identical packet and hash.
  */
 export interface ContextPacket {
     /** When the application was submitted (`YYYY-MM-DD`, UTC): the date the file speaks for, so "current" or "each year" can be judged without the model's own clock. */
@@ -36,6 +40,15 @@ export interface ContextPacket {
     UnreadableDocuments: { DocumentName: string; Requirement: string | null; Reason: string }[];
     OpenDiscrepancies: { Expected: string | null; Found: string | null }[];
     Comparables: string[];
+    /**
+     * What the applicant's staff said about this standard in site visit interviews, one entry per finished
+     * interview. No name or job title: more reviewers read a finding than may read the interviews.
+     */
+    StaffInterviews: {
+        Interviews: Pick<VisitInterviewAnswer, 'Point' | 'Note' | 'Quotes'>[][];
+        /** Finished interviews not included: past {@link MAX_INTERVIEW_CHARACTERS}, or not readable on this server. */
+        LeftOut: number;
+    };
 }
 
 /** The rows a packet is assembled from, as read; {@link ContextPacketBuilder.Assemble} filters and orders them. */
@@ -65,6 +78,8 @@ export interface PacketRows {
     Discrepancies: { SubjectID: string; ExpectedValue: string | null; FoundValue: string | null }[];
     /** Already redacted (`ComparableRedaction`). */
     Comparables: string[];
+    /** The standard's staff interviews (`VisitInterviews.FinishedResults`). */
+    Interviews: { Finished: VisitInterviewResult[]; Unavailable: number };
 }
 
 function lower(id: string): string {
@@ -154,10 +169,11 @@ export class ContextPacketBuilder {
                 .sort((a, b) => compareText(a.DocumentName, b.DocumentName) || compareText(a.Excerpt, b.Excerpt)),
             Passages: ContextPacketBuilder.passages(documents, citations, rows.ExtractedDocumentIDs),
             UnreadableDocuments: ContextPacketBuilder.unreadable(documents, citations, rows.ExtractedDocumentIDs, rows.BoundRequirementIDs),
-            OpenDiscrepancies: rows.Discrepancies.filter((d) => UUIDsEqual(d.SubjectID, subject))
+            OpenDiscrepancies: rows.Discrepancies.filter((d) => UUIDsEqual(d.SubjectID, subject) && (d.ExpectedValue != null || d.FoundValue != null))
                 .map((d) => ({ Expected: d.ExpectedValue, Found: d.FoundValue }))
                 .sort((a, b) => compareText(a.Expected ?? '', b.Expected ?? '') || compareText(a.Found ?? '', b.Found ?? '')),
             Comparables: [...rows.Comparables],
+            StaffInterviews: ContextPacketBuilder.staffInterviews(rows.Interviews),
         };
     }
 
@@ -208,6 +224,24 @@ export class ContextPacketBuilder {
             .map((d) => ({ DocumentName: d.FileName, Requirement: d.DocumentRequirement, Reason: ContextPacketBuilder.unreadableReason(d) }));
     }
 
+    /** The interviews in a fixed order, whole ones only, up to {@link MAX_INTERVIEW_CHARACTERS}. */
+    private static staffInterviews(rows: PacketRows['Interviews']): ContextPacket['StaffInterviews'] {
+        const interviews: ContextPacket['StaffInterviews']['Interviews'] = [];
+        let leftOut = rows.Unavailable;
+        let budget = MAX_INTERVIEW_CHARACTERS;
+        for (const result of [...rows.Finished].sort((a, b) => compareText(lower(a.SiteVisitInterviewID), lower(b.SiteVisitInterviewID)))) {
+            const answers = result.Answers.map(({ Point, Note, Quotes }) => ({ Point, Note, Quotes: [...Quotes] }));
+            const length = answers.reduce((sum, a) => sum + a.Point.length + (a.Note?.length ?? 0) + a.Quotes.join('').length, 0);
+            if (length > budget) {
+                leftOut++;
+                continue;
+            }
+            interviews.push(answers);
+            budget -= length;
+        }
+        return { Interviews: interviews, LeftOut: leftOut };
+    }
+
     private static hasText(document: PacketRows['Documents'][number]): boolean {
         return document.ExtractedText != null && document.ExtractedText.trim().length > 0;
     }
@@ -246,19 +280,23 @@ export class ContextPacketBuilder {
                 throw new Error(NOT_FOUND_REASON);
             }
         }
-        const [responses, citations, documents, extractions, discrepancies, sources] = (await RunSimpleViews(provider, system, second, 'ContextPacket.Batch2')) as [
+        const [responses, citations, documents, extractions, discrepancies, sources, interviews] = (await RunSimpleViews(provider, system, second, 'ContextPacket.Batch2')) as [
             NonNullable<PacketRows['Response']>[],
             PacketRows['Citations'],
             PacketRows['Documents'],
             { EvidenceDocumentID: string }[],
             PacketRows['Discrepancies'],
             { DocumentRequirementID: string | null }[],
+            { ID: string; Status: VisitInterviewStatus }[],
         ];
-        const comparables = await LoadComparableAnswers(provider, system, {
-            OrganizationID: program.AccreditingOrganizationID,
-            SubjectID: application.SubjectID,
-            LineageKey: standard.LineageKey,
-        });
+        const [comparables, results] = await Promise.all([
+            LoadComparableAnswers(provider, system, {
+                OrganizationID: program.AccreditingOrganizationID,
+                SubjectID: application.SubjectID,
+                LineageKey: standard.LineageKey,
+            }),
+            VisitInterviews.FinishedResults(interviews, provider),
+        ]);
         return {
             ApplicationID: application.ID,
             SubjectID: application.SubjectID,
@@ -272,6 +310,7 @@ export class ContextPacketBuilder {
             BoundRequirementIDs: sources.map((r) => r.DocumentRequirementID).filter((id): id is string => id != null),
             Discrepancies: discrepancies,
             Comparables: comparables.map((c) => c.Text),
+            Interviews: results,
         };
     }
 
@@ -312,6 +351,7 @@ export class ContextPacketBuilder {
                     'ID',
                 ),
                 simple(CredentialingEntity.ResponseSource, `StandardID = ${std} AND DocumentRequirementID IS NOT NULL`, ['DocumentRequirementID'], 'ID'),
+                { ...simple(CredentialingEntity.SiteVisitInterview, `ApplicationID = ${app} AND StandardID = ${std} AND Status <> 'Cancelled'`, ['ID', 'Status'], 'ID'), BypassCache: true },
             ],
         ];
     }

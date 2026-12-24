@@ -30,6 +30,7 @@ const PACKET: ContextPacket = {
     UnreadableDocuments: [{ DocumentName: 'license-scan.png', Requirement: 'Operating license', Reason: 'No text could be found in this document.' }],
     OpenDiscrepancies: [{ Expected: '12', Found: '10' }],
     Comparables: ['[applicant] has a policy.'],
+    StaffInterviews: { Interviews: [], LeftOut: 0 },
 };
 
 /** A runner that answers from a list and records what it was asked. */
@@ -104,6 +105,25 @@ describe('PromptReviewer', () => {
         expect(ReviewerTemplateData({ ...PACKET, UnreadableDocuments: [] }).UnreadableDocuments).toBe('(none)');
         expect(data.CarriedForward).toBe('yes');
         expect(data.SubmittedOn).toBe('2026-11-18');
+    });
+
+    it('passes staff interviews as numbered, delimited text, and says when some could not be included', () => {
+        const interviews = [
+            [{ Point: 'Place', Note: 'Names a place.', Quotes: ['In the front office.', 'By the door.'] }],
+            [{ Point: 'Place', Note: null, Quotes: [] }],
+        ];
+        expect(ReviewerTemplateData({ ...PACKET, StaffInterviews: { Interviews: interviews, LeftOut: 0 } }).StaffInterviews).toBe(
+            [
+                '<interview number="1" of="2">',
+                '- Place: "In the front office." "By the door." (scorer\'s note: Names a place.)',
+                '</interview>',
+                '<interview number="2" of="2">',
+                '- Place: (no answer recorded)',
+                '</interview>',
+            ].join('\n'),
+        );
+        expect(ReviewerTemplateData(PACKET).StaffInterviews).toBe('(none)');
+        expect(ReviewerTemplateData({ ...PACKET, StaffInterviews: { Interviews: [], LeftOut: 3 } }).StaffInterviews).toBe('(3 finished interviews could not be included here. Do not treat them as missing.)');
     });
 
     it('maps no model to CouldNotRun and any other failure to Failed', async () => {

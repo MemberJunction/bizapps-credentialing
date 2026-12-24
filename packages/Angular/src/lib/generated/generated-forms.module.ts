@@ -69,6 +69,7 @@ import { mjBizAppsCredentialingReviewRunStandardFormComponent } from "./Entities
 import { mjBizAppsCredentialingReviewTeamFormComponent } from "./Entities/mjBizAppsCredentialingReviewTeam/mjbizappscredentialingreviewteam.form.component";
 import { mjBizAppsCredentialingSectionFormComponent } from "./Entities/mjBizAppsCredentialingSection/mjbizappscredentialingsection.form.component";
 import { mjBizAppsCredentialingSiteVisitFormComponent } from "./Entities/mjBizAppsCredentialingSiteVisit/mjbizappscredentialingsitevisit.form.component";
+import { mjBizAppsCredentialingSiteVisitInterviewFormComponent } from "./Entities/mjBizAppsCredentialingSiteVisitInterview/mjbizappscredentialingsitevisitinterview.form.component";
 import { mjBizAppsCredentialingStaffTaskFormComponent } from "./Entities/mjBizAppsCredentialingStaffTask/mjbizappscredentialingstafftask.form.component";
 import { mjBizAppsCredentialingStandardFormComponent } from "./Entities/mjBizAppsCredentialingStandard/mjbizappscredentialingstandard.form.component";
 import { mjBizAppsCredentialingStandardResponseFormComponent } from "./Entities/mjBizAppsCredentialingStandardResponse/mjbizappscredentialingstandardresponse.form.component";
@@ -84,6 +85,7 @@ import { mjBizAppsCredentialingvwCredentialRegistryFormComponent } from "./Entit
 declarations: [
     mjBizAppsCredentialingDocumentAttestationFormComponent,
     mjBizAppsCredentialingReviewRunFormComponent,
+    mjBizAppsCredentialingSiteVisitInterviewFormComponent,
     mjBizAppsCredentialingStandardFormComponent
 ],
 imports: [
