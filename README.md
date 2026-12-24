@@ -136,6 +136,7 @@ pnpm test           # Run all package unit tests (Vitest)
 
 ## Further Reading
 
+- **[Built-In Views Guide (`docs/BUILT_IN_VIEWS.md`)](docs/BUILT_IN_VIEWS.md)** — Layer 2 Data Explorer views catalog, deep links, and admin governance
 - **[Showcase Guide (`docs/SHOWCASE_GUIDE.md`)](docs/SHOWCASE_GUIDE.md)** — Complete International Cheese Federation walkthrough
 - **[README Screenshots Playbook (`docs/README_SCREENSHOTS_PLAYBOOK.md`)](docs/README_SCREENSHOTS_PLAYBOOK.md)** — Reproducible screenshot refresh guide
 - **[Functional Requirements Document (`plans/active/credentialing-frd.md`)](plans/active/credentialing-frd.md)** — Full product roadmap and data model

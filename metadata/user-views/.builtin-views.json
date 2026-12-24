@@ -1,0 +1,565 @@
+[
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Applications",
+      "Name": "Applications — Credentialing Review Pipeline",
+      "Description": "Stage-ordered Kanban pipeline of active credentialing applications from Draft through Committee, Executive Sign-Off, and Decided, with 3-tier Master-Detail drill-down into standard responses, verbatim citations, and frozen evidence.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": [
+          { "field": "IsHistorical", "operator": "eq", "value": false }
+        ]
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"SubmittedAt\",\"direction\":\"desc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Kanban",
+      "GridState": {
+        "sortSettings": [
+          { "field": "SubmittedAt", "dir": "desc" }
+        ],
+        "columnSettings": [
+          { "Name": "Status", "DisplayName": "Stage", "orderIndex": 0, "width": 150, "pinned": "left" },
+          { "Name": "SubmittedByUser", "DisplayName": "Submitted By", "orderIndex": 1, "width": 175 },
+          { "Name": "SubmittedAt", "DisplayName": "Submitted", "orderIndex": 2, "width": 165, "format": { "type": "datetime", "dateFormat": "medium" } },
+          { "Name": "AttestationOfficerName", "DisplayName": "Attestation Officer", "orderIndex": 3, "width": 190 },
+          { "Name": "AttestationOfficerRole", "DisplayName": "Officer Role", "orderIndex": 4, "width": 160 },
+          { "Name": "AttestedAt", "DisplayName": "Attested", "orderIndex": 5, "width": 165, "format": { "type": "datetime", "dateFormat": "medium" } },
+          { "Name": "SubmissionDispatchAttempts", "DisplayName": "Dispatch Attempts", "orderIndex": 6, "width": 130, "format": { "type": "number", "decimals": 0, "align": "right" } },
+          { "Name": "IsHistorical", "DisplayName": "Historical", "orderIndex": 7, "width": 95, "format": { "type": "boolean", "booleanDisplay": "icon" } },
+          { "Name": "__mj_CreatedAt", "DisplayName": "Opened", "orderIndex": 8, "width": 140, "format": { "type": "date", "dateFormat": "medium" } }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Kanban",
+            "config": {
+              "groupByField": "Status",
+              "titleField": "SubmittedByUser",
+              "subtitleField": "AttestationOfficerName",
+              "badgeField": "AttestationOfficerRole",
+              "dueDateField": "SubmittedAt",
+              "sortByField": "SubmittedAt",
+              "sortDirection": "desc",
+              "columnOrder": [
+                "Draft",
+                "Submitted",
+                "Screening",
+                "In Review",
+                "Info Requested",
+                "Committee",
+                "Executive Sign-Off",
+                "Decided",
+                "Closed",
+                "Withdrawn"
+              ],
+              "collapsedColumns": ["Closed", "Withdrawn"],
+              "allowCardDrag": true,
+              "compactMode": false
+            }
+          },
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "Status": "count",
+                "SubmissionDispatchAttempts": "sum"
+              },
+              "conditionalFormatRules": [
+                { "id": "cred-app-decided", "field": "Status", "style": "badge", "op": "eq", "value": "Decided", "tone": "success" },
+                { "id": "cred-app-committee", "field": "Status", "style": "badge", "op": "eq", "value": "Committee", "tone": "brand" },
+                { "id": "cred-app-exec", "field": "Status", "style": "badge", "op": "eq", "value": "Executive Sign-Off", "tone": "brand" },
+                { "id": "cred-app-review", "field": "Status", "style": "badge", "op": "eq", "value": "In Review", "tone": "info" },
+                { "id": "cred-app-info", "field": "Status", "style": "badge", "op": "eq", "value": "Info Requested", "tone": "warning" },
+                { "id": "cred-app-withdrawn", "field": "Status", "style": "badge", "op": "eq", "value": "Withdrawn", "tone": "error" }
+              ],
+              "masterDetail": {
+                "enabled": true,
+                "layout": "tabbed",
+                "maxDepth": 3,
+                "allowMultipleExpanded": true,
+                "panels": [
+                  {
+                    "id": "cred-app-overview",
+                    "type": "record-overview",
+                    "title": "Application Summary",
+                    "fields": ["Status", "IsHistorical", "SubmittedByUser", "SubmittedAt", "AttestationOfficerName", "AttestationOfficerRole", "AttestedAt", "SubmissionDispatchAttempts", "WithdrawalReason"],
+                    "columns": 3,
+                    "showOpenRecordButton": true,
+                    "mode": "summary"
+                  },
+                  {
+                    "id": "cred-app-responses",
+                    "type": "related-view",
+                    "title": "Standard Responses",
+                    "relatedEntityName": "MJ_BizApps_Credentialing: Standard Responses",
+                    "foreignKeyField": "ApplicationID",
+                    "viewType": "Grid",
+                    "maxRows": 100,
+                    "masterDetail": {
+                      "enabled": true,
+                      "layout": "stacked",
+                      "maxDepth": 2,
+                      "panels": [
+                        {
+                          "id": "cred-app-response-citations",
+                          "type": "related-view",
+                          "title": "Response Citations",
+                          "relatedEntityName": "MJ_BizApps_Credentialing: Response Citations",
+                          "foreignKeyField": "StandardResponseID",
+                          "viewType": "Grid",
+                          "maxRows": 25
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "cred-app-documents",
+                    "type": "related-view",
+                    "title": "Frozen Evidence & Attestations",
+                    "relatedEntityName": "MJ_BizApps_Credentialing: Application Documents",
+                    "foreignKeyField": "ApplicationID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "77CCA8B9-21D2-4DD9-8B97-DEEF21848FE7"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Programs",
+      "Name": "Programs — Studio & Governance Console",
+      "Description": "Accreditation, certification, and licensure program catalog with 3-tier Master-Detail drill-down from Programs to Program Versions and nested Sections, Document Requirements, and Applications.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": []
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"Status\",\"direction\":\"asc\"},{\"field\":\"Name\",\"direction\":\"asc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Grid",
+      "GridState": {
+        "sortSettings": [
+          { "field": "Status", "dir": "asc" },
+          { "field": "Name", "dir": "asc" }
+        ],
+        "columnSettings": [
+          { "Name": "Name", "DisplayName": "Program", "orderIndex": 0, "width": 250, "pinned": "left" },
+          { "Name": "CredentialPrefix", "DisplayName": "Prefix", "orderIndex": 1, "width": 115 },
+          { "Name": "ProgramType", "DisplayName": "Type", "orderIndex": 2, "width": 135 },
+          { "Name": "SubjectType", "DisplayName": "Subject Type", "orderIndex": 3, "width": 125 },
+          { "Name": "SubjectNoun", "DisplayName": "Subject Noun", "orderIndex": 4, "width": 140 },
+          { "Name": "AccreditingOrganization", "DisplayName": "Accrediting Body", "orderIndex": 5, "width": 210 },
+          { "Name": "Status", "DisplayName": "Status", "orderIndex": 6, "width": 100 },
+          { "Name": "Description", "DisplayName": "Description", "orderIndex": 7, "width": 320 }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "Name": "count"
+              },
+              "conditionalFormatRules": [
+                { "id": "cred-prog-active", "field": "Status", "style": "badge", "op": "eq", "value": "Active", "tone": "success" },
+                { "id": "cred-prog-retired", "field": "Status", "style": "badge", "op": "eq", "value": "Retired", "tone": "neutral" },
+                { "id": "cred-prog-accred", "field": "ProgramType", "style": "badge", "op": "eq", "value": "Accreditation", "tone": "brand" },
+                { "id": "cred-prog-cert", "field": "ProgramType", "style": "badge", "op": "eq", "value": "Certification", "tone": "info" },
+                { "id": "cred-prog-lic", "field": "ProgramType", "style": "badge", "op": "eq", "value": "License", "tone": "warning" }
+              ],
+              "masterDetail": {
+                "enabled": true,
+                "layout": "tabbed",
+                "maxDepth": 3,
+                "allowMultipleExpanded": true,
+                "panels": [
+                  {
+                    "id": "cred-prog-overview",
+                    "type": "record-overview",
+                    "title": "Program Profile",
+                    "fields": ["Name", "CredentialPrefix", "ProgramType", "SubjectType", "SubjectNoun", "AccreditingOrganization", "Status", "HostEntity", "Description"],
+                    "columns": 3,
+                    "showOpenRecordButton": true,
+                    "mode": "summary"
+                  },
+                  {
+                    "id": "cred-prog-versions",
+                    "type": "related-view",
+                    "title": "Program Versions",
+                    "relatedEntityName": "MJ_BizApps_Credentialing: Program Versions",
+                    "foreignKeyField": "ProgramID",
+                    "viewType": "Grid",
+                    "maxRows": 25,
+                    "masterDetail": {
+                      "enabled": true,
+                      "layout": "tabbed",
+                      "maxDepth": 2,
+                      "panels": [
+                        {
+                          "id": "cred-ver-sections",
+                          "type": "related-view",
+                          "title": "Sections",
+                          "relatedEntityName": "MJ_BizApps_Credentialing: Sections",
+                          "foreignKeyField": "ProgramVersionID",
+                          "viewType": "Grid",
+                          "maxRows": 50
+                        },
+                        {
+                          "id": "cred-ver-docreqs",
+                          "type": "related-view",
+                          "title": "Document Requirements",
+                          "relatedEntityName": "MJ_BizApps_Credentialing: Document Requirements",
+                          "foreignKeyField": "ProgramVersionID",
+                          "viewType": "Grid",
+                          "maxRows": 50
+                        },
+                        {
+                          "id": "cred-ver-apps",
+                          "type": "related-view",
+                          "title": "Applications",
+                          "relatedEntityName": "MJ_BizApps_Credentialing: Applications",
+                          "foreignKeyField": "ProgramVersionID",
+                          "viewType": "Grid",
+                          "maxRows": 50
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "61D2C2C9-9F04-4555-8AF6-E491DE266185"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Subjects",
+      "Name": "Subjects — Accredited Roster & Evidence Dossier",
+      "Description": "Active credentialing subjects (organizations and individuals) with tabbed Master-Detail inspection of their applications, evidence document library, restricted attestations, and authorized portal contacts.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": [
+          { "field": "Status", "operator": "eq", "value": "Active" }
+        ]
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"DisplayName\",\"direction\":\"asc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Grid",
+      "GridState": {
+        "sortSettings": [
+          { "field": "DisplayName", "dir": "asc" }
+        ],
+        "columnSettings": [
+          { "Name": "DisplayName", "DisplayName": "Subject", "orderIndex": 0, "width": 240, "pinned": "left" },
+          { "Name": "SubjectType", "DisplayName": "Type", "orderIndex": 1, "width": 125 },
+          { "Name": "PrimaryEmail", "DisplayName": "Primary Email", "orderIndex": 2, "width": 230 },
+          { "Name": "AccreditingOrganization", "DisplayName": "Accrediting Body", "orderIndex": 3, "width": 210 },
+          { "Name": "Status", "DisplayName": "Status", "orderIndex": 4, "width": 100 },
+          { "Name": "PartyEntity", "DisplayName": "Linked Party Entity", "orderIndex": 5, "width": 200 },
+          { "Name": "__mj_CreatedAt", "DisplayName": "Enrolled", "orderIndex": 6, "width": 140, "format": { "type": "date", "dateFormat": "medium" } }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "DisplayName": "count"
+              },
+              "conditionalFormatRules": [
+                { "id": "cred-subj-active", "field": "Status", "style": "badge", "op": "eq", "value": "Active", "tone": "success" },
+                { "id": "cred-subj-inactive", "field": "Status", "style": "badge", "op": "eq", "value": "Inactive", "tone": "neutral" },
+                { "id": "cred-subj-org", "field": "SubjectType", "style": "badge", "op": "eq", "value": "Organization", "tone": "brand" },
+                { "id": "cred-subj-person", "field": "SubjectType", "style": "badge", "op": "eq", "value": "Person", "tone": "info" }
+              ],
+              "masterDetail": {
+                "enabled": true,
+                "layout": "tabbed",
+                "maxDepth": 2,
+                "allowMultipleExpanded": true,
+                "panels": [
+                  {
+                    "id": "cred-subj-overview",
+                    "type": "record-overview",
+                    "title": "Subject Profile",
+                    "fields": ["DisplayName", "SubjectType", "PrimaryEmail", "AccreditingOrganization", "Status", "PartyEntity"],
+                    "columns": 3,
+                    "showOpenRecordButton": true,
+                    "mode": "summary"
+                  },
+                  {
+                    "id": "cred-subj-apps",
+                    "type": "related-view",
+                    "title": "Applications",
+                    "relatedEntityName": "MJ_BizApps_Credentialing: Applications",
+                    "foreignKeyField": "SubjectID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  },
+                  {
+                    "id": "cred-subj-docs",
+                    "type": "related-view",
+                    "title": "Evidence Library",
+                    "relatedEntityName": "MJ_BizApps_Credentialing: Evidence Documents",
+                    "foreignKeyField": "SubjectID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  },
+                  {
+                    "id": "cred-subj-attestations",
+                    "type": "related-view",
+                    "title": "Restricted Attestations",
+                    "relatedEntityName": "MJ_BizApps_Credentialing: Document Attestations",
+                    "foreignKeyField": "SubjectID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  },
+                  {
+                    "id": "cred-subj-contacts",
+                    "type": "related-view",
+                    "title": "Authorized Contacts",
+                    "relatedEntityName": "MJ_BizApps_Credentialing: Subject Contacts",
+                    "foreignKeyField": "SubjectID",
+                    "viewType": "Grid",
+                    "maxRows": 25
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "E0272364-F68C-4F2E-A5C3-BA45099FEAF7"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Standard Responses",
+      "Name": "Standard Responses — Compliance & AI Prefill Matrix",
+      "Description": "AuthorType and SelfAssessment × Response Status Pivot heatmap highlighting human confirmation progress, AI-prefilled drafts, flagged gaps, and % of Row distribution.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": []
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"__mj_UpdatedAt\",\"direction\":\"desc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Pivot",
+      "GridState": {
+        "sortSettings": [
+          { "field": "__mj_UpdatedAt", "dir": "desc" }
+        ],
+        "columnSettings": [
+          { "Name": "Status", "DisplayName": "Status", "orderIndex": 0, "width": 125, "pinned": "left" },
+          { "Name": "SelfAssessment", "DisplayName": "Self-Assessment", "orderIndex": 1, "width": 145 },
+          { "Name": "AuthorType", "DisplayName": "Author", "orderIndex": 2, "width": 105 },
+          { "Name": "IsStale", "DisplayName": "Stale", "orderIndex": 3, "width": 85, "format": { "type": "boolean", "booleanDisplay": "icon" } },
+          { "Name": "SourceType", "DisplayName": "Source Type", "orderIndex": 4, "width": 160 },
+          { "Name": "SourceLabel", "DisplayName": "Source Label", "orderIndex": 5, "width": 200 },
+          { "Name": "ConfirmedByUser", "DisplayName": "Confirmed By", "orderIndex": 6, "width": 165 },
+          { "Name": "ConfirmedAt", "DisplayName": "Confirmed", "orderIndex": 7, "width": 165, "format": { "type": "datetime", "dateFormat": "medium" } },
+          { "Name": "LastEditedByUser", "DisplayName": "Last Edited By", "orderIndex": 8, "width": 165 },
+          { "Name": "ReopenReason", "DisplayName": "Reopen Reason", "orderIndex": 9, "width": 240 }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Pivot",
+            "config": {
+              "rowFields": ["AuthorType", "SelfAssessment"],
+              "columnFields": ["Status"],
+              "values": [
+                { "field": "ID", "op": "count", "label": "Responses", "format": "integer" },
+                { "field": "ID", "op": "count", "label": "Status Share", "showAs": "percent_of_row", "format": "percent", "decimals": 1 }
+              ],
+              "blankLabel": "Unassessed",
+              "showGrandTotals": true,
+              "showSubtotals": true,
+              "cellVisualization": "heatmap",
+              "colorScale": "warm-heat",
+              "iconSet": "check-warn-x"
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "DC5361E2-8150-41C3-BEC5-E3D4B658C91C"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Evidence Documents",
+      "Name": "Evidence Documents — AI Reader Telemetry & Extraction Audit",
+      "Description": "Document Requirement and Text Status × AI Reading Status Pivot with per-column data bars, page totals, and instant switch to Master-Detail Grid inspection of verbatim AI Extractions.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": [
+          { "field": "Status", "operator": "neq", "value": "Superseded" }
+        ]
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"UploadedAt\",\"direction\":\"desc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Pivot",
+      "GridState": {
+        "sortSettings": [
+          { "field": "UploadedAt", "dir": "desc" }
+        ],
+        "columnSettings": [
+          { "Name": "FileName", "DisplayName": "Evidence File", "orderIndex": 0, "width": 240, "pinned": "left" },
+          { "Name": "DocumentRequirement", "DisplayName": "Requirement", "orderIndex": 1, "width": 210 },
+          { "Name": "Status", "DisplayName": "Currency", "orderIndex": 2, "width": 130 },
+          { "Name": "TextStatus", "DisplayName": "Text Extraction", "orderIndex": 3, "width": 150 },
+          { "Name": "ReadingStatus", "DisplayName": "AI Reader", "orderIndex": 4, "width": 130 },
+          { "Name": "PageCount", "DisplayName": "Pages", "orderIndex": 5, "width": 85, "format": { "type": "number", "decimals": 0, "align": "right" } },
+          { "Name": "ReadingAttempts", "DisplayName": "Attempts", "orderIndex": 6, "width": 95, "format": { "type": "number", "decimals": 0, "align": "right" } },
+          { "Name": "UploadedByUser", "DisplayName": "Uploaded By", "orderIndex": 7, "width": 165 },
+          { "Name": "UploadedAt", "DisplayName": "Uploaded", "orderIndex": 8, "width": 165, "format": { "type": "datetime", "dateFormat": "medium" } }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Pivot",
+            "config": {
+              "rowFields": ["DocumentRequirement", "TextStatus"],
+              "columnFields": ["ReadingStatus"],
+              "values": [
+                { "field": "ID", "op": "count", "label": "Documents", "format": "integer" },
+                { "field": "PageCount", "op": "sum", "label": "Total Pages", "format": "integer" },
+                { "field": "ReadingAttempts", "op": "avg", "label": "Avg Attempts", "format": "number", "decimals": 1 }
+              ],
+              "blankLabel": "Unassigned Requirement",
+              "showGrandTotals": true,
+              "showSubtotals": true,
+              "cellVisualization": "databars",
+              "colorScale": "distinct-columns",
+              "colorByColumn": true,
+              "iconSet": "dots"
+            }
+          },
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "FileName": "count",
+                "PageCount": "sum",
+                "SizeBytes": "sum"
+              },
+              "conditionalFormatRules": [
+                { "id": "cred-ev-complete", "field": "ReadingStatus", "style": "badge", "op": "eq", "value": "Complete", "tone": "success" },
+                { "id": "cred-ev-running", "field": "ReadingStatus", "style": "badge", "op": "eq", "value": "Running", "tone": "info" },
+                { "id": "cred-ev-pending", "field": "ReadingStatus", "style": "badge", "op": "eq", "value": "Pending", "tone": "warning" },
+                { "id": "cred-ev-failed", "field": "ReadingStatus", "style": "badge", "op": "eq", "value": "Failed", "tone": "error" },
+                { "id": "cred-ev-couldnot", "field": "ReadingStatus", "style": "badge", "op": "eq", "value": "Could Not Run", "tone": "error" }
+              ],
+              "masterDetail": {
+                "enabled": true,
+                "layout": "tabbed",
+                "maxDepth": 2,
+                "allowMultipleExpanded": true,
+                "panels": [
+                  {
+                    "id": "cred-ev-overview",
+                    "type": "record-overview",
+                    "title": "Document Telemetry",
+                    "fields": ["FileName", "DocumentRequirement", "Status", "TextStatus", "ReadingStatus", "PageCount", "SizeBytes", "ReadingAttempts", "UploadedByUser", "UploadedAt", "ReadingNote"],
+                    "columns": 3,
+                    "showOpenRecordButton": true,
+                    "mode": "summary"
+                  },
+                  {
+                    "id": "cred-ev-extractions",
+                    "type": "related-view",
+                    "title": "AI Extractions",
+                    "relatedEntityName": "MJ_BizApps_Credentialing: Extractions",
+                    "foreignKeyField": "EvidenceDocumentID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "C1950C27-901D-4B3D-ADDB-CE16958FB201"
+    }
+  }
+]
