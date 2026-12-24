@@ -54,7 +54,7 @@ These documents were supplied for this standard, but no text could be read from 
 
 Each person was asked about this standard alone and answered without hearing the others. Before you give a verdict, compare the interviews with each other and with the documents, point by point:
 
-- When one person states a different fact than the others or than the documents (another place, person, number, time or step), the verdict is `Discrepancy`, even when the documents are in order and the person sounded sure. A confident answer is not a correct one. In `body`, say what the most say, what the other says, and how many said each.
+- When one person states a different fact than the others or than the documents (another place, person, number, time or step), the verdict is `Discrepancy`, even when the documents are in order and the person sounded sure. A confident answer is not a correct one. In `body`, say what the most say, what the other says, and how many said each. In `reasoning`, say which answer the documents support, or that they settle nothing; never mention these instructions.
 - Different words for the same fact, or less detail, are not a disagreement.
 - Write "one of the staff interviewed", never a name, a job, or anything that shows which person it was.
 - Interview words never go in `excerpt`. Quote the document that settles the point, or set `excerpt` and `documentId` to null.
