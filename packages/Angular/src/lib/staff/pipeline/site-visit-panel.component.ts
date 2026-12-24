@@ -25,6 +25,7 @@ import {
     SITE_VISIT_FORMATS,
     ScheduleSiteVisitOperation,
     UpdateSiteVisitOperation,
+    VISIT_INTERVIEW_TOPICS_UNAVAILABLE_REASON,
     type ApplicationStatus,
     type DetailReviewTeamView,
     type DetailSiteVisitView,
@@ -61,9 +62,12 @@ export class SiteVisitPanelComponent extends BaseAngularComponent implements OnD
     @Input() public SiteVisits: readonly DetailSiteVisitView[] = [];
     @Input() public Interviews: readonly VisitInterviewView[] = [];
     @Input() public Topics: readonly VisitInterviewTopic[] = [];
+    /** True when `Topics` could not be read, as opposed to none being set up. */
+    @Input() public TopicsUnavailable = false;
 
     @Output() public readonly Changed = new EventEmitter<void>();
 
+    public readonly TopicsUnavailableMessage = VISIT_INTERVIEW_TOPICS_UNAVAILABLE_REASON;
     public readonly Formats: readonly SiteVisitFormat[] = SITE_VISIT_FORMATS;
 
     public ActiveFormKey: string | null = null;
@@ -107,8 +111,14 @@ export class SiteVisitPanelComponent extends BaseAngularComponent implements OnD
         return SiteVisitPanelModel.VisitGroups(card);
     }
 
-    public CanEditVisit(visit: DetailSiteVisitView, card: SiteVisitTeamCard): boolean {
-        return this.CanManage && card.IsActive && SiteVisitPanelModel.CanEditVisit(visit);
+    /** An open visit can always be completed or cancelled: left open, it keeps the application in this stage. */
+    public CanCloseVisit(visit: DetailSiteVisitView): boolean {
+        return this.CanManage && SiteVisitPanelModel.CanEditVisit(visit);
+    }
+
+    /** Only an active team's visit can be rescheduled. */
+    public CanReschedule(visit: DetailSiteVisitView, card: SiteVisitTeamCard): boolean {
+        return card.IsActive && this.CanCloseVisit(visit);
     }
 
     public AddFormKey(teamID: string, format: SiteVisitFormat): string {

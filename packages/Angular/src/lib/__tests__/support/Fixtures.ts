@@ -117,5 +117,6 @@ export function SampleApplicationDetail(appID = 'APP-1'): ApplicationDetail {
         StaffTasks: [],
         VisitInterviews: [],
         VisitInterviewTopics: [],
+        VisitInterviewTopicsUnavailable: false,
     };
 }

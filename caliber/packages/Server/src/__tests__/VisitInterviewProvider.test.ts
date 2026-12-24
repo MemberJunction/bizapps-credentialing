@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMetadataProvider } from '@memberjunction/core';
 import { MJGlobal } from '@memberjunction/global';
 import { DEFAULT_EVAL_GIVE_UP_AGE_MS } from '@mj-biz-apps/caliber-server';
@@ -70,7 +70,7 @@ beforeEach(() => {
         [STEP_MANY.toLowerCase(), { maxAttempts: 2, maxDurationSeconds: 900 }],
         [STEP_NULL.toLowerCase(), { maxAttempts: null, maxDurationSeconds: null }],
     ]);
-    dueRows = [{ ID: IV_1, DueAt: atOffset(3_600_000) }];
+    dueRows = [{ ID: IV_1, DueAt: atOffset(3_600_000), UpdatedAt: atOffset(-86_400_000) }];
     invites = [];
     sessions = [];
     scopes = [];
@@ -132,7 +132,10 @@ describe('VisitInterviewProvider.TopicStandardIDs', () => {
 
     it('throws when a mapped Step cannot be resolved', async () => {
         protocols.delete(STEP_ONE.toLowerCase());
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         await expect(new VisitInterviewProvider().TopicStandardIDs(VER_1, provider)).rejects.toThrow('could not be resolved');
+        expect(logged.mock.calls.flat().join(' ')).toContain(STEP_ONE);
+        logged.mockRestore();
     });
 
     it('throws when reading topic data fails', async () => {
@@ -236,7 +239,7 @@ describe('VisitInterviewProvider.States', () => {
         });
 
         // Row 8: SentAt set, link active, past due -> Sent (which Label turns into Did not take part)
-        dueRows = [{ ID: IV_1, DueAt: atOffset(-1000) }];
+        dueRows = [{ ID: IV_1, DueAt: atOffset(-1000), UpdatedAt: atOffset(-86_400_000) }];
         invites = [inv1];
         scopes = [{ ID: 'scope-1', SubjectID: 'inv-1', Status: 'Active' }];
         expect((await new VisitInterviewProvider().States([IV_1], provider)).get(IV_1.toLowerCase())).toEqual({
@@ -274,7 +277,7 @@ describe('VisitInterviewProvider.States', () => {
         });
 
         // Failed then past due -> Sent (Did not take part)
-        dueRows = [{ ID: IV_1, DueAt: atOffset(-1000) }];
+        dueRows = [{ ID: IV_1, DueAt: atOffset(-1000), UpdatedAt: atOffset(-86_400_000) }];
         sessions = [
             { ID: 's-fail', SubjectID: 'inv-1', Status: 'Failed', ResumeTokenExpiresAt: null, CompletedAt: null, CreatedAt: atOffset(-50_000) },
             { ID: 's-pend', SubjectID: 'inv-1', Status: 'Pending', ResumeTokenExpiresAt: null, CompletedAt: null, CreatedAt: atOffset(-40_000) },
@@ -299,14 +302,14 @@ describe('VisitInterviewProvider.States', () => {
         ];
 
         // While new link is still due -> Sent, but AnswersReference still points to s-old-eval
-        dueRows = [{ ID: IV_1, DueAt: atOffset(3_600_000) }];
+        dueRows = [{ ID: IV_1, DueAt: atOffset(3_600_000), UpdatedAt: atOffset(-86_400_000) }];
         expect((await new VisitInterviewProvider().States([IV_1], provider)).get(IV_1.toLowerCase())).toEqual({
             State: 'Sent',
             AnswersReference: 's-old-eval',
         });
 
         // After new link lapses past due -> returns to Finished with s-old-eval (Row 6 beats Row 8)
-        dueRows = [{ ID: IV_1, DueAt: atOffset(-1000) }];
+        dueRows = [{ ID: IV_1, DueAt: atOffset(-1000), UpdatedAt: atOffset(-86_400_000) }];
         const lapsed = (await new VisitInterviewProvider().States([IV_1], provider)).get(IV_1.toLowerCase())!;
         expect(lapsed).toEqual({ State: 'Finished', AnswersReference: 's-old-eval' });
         // And Credentialing's Label rule gives 'Finished' (when Open after Resend from either Finished or Read).
@@ -321,6 +324,43 @@ describe('VisitInterviewProvider.States', () => {
             State: 'Finished',
             AnswersReference: 's-old-eval',
         });
+    });
+
+    it('does not take the link of an earlier request for the current one', async () => {
+        invites = [
+            { ID: 'inv-1', SiteVisitInterviewID: IV_1, InviteScopeID: 'scope-1', SentAt: atOffset(-3_600_000), CreatedAt: atOffset(-3_600_000) },
+        ];
+        scopes = [{ ID: 'scope-1', SubjectID: 'inv-1', Status: 'Active' }];
+        const read = async () =>
+            (await new VisitInterviewProvider().States([IV_1], provider)).get(IV_1.toLowerCase())!;
+
+        // Sent again a second ago, and the new link has not been claimed (or claiming it failed).
+        dueRows = [{ ID: IV_1, DueAt: atOffset(3_600_000), UpdatedAt: atOffset(-1000) }];
+        expect(await read()).toEqual({ State: 'Not Sent', AnswersReference: null });
+
+        // Past the new due date it still says the email failed, never "Did not take part".
+        dueRows = [{ ID: IV_1, DueAt: atOffset(-500), UpdatedAt: atOffset(-1000) }];
+        const late = await read();
+        expect(late.State).toBe('Not Sent');
+        expect(
+            VisitInterviewRules.Label({ Status: 'Open', State: late.State, DueAt: atOffset(-500), Now: new Date(nowMs) }),
+        ).toBe('Email failed');
+
+        // An unsent earlier claim does not hide the buttons behind "Sending".
+        invites = [{ ...invites[0], SentAt: null, CreatedAt: atOffset(-60_000) }];
+        expect((await read()).State).toBe('Not Sent');
+
+        // Earlier answers stay available, and someone being interviewed on the earlier link still shows.
+        sessions = [{ ID: 's1', SubjectID: 'inv-1', Status: 'Evaluated', ResumeTokenExpiresAt: null, CompletedAt: atOffset(-40_000), CreatedAt: atOffset(-50_000) }];
+        expect(await read()).toEqual({ State: 'Finished', AnswersReference: 's1' });
+        sessions = [{ ID: 's1', SubjectID: 'inv-1', Status: 'Active', ResumeTokenExpiresAt: null, CompletedAt: null, CreatedAt: atOffset(-50_000) }];
+        expect((await read()).State).toBe('In Progress');
+
+        // An invite made at the moment of the request, or later, belongs to it.
+        sessions = [];
+        invites = [{ ...invites[0], SentAt: atOffset(-1000), CreatedAt: atOffset(-1000) }];
+        dueRows = [{ ID: IV_1, DueAt: atOffset(3_600_000), UpdatedAt: atOffset(-1000) }];
+        expect((await read()).State).toBe('Sent');
     });
 
     it('follows the person session after a crash between mail and saving SentAt', async () => {

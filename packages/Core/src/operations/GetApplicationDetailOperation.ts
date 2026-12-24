@@ -191,6 +191,8 @@ export interface ApplicationDetail {
     VisitInterviews: VisitInterviewView[];
     /** Standards of the application's version with staff interview questions set up (never Assessment standards). */
     VisitInterviewTopics: VisitInterviewTopic[];
+    /** True when the staff interview questions could not be read, so an empty `VisitInterviewTopics` does not mean none are set up. */
+    VisitInterviewTopicsUnavailable: boolean;
     Objections: ApplicationObjectionView[];
     Sections: WorkspaceSection[];
     Checks: DetailCheckView[];

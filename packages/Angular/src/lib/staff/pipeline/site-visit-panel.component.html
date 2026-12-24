@@ -67,18 +67,20 @@
                                                     {{ visit.Status }}
                                                 </span>
                                             </div>
-                                            @if (CanEditVisit(visit, card)) {
+                                            @if (CanCloseVisit(visit)) {
                                                 <div class="cred-site-visit-panel__item-actions">
-                                                    <button
-                                                        mjButton
-                                                        Variant="outline"
-                                                        type="button"
-                                                        [disabled]="IsBusy"
-                                                        [attr.aria-expanded]="EditingVisitID === visit.SiteVisitID"
-                                                        [attr.aria-label]="'Reschedule, ' + windowLabel"
-                                                        (click)="BeginEdit(visit, $event)">
-                                                        Reschedule
-                                                    </button>
+                                                    @if (CanReschedule(visit, card)) {
+                                                        <button
+                                                            mjButton
+                                                            Variant="outline"
+                                                            type="button"
+                                                            [disabled]="IsBusy"
+                                                            [attr.aria-expanded]="EditingVisitID === visit.SiteVisitID"
+                                                            [attr.aria-label]="'Reschedule, ' + windowLabel"
+                                                            (click)="BeginEdit(visit, $event)">
+                                                            Reschedule
+                                                        </button>
+                                                    }
                                                     <button
                                                         mjButton
                                                         Variant="primary"
@@ -197,6 +199,7 @@
                         <bizapps-cred-visit-interviews
                             [Provider]="ProviderToUse"
                             [ReviewTeamID]="card.ReviewTeamID"
+                            [TeamStatus]="card.Status"
                             [Interviews]="card.Interviews"
                             [Topics]="Topics"
                             [CanManage]="CanManage && card.IsActive"
@@ -243,6 +246,10 @@
                                 </button>
                             }
                         </div>
+
+                        @if (TopicsUnavailable) {
+                            <p class="cred-site-visit-panel__muted" role="status">{{ TopicsUnavailableMessage }}</p>
+                        }
 
                         @if (IsAnyAddFormOpen(card.ReviewTeamID)) {
                             <form class="cred-site-visit-panel__create" (ngSubmit)="ScheduleVisit()">

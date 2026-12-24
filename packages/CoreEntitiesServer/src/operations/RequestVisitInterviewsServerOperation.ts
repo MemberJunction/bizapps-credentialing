@@ -12,15 +12,13 @@ import {
     type RequestVisitInterviewsInput,
     type RequestVisitInterviewsOutput,
     type VisitInterviewPersonInput,
+    type VisitInterviewSendOutcome,
 } from '@mj-biz-apps/credentialing-core';
 import type { mjBizAppsCredentialingSiteVisitInterviewEntity } from '@mj-biz-apps/credentialing-entities';
-import { IMPORTED_RECORD_REASON } from '../guards/AppendOnly.js';
-import { AuthoringLock } from '../guards/AuthoringLock.js';
-import { OperationWrite } from '../guards/OperationWrite.js';
-import { ReviewAccess } from '../guards/ReviewAccess.js';
+import { OperationWrite, type OperationWriteScope } from '../guards/OperationWrite.js';
+import type { ReviewApplicationAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { StagePlanLoader } from '../stages/StagePlanLoader.js';
-import type { VisitInterviewSendOutcome } from '../visits/BaseVisitInterviewProvider.js';
 import { ErrorClassName, IsUntrustedRecord, ParseDueAt, VisitInterviews } from '../visits/VisitInterviews.js';
 import { OperationSupport } from './OperationSupport.js';
 import { PipelineSeams, TrimmedOrNull } from './PipelineSupport.js';
@@ -46,6 +44,51 @@ interface ExistingInterviewRow {
     ID: string;
     PersonName: string;
     PersonEmail: string;
+}
+
+/** The request with its IDs and due date checked; `People` stays untrusted until `normalizePeople`. */
+interface ParsedRequest {
+    ReviewTeamID: string;
+    StandardID: string;
+    DueAt: Date;
+    People: unknown;
+}
+
+interface RequestContext {
+    Team: RawTeamRow | undefined;
+    Standard: RawStandardRow | undefined;
+    Existing: ExistingInterviewRow[];
+}
+
+function parseRequest(input: RequestVisitInterviewsInput): ParsedRequest {
+    if (
+        !IsUntrustedRecord(input) ||
+        typeof input.ReviewTeamID !== 'string' ||
+        !IsValidUUID(input.ReviewTeamID) ||
+        typeof input.StandardID !== 'string' ||
+        !IsValidUUID(input.StandardID)
+    ) {
+        OperationSupport.Refuse(NOT_FOUND_REASON);
+    }
+    return {
+        ReviewTeamID: input.ReviewTeamID,
+        StandardID: input.StandardID,
+        DueAt: ParseDueAt(input.DueAt),
+        People: input.People,
+    };
+}
+
+function refuseAlreadyAsked(
+    people: readonly VisitInterviewPersonInput[],
+    existing: readonly ExistingInterviewRow[],
+): void {
+    const nameByEmail = new Map(existing.map((row) => [InvitationRules.NormalizeEmail(row.PersonEmail), row.PersonName]));
+    for (const person of people) {
+        const storedName = nameByEmail.get(InvitationRules.NormalizeEmail(person.Email));
+        if (storedName != null) {
+            OperationSupport.Refuse(`${storedName} has already been asked about this standard. Use Ask again.`);
+        }
+    }
 }
 
 function normalizePeople(rawPeople: unknown): VisitInterviewPersonInput[] {
@@ -83,21 +126,33 @@ export class RequestVisitInterviewsServerOperation extends RequestVisitInterview
         provider: IMetadataProvider,
         user: UserInfo,
     ): Promise<RequestVisitInterviewsOutput> {
-        if (!IsUntrustedRecord(input)) {
-            OperationSupport.Refuse(NOT_FOUND_REASON);
-        }
-        if (typeof input.ReviewTeamID !== 'string' || !IsValidUUID(input.ReviewTeamID)) {
-            OperationSupport.Refuse(NOT_FOUND_REASON);
-        }
-        if (typeof input.StandardID !== 'string' || !IsValidUUID(input.StandardID)) {
-            OperationSupport.Refuse(NOT_FOUND_REASON);
-        }
-        const reviewTeamID = input.ReviewTeamID;
-        const standardID = input.StandardID;
-        const dueAt = ParseDueAt(input.DueAt);
-        const rawPeople: unknown = input.People;
+        const request = parseRequest(input);
+        const applicationID = await this.lookupApplicationID(request.ReviewTeamID, provider, user);
+        const initial = await VisitInterviews.RequireStaff(applicationID, provider, user);
+        await VisitInterviews.RequireTopicStandard(initial.Version.ID, request.StandardID, provider);
 
-        const lookupRes = await RunView.FromMetadataProvider(provider).RunView<TeamLookupRow>(
+        const savedIDs = await OperationWrite.Run(provider, async (scope) => {
+            const fresh = await VisitInterviews.LockForStaff(initial, provider, user);
+            const people = await this.requireRequestable(fresh, request, provider, user);
+            return this.saveInterviews(scope, fresh, request, people, user);
+        });
+
+        const outcomes = await this.sendFirst(savedIDs, provider);
+        return {
+            Interviews: savedIDs.map((id) => ({
+                SiteVisitInterviewID: id,
+                Outcome: outcomes.get(id.toLowerCase()) ?? 'Failed',
+            })),
+        };
+    }
+
+    /** Resolves the team to its application as `user`, refusing with `NOT_FOUND_REASON` when unreadable. */
+    private async lookupApplicationID(
+        reviewTeamID: string,
+        provider: IMetadataProvider,
+        user: UserInfo,
+    ): Promise<string> {
+        const res = await RunView.FromMetadataProvider(provider).RunView<TeamLookupRow>(
             {
                 EntityName: CredentialingEntity.ReviewTeam,
                 ExtraFilter: `ID = '${EscapeSQLString(reviewTeamID)}'`,
@@ -108,161 +163,148 @@ export class RequestVisitInterviewsServerOperation extends RequestVisitInterview
             },
             user,
         );
-        if (!lookupRes.Success) {
-            throw new Error(`Loading review team failed: ${lookupRes.ErrorMessage ?? 'unknown error'}`);
+        if (!res.Success) {
+            throw new Error(`Loading review team failed: ${res.ErrorMessage ?? 'unknown error'}`);
         }
-        const [lookup] = lookupRes.Results ?? [];
-        if (lookup == null) {
+        const [team] = res.Results ?? [];
+        if (team == null) {
             OperationSupport.Refuse(NOT_FOUND_REASON);
         }
+        return team.ApplicationID;
+    }
 
-        const initial = await ReviewAccess.Application(lookup.ApplicationID, provider, user);
-        ReviewAccess.Require(initial, 'Staff');
-        if (initial.Application.IsHistorical) {
-            OperationSupport.Refuse(IMPORTED_RECORD_REASON);
+    /** Checks inside the lock that everyone in the request may be asked, and returns them. */
+    private async requireRequestable(
+        access: ReviewApplicationAccess,
+        request: ParsedRequest,
+        provider: IMetadataProvider,
+        user: UserInfo,
+    ): Promise<VisitInterviewPersonInput[]> {
+        const plan = await StagePlanLoader.ForVersion(access.Version.ID, provider, user);
+        const context = await this.loadContext(access, request, provider);
+        if (context.Team == null) {
+            OperationSupport.Refuse(NOT_FOUND_REASON);
         }
-
-        await VisitInterviews.RequireTopicStandard(initial.Version.ID, standardID, provider);
-
-        const savedIDs = await OperationWrite.Run(provider, async (scope) => {
-            await AuthoringLock.ForSubject(initial.Subject.ID, provider, user);
-            await AuthoringLock.ForApplication(initial.Application.ID, provider, user);
-
-            const fresh = await ReviewAccess.Application(lookup.ApplicationID, provider, user);
-            ReviewAccess.Require(fresh, 'Staff');
-            if (fresh.Application.IsHistorical) {
-                OperationSupport.Refuse(IMPORTED_RECORD_REASON);
-            }
-
-            const plan = await StagePlanLoader.ForVersion(fresh.Version.ID, provider, user);
-            const system = SystemUser.Get('Reading team, standard and existing interviews for RequestVisitInterviews');
-            const [teamRes, standardRes, existingRes] = await RunView.FromMetadataProvider(provider).RunViews<unknown>(
-                [
-                    {
-                        EntityName: CredentialingEntity.ReviewTeam,
-                        ExtraFilter: `ID = '${EscapeSQLString(reviewTeamID)}' AND ApplicationID = '${EscapeSQLString(fresh.Application.ID)}'`,
-                        Fields: ['ID', 'Kind', 'Status'],
-                        MaxRows: 1,
-                        SkipTotalRowCount: true,
-                        BypassCache: true,
-                        ResultType: 'simple',
-                    },
-                    {
-                        EntityName: CredentialingEntity.Standard,
-                        ExtraFilter: `ID = '${EscapeSQLString(standardID)}' AND ProgramVersionID = '${EscapeSQLString(fresh.Version.ID)}'`,
-                        Fields: ['ID', 'ResponseType'],
-                        MaxRows: 1,
-                        SkipTotalRowCount: true,
-                        BypassCache: true,
-                        ResultType: 'simple',
-                    },
-                    {
-                        EntityName: CredentialingEntity.SiteVisitInterview,
-                        ExtraFilter: `ReviewTeamID = '${EscapeSQLString(reviewTeamID)}' AND StandardID = '${EscapeSQLString(standardID)}'`,
-                        Fields: ['ID', 'PersonName', 'PersonEmail'],
-                        IgnoreMaxRows: true,
-                        SkipTotalRowCount: true,
-                        BypassCache: true,
-                        ResultType: 'simple',
-                    },
-                ],
-                system,
-            );
-            if (!teamRes?.Success || !standardRes?.Success || !existingRes?.Success) {
-                const msg =
-                    teamRes?.ErrorMessage ||
-                    standardRes?.ErrorMessage ||
-                    existingRes?.ErrorMessage ||
-                    'unknown error';
-                throw new Error(`Loading request context failed: ${msg}`);
-            }
-
-            const [team] = (teamRes.Results ?? []) as RawTeamRow[];
-            if (team == null) {
-                OperationSupport.Refuse(NOT_FOUND_REASON);
-            }
-
-            const people = normalizePeople(rawPeople);
-
-            RequireRule(
-                VisitInterviewRules.CanRequest({
-                    ApplicationStatus: fresh.Application.Status,
-                    SiteVisitEnabled: plan.Enabled.has('Site Visit'),
-                    TeamKind: team.Kind,
-                    TeamStatus: team.Status,
-                    DueAt: dueAt,
-                    Now: PipelineSeams.Now(),
-                    People: people,
-                }),
-            );
-
-            const [standard] = (standardRes.Results ?? []) as RawStandardRow[];
-            if (standard == null || standard.ResponseType === 'Assessment') {
-                OperationSupport.Refuse(VisitInterviews.NO_TOPIC_QUESTIONS_REASON);
-            }
-
-            const existingRows = (existingRes.Results ?? []) as ExistingInterviewRow[];
-            const existingByEmail = new Map<string, string>();
-            for (const existing of existingRows) {
-                existingByEmail.set(InvitationRules.NormalizeEmail(existing.PersonEmail), existing.PersonName);
-            }
-            for (const person of people) {
-                const storedName = existingByEmail.get(InvitationRules.NormalizeEmail(person.Email));
-                if (storedName != null) {
-                    OperationSupport.Refuse(
-                        `${storedName} has already been asked about this standard. Use Ask again.`,
-                    );
-                }
-            }
-
-            scope.CacheParentSubject(CredentialingEntity.Application, fresh.Application.ID, fresh.Subject.ID);
-
-            const ids: string[] = [];
-            for (const person of people) {
-                const interview = await OperationSupport.NewRecord<mjBizAppsCredentialingSiteVisitInterviewEntity>(
-                    provider,
-                    CredentialingEntity.SiteVisitInterview,
-                    user,
-                );
-                interview.ApplicationID = fresh.Application.ID;
-                interview.SubjectID = fresh.Subject.ID;
-                interview.ReviewTeamID = team.ID;
-                interview.StandardID = standard.ID;
-                interview.PersonName = person.Name.trim();
-                interview.PersonTitle = TrimmedOrNull(person.Title);
-                interview.PersonEmail = person.Email.trim();
-                interview.DueAt = dueAt;
-                interview.Status = 'Open';
-                interview.ReadByUserID = null;
-                interview.ReadAt = null;
-                await scope.Save(interview);
-                ids.push(interview.ID);
-            }
-            return ids;
-        });
-
-        const visitProvider = VisitInterviews.GetProvider();
-        const outcomesByLower = new Map<string, VisitInterviewSendOutcome>();
-        if (visitProvider != null) {
-            try {
-                const outcomes = await visitProvider.SendFirst(savedIDs, provider);
-                if (outcomes != null) {
-                    for (const [id, outcome] of outcomes) {
-                        outcomesByLower.set(id.toLowerCase(), outcome);
-                    }
-                }
-            } catch (err: unknown) {
-                LogError(
-                    `Sending first links for visit interviews [${savedIDs.join(', ')}] failed (${ErrorClassName(err)}).`,
-                );
-            }
+        const people = normalizePeople(request.People);
+        RequireRule(
+            VisitInterviewRules.CanRequest({
+                ApplicationStatus: access.Application.Status,
+                SiteVisitEnabled: plan.Enabled.has('Site Visit'),
+                TeamKind: context.Team.Kind,
+                TeamStatus: context.Team.Status,
+                DueAt: request.DueAt,
+                Now: PipelineSeams.Now(),
+                People: people,
+            }),
+        );
+        if (context.Standard == null || context.Standard.ResponseType === 'Assessment') {
+            OperationSupport.Refuse(VisitInterviews.NO_TOPIC_QUESTIONS_REASON);
         }
+        refuseAlreadyAsked(people, context.Existing);
+        return people;
+    }
 
+    private async loadContext(
+        access: ReviewApplicationAccess,
+        request: ParsedRequest,
+        provider: IMetadataProvider,
+    ): Promise<RequestContext> {
+        const [teamRes, standardRes, existingRes] = await RunView.FromMetadataProvider(provider).RunViews<unknown>(
+            [
+                {
+                    EntityName: CredentialingEntity.ReviewTeam,
+                    ExtraFilter: `ID = '${EscapeSQLString(request.ReviewTeamID)}' AND ApplicationID = '${EscapeSQLString(access.Application.ID)}'`,
+                    Fields: ['ID', 'Kind', 'Status'],
+                    MaxRows: 1,
+                    SkipTotalRowCount: true,
+                    BypassCache: true,
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: CredentialingEntity.Standard,
+                    ExtraFilter: `ID = '${EscapeSQLString(request.StandardID)}' AND ProgramVersionID = '${EscapeSQLString(access.Version.ID)}'`,
+                    Fields: ['ID', 'ResponseType'],
+                    MaxRows: 1,
+                    SkipTotalRowCount: true,
+                    BypassCache: true,
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: CredentialingEntity.SiteVisitInterview,
+                    ExtraFilter: `ReviewTeamID = '${EscapeSQLString(request.ReviewTeamID)}' AND StandardID = '${EscapeSQLString(request.StandardID)}'`,
+                    Fields: ['ID', 'PersonName', 'PersonEmail'],
+                    IgnoreMaxRows: true,
+                    SkipTotalRowCount: true,
+                    BypassCache: true,
+                    ResultType: 'simple',
+                },
+            ],
+            SystemUser.Get('Reading team, standard and existing interviews for RequestVisitInterviews'),
+        );
+        if (!teamRes?.Success || !standardRes?.Success || !existingRes?.Success) {
+            const msg =
+                teamRes?.ErrorMessage ||
+                standardRes?.ErrorMessage ||
+                existingRes?.ErrorMessage ||
+                'unknown error';
+            throw new Error(`Loading request context failed: ${msg}`);
+        }
         return {
-            Interviews: savedIDs.map((id) => ({
-                SiteVisitInterviewID: id,
-                Sent: outcomesByLower.get(id.toLowerCase()) === 'Sent',
-            })),
+            Team: ((teamRes.Results ?? []) as RawTeamRow[])[0],
+            Standard: ((standardRes.Results ?? []) as RawStandardRow[])[0],
+            Existing: (existingRes.Results ?? []) as ExistingInterviewRow[],
         };
+    }
+
+    private async saveInterviews(
+        scope: OperationWriteScope,
+        access: ReviewApplicationAccess,
+        request: ParsedRequest,
+        people: readonly VisitInterviewPersonInput[],
+        user: UserInfo,
+    ): Promise<string[]> {
+        scope.CacheParentSubject(CredentialingEntity.Application, access.Application.ID, access.Subject.ID);
+        const ids: string[] = [];
+        for (const person of people) {
+            const interview = await OperationSupport.NewRecord<mjBizAppsCredentialingSiteVisitInterviewEntity>(
+                scope.Provider,
+                CredentialingEntity.SiteVisitInterview,
+                user,
+            );
+            interview.ApplicationID = access.Application.ID;
+            interview.SubjectID = access.Subject.ID;
+            interview.ReviewTeamID = request.ReviewTeamID;
+            interview.StandardID = request.StandardID;
+            interview.PersonName = person.Name.trim();
+            interview.PersonTitle = TrimmedOrNull(person.Title);
+            interview.PersonEmail = person.Email.trim();
+            interview.DueAt = request.DueAt;
+            interview.Status = 'Open';
+            interview.ReadByUserID = null;
+            interview.ReadAt = null;
+            await scope.Save(interview);
+            ids.push(interview.ID);
+        }
+        return ids;
+    }
+
+    /** Asks the provider for the first links after commit. Keyed by lower-case ID; an ID without an entry failed. */
+    private async sendFirst(
+        interviewIDs: readonly string[],
+        provider: IMetadataProvider,
+    ): Promise<ReadonlyMap<string, VisitInterviewSendOutcome>> {
+        const visitProvider = VisitInterviews.GetProvider();
+        if (visitProvider == null) {
+            return new Map();
+        }
+        try {
+            const outcomes = await visitProvider.SendFirst(interviewIDs, provider);
+            return new Map([...(outcomes ?? [])].map(([id, outcome]) => [id.toLowerCase(), outcome]));
+        } catch (err: unknown) {
+            LogError(
+                `Sending first links for visit interviews [${interviewIDs.join(', ')}] failed (${ErrorClassName(err)}).`,
+            );
+            return new Map();
+        }
     }
 }

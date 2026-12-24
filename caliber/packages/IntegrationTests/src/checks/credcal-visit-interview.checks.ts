@@ -322,7 +322,7 @@ export const VisitInterviewChecks: NamedCheck[] = [
                 'RequestVisitInterviews for two people',
             );
             AssertEqual(requested.Interviews.length, 2, 'two interviews created');
-            Assert(requested.Interviews.every((i) => i.Sent), 'both first invitations were sent');
+            Assert(requested.Interviews.every((i) => i.Outcome === 'Sent'), 'both first invitations were sent');
             const [rosaReq, benReq] = requested.Interviews;
 
             // Two emails logged, withheld link text present, no invite token in logs or either schema.
@@ -531,7 +531,7 @@ export const VisitInterviewChecks: NamedCheck[] = [
                 'Initial request for resend race',
             );
             const resendInterviewID = initialReq.Interviews[0].SiteVisitInterviewID;
-            AssertEqual(initialReq.Interviews[0].Sent, true, 'initial link sent');
+            AssertEqual(initialReq.Interviews[0].Outcome, 'Sent', 'initial link sent');
             const origInvites = await visitInvitesOf(ctx, resendInterviewID);
             AssertEqual(origInvites.length, 1, 'one initial invite');
             const origScopeID = origInvites[0].InviteScopeID;
@@ -579,8 +579,8 @@ export const VisitInterviewChecks: NamedCheck[] = [
                     releaseFirst.Resolve();
                     const resend1Result = ExpectOk(await resend1Promise, 'First concurrent resend settles');
 
-                    AssertEqual(resend1Result.Sent, false, 'earlier resend gave way (Superseded)');
-                    AssertEqual(resend2Result.Sent, true, 'later resend won and sent');
+                    AssertEqual(resend1Result.Outcome, 'Superseded', 'earlier resend gave way (Superseded)');
+                    AssertEqual(resend2Result.Outcome, 'Sent', 'later resend won and sent');
                     Assert(firstScopeID != null && secondScopeID != null, 'both resends minted scopes before check');
 
                     const origScope = await LoadEntity<mjBizAppsCaliberInviteScopeEntity>(ctx, INVITE_SCOPE_ENTITY, origScopeID, Sys());
@@ -667,7 +667,7 @@ export const VisitInterviewChecks: NamedCheck[] = [
                     releaseSend.Resolve();
                     const sendOut = ExpectOk(await sendPromise, 'In-flight send settles after withdrawal');
                     AssertEqual(sendOut.Interviews.length, 1, 'one interview row returned');
-                    AssertEqual(sendOut.Interviews[0].Sent, false, 'in-flight send did not mail after withdrawal');
+                    AssertEqual(sendOut.Interviews[0].Outcome, 'Superseded', 'in-flight send did not mail after withdrawal');
 
                     const ivRows = await FindRows<{ Status: string }>(
                         ctx,
@@ -724,7 +724,7 @@ export const VisitInterviewChecks: NamedCheck[] = [
                 'Request interview for sweep job check',
             );
             const sweepInterviewID = sweepReq.Interviews[0].SiteVisitInterviewID;
-            AssertEqual(sweepReq.Interviews[0].Sent, true, 'sweep interview link sent');
+            AssertEqual(sweepReq.Interviews[0].Outcome, 'Sent', 'sweep interview link sent');
             const sweepInvites = await visitInvitesOf(ctx, sweepInterviewID);
             AssertEqual(sweepInvites.length, 1, 'one invite row for sweep interview');
             const sweepScopeID = sweepInvites[0].InviteScopeID;
@@ -809,8 +809,8 @@ export const VisitInterviewChecks: NamedCheck[] = [
                 ),
                 'Ask Alex Patel about standard 2.2',
             );
-            AssertEqual(reqStd21.Interviews[0].Sent, true, '2.1 invitation sent');
-            AssertEqual(reqStd22.Interviews[0].Sent, true, '2.2 invitation sent');
+            AssertEqual(reqStd21.Interviews[0].Outcome, 'Sent', '2.1 invitation sent');
+            AssertEqual(reqStd22.Interviews[0].Outcome, 'Sent', '2.2 invitation sent');
             const iv21ID = reqStd21.Interviews[0].SiteVisitInterviewID;
             const iv22ID = reqStd22.Interviews[0].SiteVisitInterviewID;
             Assert(!UUIDsEqual(iv21ID, iv22ID), 'two separate SiteVisitInterview rows for the two standards');
@@ -865,7 +865,7 @@ export const VisitInterviewChecks: NamedCheck[] = [
                 ),
                 'Ask again after a finished interview',
             );
-            AssertEqual(askedAgain.Sent, true, 'ask-again link sent');
+            AssertEqual(askedAgain.Outcome, 'Sent', 'ask-again link sent');
 
             const afterAskAgainInvites = await visitInvitesOf(ctx, iv21ID);
             AssertEqual(afterAskAgainInvites.length, 2, 'asking again added a second VisitInterviewInvite row');

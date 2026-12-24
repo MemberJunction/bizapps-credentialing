@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CompositeKey, IMetadataProvider, RunViewParams, RunViewResult, UserInfo } from '@memberjunction/core';
 import { UserCache } from '@memberjunction/generic-database-provider';
+import { CredentialingEntity } from '@mj-biz-apps/credentialing-core';
 import { InterviewInvites } from '../InterviewInvites.js';
 import { InviteMailer, type MailGateway, type MailSettings, type OpenMailLog } from '../InviteMailer.js';
 import { WITHHELD_LINK_TEXT } from '../InviteMapping.js';
@@ -141,6 +142,7 @@ class FakeStore {
             PersonEmail: 'rosa.diaz@cedargrove.example',
             DueAt: new Date(this.Clock.NowMs + 5 * 3_600_000),
             Status: 'Open',
+            UpdatedAt: this.Clock.Now(),
             ...overrides,
         };
         this.Interviews.set(rec.ID.toLowerCase(), rec);
@@ -771,6 +773,97 @@ describe('VisitInterviewInvites', () => {
         expect(VISIT_BATCH_BUDGET_MS).toBe(90_000);
     });
 
+    it('past the time budget, a waiting person who was sent again or cancelled meanwhile is Superseded, not Failed', async () => {
+        const clock = new FakeClock();
+        const store = new FakeStore(clock);
+        store.Wire();
+        store.AddInterview({ ID: IV_1, PersonEmail: 'one@cedargrove.example' });
+        store.AddInterview({ ID: IV_2, PersonEmail: 'two@cedargrove.example' });
+        store.AddInterview({ ID: IV_3, PersonEmail: 'three@cedargrove.example' });
+        const origMint = VisitInterviewInvites.Seams.Mint!;
+        let mints = 0;
+        VisitInterviewInvites.Seams.Mint = async (input, base, user, prov) => {
+            mints++;
+            if (mints === 1) {
+                clock.Advance(1000);
+                expect(await VisitInterviewInvites.SendAgain(IV_2, callerProvider)).toBe('Sent');
+                store.Interviews.get(IV_3.toLowerCase())!.Status = 'Cancelled';
+                clock.Advance(VISIT_BATCH_BUDGET_MS);
+            }
+            return origMint(input, base, user, prov);
+        };
+
+        const outcomes = await VisitInterviewInvites.SendFirst([IV_1, IV_2, IV_3], callerProvider);
+        expect(outcomes.get(IV_1.toLowerCase())).toBe('Sent');
+        expect(outcomes.get(IV_2.toLowerCase())).toBe('Superseded');
+        expect(outcomes.get(IV_3.toLowerCase())).toBe('Superseded');
+        expect(store.ActiveScopesFor(IV_2)).toHaveLength(1);
+        expect(store.Invites.filter((i) => i.SiteVisitInterviewID === IV_2)).toHaveLength(1);
+        expect(store.Invites.some((i) => i.SiteVisitInterviewID === IV_3)).toBe(false);
+    });
+
+    it.each(['sent again', 'cancelled'])('creates no link for a waiting person who was %s before their turn', async (how) => {
+        const clock = new FakeClock();
+        const store = new FakeStore(clock);
+        store.Wire();
+        store.AddInterview({ ID: IV_1, PersonEmail: 'one@cedargrove.example' });
+        store.AddInterview({ ID: IV_2, PersonEmail: 'two@cedargrove.example' });
+        const origMail = VisitInterviewInvites.Seams.Mail!;
+        let mails = 0;
+        VisitInterviewInvites.Seams.Mail = async (email, recipients, user, prov) => {
+            mails++;
+            if (mails === 1) {
+                clock.Advance(1000);
+                if (how === 'cancelled') {
+                    store.Interviews.get(IV_2.toLowerCase())!.Status = 'Cancelled';
+                } else {
+                    expect(await VisitInterviewInvites.SendAgain(IV_2, callerProvider)).toBe('Sent');
+                }
+            }
+            return origMail(email, recipients, user, prov);
+        };
+
+        const outcomes = await VisitInterviewInvites.SendFirst([IV_1, IV_2], callerProvider);
+        expect(outcomes.get(IV_2.toLowerCase())).toBe('Superseded');
+        expect(store.MintRequests).toHaveLength(how === 'cancelled' ? 1 : 2);
+        expect(store.Scopes.every((s) => s.Status === 'Active')).toBe(true);
+        expect(store.Invites.filter((i) => i.SiteVisitInterviewID === IV_2)).toHaveLength(how === 'cancelled' ? 0 : 1);
+    });
+
+    it('when a new link cannot be claimed, turns off the links of the earlier request so none works', async () => {
+        const clock = new FakeClock();
+        const store = new FakeStore(clock);
+        store.Wire();
+        store.AddInterview({ ID: IV_1 });
+        expect(await VisitInterviewInvites.SendAgain(IV_1, callerProvider)).toBe('Sent');
+        expect(store.ActiveScopesFor(IV_1)).toHaveLength(1);
+
+        clock.Advance(60_000);
+        store.Interviews.get(IV_1.toLowerCase())!.UpdatedAt = clock.Now();
+        store.Protocols.set(STEP_1.toLowerCase(), { maxAttempts: 2, maxDurationSeconds: 900 });
+        expect(await VisitInterviewInvites.SendAgain(IV_1, callerProvider)).toBe('Failed');
+        expect(store.ActiveScopesFor(IV_1)).toHaveLength(0);
+        expect(store.Invites).toHaveLength(1);
+    });
+
+    it('a failed claim leaves the link of a later request alone, and still answers Failed when turning off fails', async () => {
+        const clock = new FakeClock();
+        const store = new FakeStore(clock);
+        store.Wire();
+        store.AddInterview({ ID: IV_1 });
+        expect(await VisitInterviewInvites.SendAgain(IV_1, callerProvider)).toBe('Sent');
+        store.Protocols.delete(STEP_1.toLowerCase());
+        expect(await VisitInterviewInvites.SendAgain(IV_1, callerProvider)).toBe('Failed');
+        expect(store.ActiveScopesFor(IV_1)).toHaveLength(1);
+
+        clock.Advance(1000);
+        store.Interviews.get(IV_1.toLowerCase())!.UpdatedAt = clock.Now();
+        VisitInterviewInvites.Seams.RevokeScopesForInvites = async () => {
+            throw new Error('DB busy');
+        };
+        expect(await VisitInterviewInvites.SendAgain(IV_1, callerProvider)).toBe('Failed');
+    });
+
     it('when saving SentAt fails after the mail went out, logs only ID and class name, returns Sent, and keeps the row', async () => {
         const clock = new FakeClock();
         const store = new FakeStore(clock);
@@ -959,6 +1052,51 @@ describe('VisitInterviewInvites', () => {
                 { ID: 'a', CreatedAt: new Date('2027-01-01T00:00:00Z') },
             ])?.ID,
         ).toBe('b');
+    });
+});
+
+describe('VisitInterviewInvites default loadApplicationEmailInfo (no seam)', () => {
+    it('reads the names in two independent reads that start together', async () => {
+        const store = new FakeStore(new FakeClock());
+        store.Wire();
+        delete VisitInterviewInvites.Seams.LoadApplicationEmailInfo;
+        vi.spyOn(UserCache.Instance, 'GetSystemUser').mockReturnValue(principal);
+        store.AddInterview({ ID: IV_1 });
+        const reads: RunViewParams[] = [];
+        const bothStarted = deferred<void>();
+        const namesProvider = {
+            EntityByName: (name: string) => ({
+                SchemaName: 'app',
+                BaseView: name === CredentialingEntity.Application ? 'vwApplications' : 'vwProgramVersions',
+            }),
+            RunView: async (params: RunViewParams): Promise<RunViewResult<object>> => {
+                reads.push(params);
+                if (reads.length === 2) {
+                    bothStarted.resolve();
+                }
+                await bothStarted.promise;
+                const rows =
+                    params.EntityName === CredentialingEntity.Subject
+                        ? [{ DisplayName: 'Cedar Grove Clinic' }]
+                        : [{ Name: 'Community Safety', AccreditingOrganization: 'Northwind Accreditation' }];
+                return {
+                    Success: true,
+                    Results: rows,
+                    RowCount: 1,
+                    TotalRowCount: 1,
+                    ExecutionTime: 0,
+                    ErrorMessage: '',
+                    UserViewRunID: '',
+                };
+            },
+        } as unknown as IMetadataProvider;
+
+        expect(await VisitInterviewInvites.SendAgain(IV_1, namesProvider)).toBe('Sent');
+        expect(reads.map((r) => r.EntityName)).toEqual([CredentialingEntity.Subject, CredentialingEntity.Program]);
+        expect(reads.every((r) => String(r.ExtraFilter).includes(APP_1))).toBe(true);
+        expect(store.MailSent[0].Body).toContain(
+            'Northwind Accreditation is visiting Cedar Grove Clinic for Community Safety.',
+        );
     });
 });
 

@@ -218,8 +218,8 @@ describe('VisitInterviewsComponent (hosted by SiteVisitPanelComponent)', () => {
             ResultCode: 'OK',
             Output: {
                 Interviews: [
-                    { SiteVisitInterviewID: 'I1', Sent: true },
-                    { SiteVisitInterviewID: 'I2', Sent: false },
+                    { SiteVisitInterviewID: 'I1', Outcome: 'Sent' },
+                    { SiteVisitInterviewID: 'I2', Outcome: 'Failed' },
                 ],
             },
         });
@@ -360,7 +360,7 @@ describe('VisitInterviewsComponent (hosted by SiteVisitPanelComponent)', () => {
         const resendSpy = vi.spyOn(ResendVisitInterviewOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
             ResultCode: 'OK',
-            Output: { Sent: false },
+            Output: { Outcome: 'Failed' },
         });
 
         const cases: Array<{ label: VisitInterviewLabel; cancelText: string; sendText: string }> = [
@@ -441,6 +441,88 @@ describe('VisitInterviewsComponent (hosted by SiteVisitPanelComponent)', () => {
         show();
         vi.runAllTimers();
         expect(document.activeElement).toBe(allowed ? el.querySelector('.cred-sv-card__title') : button);
+    });
+
+    it.each(['refused', 'thrown'])('reloads the list and keeps the message and the typed text when a request is %s', async (how) => {
+        vi.useFakeTimers();
+        const fail = async (): Promise<never | { Success: false; ResultCode: string; ErrorMessage: string }> => {
+            if (how === 'thrown') {
+                throw new Error('Not now.');
+            }
+            return { Success: false, ResultCode: 'REFUSED', ErrorMessage: 'Not now.' };
+        };
+        vi.spyOn(RequestVisitInterviewsOperation.prototype, 'Execute').mockImplementation(fail);
+        vi.spyOn(ResendVisitInterviewOperation.prototype, 'Execute').mockImplementation(fail);
+        vi.spyOn(CancelVisitInterviewOperation.prototype, 'Execute').mockImplementation(fail);
+        const row = makeInterview({ Label: 'Sent' });
+        const { panel, getInterviewsComp, el, show } = render({ Interviews: [row] });
+        const changed = vi.fn();
+        panel.Changed.subscribe(changed);
+        const comp = getInterviewsComp();
+        const flush = async (): Promise<void> => {
+            await vi.advanceTimersByTimeAsync(0);
+            show();
+        };
+
+        panel.BeginAsk(panel.TeamCards[0]);
+        show();
+        comp.SelectedStandardID = 'STD-42';
+        comp.DueAtLocal = futureLocal();
+        comp.People[0].Name = 'Ben Cole';
+        comp.People[0].Email = 'ben@example.test';
+        await comp.SubmitAsk();
+        await flush();
+        expect(changed).toHaveBeenCalledTimes(1);
+        expect(comp.People[0].Name).toBe('Ben Cole');
+        expect(comp.AskFormOpen).toBe(true);
+        expect(panel.ErrorMessage).not.toBe('');
+
+        comp.OpenResendForm(row);
+        show();
+        comp.ResendDueAtLocal = futureLocal();
+        await comp.SubmitResend();
+        await flush();
+        expect(changed).toHaveBeenCalledTimes(2);
+        expect(comp.ResendDueAtLocal).toBe(futureLocal());
+        expect(panel.ErrorMessage).not.toBe('');
+
+        comp.RequestCancel(row);
+        await flush();
+        expect(changed).toHaveBeenCalledTimes(3);
+        expect(el.querySelector('mj-alert')).not.toBeNull();
+    });
+
+    it('refuses to ask or send again for a team that is not active when hosted outside the panel', async () => {
+        const askSpy = vi.spyOn(RequestVisitInterviewsOperation.prototype, 'Execute');
+        const resendSpy = vi.spyOn(ResendVisitInterviewOperation.prototype, 'Execute');
+        const row = makeInterview({ Label: 'Sent' });
+        const fixture = TestBed.createComponent(VisitInterviewsComponent);
+        const set = (name: string, value: unknown): void => fixture.componentRef.setInput(name, value);
+        set('ReviewTeamID', 'TEAM-1');
+        set('TeamStatus', 'Dissolved');
+        set('ApplicationStatus', 'Site Visit');
+        set('SiteVisitEnabled', true);
+        set('CanManage', true);
+        set('Topics', [makeTopic()]);
+        set('Interviews', [row]);
+        set('ActiveFormKey', 'ask:TEAM-1');
+        fixture.detectChanges();
+        const comp = fixture.componentInstance;
+        const messages: string[] = [];
+        comp.ResultMessage.subscribe((m) => {
+            if (m) messages.push(m.Message);
+        });
+        comp.SelectedStandardID = 'STD-42';
+        comp.DueAtLocal = futureLocal();
+        comp.People[0].Name = 'Ben Cole';
+        comp.People[0].Email = 'ben@example.test';
+        await comp.SubmitAsk();
+        set('ActiveFormKey', 'resend:INT-1');
+        comp.ResendDueAtLocal = futureLocal();
+        await comp.SubmitResend();
+        expect(messages).toHaveLength(2);
+        expect(askSpy).not.toHaveBeenCalled();
+        expect(resendSpy).not.toHaveBeenCalled();
     });
 
     it('leaves resend due date empty when the existing due date is in the past', () => {

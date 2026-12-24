@@ -8,16 +8,16 @@ import {
     VisitInterviewRules,
     type GetVisitInterviewsInput,
     type GetVisitInterviewsOutput,
-    type VisitInterviewAnswer,
     type VisitInterviewDetailView,
     type VisitInterviewStatus,
 } from '@mj-biz-apps/credentialing-core';
 import { SystemUser } from '../guards/SystemUser.js';
-import type { VisitInterviewResult } from '../visits/BaseVisitInterviewProvider.js';
+import type { VisitInterviewReading, VisitInterviewResult } from '../visits/BaseVisitInterviewProvider.js';
 import {
     ErrorClassName,
     IsUntrustedRecord,
     VisitInterviews,
+    type VisitInterviewReadAccess,
     type VisitInterviewSectionOrderRow,
     type VisitInterviewStandardOrderRow,
 } from '../visits/VisitInterviews.js';
@@ -38,6 +38,52 @@ interface RawVisitInterviewRow {
     Status: VisitInterviewStatus;
 }
 
+interface LoadedRows {
+    Rows: RawVisitInterviewRow[];
+    Sections: VisitInterviewSectionOrderRow[];
+    Standards: VisitInterviewStandardRow[];
+}
+
+/**
+ * True when `row` has finished answers to show: it was marked read, or its newest finished interview
+ * is still open. That includes earlier answers while a new link is out.
+ */
+function hasAnswers(row: RawVisitInterviewRow, reading: VisitInterviewReading): boolean {
+    return row.Status === 'Read' || (row.Status === 'Open' && reading.AnswersReference != null);
+}
+
+function toDetailView(
+    row: RawVisitInterviewRow,
+    standard: VisitInterviewStandardRow | undefined,
+    reading: VisitInterviewReading,
+    result: VisitInterviewResult | undefined,
+    now: Date,
+): VisitInterviewDetailView {
+    const shown = hasAnswers(row, reading) ? result : null;
+    if (shown === undefined) {
+        LogError(`Visit interview result missing for interview ${row.ID}.`);
+        OperationSupport.Refuse(VisitInterviews.RESULTS_UNAVAILABLE_REASON);
+    }
+    return {
+        SiteVisitInterviewID: row.ID,
+        ReviewTeamID: row.ReviewTeamID,
+        StandardID: row.StandardID,
+        StandardCode: standard?.Code ?? '',
+        StandardStatement: standard?.Statement ?? '',
+        PersonName: row.PersonName,
+        PersonTitle: row.PersonTitle ?? null,
+        DueAt: IsoStringOrNull(row.DueAt) ?? '',
+        Label: VisitInterviewRules.Label({
+            Status: row.Status,
+            State: reading.State,
+            DueAt: ParseDateOrNull(row.DueAt) ?? new Date(Number.NaN),
+            Now: now,
+        }),
+        AnswersReference: shown?.AnswersReference ?? null,
+        Answers: shown?.Answers ?? null,
+    };
+}
+
 @RegisterClass(BaseRemotableOperation, CredentialingOperation.GetVisitInterviews)
 export class GetVisitInterviewsServerOperation extends GetVisitInterviewsOperation {
     protected override async Authorize(_input: GetVisitInterviewsInput, user: UserInfo): Promise<boolean> {
@@ -52,11 +98,55 @@ export class GetVisitInterviewsServerOperation extends GetVisitInterviewsOperati
         if (!IsUntrustedRecord(input) || typeof input.ApplicationID !== 'string' || !IsValidUUID(input.ApplicationID)) {
             OperationSupport.Refuse(NOT_FOUND_REASON);
         }
-
         const readAccess = await VisitInterviews.RequireReadAccess(input.ApplicationID, provider, user);
+        const { Rows: rows, Sections: sections, Standards: standards } = await this.loadRows(readAccess, provider);
+        if (rows.length === 0) {
+            return { Interviews: [] };
+        }
+
+        const now = PipelineSeams.Now();
+        const readings = await VisitInterviews.Readings(rows, provider);
+        const results = await this.loadResults(rows, readAccess.Access.Application.ID, provider);
+        const standardByID = new Map(standards.map((st) => [st.ID.toLowerCase(), st]));
+        const standardOrder = VisitInterviews.StandardOrderMap(sections, standards);
+
+        const interviews = rows.map((row) => {
+            const key = row.ID.toLowerCase();
+            const reading = readings.get(key) ?? { State: 'Unknown', AnswersReference: null };
+            return toDetailView(row, standardByID.get(row.StandardID.toLowerCase()), reading, results.get(key), now);
+        });
+        interviews.sort((a, b) => VisitInterviews.CompareViews(a, b, standardOrder));
+        return { Interviews: interviews };
+    }
+
+    /** Reads the interviews the caller may see, with the version's sections and standards for naming and order. */
+    private async loadRows(readAccess: VisitInterviewReadAccess, provider: IMetadataProvider): Promise<LoadedRows> {
+        const batch = await RunView.FromMetadataProvider(provider).RunViews<unknown>(
+            this.buildQueries(readAccess),
+            SystemUser.Get('Reading staff interviews for GetVisitInterviews'),
+        );
+        const failed = batch.find((r) => !r.Success);
+        if (failed != null) {
+            throw new Error(`Loading staff interviews failed: ${failed.ErrorMessage ?? 'unknown error'}`);
+        }
+        let rows = (batch[0].Results ?? []) as RawVisitInterviewRow[];
+        if (readAccess.Audience === 'Staff') {
+            const siteVisitTeams = new Set(
+                ((batch[3]?.Results ?? []) as Array<{ ID: string }>).map((t) => t.ID.toLowerCase()),
+            );
+            rows = rows.filter((r) => siteVisitTeams.has(r.ReviewTeamID.toLowerCase()));
+        }
+        return {
+            Rows: rows,
+            Sections: (batch[1].Results ?? []) as VisitInterviewSectionOrderRow[],
+            Standards: (batch[2].Results ?? []) as VisitInterviewStandardRow[],
+        };
+    }
+
+    /** Interviews, sections and standards, plus the Site Visit teams for staff (index 3). */
+    private buildQueries(readAccess: VisitInterviewReadAccess): RunViewParams[] {
         const appSql = EscapeSQLString(readAccess.Access.Application.ID);
         const verSql = EscapeSQLString(readAccess.Access.Version.ID);
-        const system = SystemUser.Get('Reading staff interviews for GetVisitInterviews');
 
         const interviewFilter =
             readAccess.ReviewTeamID != null
@@ -103,104 +193,40 @@ export class GetVisitInterviewsServerOperation extends GetVisitInterviewsOperati
                 ResultType: 'simple',
             });
         }
+        return queries;
+    }
 
-        const batch = await RunView.FromMetadataProvider(provider).RunViews<unknown>(queries, system);
-        const failed = batch.find((r) => !r.Success);
-        if (failed != null) {
-            throw new Error(`Loading staff interviews failed: ${failed.ErrorMessage ?? 'unknown error'}`);
+    /**
+     * Reads the newest finished answers of every interview that is not cancelled, keyed by lower-case
+     * ID. Refuses when they cannot be read, or when a Read interview has no provider to read from.
+     */
+    private async loadResults(
+        rows: readonly RawVisitInterviewRow[],
+        applicationID: string,
+        provider: IMetadataProvider,
+    ): Promise<ReadonlyMap<string, VisitInterviewResult>> {
+        const ids = rows.filter((r) => r.Status !== 'Cancelled').map((r) => r.ID);
+        if (ids.length === 0) {
+            return new Map();
         }
-
-        let rows = (batch[0].Results ?? []) as RawVisitInterviewRow[];
-        if (readAccess.Audience === 'Staff') {
-            const siteVisitTeams = new Set(
-                ((batch[3]?.Results ?? []) as Array<{ ID: string }>).map((t) => t.ID.toLowerCase()),
-            );
-            rows = rows.filter((r) => siteVisitTeams.has(r.ReviewTeamID.toLowerCase()));
-        }
-
-        if (rows.length === 0) {
-            return { Interviews: [] };
-        }
-
-        const sections = (batch[1].Results ?? []) as VisitInterviewSectionOrderRow[];
-        const standards = (batch[2].Results ?? []) as VisitInterviewStandardRow[];
-        const standardByID = new Map(standards.map((st) => [st.ID.toLowerCase(), st]));
-        const standardOrder = VisitInterviews.StandardOrderMap(sections, standards);
-
-        const now = PipelineSeams.Now();
-        const readings = await VisitInterviews.Readings(rows, provider);
-
-        const nonCancelledIDs = rows.filter((r) => r.Status !== 'Cancelled').map((r) => r.ID);
-        const resultsByID = new Map<string, VisitInterviewResult>();
-        if (nonCancelledIDs.length > 0) {
-            const visitProvider = VisitInterviews.GetProvider();
-            if (visitProvider == null) {
-                if (rows.some((r) => r.Status === 'Read')) {
-                    LogError(
-                        `No visit interview provider registered to read answers for application ${readAccess.Access.Application.ID}.`,
-                    );
-                    OperationSupport.Refuse(VisitInterviews.RESULTS_UNAVAILABLE_REASON);
-                }
-            } else {
-                let rawResults: VisitInterviewResult[];
-                try {
-                    rawResults = await visitProvider.Results(nonCancelledIDs, provider);
-                } catch (err: unknown) {
-                    LogError(
-                        `Reading visit interview results for [${nonCancelledIDs.join(', ')}] failed (${ErrorClassName(err)}).`,
-                    );
-                    OperationSupport.Refuse(VisitInterviews.RESULTS_UNAVAILABLE_REASON);
-                }
-                if (Array.isArray(rawResults)) {
-                    for (const result of rawResults) {
-                        if (result != null && typeof result.SiteVisitInterviewID === 'string') {
-                            resultsByID.set(result.SiteVisitInterviewID.toLowerCase(), result);
-                        }
-                    }
-                }
+        const visitProvider = VisitInterviews.GetProvider();
+        if (visitProvider == null) {
+            if (rows.some((r) => r.Status === 'Read')) {
+                LogError(`No visit interview provider registered to read answers for application ${applicationID}.`);
+                OperationSupport.Refuse(VisitInterviews.RESULTS_UNAVAILABLE_REASON);
             }
+            return new Map();
         }
-
-        const interviews: VisitInterviewDetailView[] = rows.map((row) => {
-            const key = row.ID.toLowerCase();
-            const standard = standardByID.get(row.StandardID.toLowerCase());
-            const reading = readings.get(key) ?? { State: 'Unknown', AnswersReference: null };
-            const dueAt = ParseDateOrNull(row.DueAt) ?? new Date(Number.NaN);
-            const label = VisitInterviewRules.Label({
-                Status: row.Status,
-                State: reading.State,
-                DueAt: dueAt,
-                Now: now,
-            });
-
-            let answersReference: string | null = null;
-            let answers: VisitInterviewAnswer[] | null = null;
-            if (row.Status === 'Read' || (row.Status === 'Open' && reading.State === 'Finished')) {
-                const result = resultsByID.get(key);
-                if (result == null) {
-                    LogError(`Visit interview result missing for interview ${row.ID}.`);
-                    OperationSupport.Refuse(VisitInterviews.RESULTS_UNAVAILABLE_REASON);
-                }
-                answersReference = result.AnswersReference;
-                answers = result.Answers;
-            }
-
-            return {
-                SiteVisitInterviewID: row.ID,
-                ReviewTeamID: row.ReviewTeamID,
-                StandardID: row.StandardID,
-                StandardCode: standard?.Code ?? '',
-                StandardStatement: standard?.Statement ?? '',
-                PersonName: row.PersonName,
-                PersonTitle: row.PersonTitle ?? null,
-                DueAt: IsoStringOrNull(row.DueAt) ?? '',
-                Label: label,
-                AnswersReference: answersReference,
-                Answers: answers,
-            };
-        });
-
-        interviews.sort((a, b) => VisitInterviews.CompareViews(a, b, standardOrder));
-        return { Interviews: interviews };
+        let results: VisitInterviewResult[];
+        try {
+            results = await visitProvider.Results(ids, provider);
+        } catch (err: unknown) {
+            LogError(`Reading visit interview results for [${ids.join(', ')}] failed (${ErrorClassName(err)}).`);
+            OperationSupport.Refuse(VisitInterviews.RESULTS_UNAVAILABLE_REASON);
+        }
+        const usable = (Array.isArray(results) ? results : []).filter(
+            (r) => r != null && typeof r.SiteVisitInterviewID === 'string',
+        );
+        return new Map(usable.map((r) => [r.SiteVisitInterviewID.toLowerCase(), r]));
     }
 }

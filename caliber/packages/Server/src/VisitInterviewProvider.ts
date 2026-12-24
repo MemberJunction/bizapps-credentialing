@@ -1,4 +1,4 @@
-import type { IMetadataProvider } from '@memberjunction/core';
+import { LogError, type IMetadataProvider } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
 import { DEFAULT_EVAL_GIVE_UP_AGE_MS, EngineConfigGateway } from '@mj-biz-apps/caliber-server';
 import {
@@ -17,7 +17,7 @@ import {
     VisitInterviewInvites,
     type ResolvedStepLimits,
 } from '@mj-biz-apps/credentialing-caliber-actions';
-import { CredentialingEntity, type VisitInterviewState } from '@mj-biz-apps/credentialing-core';
+import { CredentialingEntity, type VisitInterviewSendOutcome, type VisitInterviewState } from '@mj-biz-apps/credentialing-core';
 import {
     BaseVisitInterviewProvider,
     QuoteSql,
@@ -25,7 +25,6 @@ import {
     VISIT_INTERVIEW_PROVIDER_KEY,
     type VisitInterviewReading,
     type VisitInterviewResult,
-    type VisitInterviewSendOutcome,
 } from '@mj-biz-apps/credentialing-core-entities-server';
 import {
     BuildCriterionScores,
@@ -49,6 +48,8 @@ export interface VisitTopicData {
 export interface VisitInterviewDueRow {
     ID: string;
     DueAt: Date;
+    /** When the row last changed. Every request and resend saves it, so an older invite belongs to an earlier request. */
+    UpdatedAt: Date;
 }
 
 /** Minimal `VisitInterviewInvite` row needed for `States` and `Results`. */
@@ -132,7 +133,7 @@ interface RawSessionRow {
 }
 
 function evaluateInterviewState(
-    dueAt: Date | null,
+    interview: VisitInterviewDueRow | null,
     interviewInvites: readonly VisitInviteReadRow[],
     sessionsByInvite: ReadonlyMap<string, VisitSessionReadRow[]>,
     activeScopeByInvite: ReadonlySet<string>,
@@ -178,7 +179,11 @@ function evaluateInterviewState(
         return nowMs - ref.getTime() >= DEFAULT_EVAL_GIVE_UP_AGE_MS;
     });
     const linkActive = activeScopeByInvite.has(newest.ID.toLowerCase());
-    const notYetDue = dueAt != null && dueAt.getTime() > nowMs;
+    const notYetDue = interview != null && interview.DueAt.getTime() > nowMs;
+    // The interview was sent again after this invite, and the new link has not been claimed or could not be:
+    // the earlier link says nothing about the current request, so it is never 'Sending' or 'Sent'.
+    const fromEarlierRequest = interview != null && newest.CreatedAt.getTime() < interview.UpdatedAt.getTime();
+    const awaitsPerson = !hasSubstantiveSession && !fromEarlierRequest;
 
     let state: VisitInterviewState;
     if (activeReturnable) {
@@ -187,15 +192,15 @@ function evaluateInterviewState(
         state = 'Scoring';
     } else if (evaluatedOnNewest) {
         state = 'Finished';
-    } else if (!hasSubstantiveSession && newest.SentAt == null && nowMs - newest.CreatedAt.getTime() < SENDING_WINDOW_MS) {
+    } else if (awaitsPerson && newest.SentAt == null && nowMs - newest.CreatedAt.getTime() < SENDING_WINDOW_MS) {
         state = 'Sending';
-    } else if (!hasSubstantiveSession && newest.SentAt != null && linkActive && notYetDue) {
+    } else if (awaitsPerson && newest.SentAt != null && linkActive && notYetDue) {
         state = 'Sent';
     } else if (answersReference != null) {
         state = 'Finished';
     } else if (completedOld) {
         state = 'Failed';
-    } else if (!hasSubstantiveSession && newest.SentAt != null && linkActive) {
+    } else if (awaitsPerson && newest.SentAt != null && linkActive) {
         state = 'Sent';
     } else {
         state = 'Not Sent';
@@ -248,8 +253,13 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
         const stepLimits = new Map<string, ResolvedStepLimits>();
         const distinctSteps = DeduplicateIDs(candidates.map((c) => c.StepID));
         for (const stepID of distinctSteps) {
-            const resolved = await resolveProtocol(stepID, provider);
-            stepLimits.set(stepID.toLowerCase(), resolved);
+            try {
+                stepLimits.set(stepID.toLowerCase(), await resolveProtocol(stepID, provider));
+            } catch (err: unknown) {
+                // The caller can only say that the questions could not be checked; name the Step to fix here.
+                LogError(`Credentialing Caliber: the settings of Caliber Step ${stepID} could not be resolved for site visit interviews.`);
+                throw err;
+            }
         }
 
         const eligible: string[] = [];
@@ -291,10 +301,7 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
         );
         const nowMs = (VisitInterviewProvider.Seams.Now ?? (() => new Date()))().getTime();
 
-        const dueByInterview = new Map<string, Date>();
-        for (const row of data.Interviews) {
-            dueByInterview.set(row.ID.toLowerCase(), row.DueAt);
-        }
+        const interviewByID = new Map(data.Interviews.map((row) => [row.ID.toLowerCase(), row]));
         const invitesByInterview = new Map<string, VisitInviteReadRow[]>();
         for (const inv of data.Invites) {
             const key = inv.SiteVisitInterviewID.toLowerCase();
@@ -321,7 +328,7 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
             result.set(
                 lower,
                 evaluateInterviewState(
-                    dueByInterview.get(lower) ?? null,
+                    interviewByID.get(lower) ?? null,
                     invitesByInterview.get(lower) ?? [],
                     sessionsByInvite,
                     activeScopeByInvite,
@@ -478,12 +485,12 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
         const system = SystemUser.Get('Reading live states of site visit interviews');
         const idList = interviewIDs.map((id) => `'${QuoteSql(id)}'`).join(',');
         const [rawInterviews, rawInvites] = await Promise.all([
-            SimpleRead<{ ID: string; DueAt: Date | string }>(
+            SimpleRead<{ ID: string; DueAt: Date | string; __mj_UpdatedAt: Date | string }>(
                 provider,
                 system,
                 CredentialingEntity.SiteVisitInterview,
                 `ID IN (${idList})`,
-                ['ID', 'DueAt'],
+                ['ID', 'DueAt', '__mj_UpdatedAt'],
             ),
             SimpleRead<RawInviteRow>(
                 provider,
@@ -493,7 +500,11 @@ export class VisitInterviewProvider extends BaseVisitInterviewProvider {
                 ['ID', 'SiteVisitInterviewID', 'InviteScopeID', 'SentAt', '__mj_CreatedAt'],
             ),
         ]);
-        const interviews: VisitInterviewDueRow[] = rawInterviews.map((r) => ({ ID: r.ID, DueAt: new Date(r.DueAt) }));
+        const interviews: VisitInterviewDueRow[] = rawInterviews.map((r) => ({
+            ID: r.ID,
+            DueAt: new Date(r.DueAt),
+            UpdatedAt: new Date(r.__mj_UpdatedAt),
+        }));
         const invites: VisitInviteReadRow[] = rawInvites.map((r) => VisitInterviewProvider.mapInviteRow(r));
         if (invites.length === 0) {
             return { Interviews: interviews, Invites: [], Sessions: [], Scopes: [] };

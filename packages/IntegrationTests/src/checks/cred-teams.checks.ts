@@ -1859,15 +1859,16 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'cred-teams.13',
-        Name: 'with one site visit part completed and another part or a staff interview still open, leaving Site Visit is refused; completing or cancelling them allows it',
+        Name: 'with one site visit part completed and another part or a staff interview still open, leaving Site Visit is refused; completing or cancelling them, or dissolving their team, allows it',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
             const tree = await scratchTeamProgram(ctx, world.OrgA.ID, world.StaffA, { SiteVisitEnabled: true });
             const appComplete = await scratchSubmittedApp(ctx, world.OrgA.ID, world.StaffA, tree);
             const appCancel = await scratchSubmittedApp(ctx, world.OrgA.ID, world.StaffA, tree);
+            const appDissolve = await scratchSubmittedApp(ctx, world.OrgA.ID, world.StaffA, tree);
 
-            for (const targetApp of [appComplete, appCancel]) {
+            for (const targetApp of [appComplete, appCancel, appDissolve]) {
                 expectOk(
                     await new AdvanceApplicationOperation().Execute(
                         { ApplicationID: targetApp.ApplicationID, To: 'In Review', ExpectedStatus: 'Submitted' },
@@ -2067,6 +2068,93 @@ const checks: NamedCheck[] = [
                 'Advance out of Site Visit after cancelling second part',
             );
             AssertEqual(movedAfterCancel.Status, 'Committee', 'Application moved to Committee after cancelling open part');
+
+            // Case 3: dissolving a team cancels its open visit and meeting, so it cannot hold the application back.
+            const visitOf = async (teamName: string, day: string) => {
+                const team = expectOk(
+                    await new CreateReviewTeamOperation().Execute(
+                        { ApplicationID: appDissolve.ApplicationID, Kind: 'Site Visit', Name: teamName },
+                        { provider: ctx.Provider, user: world.StaffA },
+                    ),
+                    `Create ${teamName}`,
+                );
+                const visit = expectOk(
+                    await new ScheduleSiteVisitOperation().Execute(
+                        {
+                            ApplicationID: appDissolve.ApplicationID,
+                            ReviewTeamID: team.ReviewTeamID,
+                            StartsAt: `${day}T14:00:00.000Z`,
+                            EndsAt: `${day}T15:00:00.000Z`,
+                            Format: 'Virtual',
+                            Location: null,
+                            Agenda: null,
+                        },
+                        { provider: ctx.Provider, user: world.StaffA },
+                    ),
+                    `Schedule the visit of ${teamName}`,
+                );
+                return { ReviewTeamID: team.ReviewTeamID, SiteVisitID: visit.SiteVisitID };
+            };
+            const kept = await visitOf('Multi-Part Kept Team', '2027-09-15');
+            const dissolved = await visitOf('Multi-Part Dissolved Team', '2027-09-16');
+            const meetingStatuses = async (): Promise<string[]> => {
+                const links = await FindRows<{ MeetingID: string }>(
+                    ctx,
+                    TASKS_MEETING_LINKS_ENTITY,
+                    `RecordID = '${Quote(dissolved.SiteVisitID)}'`,
+                    ['MeetingID'],
+                    sys(),
+                );
+                Assert(links.length === 1, `one meeting for the visit of the dissolved team (got ${links.length})`);
+                const meetings = await FindRows<TasksMeetingRow>(
+                    ctx,
+                    TASKS_MEETINGS_ENTITY,
+                    `ID = '${Quote(links[0].MeetingID)}'`,
+                    ['ID', 'Status'],
+                    sys(),
+                );
+                return meetings.map((m) => m.Status);
+            };
+            Assert(!(await meetingStatuses()).includes('Cancelled'), 'the meeting is on before the team is dissolved');
+            expectOk(
+                await new CompleteSiteVisitOperation().Execute(
+                    { SiteVisitID: kept.SiteVisitID },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Complete the visit of the kept team',
+            );
+            expectOk(
+                await new DissolveReviewTeamOperation().Execute(
+                    { ReviewTeamID: dissolved.ReviewTeamID },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Dissolve the second team',
+            );
+            const visits = await FindRows<{ ID: string; Status: string }>(
+                ctx,
+                CredentialingEntity.SiteVisit,
+                `ApplicationID = '${Quote(appDissolve.ApplicationID)}'`,
+                ['ID', 'Status'],
+            );
+            AssertEqual(
+                visits.find((v) => UUIDsEqual(v.ID, dissolved.SiteVisitID))?.Status,
+                'Cancelled',
+                'Dissolving the team cancelled its open visit',
+            );
+            AssertEqual(
+                visits.find((v) => UUIDsEqual(v.ID, kept.SiteVisitID))?.Status,
+                'Completed',
+                'The other team keeps its completed visit',
+            );
+            AssertEqual((await meetingStatuses()).join(), 'Cancelled', 'Dissolving the team cancelled the meeting of its visit');
+            const movedAfterDissolve = expectOk(
+                await new AdvanceApplicationOperation().Execute(
+                    { ApplicationID: appDissolve.ApplicationID, To: 'Committee', ExpectedStatus: 'Site Visit' },
+                    { provider: ctx.Provider, user: world.StaffA },
+                ),
+                'Advance out of Site Visit after dissolving the team with the open visit',
+            );
+            AssertEqual(movedAfterDissolve.Status, 'Committee', 'Application moved to Committee after the team was dissolved');
         },
     },
 ];

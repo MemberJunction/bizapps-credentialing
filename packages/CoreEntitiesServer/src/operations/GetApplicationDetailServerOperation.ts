@@ -230,6 +230,11 @@ interface RawDetailStaffTaskRow {
     Status: DetailStaffTaskView['Status'];
 }
 
+interface VisitInterviewTopicIDs {
+    IDs: readonly string[];
+    Unavailable: boolean;
+}
+
 @RegisterClass(BaseRemotableOperation, CredentialingOperation.GetApplicationDetail)
 export class GetApplicationDetailServerOperation extends GetApplicationDetailOperation {
     protected override async Authorize(_input: GetApplicationDetailInput, user: UserInfo): Promise<boolean> {
@@ -551,11 +556,11 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
         const needsTopics =
             plan.Enabled.has('Site Visit') && rawTeams.some((t) => t.Kind === 'Site Visit' && t.Status === 'Active');
 
-        const [visitInterviewReadings, topicStandardIDs] = await Promise.all([
+        const [visitInterviewReadings, interviewTopicIDs] = await Promise.all([
             rawVisitInterviews.length > 0
                 ? VisitInterviews.Readings(rawVisitInterviews, provider)
                 : Promise.resolve(new Map<string, VisitInterviewReading>()),
-            needsTopics ? this.loadVisitInterviewTopicIDs(access.Version.ID, provider) : Promise.resolve<string[]>([]),
+            needsTopics ? this.loadVisitInterviewTopicIDs(access.Version.ID, provider) : Promise.resolve<VisitInterviewTopicIDs>({ IDs: [], Unavailable: false }),
         ]);
 
         const flags = ProjectApplicantFlags((systemResults[4] ?? []) as ApplicantFlagRow[]);
@@ -574,23 +579,27 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
             flaggedStandards,
             messageCounts,
             visitInterviewReadings,
-            topicStandardIDs,
+            interviewTopicIDs,
         );
     }
 
-    private async loadVisitInterviewTopicIDs(programVersionID: string, provider: IMetadataProvider): Promise<string[]> {
+    /** Standards with staff interview questions; `Unavailable` when they could not be read (not when nothing is registered). */
+    private async loadVisitInterviewTopicIDs(
+        programVersionID: string,
+        provider: IMetadataProvider,
+    ): Promise<VisitInterviewTopicIDs> {
         const visitProvider = VisitInterviews.GetProvider();
         if (visitProvider == null) {
-            return [];
+            return { IDs: [], Unavailable: false };
         }
         try {
             const ids = await visitProvider.TopicStandardIDs(programVersionID, provider);
-            return Array.isArray(ids) ? ids : [];
+            return Array.isArray(ids) ? { IDs: ids, Unavailable: false } : { IDs: [], Unavailable: true };
         } catch (err: unknown) {
             LogError(
                 `Reading visit interview topics for program version ${programVersionID} failed (${ErrorClassName(err)}).`,
             );
-            return [];
+            return { IDs: [], Unavailable: true };
         }
     }
 
@@ -607,7 +616,7 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
         flaggedStandards: ReadonlySet<string>,
         messageCounts: ReadonlyMap<string, number>,
         visitInterviewReadings: ReadonlyMap<string, VisitInterviewReading>,
-        topicStandardIDs: readonly string[],
+        interviewTopicIDs: VisitInterviewTopicIDs,
     ): ApplicationDetail {
         const allSections = systemResults[0] as RawSectionRow[];
         const allStandards = systemResults[1] as RawStandardRow[];
@@ -812,7 +821,7 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
             .sort((a, b) => VisitInterviews.CompareViews(a, b, allStandardOrder));
 
         const topicSet = new Set(
-            topicStandardIDs.filter((id): id is string => typeof id === 'string').map((id) => id.toLowerCase()),
+            interviewTopicIDs.IDs.filter((id): id is string => typeof id === 'string').map((id) => id.toLowerCase()),
         );
         const visitInterviewTopics: VisitInterviewTopic[] =
             topicSet.size === 0
@@ -1047,6 +1056,7 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
             SiteVisits: siteVisits,
             VisitInterviews: visitInterviews,
             VisitInterviewTopics: visitInterviewTopics,
+            VisitInterviewTopicsUnavailable: interviewTopicIDs.Unavailable,
             Objections: objections,
             Sections: sections,
             Checks: checks,

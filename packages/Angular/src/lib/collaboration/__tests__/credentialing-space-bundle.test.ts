@@ -73,6 +73,7 @@ function staffDetail(): ApplicationDetail {
         StaffTasks: [],
         VisitInterviews: [],
         VisitInterviewTopics: [],
+        VisitInterviewTopicsUnavailable: false,
     };
 }
 

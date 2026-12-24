@@ -3,8 +3,10 @@ import {
     MAX_VISIT_INTERVIEW_PEOPLE,
     VisitInterviewRules,
     type ApplicationStatus,
+    type TeamStatus,
     type VisitInterviewLabel,
     type VisitInterviewPersonInput,
+    type VisitInterviewSendOutcome,
     type VisitInterviewTopic,
     type VisitInterviewView,
 } from '@mj-biz-apps/credentialing-core';
@@ -44,7 +46,8 @@ export interface ValidateVisitInterviewRequestInput {
     ApplicationStatus: ApplicationStatus | null;
     SiteVisitEnabled: boolean;
     TeamKind: string;
-    TeamStatus: string;
+    /** Null when the team itself could not be read. */
+    TeamStatus: TeamStatus | null;
     StandardID: string;
     DueAtLocal: string;
     People: readonly VisitInterviewPersonInput[];
@@ -56,7 +59,8 @@ export interface ValidateVisitInterviewResendInput {
     ApplicationStatus: ApplicationStatus | null;
     SiteVisitEnabled: boolean;
     TeamKind: string;
-    TeamStatus: string;
+    /** Null when the team itself could not be read. */
+    TeamStatus: TeamStatus | null;
     DueAtLocal: string;
     Now?: Date;
 }
@@ -263,7 +267,7 @@ export class VisitInterviewsModel {
             ApplicationStatus: input.ApplicationStatus,
             SiteVisitEnabled: input.SiteVisitEnabled,
             TeamKind: input.TeamKind,
-            TeamStatus: input.TeamStatus,
+            TeamStatus: input.TeamStatus ?? '',
             DueAt: dueAt,
             Now: input.Now ?? new Date(),
             People: input.People,
@@ -281,32 +285,34 @@ export class VisitInterviewsModel {
             ApplicationStatus: input.ApplicationStatus,
             SiteVisitEnabled: input.SiteVisitEnabled,
             TeamKind: input.TeamKind,
-            TeamStatus: input.TeamStatus,
+            TeamStatus: input.TeamStatus ?? '',
             DueAt: dueAt,
             Now: input.Now ?? new Date(),
         });
         return result.Allowed ? null : result.Reason;
     }
 
-    /** Formats the warning message after requesting interviews when some emails were not sent. */
-    public static FormatRequestResultMessage(results: readonly { Sent: boolean }[]): string | null {
+    /** Formats the warning after sending links, or null when every email went out. */
+    public static FormatSendResultMessage(results: readonly { Outcome: VisitInterviewSendOutcome }[]): string | null {
         const total = results.length;
-        const failed = results.filter((r) => !r.Sent).length;
-        if (failed === 0) {
-            return null;
+        const failed = results.filter((r) => r.Outcome === 'Failed').length;
+        const superseded = results.filter((r) => r.Outcome === 'Superseded').length;
+        const parts: string[] = [];
+        if (failed > 0) {
+            parts.push(
+                total === 1
+                    ? '1 of 1 email could not be sent. Use Send again on this person.'
+                    : `${failed} of ${total} emails could not be sent. Use Send again on those people.`,
+            );
         }
-        if (total === 1 && failed === 1) {
-            return '1 of 1 email could not be sent. Use Send again on this person.';
+        if (superseded > 0) {
+            parts.push(
+                total === 1
+                    ? 'Someone else sent this interview again or cancelled it. Check its status.'
+                    : `Someone else sent ${superseded} of ${total} interviews again or cancelled them. Check their status.`,
+            );
         }
-        return `${failed} of ${total} emails could not be sent. Use Send again on those people.`;
-    }
-
-    /** Formats the warning message after resending a single interview when the email was not sent. */
-    public static FormatResendResultMessage(sent: boolean): string | null {
-        if (sent) {
-            return null;
-        }
-        return '1 of 1 email could not be sent. Use Send again on this person.';
+        return parts.length > 0 ? parts.join(' ') : null;
     }
 
     private static parseLocalDate(localValue: string): Date {

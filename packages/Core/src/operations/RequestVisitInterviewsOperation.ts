@@ -1,6 +1,6 @@
 import { BaseRemotableOperation } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
-import type { VisitInterviewPersonInput } from '../rules/VisitInterviewRules.js';
+import type { VisitInterviewPersonInput, VisitInterviewSendOutcome } from '../rules/VisitInterviewRules.js';
 import { CredentialingOperation } from './OperationKeys.js';
 
 /** Input payload for requesting staff interviews on a site visit team. */
@@ -11,10 +11,10 @@ export interface RequestVisitInterviewsInput {
     People: VisitInterviewPersonInput[];
 }
 
-/** One requested staff interview and whether its first email went out. */
+/** One requested staff interview and what happened to its first email. */
 export interface RequestedVisitInterviewResult {
     SiteVisitInterviewID: string;
-    Sent: boolean;
+    Outcome: VisitInterviewSendOutcome;
 }
 
 /** Output payload returned after requesting staff interviews. */

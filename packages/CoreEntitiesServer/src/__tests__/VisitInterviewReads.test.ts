@@ -19,6 +19,7 @@ import {
     type ObservationView,
     type VisitInterviewAnswer,
     type VisitInterviewStatus,
+    type VisitInterviewSendOutcome,
 } from '@mj-biz-apps/credentialing-core';
 import { MakeUser } from './support/TestDoubles.js';
 
@@ -873,7 +874,6 @@ vi.mock('../guards/ReviewAccess.js', async () => {
 const { BaseVisitInterviewProvider } = await import('../visits/BaseVisitInterviewProvider.js');
 type VisitInterviewReading = import('../visits/BaseVisitInterviewProvider.js').VisitInterviewReading;
 type VisitInterviewResult = import('../visits/BaseVisitInterviewProvider.js').VisitInterviewResult;
-type VisitInterviewSendOutcome = import('../visits/BaseVisitInterviewProvider.js').VisitInterviewSendOutcome;
 const { VisitInterviews } = await import('../visits/VisitInterviews.js');
 const { PipelineSeams } = await import('../operations/PipelineSupport.js');
 const { IMPORTED_RECORD_REASON } = await import('../guards/AppendOnly.js');
@@ -1273,6 +1273,47 @@ describe('GetVisitInterviewsServerOperation', () => {
         expect(serialized).not.toContain('PersonEmail');
     });
 
+    it('keeps the earlier answers readable while a new link is out or a new interview is running', async () => {
+        const sent = seedInterview({ Status: 'Open', PersonName: 'Alex Kim', PersonEmail: 'alex@cedargrove.example' });
+        const running = seedInterview({ Status: 'Open', PersonName: 'Ben Cole', PersonEmail: 'ben.cole@cedargrove.example' });
+        const first = seedInterview({ Status: 'Open', PersonName: 'Cara Wu', PersonEmail: 'cara@cedargrove.example' });
+        interviewProvider.OnStates = async () =>
+            new Map([
+                [sent.ID.toLowerCase(), { State: 'Sent', AnswersReference: 'ans-sent' }],
+                [running.ID.toLowerCase(), { State: 'In Progress', AnswersReference: 'ans-running' }],
+                [first.ID.toLowerCase(), { State: 'Sent', AnswersReference: null }],
+            ]);
+        interviewProvider.OnResults = async () => [
+            { SiteVisitInterviewID: sent.ID, AnswersReference: 'ans-sent', Answers: sampleAnswers('Earlier answers of Alex') },
+            { SiteVisitInterviewID: running.ID, AnswersReference: 'ans-running', Answers: sampleAnswers('Earlier answers of Ben') },
+        ];
+        const op = new GetVisitInterviewsServerOperation();
+        const res = await op.Execute({ ApplicationID: APP_ID }, { provider: asProvider(), user: STAFF });
+        expect(res.Success).toBe(true);
+        expect((res.Output as GetVisitInterviewsOutput).Interviews).toEqual([
+            expect.objectContaining({
+                PersonName: 'Alex Kim',
+                Label: 'Sent',
+                AnswersReference: 'ans-sent',
+                Answers: sampleAnswers('Earlier answers of Alex'),
+            }),
+            expect.objectContaining({
+                PersonName: 'Ben Cole',
+                Label: 'In progress',
+                AnswersReference: 'ans-running',
+                Answers: sampleAnswers('Earlier answers of Ben'),
+            }),
+            expect.objectContaining({ PersonName: 'Cara Wu', Label: 'Sent', AnswersReference: null, Answers: null }),
+        ]);
+
+        interviewProvider.OnResults = async () => [];
+        const missing = await op.Execute({ ApplicationID: APP_ID }, { provider: asProvider(), user: STAFF });
+        expect(missing).toMatchObject({
+            Success: false,
+            ErrorMessage: 'The interviews could not be read. Try again in a few minutes.',
+        });
+    });
+
     it('fails with the unavailable sentence when Results throws or omits a finished/read interview, and logs cleanly', async () => {
         const iv = seedInterview({ Status: 'Open' });
         interviewProvider.OnStates = async () =>
@@ -1602,6 +1643,7 @@ describe('GetApplicationDetailServerOperation', () => {
         const disabledRes = await op.Execute({ ApplicationID: APP_ID }, { provider: asProvider(), user: STAFF });
         expect(disabledRes.Success).toBe(true);
         expect((disabledRes.Output as ApplicationDetail).VisitInterviewTopics).toEqual([]);
+        expect((disabledRes.Output as ApplicationDetail).VisitInterviewTopicsUnavailable).toBe(false);
         expect(interviewProvider.TopicCalls).toHaveLength(0);
         expect(interviewProvider.StatesCalls).toHaveLength(0);
 
@@ -1627,6 +1669,7 @@ describe('GetApplicationDetailServerOperation', () => {
         expect(failedRes.Success).toBe(true);
         const failedDetail = failedRes.Output as ApplicationDetail;
         expect(failedDetail.VisitInterviewTopics).toEqual([]);
+        expect(failedDetail.VisitInterviewTopicsUnavailable).toBe(true);
         expect(failedDetail.VisitInterviews).toEqual([
             expect.objectContaining({ SiteVisitInterviewID: openIv.ID, Label: 'Status unavailable' }),
         ]);
@@ -1638,6 +1681,7 @@ describe('GetApplicationDetailServerOperation', () => {
         const noProvRes = await op.Execute({ ApplicationID: APP_ID }, { provider: asProvider(), user: STAFF });
         expect(noProvRes.Success).toBe(true);
         expect((noProvRes.Output as ApplicationDetail).VisitInterviewTopics).toEqual([]);
+        expect((noProvRes.Output as ApplicationDetail).VisitInterviewTopicsUnavailable).toBe(false);
         expect((noProvRes.Output as ApplicationDetail).VisitInterviews[0].Label).toBe('Status unavailable');
     });
 });

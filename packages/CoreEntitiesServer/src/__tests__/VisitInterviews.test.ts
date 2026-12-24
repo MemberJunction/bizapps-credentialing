@@ -15,6 +15,7 @@ import {
     type ResendVisitInterviewInput,
     type CancelVisitInterviewInput,
     type VisitInterviewStatus,
+    type VisitInterviewSendOutcome,
 } from '@mj-biz-apps/credentialing-core';
 import { MakeUser } from './support/TestDoubles.js';
 
@@ -79,6 +80,10 @@ interface StandardRow {
 interface SiteVisitRow {
     ID: string;
     ApplicationID: string;
+    ReviewTeamID: string;
+    StartsAt: Date;
+    EndsAt: Date;
+    Format: 'On Site' | 'Virtual' | 'Hybrid';
     Status: 'Planned' | 'Confirmed' | 'Completed' | 'Cancelled';
 }
 
@@ -354,6 +359,20 @@ class FakeEntityRecord {
             return true;
         }
 
+        if (this.entityName === CredentialingEntity.SiteVisit) {
+            const id = String(this.Get('ID') || this.ID);
+            const idx = db.siteVisits.findIndex((r) => eqId(r.ID, id));
+            if (idx >= 0) {
+                const prev = { ...db.siteVisits[idx] };
+                db.siteVisits[idx] = { ...prev, Status: this.Get('Status') as SiteVisitRow['Status'] };
+                recordUndo(this.providerRef, () => {
+                    db.siteVisits[idx] = prev;
+                });
+            }
+            this.IsSaved = true;
+            return true;
+        }
+
         if (this.entityName === CredentialingEntity.Application) {
             const id = String(this.Get('ID') || this.ID);
             const idx = db.applications.findIndex((r) => eqId(r.ID, id));
@@ -524,7 +543,17 @@ function runViewQuery(
         }
         case CredentialingEntity.SiteVisit: {
             const appID = extractEq(filter, 'ApplicationID');
-            const rows = db.siteVisits.filter((v) => appID == null || eqId(v.ApplicationID, appID));
+            const teamID = extractEq(filter, 'ReviewTeamID');
+            const openOnly = /Status IN \('Planned', 'Confirmed'\)/.test(filter);
+            const rows = db.siteVisits.filter(
+                (v) =>
+                    (appID == null || eqId(v.ApplicationID, appID)) &&
+                    (teamID == null || eqId(v.ReviewTeamID, teamID)) &&
+                    (!openOnly || v.Status === 'Planned' || v.Status === 'Confirmed'),
+            );
+            if (p.ResultType === 'entity_object') {
+                return ok(rows.map((r) => wrapEntityProxy(new FakeEntityRecord(p.EntityName, provider, user ?? SYSTEM, { ...r }))));
+            }
             return ok(rows.map((r) => ({ ...r })));
         }
         case CredentialingEntity.SiteVisitInterview: {
@@ -565,6 +594,8 @@ function runViewQuery(
                     : [],
             );
         }
+        case CredentialingEntity.ReviewAssignment:
+            return ok([{ ReviewerUserID: REVIEWER.ID }]);
         case CredentialingEntity.ProgramVersionHook:
         case CredentialingEntity.AssessmentResult:
         case CredentialingEntity.DecisionCondition:
@@ -734,6 +765,19 @@ vi.mock('../hooks/HookTriggers.js', () => ({
     },
 }));
 
+const siteVisitEffects = vi.hoisted(() => ({
+    CancelMeeting: vi.fn(async (_scope: object, _siteVisitID: string): Promise<string | null> => null),
+    Queue: vi.fn(async (_scope: object, _event: object): Promise<void> => undefined),
+}));
+
+vi.mock('../meetings/SiteVisitMeetings.js', () => ({
+    SiteVisitMeetings: { Cancel: siteVisitEffects.CancelMeeting },
+}));
+
+vi.mock('../notify/Notifications.js', () => ({
+    Notifications: { Queue: siteVisitEffects.Queue },
+}));
+
 vi.mock('../renewal/RenewalCycles.js', () => ({
     RenewalCycles: {
         LockCredentialOf: vi.fn(async () => undefined),
@@ -744,7 +788,6 @@ vi.mock('../renewal/RenewalCycles.js', () => ({
 const { BaseVisitInterviewProvider } = await import('../visits/BaseVisitInterviewProvider.js');
 type VisitInterviewReading = import('../visits/BaseVisitInterviewProvider.js').VisitInterviewReading;
 type VisitInterviewResult = import('../visits/BaseVisitInterviewProvider.js').VisitInterviewResult;
-type VisitInterviewSendOutcome = import('../visits/BaseVisitInterviewProvider.js').VisitInterviewSendOutcome;
 const { VisitInterviews } = await import('../visits/VisitInterviews.js');
 const { RequestVisitInterviewsServerOperation } = await import(
     '../operations/RequestVisitInterviewsServerOperation.js'
@@ -894,6 +937,21 @@ function seedInterview(overrides: Partial<InterviewRow> = {}): InterviewRow {
     return row;
 }
 
+function seedVisit(overrides: Partial<SiteVisitRow> = {}): SiteVisitRow {
+    const row: SiteVisitRow = {
+        ID: nextUUID(),
+        ApplicationID: APP_ID,
+        ReviewTeamID: TEAM_ID,
+        StartsAt: new Date('2027-03-20T14:00:00.000Z'),
+        EndsAt: new Date('2027-03-20T17:00:00.000Z'),
+        Format: 'On Site',
+        Status: 'Completed',
+        ...overrides,
+    };
+    db.siteVisits.push(row);
+    return row;
+}
+
 function runRequest(
     input: unknown,
     user: UserInfo = STAFF,
@@ -1003,6 +1061,8 @@ beforeEach(() => {
     db.logged = [];
 
     sqlProvider = new FakeSqlProvider();
+    siteVisitEffects.CancelMeeting.mockReset().mockResolvedValue(null);
+    siteVisitEffects.Queue.mockReset().mockResolvedValue(undefined);
     interviewProvider = new FakeVisitInterviewProvider();
     VisitInterviews.Seams.OverrideProvider = interviewProvider;
     PipelineSeams.Seams.Now = () => new Date(NOW_ISO);
@@ -1036,8 +1096,8 @@ describe('RequestVisitInterviewsServerOperation', () => {
         expect(res.Success).toBe(true);
         expect(res.Output).toEqual({
             Interviews: [
-                { SiteVisitInterviewID: db.interviews[0].ID, Sent: true },
-                { SiteVisitInterviewID: db.interviews[1].ID, Sent: false },
+                { SiteVisitInterviewID: db.interviews[0].ID, Outcome: 'Sent' },
+                { SiteVisitInterviewID: db.interviews[1].ID, Outcome: 'Failed' },
             ],
         });
         expect(db.interviews[0]).toMatchObject({
@@ -1070,7 +1130,7 @@ describe('RequestVisitInterviewsServerOperation', () => {
         expect(topicObs?.TxDepth).toBe(0);
     });
 
-    it('treats Superseded as Sent: false and keeps rows when SendFirst throws without logging provider message', async () => {
+    it('tells Superseded apart from Failed and keeps rows when SendFirst throws without logging provider message', async () => {
         interviewProvider.OnSendFirst = async (ids) =>
             new Map([[ids[0].toLowerCase(), 'Superseded']]);
         const superseded = await runRequest({
@@ -1081,7 +1141,7 @@ describe('RequestVisitInterviewsServerOperation', () => {
         });
         expect(superseded.Success).toBe(true);
         expect(superseded.Output).toEqual({
-            Interviews: [{ SiteVisitInterviewID: db.interviews[0].ID, Sent: false }],
+            Interviews: [{ SiteVisitInterviewID: db.interviews[0].ID, Outcome: 'Superseded' }],
         });
 
         interviewProvider.OnSendFirst = async () => {
@@ -1095,7 +1155,7 @@ describe('RequestVisitInterviewsServerOperation', () => {
         });
         expect(thrown.Success).toBe(true);
         expect(thrown.Output).toEqual({
-            Interviews: [{ SiteVisitInterviewID: db.interviews[1].ID, Sent: false }],
+            Interviews: [{ SiteVisitInterviewID: db.interviews[1].ID, Outcome: 'Failed' }],
         });
         expect(db.interviews).toHaveLength(2);
         expect(db.logged.length).toBeGreaterThan(0);
@@ -1317,7 +1377,7 @@ describe('ResendVisitInterviewServerOperation', () => {
             const nextDue = startStatus === 'Open' ? FUTURE_DUE_ISO : LATER_DUE_ISO;
 
             const res = await runResend({ SiteVisitInterviewID: row.ID, DueAt: nextDue });
-            expect(res).toMatchObject({ Success: true, Output: { Sent: true } });
+            expect(res).toMatchObject({ Success: true, Output: { Outcome: 'Sent' } });
 
             const saved = db.interviews[0];
             expect(saved.Status).toBe('Open');
@@ -1331,13 +1391,13 @@ describe('ResendVisitInterviewServerOperation', () => {
         }
     });
 
-    it('returns Sent: false when SendAgain throws or returns Superseded/Failed, keeping the committed row and clean logs', async () => {
+    it('returns Failed when SendAgain throws or fails and Superseded when someone else changed it, keeping the committed row and clean logs', async () => {
         const row = seedInterview({ Status: 'Cancelled' });
         interviewProvider.OnSendAgain = async () => {
             throw new Error('SECRET_RESEND_BOOM https://link.example/mj_ml_xyz rosa.diaz@cedargrove.example');
         };
         const thrown = await runResend({ SiteVisitInterviewID: row.ID, DueAt: LATER_DUE_ISO });
-        expect(thrown).toMatchObject({ Success: true, Output: { Sent: false } });
+        expect(thrown).toMatchObject({ Success: true, Output: { Outcome: 'Failed' } });
         expect(db.interviews[0].Status).toBe('Open');
         expect(db.logged[0]).toContain(row.ID);
         expect(db.logged[0]).toContain('Error');
@@ -1345,7 +1405,11 @@ describe('ResendVisitInterviewServerOperation', () => {
 
         interviewProvider.OnSendAgain = async () => 'Superseded';
         const sup = await runResend({ SiteVisitInterviewID: row.ID, DueAt: LATER_DUE_ISO });
-        expect(sup).toMatchObject({ Success: true, Output: { Sent: false } });
+        expect(sup).toMatchObject({ Success: true, Output: { Outcome: 'Superseded' } });
+
+        interviewProvider.OnSendAgain = async () => 'Failed';
+        const failed = await runResend({ SiteVisitInterviewID: row.ID, DueAt: LATER_DUE_ISO });
+        expect(failed).toMatchObject({ Success: true, Output: { Outcome: 'Failed' } });
     });
 
     it('applies CanResend to rows read under the lock: refuses withdrawn app, dissolved team, later stage, and past due date', async () => {
@@ -1574,6 +1638,66 @@ describe('Withdraw, Close and Dissolve cancel open interviews and turn off links
     });
 });
 
+describe('DissolveReviewTeam cancels the open sessions of the team', () => {
+    it('cancels planned and confirmed sessions with their meeting and notice, so the application can leave Site Visit', async () => {
+        const planned = seedVisit({ Status: 'Planned' });
+        const confirmed = seedVisit({ Status: 'Confirmed', Format: 'Virtual' });
+        const completed = seedVisit({ Status: 'Completed' });
+        const otherTeam = seedVisit({ ReviewTeamID: TEAM_B_ID, Status: 'Planned' });
+
+        const res = await new DissolveReviewTeamServerOperation().Execute(
+            { ReviewTeamID: TEAM_ID },
+            { provider: asProvider(), user: STAFF },
+        );
+
+        expect(res).toMatchObject({ Success: true });
+        const statusOf = (id: string) => db.siteVisits.find((v) => v.ID === id)?.Status;
+        expect(statusOf(planned.ID)).toBe('Cancelled');
+        expect(statusOf(confirmed.ID)).toBe('Cancelled');
+        expect(statusOf(completed.ID)).toBe('Completed');
+        expect(statusOf(otherTeam.ID)).toBe('Planned');
+        expect(siteVisitEffects.CancelMeeting.mock.calls.map((c) => c[1])).toEqual([planned.ID, confirmed.ID]);
+        expect(siteVisitEffects.Queue.mock.calls.map((c) => c[1])).toEqual([
+            expect.objectContaining({
+                Kind: 'Site visit changed',
+                SiteVisitID: planned.ID,
+                ActorUserID: STAFF.ID,
+                StartsAt: '2027-03-20T14:00:00.000Z',
+                Format: 'On Site',
+                Status: 'Cancelled',
+                ChangeKey: 'cancelled',
+                TeamUserIDs: [REVIEWER.ID],
+            }),
+            expect.objectContaining({ SiteVisitID: confirmed.ID, Format: 'Virtual', Status: 'Cancelled' }),
+        ]);
+
+        db.siteVisits = db.siteVisits.filter((v) => v.ID !== otherTeam.ID);
+        const moved = await new AdvanceApplicationServerOperation().Execute(
+            { ApplicationID: APP_ID, ExpectedStatus: 'Site Visit', To: 'Committee', Note: null },
+            { provider: asProvider(), user: STAFF },
+        );
+        expect(moved).toMatchObject({ Success: true });
+    });
+
+    it('rolls back the whole dissolve when a session cannot be cancelled or the sessions cannot be read', async () => {
+        const planned = seedVisit({ Status: 'Planned' });
+        siteVisitEffects.CancelMeeting.mockRejectedValueOnce(new Error('meeting save failed'));
+        const dissolve = () =>
+            new DissolveReviewTeamServerOperation().Execute(
+                { ReviewTeamID: TEAM_ID },
+                { provider: asProvider(), user: STAFF },
+            );
+
+        expect((await dissolve()).Success).toBe(false);
+        expect(db.reviewTeams[0].Status).toBe('Active');
+        expect(db.siteVisits.find((v) => v.ID === planned.ID)?.Status).toBe('Planned');
+
+        db.failReadEntities.add(CredentialingEntity.SiteVisit);
+        expect((await dissolve()).Success).toBe(false);
+        expect(db.reviewTeams[0].Status).toBe('Active');
+    });
+});
+
 describe('AdvanceApplicationServerOperation with staff interviews', () => {
     it('never calls the provider when ExpectedStatus is not Site Visit', async () => {
         db.applications[0].Status = 'In Review';
@@ -1601,7 +1725,7 @@ describe('AdvanceApplicationServerOperation with staff interviews', () => {
 
     it('refuses leaving Site Visit when an interview is Open and Finished, and allows when past-due Sent with a completed visit', async () => {
         const openRow = seedInterview({ Status: 'Open', DueAt: new Date(PAST_DUE_ISO) });
-        db.siteVisits = [{ ID: nextUUID(), ApplicationID: APP_ID, Status: 'Completed' }];
+        seedVisit();
 
         interviewProvider.OnStates = async () =>
             new Map([[openRow.ID.toLowerCase(), { State: 'Finished', AnswersReference: 'ref-1' }]]);
@@ -1631,7 +1755,7 @@ describe('AdvanceApplicationServerOperation with staff interviews', () => {
 
     it('refuses with "could not be checked" when a request is committed between Advance two reads', async () => {
         const existingOpen = seedInterview({ Status: 'Open', DueAt: new Date(PAST_DUE_ISO) });
-        db.siteVisits = [{ ID: nextUUID(), ApplicationID: APP_ID, Status: 'Completed' }];
+        seedVisit();
 
         let injected = false;
         interviewProvider.OnStates = async () => {
@@ -1668,7 +1792,7 @@ describe('AdvanceApplicationServerOperation with staff interviews', () => {
 
     it('refuses with "could not be checked" when a resend is committed between Advance two reads', async () => {
         const existingOpen = seedInterview({ Status: 'Open', DueAt: new Date(PAST_DUE_ISO) });
-        db.siteVisits = [{ ID: nextUUID(), ApplicationID: APP_ID, Status: 'Completed' }];
+        seedVisit();
 
         let injected = false;
         interviewProvider.OnStates = async () => {

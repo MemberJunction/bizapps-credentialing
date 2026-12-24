@@ -15,6 +15,12 @@ export type VisitInterviewState =
     | 'Failed'
     | 'Unknown';
 
+/**
+ * What happened to one link. 'Superseded': the interview was cancelled or sent again meanwhile.
+ * 'Failed': no email went out and no link works.
+ */
+export type VisitInterviewSendOutcome = 'Sent' | 'Superseded' | 'Failed';
+
 export type VisitInterviewStatus = mjBizAppsCredentialingSiteVisitInterviewEntity['Status']; // 'Open' | 'Read' | 'Cancelled'
 
 export type VisitInterviewLabel =
@@ -29,6 +35,10 @@ export type VisitInterviewLabel =
     | 'Did not take part'
     | 'Cancelled'
     | 'Status unavailable';
+
+/** Shown when the standards with staff interview questions could not be read. */
+export const VISIT_INTERVIEW_TOPICS_UNAVAILABLE_REASON =
+    'The interview questions could not be checked. Try again in a few minutes.';
 
 /** Maximum number of people that can be requested in a single batch. */
 export const MAX_VISIT_INTERVIEW_PEOPLE = 50;

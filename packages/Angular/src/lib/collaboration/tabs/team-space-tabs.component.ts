@@ -86,6 +86,7 @@ const TEAM_ONLY_MESSAGE = 'This tab is for the program staff.';
                         [SiteVisits]="staff.Detail.SiteVisits ?? []"
                         [Interviews]="staff.Detail.VisitInterviews"
                         [Topics]="staff.Detail.VisitInterviewTopics"
+                        [TopicsUnavailable]="staff.Detail.VisitInterviewTopicsUnavailable"
                         (Changed)="Reload()">
                     </bizapps-cred-site-visit-panel>
                 }

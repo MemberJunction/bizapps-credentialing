@@ -3,9 +3,12 @@ import { EscapeSQLString, IsValidUUID, MJGlobal, UUIDsEqual } from '@memberjunct
 import {
     CredentialingEntity,
     NOT_FOUND_REASON,
+    VISIT_INTERVIEW_TOPICS_UNAVAILABLE_REASON,
     type VisitInterviewStatus,
 } from '@mj-biz-apps/credentialing-core';
 import type { mjBizAppsCredentialingSiteVisitInterviewEntity } from '@mj-biz-apps/credentialing-entities';
+import { IMPORTED_RECORD_REASON } from '../guards/AppendOnly.js';
+import { AuthoringLock } from '../guards/AuthoringLock.js';
 import type { OperationWriteScope } from '../guards/OperationWrite.js';
 import { ReviewAccess, type ReviewApplicationAccess, type Standing } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
@@ -86,11 +89,34 @@ export class VisitInterviews {
 
     public static readonly PROVIDER_UNAVAILABLE_REASON = 'Staff interviews are not available here.';
     public static readonly NO_TOPIC_QUESTIONS_REASON = 'This standard has no staff interview questions set up.';
-    public static readonly TOPICS_CHECK_FAILED_REASON =
-        'The interview questions could not be checked. Try again in a few minutes.';
     public static readonly ONLY_OPEN_CANCEL_REASON = 'Only an open interview can be cancelled.';
     public static readonly RESULTS_UNAVAILABLE_REASON =
         'The interviews could not be read. Try again in a few minutes.';
+
+    /** Resolves `applicationID` for a staff member of its organization, refusing everyone else and imported records. */
+    public static async RequireStaff(
+        applicationID: string,
+        provider: IMetadataProvider,
+        user: UserInfo,
+    ): Promise<ReviewApplicationAccess> {
+        const access = await ReviewAccess.Application(applicationID, provider, user);
+        ReviewAccess.Require(access, 'Staff');
+        if (access.Application.IsHistorical) {
+            OperationSupport.Refuse(IMPORTED_RECORD_REASON);
+        }
+        return access;
+    }
+
+    /** Locks the application of `initial` inside the caller's transaction and checks staff access again. */
+    public static async LockForStaff(
+        initial: ReviewApplicationAccess,
+        provider: IMetadataProvider,
+        user: UserInfo,
+    ): Promise<ReviewApplicationAccess> {
+        await AuthoringLock.ForSubject(initial.Subject.ID, provider, user);
+        await AuthoringLock.ForApplication(initial.Application.ID, provider, user);
+        return VisitInterviews.RequireStaff(initial.Application.ID, provider, user);
+    }
 
     /**
      * Authorizes reading or marking staff interviews on `applicationID` before any interview rows
@@ -358,7 +384,7 @@ export class VisitInterviews {
             LogError(
                 `Checking visit interview topics for program version ${programVersionID} failed (${ErrorClassName(err)}).`,
             );
-            OperationSupport.Refuse(VisitInterviews.TOPICS_CHECK_FAILED_REASON);
+            OperationSupport.Refuse(VISIT_INTERVIEW_TOPICS_UNAVAILABLE_REASON);
         }
         const wanted = standardID.toLowerCase();
         if (!Array.isArray(topicIDs) || !topicIDs.some((id) => typeof id === 'string' && id.toLowerCase() === wanted)) {

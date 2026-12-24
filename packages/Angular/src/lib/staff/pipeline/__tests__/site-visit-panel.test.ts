@@ -212,6 +212,7 @@ describe('SiteVisitPanelComponent', () => {
         SiteVisits?: readonly DetailSiteVisitView[];
         Interviews?: readonly VisitInterviewView[];
         Topics?: readonly VisitInterviewTopic[];
+        TopicsUnavailable?: boolean;
     } = {}) {
         const fixture = TestBed.createComponent(SiteVisitPanelComponent);
         const ref = fixture.componentRef;
@@ -222,6 +223,7 @@ describe('SiteVisitPanelComponent', () => {
         ref.setInput('SiteVisits', inputs.SiteVisits ?? []);
         ref.setInput('Interviews', inputs.Interviews ?? []);
         ref.setInput('Topics', inputs.Topics ?? [makeTopic()]);
+        ref.setInput('TopicsUnavailable', inputs.TopicsUnavailable ?? false);
         fixture.detectChanges();
         document.body.append(fixture.nativeElement);
         const show = (): void => {
@@ -271,6 +273,32 @@ describe('SiteVisitPanelComponent', () => {
         expect(el.textContent).toContain('Staff interviews');
         expect(el.textContent).toContain('Sam Lee');
         expect(el.querySelectorAll('button').length).toBe(0);
+    });
+
+    it('still offers completing and cancelling an open visit of a dissolved team, but nothing else', async () => {
+        const cancelSpy = vi
+            .spyOn(CancelSiteVisitOperation.prototype, 'Execute')
+            .mockResolvedValue({ Success: true, ResultCode: 'SUCCESS' });
+        const { el } = render({
+            Teams: [makeTeam({ ReviewTeamID: 'T-DIS', Name: 'Old Team', Status: 'Dissolved' })],
+            SiteVisits: [makeVisit({ ReviewTeamID: 'T-DIS', ReviewTeamName: 'Old Team', Status: 'Planned' })],
+        });
+        const buttons = Array.from(el.querySelectorAll('button'));
+        expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Mark completed', 'Cancel visit']);
+        buttons[1].click();
+        await Promise.resolve();
+        expect(cancelSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('says when the interview questions could not be checked, only where staff could use them', () => {
+        const sentence = 'The interview questions could not be checked. Try again in a few minutes.';
+        const active = render({ Topics: [], TopicsUnavailable: true });
+        expect(active.el.textContent).toContain(sentence);
+        expect(active.el.textContent).not.toContain('Interview staff');
+        expect(render({ Topics: [], TopicsUnavailable: false }).el.textContent).not.toContain(sentence);
+        expect(
+            render({ Teams: [makeTeam({ Status: 'Dissolved' })], Topics: [], TopicsUnavailable: true }).el.textContent,
+        ).not.toContain(sentence);
     });
 
     it('waits for the timer (not microtasks) to focus a newly opened form field', async () => {

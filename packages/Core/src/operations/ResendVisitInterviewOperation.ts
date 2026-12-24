@@ -1,5 +1,6 @@
 import { BaseRemotableOperation } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
+import type { VisitInterviewSendOutcome } from '../rules/VisitInterviewRules.js';
 import { CredentialingOperation } from './OperationKeys.js';
 
 /** Input payload for sending a new link, updating the due date, or asking a person again. */
@@ -10,7 +11,7 @@ export interface ResendVisitInterviewInput {
 
 /** Output payload returned after resending a staff interview. */
 export interface ResendVisitInterviewOutput {
-    Sent: boolean;
+    Outcome: VisitInterviewSendOutcome;
 }
 
 /**

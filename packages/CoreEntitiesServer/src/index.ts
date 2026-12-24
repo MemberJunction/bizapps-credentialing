@@ -450,7 +450,6 @@ export {
     VISIT_INTERVIEW_PROVIDER_KEY,
     type VisitInterviewReading,
     type VisitInterviewResult,
-    type VisitInterviewSendOutcome,
 } from './visits/BaseVisitInterviewProvider.js';
 export {
     VisitInterviews,

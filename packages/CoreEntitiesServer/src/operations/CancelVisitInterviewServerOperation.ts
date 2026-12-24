@@ -10,10 +10,7 @@ import {
     type CancelVisitInterviewOutput,
 } from '@mj-biz-apps/credentialing-core';
 import type { mjBizAppsCredentialingSiteVisitInterviewEntity } from '@mj-biz-apps/credentialing-entities';
-import { IMPORTED_RECORD_REASON } from '../guards/AppendOnly.js';
-import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite } from '../guards/OperationWrite.js';
-import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { IsUntrustedRecord, VisitInterviews } from '../visits/VisitInterviews.js';
 import { OperationSupport } from './OperationSupport.js';
 
@@ -33,21 +30,10 @@ export class CancelVisitInterviewServerOperation extends CancelVisitInterviewOpe
         }
         const lookup = await VisitInterviews.LookupInterview(input.SiteVisitInterviewID, provider, user);
 
-        const initial = await ReviewAccess.Application(lookup.ApplicationID, provider, user);
-        ReviewAccess.Require(initial, 'Staff');
-        if (initial.Application.IsHistorical) {
-            OperationSupport.Refuse(IMPORTED_RECORD_REASON);
-        }
+        const initial = await VisitInterviews.RequireStaff(lookup.ApplicationID, provider, user);
 
         const cancelledID = await OperationWrite.Run(provider, async (scope) => {
-            await AuthoringLock.ForSubject(initial.Subject.ID, provider, user);
-            await AuthoringLock.ForApplication(initial.Application.ID, provider, user);
-
-            const fresh = await ReviewAccess.Application(lookup.ApplicationID, provider, user);
-            ReviewAccess.Require(fresh, 'Staff');
-            if (fresh.Application.IsHistorical) {
-                OperationSupport.Refuse(IMPORTED_RECORD_REASON);
-            }
+            const fresh = await VisitInterviews.LockForStaff(initial, provider, user);
 
             const interview = await provider.GetEntityObject<mjBizAppsCredentialingSiteVisitInterviewEntity>(
                 CredentialingEntity.SiteVisitInterview,

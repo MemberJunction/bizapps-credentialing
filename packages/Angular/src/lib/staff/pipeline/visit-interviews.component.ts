@@ -28,6 +28,7 @@ import {
     RequestVisitInterviewsOperation,
     ResendVisitInterviewOperation,
     type ApplicationStatus,
+    type TeamStatus,
     type VisitInterviewTopic,
     type VisitInterviewView,
 } from '@mj-biz-apps/credentialing-core';
@@ -75,6 +76,8 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
     private _nextPersonKey = 1;
 
     @Input() public ReviewTeamID = '';
+    /** Status of the hosting team; only an `Active` team can ask people. */
+    @Input({ required: true }) public TeamStatus!: TeamStatus | null;
     @Input() public Interviews: readonly VisitInterviewView[] = [];
     @Input() public Topics: readonly VisitInterviewTopic[] = [];
     @Input() public CanManage = false;
@@ -225,7 +228,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
             ApplicationStatus: this.ApplicationStatus,
             SiteVisitEnabled: this.SiteVisitEnabled,
             TeamKind: 'Site Visit',
-            TeamStatus: 'Active',
+            TeamStatus: this.TeamStatus,
             StandardID: this.SelectedStandardID,
             DueAtLocal: this.DueAtLocal,
             People: peopleInput,
@@ -261,14 +264,13 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
                 });
                 return;
             }
-            const warning = VisitInterviewsModel.FormatRequestResultMessage(res.Output.Interviews);
+            const warning = VisitInterviewsModel.FormatSendResultMessage(res.Output.Interviews);
             this.DueAtLocal = '';
             this.People = [this.newDraftPerson()];
             this.FormOpened.emit(null);
             if (warning !== null) {
                 this.ResultMessage.emit({ Variant: 'warning', Message: warning });
             }
-            this.Changed.emit();
         } catch (err: unknown) {
             this.ResultMessage.emit({
                 Variant: 'error',
@@ -276,6 +278,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
             });
         } finally {
             this.setBusy(null);
+            this.reloadList();
             this.cdr.markForCheck();
             refocus();
         }
@@ -326,7 +329,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
             ApplicationStatus: this.ApplicationStatus,
             SiteVisitEnabled: this.SiteVisitEnabled,
             TeamKind: 'Site Visit',
-            TeamStatus: 'Active',
+            TeamStatus: this.TeamStatus,
             DueAtLocal: this.ResendDueAtLocal,
         });
         if (validation !== null) {
@@ -415,13 +418,12 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
                 });
                 return;
             }
-            const warning = VisitInterviewsModel.FormatResendResultMessage(res.Output.Sent);
+            const warning = VisitInterviewsModel.FormatSendResultMessage([res.Output]);
             this.ResendDueAtLocal = '';
             this.FormOpened.emit(null);
             if (warning !== null) {
                 this.ResultMessage.emit({ Variant: 'warning', Message: warning });
             }
-            this.Changed.emit();
             this.restoreFocus();
         } catch (err: unknown) {
             this.ResultMessage.emit({
@@ -430,6 +432,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
             });
         } finally {
             this.setBusy(null);
+            this.reloadList();
             this.cdr.markForCheck();
             refocus(() => this.resendDueInput(interview.SiteVisitInterviewID));
         }
@@ -463,7 +466,6 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
                 });
             }
             cancelled = true;
-            this.Changed.emit();
         } catch (err: unknown) {
             this.ResultMessage.emit({
                 Variant: 'error',
@@ -471,6 +473,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
             });
         } finally {
             this.setBusy(null);
+            this.reloadList();
             this.cdr.markForCheck();
             if (cancelled) {
                 this.focus.Schedule(() => this.heading());
@@ -492,6 +495,11 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
             return this.Interviews.some((i) => UUIDsEqual(i.SiteVisitInterviewID, id));
         }
         return false;
+    }
+
+    /** Asks the host to reload after every request: a failed one may have saved before it failed. */
+    private reloadList(): void {
+        this.Changed.emit();
     }
 
     private setBusy(key: string | null): void {

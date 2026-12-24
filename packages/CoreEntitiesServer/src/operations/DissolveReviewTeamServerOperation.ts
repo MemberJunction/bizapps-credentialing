@@ -19,6 +19,7 @@ import { DurableSteps } from '../hooks/HookTriggers.js';
 import { VisitInterviews } from '../visits/VisitInterviews.js';
 import { OperationSupport } from './OperationSupport.js';
 import { RequireRule } from './ResponseWorkspaceHelper.js';
+import { SiteVisitSupport } from './SiteVisitSupport.js';
 
 interface TeamLookupRow {
     ID: string;
@@ -89,6 +90,7 @@ export class DissolveReviewTeamServerOperation extends DissolveReviewTeamOperati
             await scope.Save(team);
             scope.CacheParentSubject(CredentialingEntity.Application, fresh.Application.ID, fresh.Subject.ID);
 
+            await SiteVisitSupport.CancelOpenOfTeam(scope, team.ID, fresh.Subject.ID, user);
             await VisitInterviews.CancelOpen(scope, { ReviewTeamID: team.ID });
 
             await DurableSteps.Enqueue(scope, 'Credentialing: Reconcile Team Spaces', {

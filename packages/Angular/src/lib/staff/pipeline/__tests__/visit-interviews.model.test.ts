@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { VisitInterviewLabel, VisitInterviewTopic, VisitInterviewView } from '@mj-biz-apps/credentialing-core';
+import type { VisitInterviewLabel, VisitInterviewSendOutcome, VisitInterviewTopic, VisitInterviewView } from '@mj-biz-apps/credentialing-core';
 import { VisitInterviewsModel } from '../visit-interviews.model';
 
 function makeInterview(overrides: Partial<VisitInterviewView> = {}): VisitInterviewView {
@@ -228,21 +228,30 @@ describe('VisitInterviewsModel', () => {
     });
 
     describe('Result messages', () => {
+        const outcomes = (...list: VisitInterviewSendOutcome[]) => list.map((Outcome) => ({ Outcome }));
+
         it('formats partial and single email send failures', () => {
-            expect(VisitInterviewsModel.FormatRequestResultMessage([{ Sent: true }, { Sent: true }])).toBeNull();
+            expect(VisitInterviewsModel.FormatSendResultMessage(outcomes('Sent', 'Sent'))).toBeNull();
             expect(
-                VisitInterviewsModel.FormatRequestResultMessage([
-                    { Sent: true },
-                    { Sent: false },
-                    { Sent: true },
-                    { Sent: true },
-                    { Sent: false },
-                    { Sent: true },
-                ]),
+                VisitInterviewsModel.FormatSendResultMessage(
+                    outcomes('Sent', 'Failed', 'Sent', 'Sent', 'Failed', 'Sent'),
+                ),
             ).toBe('2 of 6 emails could not be sent. Use Send again on those people.');
-            expect(VisitInterviewsModel.FormatResendResultMessage(true)).toBeNull();
-            expect(VisitInterviewsModel.FormatResendResultMessage(false)).toBe(
+            expect(VisitInterviewsModel.FormatSendResultMessage(outcomes('Failed'))).toBe(
                 '1 of 1 email could not be sent. Use Send again on this person.',
+            );
+        });
+
+        it('says when someone else sent again or cancelled, without advising another send', () => {
+            expect(VisitInterviewsModel.FormatSendResultMessage(outcomes('Superseded'))).toBe(
+                'Someone else sent this interview again or cancelled it. Check its status.',
+            );
+            expect(VisitInterviewsModel.FormatSendResultMessage(outcomes('Sent', 'Superseded'))).toBe(
+                'Someone else sent 1 of 2 interviews again or cancelled them. Check their status.',
+            );
+            expect(VisitInterviewsModel.FormatSendResultMessage(outcomes('Failed', 'Superseded', 'Sent'))).toBe(
+                '1 of 3 emails could not be sent. Use Send again on those people. ' +
+                    'Someone else sent 1 of 3 interviews again or cancelled them. Check their status.',
             );
         });
     });

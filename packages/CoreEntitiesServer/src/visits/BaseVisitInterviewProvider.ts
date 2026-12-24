@@ -1,11 +1,8 @@
 import type { IMetadataProvider } from '@memberjunction/core';
-import type { VisitInterviewAnswer, VisitInterviewState } from '@mj-biz-apps/credentialing-core';
+import type { VisitInterviewAnswer, VisitInterviewSendOutcome, VisitInterviewState } from '@mj-biz-apps/credentialing-core';
 
 /** ClassFactory registration key for the optional staff-interview provider. */
 export const VISIT_INTERVIEW_PROVIDER_KEY = 'Visit Interview';
-
-/** 'Superseded': cancelled or sent again meanwhile. 'Failed': no email went out and no link works. */
-export type VisitInterviewSendOutcome = 'Sent' | 'Superseded' | 'Failed';
 
 export interface VisitInterviewReading {
     State: VisitInterviewState;
