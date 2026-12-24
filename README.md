@@ -331,6 +331,10 @@ corepack pnpm install && corepack pnpm run build:packages
 └── docs/                   # Development guides and template documentation
 ```
 
+## Further Reading
+
+- **[Built-In Views Guide (`docs/BUILT_IN_VIEWS.md`)](docs/BUILT_IN_VIEWS.md)** — Layer 2 Data Explorer views catalog, deep links, and admin governance
+
 ## License
 
 Business Source License 1.1 — see [LICENSE](./LICENSE) for details.

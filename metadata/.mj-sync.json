@@ -24,6 +24,8 @@
     "work-queue-subscriptions",
     "prompts",
     "user-notification-types",
-    "chief-of-staff-skills"
+    "chief-of-staff-skills",
+    "user-views",
+    "resource-permissions"
   ]
 }
