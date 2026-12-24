@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { VisitInterviewLabel, VisitInterviewSendOutcome, VisitInterviewTopic, VisitInterviewView } from '@mj-biz-apps/credentialing-core';
+import type { VisitInterviewLabel, VisitInterviewSendOutcome, VisitInterviewView } from '@mj-biz-apps/credentialing-core';
 import { VisitInterviewsModel } from '../visit-interviews.model';
 
 function makeInterview(overrides: Partial<VisitInterviewView> = {}): VisitInterviewView {
@@ -8,19 +8,11 @@ function makeInterview(overrides: Partial<VisitInterviewView> = {}): VisitInterv
         ReviewTeamID: 'TEAM-1',
         StandardID: 'STD-1',
         StandardCode: '4.2',
+        StandardStatement: 'Emergency drills',
         PersonName: 'Rosa Diaz',
         PersonTitle: 'Director',
         DueAt: '2027-01-09T22:00:00.000Z',
         Label: 'Sent',
-        ...overrides,
-    };
-}
-
-function makeTopic(overrides: Partial<VisitInterviewTopic> = {}): VisitInterviewTopic {
-    return {
-        StandardID: 'STD-1',
-        Code: '4.2',
-        Statement: 'Emergency drills',
         ...overrides,
     };
 }
@@ -118,21 +110,21 @@ describe('VisitInterviewsModel', () => {
                         SiteVisitInterviewID: '8',
                         StandardID: 'STD-MISSING',
                         StandardCode: '5.1',
+                        StandardStatement: 'Board reviews policies',
                         DueAt: '2027-02-01T15:00:00Z',
                         Label: 'Email failed',
                     }),
                 ],
-                [makeTopic({ StandardID: 'STD-1', Code: '4.2', Statement: 'Emergency drills' })],
             );
 
             expect(groups).toHaveLength(2);
             expect(groups[0].StandardCode).toBe('4.2');
-            expect(groups[0].Statement).toBe('Emergency drills');
+            expect(groups[0].StandardStatement).toBe('Emergency drills');
             expect(groups[0].CountLabel).toBe('5 of 6 finished');
             expect(groups[0].People).toHaveLength(7);
 
             expect(groups[1].StandardCode).toBe('5.1');
-            expect(groups[1].Statement).toBeNull();
+            expect(groups[1].StandardStatement).toBe('Board reviews policies');
             expect(groups[1].CountLabel).toBe('0 of 1 finished');
         });
 
@@ -142,7 +134,6 @@ describe('VisitInterviewsModel', () => {
                     makeInterview({ SiteVisitInterviewID: '1', Label: 'Cancelled' }),
                     makeInterview({ SiteVisitInterviewID: '2', Label: 'Cancelled' }),
                 ],
-                [makeTopic()],
             );
             expect(groups).toHaveLength(1);
             expect(groups[0].CountLabel).toBeNull();

@@ -154,7 +154,7 @@ export class VisitInterviewsComponent extends BaseAngularComponent implements On
     }
 
     public get Groups(): VisitInterviewGroup[] {
-        return VisitInterviewsModel.GroupByStandardAndDue(this.Interviews, this.Topics);
+        return VisitInterviewsModel.GroupByStandardAndDue(this.Interviews);
     }
 
     public get CanAsk(): boolean {

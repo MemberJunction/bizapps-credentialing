@@ -797,16 +797,18 @@ export class GetApplicationDetailServerOperation extends GetApplicationDetailOpe
         }));
 
         const allStandardOrder = VisitInterviews.StandardOrderMap(allSections, allStandards);
-        const standardCodeByID = new Map(allStandards.map((st) => [st.ID.toLowerCase(), st.Code]));
+        const standardByID = new Map(allStandards.map((st) => [st.ID.toLowerCase(), st]));
         const visitInterviews: VisitInterviewView[] = rawVisitInterviews
             .map((iv): VisitInterviewView => {
                 const reading = visitInterviewReadings.get(iv.ID.toLowerCase()) ?? { State: 'Unknown', AnswersReference: null };
                 const dueAt = ParseDateOrNull(iv.DueAt) ?? new Date(Number.NaN);
+                const standard = standardByID.get(iv.StandardID.toLowerCase());
                 return {
                     SiteVisitInterviewID: iv.ID,
                     ReviewTeamID: iv.ReviewTeamID,
                     StandardID: iv.StandardID,
-                    StandardCode: standardCodeByID.get(iv.StandardID.toLowerCase()) ?? '',
+                    StandardCode: standard?.Code ?? '',
+                    StandardStatement: standard?.Statement ?? '',
                     PersonName: iv.PersonName,
                     PersonTitle: iv.PersonTitle ?? null,
                     DueAt: IsoStringOrNull(iv.DueAt) ?? '',

@@ -57,6 +57,7 @@ function makeInterview(overrides: Partial<VisitInterviewView> = {}): VisitInterv
         ReviewTeamID: 'TEAM-SV-1',
         StandardID: 'STD-42',
         StandardCode: '4.2',
+        StandardStatement: 'Emergency drills',
         PersonName: 'Rosa Diaz',
         PersonTitle: 'Nurse',
         DueAt: '2027-03-12T22:00:00.000Z',

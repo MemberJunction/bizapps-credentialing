@@ -25,7 +25,7 @@ export interface VisitInterviewGroup {
     Key: string;
     StandardID: string;
     StandardCode: string;
-    Statement: string | null;
+    StandardStatement: string;
     DueAt: string;
     DueLabel: string;
     FinishedCount: number;
@@ -157,16 +157,14 @@ export class VisitInterviewsModel {
      * Groups interviews by standard and due date. Finished and Read count toward the numerator;
      * Cancelled people remain listed but count toward neither total.
      */
-    public static GroupByStandardAndDue(
-        interviews: readonly VisitInterviewView[],
-        topics: readonly VisitInterviewTopic[],
-    ): VisitInterviewGroup[] {
+    public static GroupByStandardAndDue(interviews: readonly VisitInterviewView[]): VisitInterviewGroup[] {
         const buckets = new Map<
             string,
             {
                 Key: string;
                 StandardID: string;
                 StandardCode: string;
+                StandardStatement: string;
                 DueAt: string;
                 People: VisitInterviewView[];
             }
@@ -184,6 +182,7 @@ export class VisitInterviewsModel {
                     Key: key,
                     StandardID: interview.StandardID,
                     StandardCode: interview.StandardCode,
+                    StandardStatement: interview.StandardStatement,
                     DueAt: interview.DueAt,
                     People: [interview],
                 });
@@ -192,7 +191,6 @@ export class VisitInterviewsModel {
 
         const groups: VisitInterviewGroup[] = [];
         for (const bucket of buckets.values()) {
-            const topic = topics.find((t) => UUIDsEqual(t.StandardID, bucket.StandardID));
             const people = [...bucket.People].sort((a, b) => a.PersonName.localeCompare(b.PersonName));
             let finishedCount = 0;
             let activeCount = 0;
@@ -209,7 +207,7 @@ export class VisitInterviewsModel {
                 Key: bucket.Key,
                 StandardID: bucket.StandardID,
                 StandardCode: bucket.StandardCode,
-                Statement: topic ? topic.Statement : null,
+                StandardStatement: bucket.StandardStatement,
                 DueAt: bucket.DueAt,
                 DueLabel: SiteVisitPanelModel.FormatDateTime(bucket.DueAt),
                 FinishedCount: finishedCount,

@@ -49,6 +49,7 @@ function makeInterview(overrides: Partial<VisitInterviewView> = {}): VisitInterv
         ReviewTeamID: 'TEAM-1',
         StandardID: 'STD-42',
         StandardCode: '4.2',
+        StandardStatement: 'Emergency drills',
         PersonName: 'Rosa Diaz',
         PersonTitle: 'Charge Nurse',
         DueAt: '2029-05-10T18:00:00.000Z',
@@ -114,8 +115,7 @@ describe('VisitInterviewsComponent (hosted by SiteVisitPanelComponent)', () => {
 
     it('shows the due date after a standard that ends with a period, without doubled punctuation', () => {
         const { el, show } = render({
-            Interviews: [makeInterview()],
-            Topics: [makeTopic({ Statement: 'Drills are held twice a year.' })],
+            Interviews: [makeInterview({ StandardStatement: 'Drills are held twice a year.' })],
         });
         show();
         const title = el.querySelector('.cred-vi__group-title')!.textContent!.replace(/\s+/g, ' ').trim();
@@ -128,7 +128,7 @@ describe('VisitInterviewsComponent (hosted by SiteVisitPanelComponent)', () => {
         const group = el.querySelector('.cred-vi')!;
         expect(group.getAttribute('role')).toBe('region');
         expect(group.getAttribute('aria-label')).toBe('Staff interviews');
-        expect(el.textContent).toContain('4.2');
+        expect(el.querySelector('.cred-vi__group-title')!.textContent).toContain('Emergency drills');
         expect(el.textContent).not.toContain('Send again');
         expect(el.textContent).toContain('Cancel interview');
     });
