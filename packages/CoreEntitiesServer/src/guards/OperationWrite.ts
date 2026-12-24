@@ -3,12 +3,6 @@ import { OPERATION_REFUSED } from '@mj-biz-apps/credentialing-core';
 import { OperationSupport } from '../operations/OperationSupport.js';
 
 /**
- * What every caller is told when it saves or deletes a row of a subject's application data outside
- * one of the application's own operations (a generated GraphQL mutation, a stray entity save).
- */
-export const OPERATION_ONLY_REASON = 'This record is changed only through the application\'s own actions.';
-
-/**
  * The entity objects an operation is saving or deleting right now. Module-private: nothing outside
  * this module can add to it, and nothing a request sends reaches it. A `WeakSet` holds no entity
  * alive after its operation lets go of it.
@@ -17,6 +11,8 @@ const marked = new WeakMap<BaseEntity, Scope>();
 
 /** The two writes an operation makes through {@link OperationWrite.Run}. */
 export interface OperationWriteScope {
+    /** The metadata/data provider owning this transaction. */
+    readonly Provider: IMetadataProvider;
     /** Saves `entity` as an operation write; throws the entity's refusal as a `REFUSED` operation error. */
     Save(entity: BaseEntity, options?: EntitySaveOptions): Promise<void>;
     /** Deletes `entity` as an operation write; throws the entity's refusal as a `REFUSED` operation error. */
@@ -32,6 +28,8 @@ export interface OperationWriteScope {
 class Scope implements OperationWriteScope {
     private open = true;
     private readonly parentSubjects = new Map<string, string>();
+
+    public constructor(public readonly Provider: IMetadataProvider) {}
 
     public Close(): void {
         this.open = false;
@@ -95,7 +93,7 @@ class Scope implements OperationWriteScope {
 export class OperationWrite {
     /** Runs `work` in one transaction on `provider`; it commits when `work` returns and rolls back when it throws. */
     public static async Run<T>(provider: IMetadataProvider, work: (scope: OperationWriteScope) => Promise<T>): Promise<T> {
-        const scope = new Scope();
+        const scope = new Scope(provider);
         try {
             return await OperationSupport.InTransaction(provider, () => work(scope));
         } finally {

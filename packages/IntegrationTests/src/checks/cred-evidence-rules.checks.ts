@@ -43,7 +43,7 @@ import type {
 import { WithActors } from '../actors.js';
 import { CountRows, FindRows, LoadEntity, LoadUserInfo, Quote, RequireSave } from '../wire.js';
 import { EnsureWorldApplication, EnsureWorldSubject } from '../world/applicant-world.js';
-import { EVIDENCE_NORMAL_REQUIREMENT, EVIDENCE_RESTRICTED_REQUIREMENT, GetOrLoadWorld } from '../world/load-world.js';
+import { APPLICANT_ROLE, EnsureUser, EVIDENCE_NORMAL_REQUIREMENT, EVIDENCE_RESTRICTED_REQUIREMENT, GetOrLoadWorld } from '../world/load-world.js';
 import { EnsureProgramTree, type DocumentRequirementSpec, type ProgramTree } from '../world/program-tree.js';
 import type { CredentialingWorld } from '../world/world.js';
 
@@ -113,6 +113,22 @@ class RecordingStore implements EvidenceStore {
     public async RemoveOrphans(): Promise<number> {
         return 0;
     }
+
+    public async PutLetter(): Promise<{ FileID: string }> {
+        throw new Error('This fixture store keeps no decision letters.');
+    }
+
+    public async GetLetter(): Promise<Buffer> {
+        throw new Error('This fixture store keeps no decision letters.');
+    }
+
+    public async RemoveLetter(): Promise<void> {
+        return;
+    }
+
+    public async RemoveLetterOrphans(): Promise<number> {
+        return 0;
+    }
 }
 
 /** The fixture text extractor: every file has a text layer. */
@@ -129,10 +145,10 @@ async function registerFixtures(ctx: IntegrationCheckContext): Promise<Recording
     return store;
 }
 
-/** A run-unique subject of OrgA, contact `applicant.evidence@example.test`, with a Draft application on each program. */
-async function scratchSubject(ctx: IntegrationCheckContext, world: CredentialingWorld, programs: ProgramTree[]): Promise<{ SubjectID: string; ApplicationIDs: string[] }> {
-    const contact = world.Applicants.SubjectEvidence.Contacts[0];
+/** A run-unique subject of OrgA with its own scratch contact, and a Draft application on each program. */
+async function scratchSubject(ctx: IntegrationCheckContext, world: CredentialingWorld, programs: ProgramTree[]): Promise<{ SubjectID: string; ApplicationIDs: string[]; Contact: UserInfo }> {
     const hex = runHex();
+    const contact = await EnsureUser(ctx, `evidence.contact.${hex}@example.test`, `Evidence${hex}`, [APPLICANT_ROLE], 'Applicant');
     const subject = await EnsureWorldSubject(ctx, {
         AccreditingOrganizationID: world.OrgA.ID,
         DisplayName: `Evidence Rules ${hex}`,
@@ -147,7 +163,7 @@ async function scratchSubject(ctx: IntegrationCheckContext, world: Credentialing
     for (const program of programs.slice(1)) {
         applicationIDs.push(await EnsureWorldApplication(ctx, subject.ID, program));
     }
-    return { SubjectID: subject.ID, ApplicationIDs: applicationIDs };
+    return { SubjectID: subject.ID, ApplicationIDs: applicationIDs, Contact: contact };
 }
 
 function requirementID(program: ProgramTree, name: string): string {
@@ -216,8 +232,7 @@ const checks: NamedCheck[] = [
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
             const store = await registerFixtures(ctx);
-            const contact = world.Applicants.SubjectEvidence.Contacts[0];
-            const { SubjectID, ApplicationIDs } = await scratchSubject(ctx, world, [world.EvidenceProgram]);
+            const { SubjectID, ApplicationIDs, Contact: contact } = await scratchSubject(ctx, world, [world.EvidenceProgram]);
             const requirement = requirementID(world.EvidenceProgram, EVIDENCE_NORMAL_REQUIREMENT);
             const first = await upload(ctx.Provider, contact, SubjectID, requirement, 'frozen');
             await freezeDocument(ctx, ApplicationIDs[0], 'EvidenceDocumentID', first);
@@ -257,8 +272,7 @@ const checks: NamedCheck[] = [
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
             await registerFixtures(ctx);
-            const contact = world.Applicants.SubjectEvidence.Contacts[0];
-            const { SubjectID, ApplicationIDs } = await scratchSubject(ctx, world, [world.ApplicantProgram, world.EvidenceProgram]);
+            const { SubjectID, ApplicationIDs, Contact: contact } = await scratchSubject(ctx, world, [world.ApplicantProgram, world.EvidenceProgram]);
             const [applicationA, applicationB] = ApplicationIDs;
             const requirementA = requirementID(world.ApplicantProgram, 'Degree certificate');
             const requirementB = requirementID(world.EvidenceProgram, EVIDENCE_NORMAL_REQUIREMENT);
@@ -284,8 +298,7 @@ const checks: NamedCheck[] = [
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
             await registerFixtures(ctx);
-            const contact = world.Applicants.SubjectEvidence.Contacts[0];
-            const { SubjectID, ApplicationIDs } = await scratchSubject(ctx, world, [world.ApplicantProgram, world.EvidenceProgram]);
+            const { SubjectID, ApplicationIDs, Contact: contact } = await scratchSubject(ctx, world, [world.ApplicantProgram, world.EvidenceProgram]);
             const requirementA = requirementID(world.ApplicantProgram, 'Degree certificate');
             const requirementB = requirementID(world.EvidenceProgram, EVIDENCE_NORMAL_REQUIREMENT);
             const frozen = await upload(ctx.Provider, contact, SubjectID, requirementA, 'frozen');
@@ -329,8 +342,7 @@ const checks: NamedCheck[] = [
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
-            const contact = world.Applicants.SubjectEvidence.Contacts[0];
-            const { SubjectID, ApplicationIDs } = await scratchSubject(ctx, world, [world.EvidenceProgram]);
+            const { SubjectID, ApplicationIDs, Contact: contact } = await scratchSubject(ctx, world, [world.EvidenceProgram]);
             const restricted = requirementID(world.EvidenceProgram, EVIDENCE_RESTRICTED_REQUIREMENT);
             const attest = (statement: string) =>
                 new AttestInLieuOperation().Execute({ SubjectID, DocumentRequirementID: restricted, Statement: statement }, { provider: ctx.Provider, user: contact });
@@ -402,8 +414,7 @@ const checks: NamedCheck[] = [
                 tree.Version.Status = 'Active';
                 await RequireSave(tree.Version, 'activating Sample Library Scale Program 2026');
             }
-            const contact = world.Applicants.SubjectEvidence.Contacts[0];
-            const { SubjectID } = await scratchSubject(ctx, world, [tree]);
+            const { SubjectID, Contact: contact } = await scratchSubject(ctx, world, [tree]);
             await upload(ctx.Provider, contact, SubjectID, tree.DocumentRequirements[0].ID, 'req-01-v1');
             await upload(ctx.Provider, contact, SubjectID, tree.DocumentRequirements[0].ID, 'req-01-v2');
             await new AttestInLieuOperation().Execute(

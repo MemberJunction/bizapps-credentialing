@@ -32,3 +32,5 @@ Answer with one JSON object and nothing else, with exactly these keys:
 - `reasoning` (string): one or two sentences on why the excerpt is, or why nothing in the document is, evidence for the standard.
 
 If the document has no evidence for the standard, answer `{"found": false, "value": "", "excerpt": "", "page": null, "heading": null, "confidence": 0, "reasoning": "<why>"}`.
+
+Template version: aaf8c9c1afcf

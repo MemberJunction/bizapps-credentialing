@@ -24,7 +24,7 @@ export class ExtractionEntityServer extends mjBizAppsCredentialingExtractionEnti
     /** Restores the immutable columns, then gives a new row the subject of its parent. */
     private async prepare(): Promise<string | null> {
         this.restoreImmutables();
-        return ApplicantRow.SubjectFromParent(this, this.ActiveUser, CredentialingEntity.EvidenceDocument, this.EvidenceDocumentID, (subjectID) => {
+        return ApplicantRow.SubjectFromParent(this, CredentialingEntity.EvidenceDocument, this.EvidenceDocumentID, (subjectID) => {
             this.SubjectID = subjectID;
         });
     }

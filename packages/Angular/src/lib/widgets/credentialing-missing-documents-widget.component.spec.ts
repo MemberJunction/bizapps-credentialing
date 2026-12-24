@@ -3,11 +3,13 @@ import '@angular/compiler';
 import { TestBed, getTestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import {
+    EntityInfo,
     type IMetadataProvider,
     type RunViewParams,
     type RunViewResult,
     UserInfo,
 } from '@memberjunction/core';
+import { EntitiesOnlyProvider } from '@memberjunction/unit-testing';
 import { MJGlobal } from '@memberjunction/global';
 import type { WidgetHostProps } from '@memberjunction/interactive-component-types';
 import {
@@ -133,48 +135,52 @@ const SEEDED_SUBJECTS: readonly RawDocGapSubjectRow[] = [
     { ID: 'sub-2', DisplayName: 'Meadow Dairy', SubjectType: 'Organization' },
 ];
 
+type DocGapRow = RawDocGapApplicationRow | RawDocGapRequirementRow | RawDocGapEvidenceRow | RawDocGapAttestationRow | RawDocGapSubjectRow;
+
+/** The seeded rows of the entity a view names; none for any other entity. */
+function seededRowsOf(entityName: string | undefined): readonly DocGapRow[] {
+    if (entityName === CredentialingEntity.Application) return SEEDED_APPS;
+    if (entityName === CredentialingEntity.DocumentRequirement) return SEEDED_REQS;
+    if (entityName === CredentialingEntity.EvidenceDocument) return SEEDED_EVIDENCE;
+    if (entityName === CredentialingEntity.DocumentAttestation) return SEEDED_ATTESTATIONS;
+    if (entityName === CredentialingEntity.Subject) return SEEDED_SUBJECTS;
+    return [];
+}
+
+/** A provider that knows no entities and answers `RunViews` with the seeded rows, recording each batch it was asked for. */
+class StaffTestProvider extends EntitiesOnlyProvider {
+    public readonly Calls: RunViewParams[][] = [];
+
+    public override async RunViews<T = unknown>(params: RunViewParams[]): Promise<RunViewResult<T>[]> {
+        this.Calls.push(params);
+        return params.map((p) => {
+            const data = seededRowsOf(p.EntityName);
+            return {
+                Success: true,
+                Results: [...data] as T[],
+                RowCount: data.length,
+                TotalRowCount: data.length,
+                ExecutionTime: 1,
+                ErrorMessage: '',
+                UserViewRunID: '',
+            };
+        });
+    }
+}
+
 function createStaffMockProvider(): {
     Provider: IMetadataProvider;
     RunViewsCalls: RunViewParams[][];
 } {
-    const runViewsCalls: RunViewParams[][] = [];
-    const provider = {
-        CurrentUser: new UserInfo(undefined, {
+    const provider = new StaffTestProvider(
+        [],
+        new UserInfo(undefined, {
             ID: 'user-staff-1',
             Name: 'Staff User',
             Email: 'staff@example.org',
         }),
-        Entities: [],
-        EntityByName: () => undefined,
-        RunViews: async <T>(params: RunViewParams[]): Promise<RunViewResult<T>[]> => {
-            runViewsCalls.push(params);
-            return params.map((p) => {
-                let data: readonly (
-                    | RawDocGapApplicationRow
-                    | RawDocGapRequirementRow
-                    | RawDocGapEvidenceRow
-                    | RawDocGapAttestationRow
-                    | RawDocGapSubjectRow
-                )[] = [];
-                if (p.EntityName === CredentialingEntity.Application) data = SEEDED_APPS;
-                else if (p.EntityName === CredentialingEntity.DocumentRequirement) data = SEEDED_REQS;
-                else if (p.EntityName === CredentialingEntity.EvidenceDocument) data = SEEDED_EVIDENCE;
-                else if (p.EntityName === CredentialingEntity.DocumentAttestation)
-                    data = SEEDED_ATTESTATIONS;
-                else if (p.EntityName === CredentialingEntity.Subject) data = SEEDED_SUBJECTS;
-                return {
-                    Success: true,
-                    Results: [...data] as T[],
-                    RowCount: data.length,
-                    TotalRowCount: data.length,
-                    ExecutionTime: 1,
-                    ErrorMessage: '',
-                    UserViewID: '',
-                };
-            });
-        },
-    } as IMetadataProvider;
-    return { Provider: provider, RunViewsCalls: runViewsCalls };
+    );
+    return { Provider: provider, RunViewsCalls: provider.Calls };
 }
 
 function makeHostProps(overrides: Partial<WidgetHostProps> = {}): WidgetHostProps {
@@ -350,7 +356,7 @@ describe('CredentialingMissingDocumentsWidgetComponent', () => {
         const recordSpy = vi.fn();
         component.Panel = {
             id: 'panel-md-1',
-            type: 'Component',
+            partTypeId: 'part-type-component',
             title: 'Missing Documents',
             config: {
                 type: 'Component',
@@ -372,18 +378,15 @@ describe('CredentialingMissingDocumentsWidgetComponent', () => {
     });
 
     it('falls back to applicant operations when Document Requirements lacks CanRead permission', async () => {
-        const applicantProvider = {
-            CurrentUser: new UserInfo(undefined, {
+        // Document Requirements with no permission row: the applicant holds no role that reads it.
+        const applicantProvider = new EntitiesOnlyProvider(
+            [new EntityInfo({ ID: 'entity-document-requirements', Name: CredentialingEntity.DocumentRequirement })],
+            new UserInfo(undefined, {
                 ID: 'user-applicant-1',
                 Name: 'Applicant',
                 Email: 'applicant@example.org',
             }),
-            Entities: [],
-            EntityByName: (name: string) =>
-                name === CredentialingEntity.DocumentRequirement
-                    ? { GetUserPermisions: () => ({ CanRead: false }) }
-                    : undefined,
-        } as IMetadataProvider;
+        );
 
         vi.spyOn(GetMySubjectsOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
@@ -444,7 +447,7 @@ describe('CredentialingMissingDocumentsWidgetComponent', () => {
         const navSpy = vi.fn();
         component.Panel = {
             id: 'panel-md-app-1',
-            type: 'Component',
+            partTypeId: 'part-type-component',
             title: 'Missing Documents',
             config: {
                 type: 'Component',

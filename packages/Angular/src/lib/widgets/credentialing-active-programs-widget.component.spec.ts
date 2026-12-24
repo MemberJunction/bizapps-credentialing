@@ -3,6 +3,7 @@ import '@angular/compiler';
 import { TestBed, getTestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { type IMetadataProvider, UserInfo } from '@memberjunction/core';
+import { EntitiesOnlyProvider } from '@memberjunction/unit-testing';
 import { MJGlobal } from '@memberjunction/global';
 import type { WidgetHostProps } from '@memberjunction/interactive-component-types';
 import {
@@ -65,16 +66,16 @@ const SEEDED_VERSIONS: readonly RawCatalogVersionRow[] = [
     { ID: 'ver-4', ProgramID: 'prog-3', Label: '2023.1', Status: 'Retired' },
 ];
 
+/** A provider that knows no entities, signed in as a staff user. */
 function makeMockProvider(): IMetadataProvider {
-    return {
-        CurrentUser: new UserInfo(undefined, {
+    return new EntitiesOnlyProvider(
+        [],
+        new UserInfo(undefined, {
             ID: 'user-staff-1',
             Name: 'Staff User',
             Email: 'staff@example.org',
         }),
-        Entities: [],
-        EntityByName: () => undefined,
-    } as IMetadataProvider;
+    );
 }
 
 function makeHostProps(overrides: Partial<WidgetHostProps> = {}): WidgetHostProps {
@@ -207,7 +208,7 @@ describe('CredentialingActiveProgramsWidgetComponent', () => {
         const navSpy = vi.fn();
         component.Panel = {
             id: 'panel-ap-1',
-            type: 'Component',
+            partTypeId: 'part-type-component',
             title: 'Active Programs',
             config: {
                 type: 'Component',

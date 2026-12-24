@@ -232,3 +232,13 @@
     gap: var(--mj-space-2, 0.5rem);
     justify-content: flex-start;
 }
+
+.cred-runner__badge {
+    display: inline-block;
+    padding: 0.1rem var(--mj-space-2, 0.5rem);
+    border-radius: var(--mj-radius-sm, 4px);
+    background: color-mix(in srgb, var(--mj-brand-primary) 12%, transparent);
+    color: var(--mj-brand-primary);
+    font-size: var(--mj-text-xs, 0.75rem);
+    font-weight: var(--mj-font-medium, 500);
+}

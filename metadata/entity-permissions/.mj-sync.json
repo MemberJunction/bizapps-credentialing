@@ -6,7 +6,7 @@
     "newFileName": ".entity-permissions.json",
     "appendRecordsToExistingFile": true,
     "updateExistingRecords": true,
-    "filter": "RoleID IN (SELECT ID FROM __mj.Role WHERE Name IN ('Credentialing Admin','Credentialing Staff','Credentialing Committee','Credentialing Reviewer','Credentialing Applicant'))",
+    "filter": "RoleID IN (SELECT ID FROM __mj.Role WHERE Name IN ('Credentialing Admin','Credentialing Staff','Credentialing Committee','Credentialing Reviewer','Credentialing Applicant','Credentialing Automation'))",
     "ignoreNullFields": true,
     "ignoreVirtualFields": true
   }

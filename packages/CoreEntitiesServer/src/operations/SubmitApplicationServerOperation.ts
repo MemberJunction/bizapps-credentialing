@@ -20,13 +20,19 @@ import {
     type SubmitApplicationInput,
     type SubmitApplicationOutput,
 } from '@mj-biz-apps/credentialing-core';
-import type { mjBizAppsCredentialingApplicationDocumentEntity } from '@mj-biz-apps/credentialing-entities';
+import type {
+    mjBizAppsCredentialingApplicationDocumentEntity,
+    mjBizAppsCredentialingApplicationStageChangeEntity,
+    mjBizAppsCredentialingDecisionConditionEntity,
+} from '@mj-biz-apps/credentialing-entities';
 import { ApplicationEvents } from '../events/ApplicationEvents.js';
 import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite, type OperationWriteScope } from '../guards/OperationWrite.js';
 import { SubjectAccess } from '../guards/SubjectAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
-import { CredentialingServices } from '../services/CredentialingServices.js';
+import { DurableSteps, HookTriggers } from '../hooks/HookTriggers.js';
+import { Notifications } from '../notify/Notifications.js';
+import { StagePlanLoader } from '../stages/StagePlanLoader.js';
 import { OperationSupport } from './OperationSupport.js';
 import { RequireRule } from './ResponseWorkspaceHelper.js';
 import { LoadSubmissionGateData } from './SubmissionGateHelper.js';
@@ -87,15 +93,15 @@ export class SubmitApplicationServerOperation extends SubmitApplicationOperation
             await AuthoringLock.ForApplication(initial.Application.ID, provider, user);
 
             const fresh = await SubjectAccess.Application(input.ApplicationID, provider, user);
+            const plan = await StagePlanLoader.ForApplication(fresh.Application, provider, user);
             RequireRule(
                 ApplicationLifecycleRules.CanTransition(
                     fresh.Application.Status,
                     'Submitted',
                     'Applicant',
-                    {
-                        RequiresScreening: Boolean(fresh.Version.RequiresScreening),
-                        RequiresExecutiveApproval: Boolean(fresh.Version.RequiresExecutiveApproval),
-                    },
+                    plan,
+                    fresh.Application.Kind ?? 'Initial',
+                    Boolean(plan.FollowUpRequiresCommittee),
                 ),
             );
 
@@ -122,6 +128,12 @@ export class SubmitApplicationServerOperation extends SubmitApplicationOperation
                 now,
             );
 
+            // Staff are told through the outbox, in this transaction: owed exactly when the submission commits.
+            await Notifications.Queue(scope, { Kind: 'Application submitted', ApplicationID: fresh.Application.ID, ActorUserID: user.ID });
+            // The submission's subscribers run in a durable step committed with it: a server that stops before
+            // dispatch leaves the step queued, and the dispatcher retries a failed dispatch with backoff.
+            await ApplicationEvents.EnqueueDispatch(scope, fresh.Application.ID);
+
             return {
                 ApplicationID: fresh.Application.ID,
                 SubjectName: fresh.Subject.DisplayName,
@@ -131,10 +143,6 @@ export class SubmitApplicationServerOperation extends SubmitApplicationOperation
                 SubmittedAt: now.toISOString(),
             } satisfies CommittedSubmission;
         });
-
-        // Post-commit work: neither may change the operation's result (NFR-4.2, Decision 11).
-        ApplicationEvents.TriggerInBackground(committed.ApplicationID);
-        await this.notifyStaffBestEffort(committed, provider);
 
         return { SubmittedAt: committed.SubmittedAt };
     }
@@ -153,6 +161,7 @@ export class SubmitApplicationServerOperation extends SubmitApplicationOperation
         fresh.Application.Status = 'Submitted';
         fresh.Application.SubmittedAt = now;
         fresh.Application.SubmittedByUserID = user.ID;
+        fresh.Application.StageEnteredAt = now;
         fresh.Application.SubjectSnapshot = JSON.stringify({
             ID: fresh.Subject.ID,
             DisplayName: fresh.Subject.DisplayName,
@@ -172,6 +181,29 @@ export class SubmitApplicationServerOperation extends SubmitApplicationOperation
         }
 
         await scope.Save(fresh.Application);
+        scope.CacheParentSubject(CredentialingEntity.Application, fresh.Application.ID, fresh.Subject.ID);
+
+        const stageChange = await OperationSupport.NewRecord<mjBizAppsCredentialingApplicationStageChangeEntity>(
+            provider,
+            CredentialingEntity.ApplicationStageChange,
+            SystemUser.Get('Recording application submission stage change'),
+        );
+        stageChange.ApplicationID = fresh.Application.ID;
+        stageChange.SubjectID = fresh.Subject.ID;
+        stageChange.FromStatus = 'Draft';
+        stageChange.ToStatus = 'Submitted';
+        stageChange.ChangedByUserID = user.ID;
+        stageChange.ChangedAt = now;
+        stageChange.Note = null;
+        await scope.Save(stageChange);
+        await HookTriggers.Enqueue(scope, {
+            TriggerEntity: 'Application Stage Changes',
+            RecordID: stageChange.ID,
+            Point: 'On Enter',
+        });
+        await DurableSteps.Enqueue(scope, 'Credentialing: Reconcile Team Spaces', {
+            ApplicationID: fresh.Application.ID,
+        });
 
         for (const doc of inScopeDocuments) {
             const freeze = await OperationSupport.NewRecord<ApplicationDocumentEntity>(
@@ -200,46 +232,27 @@ export class SubmitApplicationServerOperation extends SubmitApplicationOperation
             freeze.FrozenAt = now;
             await scope.Save(freeze);
         }
-    }
 
-    private async notifyStaffBestEffort(
-        committed: CommittedSubmission,
-        provider: IMetadataProvider,
-    ): Promise<void> {
-        if (!CredentialingServices.IsRegistered('Notifier')) {
-            return;
-        }
-        try {
-            const system = SystemUser.Get('Reading organization staff for submission notification');
-            const res = await RunView.FromMetadataProvider(provider).RunView<{ UserID: string }>(
+        if (fresh.Application.Kind === 'Monitoring Report') {
+            const condSystem = SystemUser.Get('Submitting monitoring report conditions');
+            const condRes = await RunView.FromMetadataProvider(provider).RunView<mjBizAppsCredentialingDecisionConditionEntity>(
                 {
-                    EntityName: CredentialingEntity.OrganizationMembership,
-                    ExtraFilter: `AccreditingOrganizationID = '${EscapeSQLString(committed.OrganizationID)}'`,
-                    Fields: ['UserID'],
-                    ResultType: 'simple',
-                    IgnoreMaxRows: true,
-                    SkipTotalRowCount: true,
+                    EntityName: CredentialingEntity.DecisionCondition,
+                    ExtraFilter: `MonitoringApplicationID = '${EscapeSQLString(fresh.Application.ID)}'`,
+                    ResultType: 'entity_object',
                 },
-                system,
+                condSystem,
             );
-            if (!res.Success) {
-                LogError(`Reading staff memberships for notification failed: ${res.ErrorMessage ?? 'unknown error'}`);
-                return;
+            if (!condRes.Success) {
+                throw new Error(condRes.ErrorMessage || 'Could not update monitoring report conditions.');
             }
-            const staffUserIDs = [...new Set((res.Results ?? []).map((r) => r.UserID).filter(Boolean))];
-            if (staffUserIDs.length === 0) {
-                return;
+            for (const condition of condRes.Results ?? []) {
+                scope.CacheParentSubject(CredentialingEntity.Decision, condition.DecisionID, fresh.Subject.ID);
+                if (condition.Status === 'Open') {
+                    condition.Status = 'Submitted';
+                    await scope.Save(condition);
+                }
             }
-            await CredentialingServices.Notifier.ApplicationSubmitted({
-                ApplicationID: committed.ApplicationID,
-                SubjectName: committed.SubjectName,
-                ProgramName: committed.ProgramName,
-                VersionLabel: committed.VersionLabel,
-                StaffUserIDs: staffUserIDs,
-            });
-        } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : String(err);
-            LogError(`Staff submission notification failed for application ${committed.ApplicationID}: ${msg}`);
         }
     }
 }

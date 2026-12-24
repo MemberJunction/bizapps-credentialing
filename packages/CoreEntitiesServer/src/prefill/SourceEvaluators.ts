@@ -5,6 +5,7 @@ import {
     type ResponseSourceMode,
     type ResponseSourceType,
     type SourceCandidate,
+    type SourceStatus,
 } from '@mj-biz-apps/credentialing-core';
 
 /** Stored response source row passed to a {@link SourceEvaluator}. */
@@ -14,6 +15,10 @@ export interface ResponseSourceRow {
     ProgramVersionID: string;
     SourceType: ResponseSourceType;
     DocumentRequirementID: string | null;
+    QueryID?: string | null;
+    ResultField?: string | null;
+    PartyParameter?: string | null;
+    Status?: SourceStatus;
     Mode: ResponseSourceMode;
     Rank: number;
     Sequence: number;
@@ -22,6 +27,9 @@ export interface ResponseSourceRow {
 /** Shared context passed once per prefill run to each {@link SourceEvaluator}. */
 export interface PrefillContext {
     SubjectID: string;
+    ApplicationID?: string;
+    /** Whether the application is a renewal: prior-answer candidates then carry `MarkStale` (review plan Task 15). */
+    IsRenewal?: boolean;
     Provider: IMetadataProvider;
     User: UserInfo;
 }
@@ -142,6 +150,7 @@ export class DocumentExtractionEvaluator implements SourceEvaluator {
             const list = result.get(standardKey) ?? [];
             list.push({
                 SourceID: source.ID,
+                SourceType: 'Document Extraction',
                 Rank: source.Rank,
                 Sequence: source.Sequence,
                 Value: ex.Value,

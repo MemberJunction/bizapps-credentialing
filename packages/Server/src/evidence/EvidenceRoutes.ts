@@ -1,13 +1,16 @@
-import { LogError, RemoteOperationError, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
+import { CompositeKey, LogError, RemoteOperationError, RunView, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { IsValidUUID } from '@memberjunction/global';
-import { EvidenceFileRules, NOT_FOUND_REASON } from '@mj-biz-apps/credentialing-core';
+import { CredentialingEntity, EvidenceFileRules, NOT_FOUND_REASON } from '@mj-biz-apps/credentialing-core';
 import {
     CredentialingServices,
     EvidenceIntake,
     EvidenceRefusal,
+    ReviewAccess,
     SubjectAccess,
+    SystemUser,
     type AcceptedEvidence,
 } from '@mj-biz-apps/credentialing-core-entities-server';
+import type { mjBizAppsCredentialingEvidenceDocumentEntity } from '@mj-biz-apps/credentialing-entities';
 
 /** What the upload answers when no storage account is configured. */
 export const STORAGE_NOT_CONFIGURED_REASON = 'Document storage is not configured on this server.';
@@ -40,8 +43,18 @@ export interface UploadQuery {
     FileName: string | null;
 }
 
-/** A JSON body: an accepted upload, or a sentence. */
-export type JsonBody = AcceptedEvidence | { Message: string };
+/** Document text projection returned to authorized reviewers/staff/committee/signatories. */
+export interface ReviewDocumentText {
+    ID: string;
+    FileName: string;
+    ContentType: string;
+    TextStatus: string;
+    TextNote: string | null;
+    ExtractedText: string | null;
+}
+
+/** A JSON body: an accepted upload, review document text, or a sentence. */
+export type JsonBody = AcceptedEvidence | ReviewDocumentText | { Message: string };
 
 /** What a route answers, before it is written to the HTTP response. */
 export type HttpReply =
@@ -53,6 +66,31 @@ const BASE_HEADERS: Record<string, string> = {
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
 };
+
+/** A JSON answer with the routes' base headers. */
+export function JsonReply(status: number, body: JsonBody): HttpReply {
+    return json(status, body);
+}
+
+/** The not-found answer every credentialing file route gives (byte-identical for missing and not permitted). */
+export function NotFoundReply(): HttpReply {
+    return notFound();
+}
+
+/** A PDF answer with the routes' base headers. */
+export function PdfReply(bytes: Buffer, fileName: string, asAttachment: boolean): HttpReply {
+    return {
+        Status: 200,
+        Kind: 'Bytes',
+        Body: bytes,
+        Headers: {
+            ...BASE_HEADERS,
+            'Content-Type': 'application/pdf',
+            'Content-Length': String(bytes.length),
+            'Content-Disposition': EvidenceRoutes.ContentDisposition(fileName, asAttachment),
+        },
+    };
+}
 
 function json(status: number, body: JsonBody): HttpReply {
     return { Status: status, Kind: 'Json', Body: body, Headers: { ...BASE_HEADERS } };
@@ -138,6 +176,102 @@ export class EvidenceRoutes {
         });
     }
 
+    /** GET {root}/applications/:applicationId/documents/:documentId/content[?download=1] */
+    public async DownloadForApplication(
+        caller: UserInfo | null,
+        applicationID: string,
+        documentID: string,
+        asAttachment: boolean,
+    ): Promise<HttpReply> {
+        return this.withApplicationFrozenDocument(caller, applicationID, documentID, async (doc) => {
+            if (this.settings.EvidenceStorageAccountName == null) {
+                return json(503, { Message: STORAGE_NOT_CONFIGURED_REASON });
+            }
+            const bytes = await CredentialingServices.Store.Get(doc.FileID);
+            return {
+                Status: 200,
+                Kind: 'Bytes',
+                Body: bytes,
+                Headers: {
+                    ...BASE_HEADERS,
+                    'Content-Type': doc.ContentType,
+                    'Content-Length': String(bytes.length),
+                    'Content-Disposition': EvidenceRoutes.ContentDisposition(doc.FileName, asAttachment),
+                },
+            };
+        });
+    }
+
+    /** GET {root}/applications/:applicationId/documents/:documentId/text */
+    public async GetTextForApplication(
+        caller: UserInfo | null,
+        applicationID: string,
+        documentID: string,
+    ): Promise<HttpReply> {
+        return this.withApplicationFrozenDocument(caller, applicationID, documentID, async (doc) =>
+            json(200, {
+                ID: doc.ID,
+                FileName: doc.FileName,
+                ContentType: doc.ContentType,
+                TextStatus: doc.TextStatus,
+                TextNote: doc.TextNote,
+                ExtractedText: doc.ExtractedText,
+            }),
+        );
+    }
+
+    private async withApplicationFrozenDocument(
+        caller: UserInfo | null,
+        applicationID: string,
+        documentID: string,
+        work: (doc: mjBizAppsCredentialingEvidenceDocumentEntity) => Promise<HttpReply>,
+    ): Promise<HttpReply> {
+        if (caller == null) {
+            return json(401, { Message: SIGN_IN_REQUIRED_REASON });
+        }
+        if (!IsValidUUID(applicationID) || !IsValidUUID(documentID)) {
+            return notFound();
+        }
+        return EvidenceRoutes.onOwnProvider(DOWNLOAD_FAILED_REASON, async (provider) => {
+            const access = await ReviewAccess.Application(applicationID, provider, caller);
+            const standing = ReviewAccess.Require(access, 'Reviewer', 'Committee', 'Signatory', 'Staff');
+            // Staff, the committee and the signatory read the whole frozen file; a reviewer only what its
+            // sections' answers and findings cite (review plan Task 21, probe P24).
+            const readsWholeFile = access.Standings.some((s) => s.Audience === 'Staff' || s.Audience === 'Committee' || s.Audience === 'Signatory');
+
+            const system = SystemUser.Get('Loading frozen application evidence document');
+            const rv = RunView.FromMetadataProvider(provider);
+            const appFilter = applicationID.trim().replace(/'/g, "''");
+            const docFilter = documentID.trim().replace(/'/g, "''");
+            const linkRes = await rv.RunView<{ ID: string }>(
+                {
+                    EntityName: CredentialingEntity.ApplicationDocument,
+                    ExtraFilter: `ApplicationID = '${appFilter}' AND EvidenceDocumentID = '${docFilter}'`,
+                    Fields: ['ID'],
+                    MaxRows: 1,
+                    SkipTotalRowCount: true,
+                    ResultType: 'simple',
+                },
+                system,
+            );
+            if (!linkRes.Success || (linkRes.Results ?? []).length === 0) {
+                return notFound();
+            }
+            if (!readsWholeFile && standing.Audience === 'Reviewer' && !(await ReviewAccess.ReviewerReachesDocument(access, standing, documentID, provider))) {
+                return notFound();
+            }
+
+            const doc = await provider.GetEntityObject<mjBizAppsCredentialingEvidenceDocumentEntity>(
+                CredentialingEntity.EvidenceDocument,
+                system,
+            );
+            if (!(await doc.InnerLoad(CompositeKey.FromID(documentID)))) {
+                return notFound();
+            }
+            return work(doc);
+        });
+    }
+
     /** `inline` or `attachment`, with an ASCII file name and the UTF-8 one (RFC 6266 / RFC 5987). */
     public static ContentDisposition(fileName: string, asAttachment: boolean): string {
         const ascii = fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
@@ -162,6 +296,10 @@ export class EvidenceRoutes {
      * Runs `work` on a provider of its own (MJAPI hands extension routes none: docs/dev-instance.md),
      * released when it settles, and turns refusals into their answers.
      */
+    public static async OnOwnProvider(failure: string, work: (provider: IMetadataProvider) => Promise<HttpReply>): Promise<HttpReply> {
+        return EvidenceRoutes.onOwnProvider(failure, work);
+    }
+
     private static async onOwnProvider(failure: string, work: (provider: IMetadataProvider) => Promise<HttpReply>): Promise<HttpReply> {
         let provider: IMetadataProvider | null = null;
         try {

@@ -99,16 +99,19 @@ export interface ReadingCommitScope {
  */
 export interface ReadingData {
     /**
-     * IDs of the documents a claim may take: `Pending`, or `Running` with a claim taken before
-     * `staleBefore` (or none). `subjectIDs` narrows the search to those subjects when given.
+     * IDs of the documents the sweep may take: `Pending`, or `Running` with a claim taken before
+     * `staleBefore` (or none), created before `createdBefore` (`SafetyNetCutoff`: a younger document is
+     * left to its message). `subjectIDs` narrows the search to those subjects when given.
      */
-    FindCandidates(staleBefore: Date, subjectIDs: readonly string[] | null): Promise<string[]>;
+    FindCandidates(staleBefore: Date, subjectIDs: readonly string[] | null, createdBefore: Date): Promise<string[]>;
     /**
-     * IDs of the documents the sweep may set back to `Pending`. Between boots: `Failed` with fewer than
+     * IDs of the documents the sweep may set back to `Pending`, created before `CreatedBefore`. Between boots: `Failed` with fewer than
      * `MaxAttempts` attempts whose row was last written at least `ReadingAttempts * RetrySpacingMinutes`
      * minutes before `Now`. At boot: every `Failed` and every `Could Not Run` document.
      */
     FindRequeueable(query: RequeueQuery, subjectIDs: readonly string[] | null): Promise<string[]>;
+    /** The lower-cased IDs among `documentIDs` that a `credentialing.reading` message still Pending or InFlight names. */
+    LiveMessages(documentIDs: readonly string[]): Promise<Set<string>>;
     /**
      * The subjects that hold a `Draft` application and a document whose reading finished (`Complete`
      * or `Failed`, which still commits what it found) at or after `since`: the boot-time pass that
@@ -132,4 +135,6 @@ export interface RequeueQuery {
     AtBoot: boolean;
     Now: Date;
     RetrySpacingMinutes: number;
+    /** Only documents created before this (`SafetyNetCutoff`): a younger one is left to its message. */
+    CreatedBefore: Date;
 }

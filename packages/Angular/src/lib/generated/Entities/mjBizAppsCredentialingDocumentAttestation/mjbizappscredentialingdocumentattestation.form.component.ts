@@ -16,7 +16,9 @@ export class mjBizAppsCredentialingDocumentAttestationFormComponent extends Base
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
+            { sectionKey: 'attestationDetails', sectionName: 'Attestation Details', isExpanded: true },
+            { sectionKey: 'recordingAndStatus', sectionName: 'Recording and Status', isExpanded: true },
+            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false },
             { sectionKey: 'mJBizAppsCredentialingApplicationDocuments', sectionName: 'Application Documents', isExpanded: false }
         ]);
     }

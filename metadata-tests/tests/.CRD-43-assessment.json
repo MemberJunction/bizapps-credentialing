@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-43 - Assessment",
+    "Description": "Assessment standards and results (layering plan Task 36): StandardAuthoringRules timing and passing score, CloneVersionToDraft propagation, Before Submission gate and SubmitApplication block, applicant SaveResponse/ConfirmResponse refusal, During Review gate on AdvanceApplication, Assessments.RecordResult server helper, RecordAssessmentResultOperation staff operation, Credentialing: Record Assessment Result hook action with HookRunAccess, applicant score withholding until Decided/Closed, and review workspace visibility.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-assessment checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-assessment"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "6B6A140B-0596-4CEB-A395-9F5EBC2F599E"
+  }
+}

@@ -1,8 +1,12 @@
-import { LogError, RunView, type BaseEntity, type UserInfo } from '@memberjunction/core';
+import { LogError, RunView, type BaseEntity } from '@memberjunction/core';
 import { IsValidUUID } from '@memberjunction/global';
-import { NOT_FOUND_REASON } from '@mj-biz-apps/credentialing-core';
+import { NOT_FOUND_REASON, OPERATION_ONLY_REASON } from '@mj-biz-apps/credentialing-core';
 import { LockedWrite } from './LockedWrite.js';
-import { OPERATION_ONLY_REASON, OperationWrite } from './OperationWrite.js';
+import { OperationWrite } from './OperationWrite.js';
+import { SystemUser } from './SystemUser.js';
+
+/** Why the system user reads a new row's parent (see `SubjectOfParent`). */
+const PARENT_SUBJECT_READ = 'Reading the subject of a new row\'s parent';
 
 /** What a caller is told when the server could not finish preparing an applicant-data write. */
 export const APPLICANT_ROW_NOT_SAVED_REASON = 'The record could not be saved. Try again in a moment.';
@@ -19,7 +23,7 @@ interface SubjectRow {
  *    {@link OPERATION_ONLY_REASON}, for every caller — staff and the system user included;
  * 2. an admitted save first sets the server-owned columns (`prepare`): the immutable columns are put
  *    back to the values the row was loaded with, and on a new row `SubjectID` is copied from its
- *    parent, read as the saving user (a parent the user cannot read refuses the save as not found);
+ *    parent, read as the system user (a parent that does not exist refuses the save as not found);
  * 3. only then does the platform save run — validation, permissions and the row filters of the
  *    saving user, on the values that are actually written.
  *
@@ -75,17 +79,23 @@ export class ApplicantRow {
     }
 
     /**
-     * The `SubjectID` of the parent row `parentID` of `parentEntityName`, read as the saving user
-     * (`user`, the entity's own) on the entity's provider (so inside the operation's transaction);
-     * null when that user cannot read it or it does not exist.
+     * The `SubjectID` of the parent row `parentID` of `parentEntityName`, read on the entity's provider
+     * (so inside the operation's transaction); null when it does not exist.
+     *
+     * Read as the system user: these rows are written only inside an operation (step 1), and the
+     * operation has already authorized the caller on the application or subject the parent belongs to
+     * (`SubjectAccess` / `ReviewAccess`). The caller's own row filter must not refuse the write a second
+     * time — under Collaboration's Visible Spaces filter a staff member added to the organization reads
+     * no application until a reconcile seats them, though the operation admitted them. The value read
+     * is only the parent's subject, which the new row must carry anyway; nothing is returned to the caller.
      */
-    public static async SubjectOfParent(entity: BaseEntity, user: UserInfo, parentEntityName: string, parentID: string | null): Promise<string | null> {
+    public static async SubjectOfParent(entity: BaseEntity, parentEntityName: string, parentID: string | null): Promise<string | null> {
         if (parentID == null || !IsValidUUID(parentID)) {
             return null;
         }
         const res = await RunView.FromMetadataProvider(LockedWrite.ProviderOf(entity)).RunView<SubjectRow>(
             { EntityName: parentEntityName, ExtraFilter: `ID = '${parentID}'`, Fields: ['SubjectID'], ResultType: 'simple', MaxRows: 1 },
-            user,
+            SystemUser.Get(PARENT_SUBJECT_READ),
         );
         if (!res.Success) {
             LogError(`Reading the subject of ${parentEntityName} ${parentID} failed: ${res.ErrorMessage}`);
@@ -96,12 +106,11 @@ export class ApplicantRow {
 
     /**
      * Sets a new row's `SubjectID` from its parent through `assign`, or returns the not-found sentence
-     * when the parent is not readable by the saving user (`user`, the entity's own). A saved row keeps
+     * when the parent does not exist ({@link SubjectOfParent}). A saved row keeps
      * its subject (`SubjectID` is immutable, restored by the caller).
      */
     public static async SubjectFromParent(
         entity: BaseEntity,
-        user: UserInfo,
         parentEntityName: string,
         parentID: string | null,
         assign: (subjectID: string) => void,
@@ -114,7 +123,7 @@ export class ApplicantRow {
             assign(known);
             return null;
         }
-        const subjectID = await ApplicantRow.SubjectOfParent(entity, user, parentEntityName, parentID);
+        const subjectID = await ApplicantRow.SubjectOfParent(entity, parentEntityName, parentID);
         if (subjectID == null) {
             return NOT_FOUND_REASON;
         }

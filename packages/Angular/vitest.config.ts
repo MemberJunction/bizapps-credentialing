@@ -79,6 +79,7 @@ export default defineConfig({
         inline: [
           /@memberjunction\/ng-/,
           /@memberjunction\/ui-primitives-core/,
+          /@mj-biz-apps\/[a-z]+-ng/,
           /@angular\//,
         ],
       },

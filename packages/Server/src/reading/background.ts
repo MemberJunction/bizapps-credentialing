@@ -1,5 +1,5 @@
 import { LogError, LogStatus } from '@memberjunction/core';
-import { CredentialingServices, ReadingQueue } from '@mj-biz-apps/credentialing-core-entities-server';
+import { Notifications, ReadingQueue } from '@mj-biz-apps/credentialing-core-entities-server';
 
 /** How long after the server has mounted its extensions the boot sweep starts. */
 export const BOOT_SWEEP_DELAY_MS = 10_000;
@@ -23,8 +23,7 @@ function sweep(atBoot: boolean): void {
 
 /**
  * Starts the reading queue's background work once the server has booted (called from the evidence
- * extension's `OnAllExtensionsMounted`): registers the nudge an upload sends after it commits, runs
- * the boot sweep shortly after, and then sweeps every `ReadingQueue.SweepEveryMinutes`. Both timers
+ * extension's `OnAllExtensionsMounted`): runs the boot sweep shortly after, and then sweeps every `ReadingQueue.SweepEveryMinutes`. Both timers
  * are unref'd, so they never keep the process alive. Idempotent.
  */
 export async function StartBackgroundReading(): Promise<void> {
@@ -35,7 +34,11 @@ export async function StartBackgroundReading(): Promise<void> {
         LogStatus('Credentialing: this server does not run background work (serverRole); documents are read by a worker server.');
         return;
     }
-    CredentialingServices.Register({ OnEvidenceStored: () => ReadingQueue.Nudge() });
+    // Reading, AI review runs and notification deliveries are worked by this server's work-queue host
+    // (credentialing.reading, credentialing.review-runs and credentialing.notifications); the sweep below is
+    // their safety net: it takes a row only when it is past the grace, still owed, and no live message names it.
+    // The outbox's post-commit nudge runs that same safety-net pass over the notifications.
+    Notifications.EnableDelivery();
     bootTimer = setTimeout(() => sweep(true), BOOT_SWEEP_DELAY_MS);
     bootTimer.unref();
     sweepTimer = setInterval(() => sweep(false), ReadingQueue.SweepEveryMinutes * 60_000);

@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-20 - Assignments",
+    "Description": "Verify Task 6 review assignments and reviewer Assignments screen read model: AssignReviewer with subject->application locks, conflict-of-interest gate, sequential ReviewerNumber, Review assigned NotificationLog outbox row, WithdrawAssignment, GetMyAssignments excluding newly conflicted subjects and leaking nothing of other reviewers, AttestNoConflict, CompleteAssignment, and unmeasured Pipeline median KPIs.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-assign checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-assign"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "F20A19B4-7C31-4E82-9D05-1A4E8B6C2020"
+  }
+}

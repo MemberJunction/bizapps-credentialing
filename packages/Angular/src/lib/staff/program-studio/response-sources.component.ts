@@ -10,7 +10,7 @@
 import { ChangeDetectorRef, Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RunView } from '@memberjunction/core';
-import { EscapeSQLString } from '@memberjunction/global';
+import { EscapeSQLString, UUIDsEqual } from '@memberjunction/global';
 import { BaseAngularComponent } from '@memberjunction/ng-base-types';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import { MJAlertComponent, MJButtonDirective } from '@memberjunction/ng-ui-components';
@@ -67,7 +67,7 @@ export class ResponseSourcesComponent extends BaseAngularComponent {
     }
     public set StandardID(value: string | null) {
         const normalized = value?.trim() || null;
-        if (normalized !== this._standardID) {
+        if (!UUIDsEqual(normalized, this._standardID)) {
             this._standardID = normalized;
             if (normalized != null && !this._isNew) {
                 void this.loadSources(normalized);
@@ -151,7 +151,7 @@ export class ResponseSourcesComponent extends BaseAngularComponent {
     public AddSelected(): void {
         if (!this.ViewState.CanEdit || !this.SelectedRequirementID) return;
         const req = this.AvailableToAdd.find(
-            (r) => r.ID.toLowerCase() === this.SelectedRequirementID.toLowerCase(),
+            (r) => UUIDsEqual(r.ID, this.SelectedRequirementID),
         );
         if (!req) return;
         this.Items = AddSourceItem(this.Items, req);
@@ -286,7 +286,7 @@ export class ResponseSourcesComponent extends BaseAngularComponent {
 
     private requirementName(requirementID: string): string {
         return (
-            this._requirements.find((r) => r.ID.toLowerCase() === requirementID.toLowerCase())
+            this._requirements.find((r) => UUIDsEqual(r.ID, requirementID))
                 ?.Name ?? 'required document'
         );
     }

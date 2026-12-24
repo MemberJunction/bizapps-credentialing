@@ -1,0 +1,11 @@
+[
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=credentialing.automation@memberjunction.local",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Automation"
+    },
+    "primaryKey": {
+      "ID": "E56A7694-45C5-4444-A3EA-069A52B2F3B3"
+    }
+  }
+]

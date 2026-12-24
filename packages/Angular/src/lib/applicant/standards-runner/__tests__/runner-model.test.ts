@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ApplicationWorkspace, WorkspaceStandard, WorkspaceStandardResponse } from '@mj-biz-apps/credentialing-core';
 import {
+    AssessmentAction,
     ApplicationCounts,
     ApplyResponseUpdate,
+    AssessmentStateLabel,
     CANNOT_PREFILL_BANNER,
     CONFIRMED_LOCKED_SENTENCE,
     FormatCitationChip,
@@ -50,6 +52,8 @@ function makeStandard(overrides: Partial<WorkspaceStandard> = {}): WorkspaceStan
         IntakeMode: 'Manual',
         IsEligibility: false,
         IsNewForVersion: false,
+        Flags: [],
+        MessageCount: 0,
         EvidenceHint: null,
         Response: makeResponse(),
         ...overrides,
@@ -69,6 +73,8 @@ function makeWorkspace(): ApplicationWorkspace {
             SubmittedAt: null,
             ConfirmedCount: 1,
             StandardCount: 3,
+            IsRenewal: false,
+            RenewalBanner: null,
             RequiresGoverningBodyAttestation: false,
             WithdrawalReason: null,
             CanPrefill: false,
@@ -85,12 +91,16 @@ function makeWorkspace(): ApplicationWorkspace {
                         Code: '1.1',
                         IsEligibility: true,
                         IsNewForVersion: false,
+                        Flags: [],
+                        MessageCount: 0,
                         Response: makeResponse({ ResponseID: 'R1', Status: 'Confirmed', ConfirmedByName: 'Applicant A', ConfirmedAt: '2026-11-17T11:00:00.000Z' }),
                     }),
                     makeStandard({
                         StandardID: 'ST222222-2222-2222-2222-222222222222',
                         Code: '1.2',
                         IsNewForVersion: true,
+                        Flags: [],
+                        MessageCount: 0,
                         Response: makeResponse({ ResponseID: 'R2', Status: 'Drafted', ResponseText: 'Draft text', SelfAssessment: 'Met' }),
                     }),
                 ],
@@ -105,11 +115,14 @@ function makeWorkspace(): ApplicationWorkspace {
                         StandardID: 'ST333333-3333-3333-3333-333333333333',
                         Code: '2.1',
                         IsNewForVersion: false,
+                        Flags: [],
+                        MessageCount: 0,
                         Response: makeResponse({ ResponseID: 'R3', Status: 'Empty' }),
                     }),
                 ],
             },
         ],
+        ApplicationMessageCount: 0,
     };
 }
 
@@ -138,6 +151,41 @@ describe('runner-model filters and counts', () => {
 
         expect(MatchesRunnerFilter(empty, 'all')).toBe(true);
         expect(MatchesRunnerFilter(confirmed, 'all')).toBe(true);
+
+        const pendingAssessment = makeStandard({
+            ResponseType: 'Assessment',
+            Assessment: { Timing: 'Before Submission', Status: 'Pending', Source: null, RecordedAt: null, Score: null, Session: null },
+        });
+        const passedAssessment = makeStandard({
+            ResponseType: 'Assessment',
+            Assessment: { Timing: 'Before Submission', Status: 'Passed', Source: 'Exam', RecordedAt: '2026-12-08T10:00:00Z', Score: null, Session: null },
+        });
+        expect(MatchesRunnerFilter(pendingAssessment, 'needs-review')).toBe(true);
+        expect(MatchesRunnerFilter(pendingAssessment, 'confirmed')).toBe(false);
+        expect(MatchesRunnerFilter(passedAssessment, 'needs-review')).toBe(false);
+        expect(MatchesRunnerFilter(passedAssessment, 'confirmed')).toBe(true);
+    });
+
+    it('excludes Assessment standards from confirmed/total response counts and maps assessment state labels', () => {
+        const ws = makeWorkspace();
+        ws.Sections[0].Standards.push(
+            makeStandard({
+                StandardID: 'ST-ASSESS',
+                Code: '1.3',
+                ResponseType: 'Assessment',
+                Assessment: { Timing: 'During Review', Status: 'Pending', Source: null, RecordedAt: null, Score: null, Session: null },
+            }),
+        );
+        expect(SectionCounts(ws.Sections[0])).toEqual({
+            SectionID: ws.Sections[0].SectionID,
+            Confirmed: 1,
+            Total: 2,
+            HasNew: true,
+            Percent: 50,
+        });
+        expect(AssessmentStateLabel('Pending')).toBe('Pending');
+        expect(AssessmentStateLabel('Passed')).toBe('Passed');
+        expect(AssessmentStateLabel('Failed')).toBe('Did not pass');
     });
 
     it('computes section counts, NEW marker, and application totals', () => {
@@ -186,6 +234,14 @@ describe('runner-model copy and card actions', () => {
         expect(IntakeSentence('Prefill')).toBe('The assistant may draft this answer from your documents. You confirm it.');
         expect(ResponseStateLabel('Empty')).toBe('Not started');
         expect(ResponseStateLabel('Confirmed')).toBe('Confirmed');
+    });
+
+    it('says an answer a renewal carried forward was carried, whatever the intake mode, until it is confirmed', () => {
+        const carried = 'Carried forward from your previous application. Review it before you confirm it.';
+        expect(IntakeSentence('Manual', { SourceType: 'Prior Response', Status: 'Prefilled' })).toBe(carried);
+        expect(IntakeSentence('Prefill', { SourceType: 'Prior Response', Status: 'Prefilled' })).toBe(carried);
+        expect(IntakeSentence('Manual', { SourceType: 'Prior Response', Status: 'Confirmed' })).toBe('Nothing is drafted for this standard. Write your own answer.');
+        expect(IntakeSentence('Prefill', { SourceType: 'Document Extraction', Status: 'Prefilled' })).toBe('The assistant may draft this answer from your documents. You confirm it.');
     });
 
     it('allows Edit answer when not editing, disables Read and confirm with its reason when incomplete', () => {
@@ -278,5 +334,24 @@ describe('runner-model prefill and citation formatting', () => {
         expect(
             FormatRefreshSummary({ Prefilled: 3, Located: 1, MarkedStale: 0, Cleared: 0, Unchanged: 0 }),
         ).toBe('3 answers drafted, 0 unchanged.');
+    });
+});
+
+describe('AssessmentAction', () => {
+    it.each([true, false])('offers the interview when it is ready, and says staff are reviewing a finished one (opened here: %s)', (here) => {
+        expect(AssessmentAction('Ready', here)).toEqual({ Label: 'Start interview', Note: null });
+        expect(AssessmentAction('Awaiting Review', here)).toEqual({ Label: null, Note: 'Finished. Staff are reviewing it.' });
+        expect(AssessmentAction(null, here)).toEqual({ Label: null, Note: null });
+    });
+
+    it('continues an interview left in this tab, and warns that starting one open elsewhere begins again', () => {
+        expect(AssessmentAction('In Progress', true)).toEqual({
+            Label: 'Continue interview',
+            Note: 'You have not finished this interview. Continue it soon, or it is scored as it is.',
+        });
+        expect(AssessmentAction('In Progress', false)).toEqual({
+            Label: 'Start interview',
+            Note: 'You have an interview open in another tab or browser. Go back there to continue it: starting here begins a new one.',
+        });
     });
 });

@@ -4,6 +4,11 @@ import {
     type ApplicationActor,
     type ApplicationStatus,
 } from '../ApplicationLifecycleRules.js';
+import type {
+    ApplicationKind,
+    OptionalStage,
+    StagePlan,
+} from '../StagePlanRules.js';
 import type { VersionStatus } from '../VersionLifecycleRules.js';
 
 const ALL_STATUSES: readonly ApplicationStatus[] = [
@@ -12,12 +17,31 @@ const ALL_STATUSES: readonly ApplicationStatus[] = [
     'Screening',
     'In Review',
     'Info Requested',
+    'Site Visit',
+    'Team Report',
+    'Response to Report',
     'Committee',
     'Executive Sign-Off',
     'Decided',
     'Closed',
     'Withdrawn',
 ];
+
+function planWith(enabled: readonly OptionalStage[]): StagePlan {
+    return {
+        Enabled: new Set(enabled),
+        ResponseWindowDays: enabled.includes('Response to Report') ? 14 : null,
+        DecisionMode: 'Passive Window',
+        AIPreReviewOnSubmit: true,
+    };
+}
+
+function legacyPlan(requiresScreening: boolean, requiresExecutiveApproval: boolean): StagePlan {
+    const enabled: OptionalStage[] = [];
+    if (requiresScreening) enabled.push('Screening');
+    if (requiresExecutiveApproval) enabled.push('Executive Sign-Off');
+    return planWith(enabled);
+}
 
 describe('ApplicationLifecycleRules', () => {
     describe('IsLive', () => {
@@ -27,6 +51,9 @@ describe('ApplicationLifecycleRules', () => {
             ['Screening', true],
             ['In Review', true],
             ['Info Requested', true],
+            ['Site Visit', true],
+            ['Team Report', true],
+            ['Response to Report', true],
             ['Committee', true],
             ['Executive Sign-Off', true],
             ['Decided', false],
@@ -83,10 +110,14 @@ describe('ApplicationLifecycleRules', () => {
         it.each(whitelistCases)(
             '$From -> $To as $Actor (screening=$RequiresScreening, exec=$RequiresExecutiveApproval) -> $Allowed',
             ({ From, To, Actor, RequiresScreening, RequiresExecutiveApproval, Allowed }) => {
-                const result = ApplicationLifecycleRules.CanTransition(From, To, Actor, {
-                    RequiresScreening,
-                    RequiresExecutiveApproval,
-                });
+                const result = ApplicationLifecycleRules.CanTransition(
+                    From,
+                    To,
+                    Actor,
+                    legacyPlan(RequiresScreening, RequiresExecutiveApproval),
+                    'Initial',
+                    false
+                );
                 if (Allowed) {
                     expect(result).toEqual({ Allowed: true });
                 } else {
@@ -98,21 +129,43 @@ describe('ApplicationLifecycleRules', () => {
             }
         );
 
-        it('refuses every unlisted pair in the 10x10 matrix for both actors', () => {
+        it('refuses every unlisted pair in the status matrix for all actors', () => {
             const allowedSet = new Set(
                 whitelistCases.filter((c) => c.Allowed).map((c) => `${c.From}|${c.To}`)
             );
             for (const from of ALL_STATUSES) {
                 for (const to of ALL_STATUSES) {
-                    if (allowedSet.has(`${from}|${to}`)) {
-                        continue;
+                    if (!allowedSet.has(`${from}|${to}`)) {
+                        for (const actor of ['Applicant', 'Staff'] as const) {
+                            for (const plan of [legacyPlan(false, false), legacyPlan(true, true)]) {
+                                expect(
+                                    ApplicationLifecycleRules.CanTransition(
+                                        from,
+                                        to,
+                                        actor,
+                                        plan,
+                                        'Initial',
+                                        false
+                                    )
+                                ).toEqual({
+                                    Allowed: false,
+                                    Reason: `An application cannot move from ${from} to ${to}.`,
+                                });
+                            }
+                        }
                     }
-                    for (const actor of ['Applicant', 'Staff'] as const) {
-                        for (const flags of [
-                            { RequiresScreening: false, RequiresExecutiveApproval: false },
-                            { RequiresScreening: true, RequiresExecutiveApproval: true },
-                        ]) {
-                            expect(ApplicationLifecycleRules.CanTransition(from, to, actor, flags)).toEqual({
+                    if (!(from === 'Committee' && to === 'Executive Sign-Off')) {
+                        for (const plan of [legacyPlan(false, false), legacyPlan(true, true)]) {
+                            expect(
+                                ApplicationLifecycleRules.CanTransition(
+                                    from,
+                                    to,
+                                    'System',
+                                    plan,
+                                    'Initial',
+                                    false
+                                )
+                            ).toEqual({
                                 Allowed: false,
                                 Reason: `An application cannot move from ${from} to ${to}.`,
                             });
@@ -120,6 +173,160 @@ describe('ApplicationLifecycleRules', () => {
                     }
                 }
             }
+        });
+
+        it('staff moves In Review -> Site Visit only when Site Visit is enabled', () => {
+            expect(
+                ApplicationLifecycleRules.CanTransition(
+                    'In Review',
+                    'Site Visit',
+                    'Staff',
+                    planWith(['Site Visit']),
+                    'Initial',
+                    false
+                )
+            ).toEqual({ Allowed: true });
+
+            expect(
+                ApplicationLifecycleRules.CanTransition(
+                    'In Review',
+                    'Site Visit',
+                    'Staff',
+                    planWith([]),
+                    'Initial',
+                    false
+                )
+            ).toEqual({
+                Allowed: false,
+                Reason: 'An application cannot move from In Review to Site Visit.',
+            });
+        });
+
+        it('In Review -> Committee is refused when Site Visit is enabled', () => {
+            expect(
+                ApplicationLifecycleRules.CanTransition(
+                    'In Review',
+                    'Committee',
+                    'Staff',
+                    planWith(['Site Visit']),
+                    'Initial',
+                    false
+                )
+            ).toEqual({
+                Allowed: false,
+                Reason: 'An application cannot move from In Review to Committee.',
+            });
+        });
+
+        it('Info Requested returns only to In Review', () => {
+            const fullPlan = planWith([
+                'Screening',
+                'Site Visit',
+                'Team Report',
+                'Response to Report',
+                'Executive Sign-Off',
+            ]);
+            expect(
+                ApplicationLifecycleRules.CanTransition(
+                    'Info Requested',
+                    'In Review',
+                    'Staff',
+                    fullPlan,
+                    'Initial',
+                    false
+                )
+            ).toEqual({ Allowed: true });
+
+            for (const other of ALL_STATUSES) {
+                if (other === 'In Review') continue;
+                expect(
+                    ApplicationLifecycleRules.CanTransition(
+                        'Info Requested',
+                        other,
+                        'Staff',
+                        fullPlan,
+                        'Initial',
+                        false
+                    ).Allowed
+                ).toBe(false);
+            }
+        });
+
+        it('the System actor still only moves Committee -> Executive Sign-Off', () => {
+            expect(
+                ApplicationLifecycleRules.CanTransition(
+                    'Committee',
+                    'Executive Sign-Off',
+                    'System',
+                    planWith(['Executive Sign-Off']),
+                    'Initial',
+                    false
+                )
+            ).toEqual({ Allowed: true });
+
+            expect(
+                ApplicationLifecycleRules.CanTransition(
+                    'Committee',
+                    'Executive Sign-Off',
+                    'System',
+                    planWith([]),
+                    'Initial',
+                    false
+                )
+            ).toEqual({
+                Allowed: false,
+                Reason: 'An application cannot move from Committee to Executive Sign-Off.',
+            });
+
+            expect(
+                ApplicationLifecycleRules.CanTransition(
+                    'In Review',
+                    'Site Visit',
+                    'System',
+                    planWith(['Site Visit']),
+                    'Initial',
+                    false
+                ).Allowed
+            ).toBe(false);
+        });
+    });
+
+    describe('IsLegalEdge', () => {
+        it('admits Executive Sign-Off -> Decided and every live stage -> Withdrawn', () => {
+            const plan = planWith(['Executive Sign-Off']);
+            expect(
+                ApplicationLifecycleRules.IsLegalEdge('Executive Sign-Off', 'Decided', plan, 'Initial', false)
+            ).toBe(true);
+
+            for (const status of ALL_STATUSES) {
+                const expected = ApplicationLifecycleRules.IsLive(status);
+                expect(
+                    ApplicationLifecycleRules.IsLegalEdge(status, 'Withdrawn', plan, 'Initial', false)
+                ).toBe(expected);
+            }
+        });
+
+        it('refuses In Review -> Committee when Site Visit is on', () => {
+            expect(
+                ApplicationLifecycleRules.IsLegalEdge(
+                    'In Review',
+                    'Committee',
+                    planWith(['Site Visit']),
+                    'Initial',
+                    false
+                )
+            ).toBe(false);
+        });
+
+        it('admits Draft -> Submitted, In Review <-> Info Requested, Decided -> Closed, and follow-up resolution', () => {
+            const plan = planWith(['Site Visit', 'Team Report', 'Response to Report', 'Executive Sign-Off']);
+            expect(ApplicationLifecycleRules.IsLegalEdge('Draft', 'Submitted', plan, 'Initial', false)).toBe(true);
+            expect(ApplicationLifecycleRules.IsLegalEdge('In Review', 'Info Requested', plan, 'Initial', false)).toBe(true);
+            expect(ApplicationLifecycleRules.IsLegalEdge('Info Requested', 'In Review', plan, 'Initial', false)).toBe(true);
+            expect(ApplicationLifecycleRules.IsLegalEdge('Decided', 'Closed', plan, 'Initial', false)).toBe(true);
+            expect(ApplicationLifecycleRules.IsLegalEdge('In Review', 'Decided', plan, 'Monitoring Report', false)).toBe(true);
+            expect(ApplicationLifecycleRules.IsLegalEdge('In Review', 'Committee', plan, 'Monitoring Report', false)).toBe(false);
+            expect(ApplicationLifecycleRules.IsLegalEdge('Closed', 'Draft', plan, 'Initial', false)).toBe(false);
         });
     });
 
@@ -130,6 +337,9 @@ describe('ApplicationLifecycleRules', () => {
             'Screening',
             'In Review',
             'Info Requested',
+            'Site Visit',
+            'Team Report',
+            'Response to Report',
             'Committee',
             'Executive Sign-Off',
         ];
@@ -139,6 +349,9 @@ describe('ApplicationLifecycleRules', () => {
             'Screening',
             'In Review',
             'Info Requested',
+            'Site Visit',
+            'Team Report',
+            'Response to Report',
         ];
 
         it.each(ALL_STATUSES)('Staff withdrawing from %s', (status) => {
@@ -175,20 +388,26 @@ describe('ApplicationLifecycleRules', () => {
                 });
             }
         });
+
+        it.each(ALL_STATUSES)('System cannot withdraw from %s', (status) => {
+            expect(ApplicationLifecycleRules.CanWithdraw(status, 'System', 'Sweep').Allowed).toBe(false);
+        });
     });
 
     describe('CanStart', () => {
-        it('allows starting on an Active version when subject type matches and no live non-historical application exists', () => {
+        it('allows starting on an Active version when subject type matches and no live non-historical Initial/Renewal exists', () => {
             expect(
                 ApplicationLifecycleRules.CanStart(
                     [
-                        { Status: 'Decided', IsHistorical: false },
-                        { Status: 'Withdrawn', IsHistorical: false },
-                        { Status: 'Draft', IsHistorical: true },
+                        { Status: 'Decided', IsHistorical: false, Kind: 'Initial' },
+                        { Status: 'Withdrawn', IsHistorical: false, Kind: 'Renewal' },
+                        { Status: 'Draft', IsHistorical: true, Kind: 'Initial' },
+                        { Status: 'In Review', IsHistorical: false, Kind: 'Monitoring Report' },
                     ],
                     'Active',
                     'Organization',
-                    'Organization'
+                    'Organization',
+                    'Initial'
                 )
             ).toEqual({ Allowed: true });
         });
@@ -197,7 +416,7 @@ describe('ApplicationLifecycleRules', () => {
             'refuses starting on a %s version',
             (versionStatus) => {
                 expect(
-                    ApplicationLifecycleRules.CanStart([], versionStatus, 'Person', 'Organization')
+                    ApplicationLifecycleRules.CanStart([], versionStatus, 'Person', 'Organization', 'Initial')
                 ).toEqual({
                     Allowed: false,
                     Reason: 'Applications can be started only on an active version.',
@@ -207,20 +426,32 @@ describe('ApplicationLifecycleRules', () => {
 
         it('refuses when subject type differs from program subject type', () => {
             expect(
-                ApplicationLifecycleRules.CanStart([], 'Active', 'Person', 'Organization')
+                ApplicationLifecycleRules.CanStart([], 'Active', 'Person', 'Organization', 'Initial')
             ).toEqual({
                 Allowed: false,
                 Reason: 'This program credentials Person subjects.',
             });
         });
 
-        it('refuses when a live non-historical application already exists', () => {
+        it('lets a Monitoring Report start beside an open Renewal and refuses a second Initial', () => {
+            const openRenewal = [{ Status: 'In Review' as ApplicationStatus, IsHistorical: false, Kind: 'Renewal' as ApplicationKind }];
             expect(
                 ApplicationLifecycleRules.CanStart(
-                    [{ Status: 'In Review', IsHistorical: false }],
+                    openRenewal,
                     'Active',
                     'Organization',
-                    'Organization'
+                    'Organization',
+                    'Monitoring Report'
+                )
+            ).toEqual({ Allowed: true });
+
+            expect(
+                ApplicationLifecycleRules.CanStart(
+                    openRenewal,
+                    'Active',
+                    'Organization',
+                    'Organization',
+                    'Initial'
                 )
             ).toEqual({
                 Allowed: false,

@@ -23,27 +23,41 @@ import { ChangeDetectorRef, Component, EventEmitter, Input, Output, inject } fro
 import { FormsModule } from '@angular/forms';
 import { BaseAngularComponent } from '@memberjunction/ng-base-types';
 import { MJButtonDirective, MJDropdownComponent, MJNumericInputComponent, MJSwitchComponent } from '@memberjunction/ng-ui-components';
-import { VersionSettingsRules, type CreateCommitteeOutput, type VersionNumberSetting } from '@mj-biz-apps/credentialing-core';
+import { VersionSettingsRules, type CreateCommitteeOutput, type VersionNumberSetting, type VersionSetting } from '@mj-biz-apps/credentialing-core';
 import type { mjBizAppsCredentialingProgramVersionEntity } from '@mj-biz-apps/credentialing-entities';
 import { NewCommitteeFormComponent } from './new-committee-form.component';
-import type { CommitteeRow, CommitteeTypeRow } from './studio-data';
+import { HooksComponent } from './hooks.component';
+import { StagePlanComponent } from './stage-plan.component';
+import type { CommitteeRow, CommitteeTypeRow, HookRow, IntakeFormRow, StageRow } from './studio-data';
 import { StudioViewModel, type SettingsTierEditable } from './studio-view-model';
 import { StudioMessages } from '../studio-messages';
 
 type VersionField = keyof mjBizAppsCredentialingProgramVersionEntity;
-type IntegerField = Extract<VersionNumberSetting, 'PeerReviewerCount' | 'PassiveApprovalWindowDays' | 'MinimumObservations' | 'MinimumReviewers'>;
+type IntegerField = Extract<
+    VersionNumberSetting,
+    'PeerReviewerCount' | 'PassiveApprovalWindowDays' | 'CredentialTermMonths' | 'RenewalLeadDays' | 'MinimumObservations' | 'MinimumReviewers'
+>;
 type RateField = Extract<VersionNumberSetting, 'MinimumAgreeRate' | 'MinimumReplayFloor'>;
+type TextField = Extract<VersionField, 'ExpiryReminderLeadDays'>;
+type ReadonlyField = Extract<VersionField, 'CommunicationMode'>;
 type FlagField = Extract<
     VersionField,
-    'RequiresScreening' | 'RequiresExecutiveApproval' | 'RequiresGoverningBodyAttestation' | 'AgentObservationsVisibleToReviewers' | 'PromotionEnabled' | 'AutoCarryForwardOnRenewal'
+    | 'RequiresGoverningBodyAttestation'
+    | 'FollowUpRequiresCommittee'
+    | 'AgentObservationsVisibleToReviewers'
+    | 'PromotionEnabled'
+    | 'AutoCarryForwardOnRenewal'
 >;
 
 /** One setting on screen: which column it edits, how, and its label. */
 export type SettingDescriptor =
     | { Kind: 'integer'; Field: IntegerField; Label: string; Unit: string }
     | { Kind: 'rate'; Field: RateField; Label: string }
+    | { Kind: 'text'; Field: TextField; Label: string; Placeholder: string }
+    | { Kind: 'readonly'; Field: ReadonlyField; Label: string }
     | { Kind: 'flag'; Field: FlagField; Label: string }
-    | { Kind: 'committee'; Field: Extract<VersionField, 'CommitteeID'>; Label: string };
+    | { Kind: 'committee'; Field: Extract<VersionField, 'CommitteeID'>; Label: string }
+    | { Kind: 'intakeForm'; Field: Extract<VersionField, 'IntakeFormID'>; Label: string };
 
 export type SettingsTier = keyof SettingsTierEditable;
 
@@ -78,10 +92,14 @@ const LABELS = VersionSettingsRules.Labels;
 const DESCRIPTORS: Readonly<Record<string, SettingDescriptor>> = {
     PeerReviewerCount: { Kind: 'integer', Field: 'PeerReviewerCount', Label: LABELS.PeerReviewerCount, Unit: 'reviewers' },
     PassiveApprovalWindowDays: { Kind: 'integer', Field: 'PassiveApprovalWindowDays', Label: LABELS.PassiveApprovalWindowDays, Unit: 'days' },
-    RequiresScreening: { Kind: 'flag', Field: 'RequiresScreening', Label: LABELS.RequiresScreening },
-    RequiresExecutiveApproval: { Kind: 'flag', Field: 'RequiresExecutiveApproval', Label: LABELS.RequiresExecutiveApproval },
+    CredentialTermMonths: { Kind: 'integer', Field: 'CredentialTermMonths', Label: LABELS.CredentialTermMonths, Unit: 'months' },
+    RenewalLeadDays: { Kind: 'integer', Field: 'RenewalLeadDays', Label: LABELS.RenewalLeadDays, Unit: 'days' },
+    ExpiryReminderLeadDays: { Kind: 'text', Field: 'ExpiryReminderLeadDays', Label: LABELS.ExpiryReminderLeadDays, Placeholder: 'e.g. 90,30' },
+    CommunicationMode: { Kind: 'readonly', Field: 'CommunicationMode', Label: LABELS.CommunicationMode },
     RequiresGoverningBodyAttestation: { Kind: 'flag', Field: 'RequiresGoverningBodyAttestation', Label: LABELS.RequiresGoverningBodyAttestation },
+    FollowUpRequiresCommittee: { Kind: 'flag', Field: 'FollowUpRequiresCommittee', Label: LABELS.FollowUpRequiresCommittee },
     CommitteeID: { Kind: 'committee', Field: 'CommitteeID', Label: LABELS.CommitteeID },
+    IntakeFormID: { Kind: 'intakeForm', Field: 'IntakeFormID', Label: LABELS.IntakeFormID },
     MinimumAgreeRate: { Kind: 'rate', Field: 'MinimumAgreeRate', Label: LABELS.MinimumAgreeRate },
     MinimumObservations: { Kind: 'integer', Field: 'MinimumObservations', Label: LABELS.MinimumObservations, Unit: 'findings' },
     MinimumReviewers: { Kind: 'integer', Field: 'MinimumReviewers', Label: LABELS.MinimumReviewers, Unit: 'reviewers' },
@@ -91,14 +109,27 @@ const DESCRIPTORS: Readonly<Record<string, SettingDescriptor>> = {
     AutoCarryForwardOnRenewal: { Kind: 'flag', Field: 'AutoCarryForwardOnRenewal', Label: LABELS.AutoCarryForwardOnRenewal },
 };
 
+const STAGE_PLAN_FIELDS: ReadonlySet<string> = new Set([
+    'RequiresScreening',
+    'RequiresExecutiveApproval',
+    'DecisionMode',
+    'PanelVoteThreshold',
+    'AIPreReviewOnSubmit',
+]);
+
 function group(tier: SettingsTier, heading: string, frozenNote: string, fields: readonly string[]): SettingsGroup {
-    return { Tier: tier, Heading: heading, FrozenNote: frozenNote, Settings: fields.map((f) => DESCRIPTORS[f]) };
+    return {
+        Tier: tier,
+        Heading: heading,
+        FrozenNote: frozenNote,
+        Settings: fields.filter((f) => !STAGE_PLAN_FIELDS.has(f)).map((f) => DESCRIPTORS[f]),
+    };
 }
 
 @Component({
     standalone: true,
     selector: 'bizapps-cred-version-settings',
-    imports: [FormsModule, MJButtonDirective, MJDropdownComponent, MJNumericInputComponent, MJSwitchComponent, NewCommitteeFormComponent],
+    imports: [FormsModule, MJButtonDirective, MJDropdownComponent, MJNumericInputComponent, MJSwitchComponent, NewCommitteeFormComponent, StagePlanComponent, HooksComponent],
     templateUrl: './version-settings.component.html',
     styleUrls: ['./version-settings.component.scss'],
 })
@@ -130,6 +161,12 @@ export class VersionSettingsComponent extends BaseAngularComponent {
     }
     /** The committee types a new committee can have. */
     @Input() CommitteeTypes: readonly CommitteeTypeRow[] = [];
+    /** Published non-template forms available as the version's intake form. */
+    @Input() IntakeForms: readonly IntakeFormRow[] = [];
+    /** All `ProgramVersionStage` rows for the loaded program; filtered to `Version`. */
+    @Input() Stages: readonly StageRow[] = [];
+    /** All `ProgramVersionHook` rows for the loaded program; filtered to `Version`. */
+    @Input() Hooks: readonly HookRow[] = [];
 
     /** Emits the version ID after its settings were saved. */
     @Output() Saved = new EventEmitter<string>();
@@ -141,8 +178,8 @@ export class VersionSettingsComponent extends BaseAngularComponent {
     public readonly Groups = VersionSettingsComponent.Groups;
     public IsSaving = false;
     public ErrorMessage = '';
-    /** The number setting {@link ErrorMessage} is about, or null when it belongs beside the Save button. */
-    public ErrorField: VersionNumberSetting | null = null;
+    /** The setting {@link ErrorMessage} is about, or null when it belongs beside the Save button. */
+    public ErrorField: VersionSetting | null = null;
     public SavedMessage = '';
     /** The new-committee form is open. */
     public IsCommitteeFormOpen = false;
@@ -185,8 +222,16 @@ export class VersionSettingsComponent extends BaseAngularComponent {
         return VersionSettingsRules.NumberRanges[field].Max;
     }
 
-    /** The refusal about one number setting, or ''. */
-    public FieldError(field: VersionNumberSetting): string {
+    /** The display label for CommunicationMode (one value in v1). */
+    public static CommunicationModeLabel(value: string | null | undefined): string {
+        if (value == null || value === 'Staff Mediated') {
+            return 'Staff mediated';
+        }
+        return value;
+    }
+
+    /** The refusal about one field setting, or ''. */
+    public FieldError(field: VersionSetting): string {
         return this.ErrorField === field ? this.ErrorMessage : '';
     }
 
@@ -241,6 +286,10 @@ export class VersionSettingsComponent extends BaseAngularComponent {
         return [...this.Committees];
     }
 
+    public get IntakeFormChoices(): IntakeFormRow[] {
+        return [...this.IntakeForms];
+    }
+
     public InputID(field: string): string {
         return `cred-settings-${field}`;
     }
@@ -256,10 +305,16 @@ export class VersionSettingsComponent extends BaseAngularComponent {
                 return `${v[setting.Field]} ${setting.Unit}`;
             case 'rate':
                 return `${Math.round(v[setting.Field] * 1000) / 10}%`;
+            case 'text':
+                return v[setting.Field] ?? '';
+            case 'readonly':
+                return VersionSettingsComponent.CommunicationModeLabel(v[setting.Field]);
             case 'flag':
                 return v[setting.Field] ? 'Yes' : 'No';
             case 'committee':
                 return this.committeeName(v.CommitteeID) ?? 'None chosen';
+            case 'intakeForm':
+                return this.intakeFormName(v.IntakeFormID) ?? 'None';
         }
     }
 
@@ -269,10 +324,17 @@ export class VersionSettingsComponent extends BaseAngularComponent {
             return;
         }
         this.clearMessages();
-        const problem = this.numbersEditable ? VersionSettingsRules.FirstRangeProblem(version) : null;
-        if (problem != null) {
-            this.showError(problem.Reason);
-            return;
+        if (this.numbersEditable) {
+            const problem = VersionSettingsRules.FirstRangeProblem(version);
+            if (problem != null) {
+                this.showError(problem.Reason);
+                return;
+            }
+            const leadCheck = VersionSettingsRules.CheckReminderLeadDays(version.ExpiryReminderLeadDays);
+            if (!leadCheck.Allowed && leadCheck.Reason != null) {
+                this.showError(leadCheck.Reason);
+                return;
+            }
         }
         this.IsSaving = true;
         this.cdr.markForCheck();
@@ -325,10 +387,10 @@ export class VersionSettingsComponent extends BaseAngularComponent {
         this.cdr.markForCheck();
     }
 
-    /** Shows a refusal beside the number setting it names; one that means the screen is out of date also reloads. */
+    /** Shows a refusal beside the setting it names; one that means the screen is out of date also reloads. */
     private showError(message: string): void {
         this.ErrorMessage = message;
-        this.ErrorField = VersionSettingsRules.NumberSettingFor(message);
+        this.ErrorField = VersionSettingsRules.SettingFor(message);
         if (StudioMessages.MeansStaleView(message)) {
             this.ReloadRequested.emit();
         }
@@ -341,5 +403,13 @@ export class VersionSettingsComponent extends BaseAngularComponent {
         }
         const wanted = id.toLowerCase();
         return this.Committees.find((c) => c.ID.toLowerCase() === wanted)?.Name ?? this.Version?.Committee ?? null;
+    }
+
+    private intakeFormName(id: string | null): string | null {
+        if (id == null) {
+            return null;
+        }
+        const wanted = id.toLowerCase();
+        return this.IntakeForms.find((f) => f.ID.toLowerCase() === wanted)?.Name ?? this.Version?.IntakeForm ?? null;
     }
 }

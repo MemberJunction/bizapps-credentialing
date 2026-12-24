@@ -1,0 +1,125 @@
+<div class="cred-space-tab">
+    @if (IsLoading) {
+        <mj-loading Text="Loading application summary..."></mj-loading>
+    } @else if (ErrorMessage) {
+        <mj-alert Variant="error" Title="Could not load application" [Message]="ErrorMessage"></mj-alert>
+    } @else if (EmptyMessage) {
+        <mj-empty-state
+            Icon="fa-solid fa-file-shield"
+            [Title]="EmptyTitle"
+            [Message]="EmptyMessage"
+            Role="status">
+        </mj-empty-state>
+    } @else if (View; as vm) {
+        @if (NavigationError) {
+            <mj-alert
+                Variant="warning"
+                [Message]="NavigationError"
+                [Dismissible]="true"
+                (Dismissed)="NavigationError = ''">
+            </mj-alert>
+        }
+
+        <header class="cred-space-tab__header">
+            <div class="cred-space-tab__title-group">
+                <div class="cred-space-tab__badges">
+                    <span class="cred-space-tab__badge cred-space-tab__badge--stage">{{ vm.Stage }}</span>
+                    <span class="cred-space-tab__badge">Status: {{ vm.Status }}</span>
+                    @if (vm.IsRenewal) {
+                        <span class="cred-space-tab__badge">Renewal</span>
+                    }
+                    <span class="cred-space-tab__badge">{{ vm.Audience }}</span>
+                </div>
+                <h2 class="cred-space-tab__title">{{ vm.SubjectLabel }}</h2>
+                <p class="cred-space-tab__subtitle">
+                    {{ vm.ProgramName }} ({{ vm.VersionLabel }})
+                    @if (vm.OrganizationName) {
+                        · {{ vm.OrganizationName }}
+                    }
+                </p>
+            </div>
+
+            <button
+                mjButton
+                Variant="primary"
+                type="button"
+                (click)="OpenInCredentialing()">
+                <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                Open in Credentialing ({{ vm.ReturnNavLabel }})
+            </button>
+        </header>
+
+        <div class="cred-space-tab__grid">
+            <section class="cred-space-tab__card" aria-label="Application overview">
+                <h3 class="cred-space-tab__card-title">Status &amp; stage</h3>
+                <dl class="cred-space-tab__facts">
+                    <div class="cred-space-tab__fact">
+                        <dt>Stage</dt>
+                        <dd>{{ vm.Stage }}</dd>
+                    </div>
+                    <div class="cred-space-tab__fact">
+                        <dt>Status</dt>
+                        <dd>{{ vm.Status }}</dd>
+                    </div>
+                    @if (vm.SubmittedLabel) {
+                        <div class="cred-space-tab__fact">
+                            <dt>Submitted</dt>
+                            <dd>{{ vm.SubmittedLabel }}</dd>
+                        </div>
+                    }
+                    @if (vm.StageEnteredLabel) {
+                        <div class="cred-space-tab__fact">
+                            <dt>Stage entered</dt>
+                            <dd>{{ vm.StageEnteredLabel }}</dd>
+                        </div>
+                    }
+                    @if (vm.ProgressSummary) {
+                        <div class="cred-space-tab__fact">
+                            <dt>Progress</dt>
+                            <dd>{{ vm.ProgressSummary }}</dd>
+                        </div>
+                    }
+                    @if (vm.AssignmentStatus) {
+                        <div class="cred-space-tab__fact">
+                            <dt>Assignment</dt>
+                            <dd>{{ vm.AssignmentStatus }}</dd>
+                        </div>
+                    }
+                    @if (vm.AttestationLabel) {
+                        <div class="cred-space-tab__fact">
+                            <dt>Conflict check</dt>
+                            <dd>{{ vm.AttestationLabel }}</dd>
+                        </div>
+                    }
+                </dl>
+            </section>
+
+            <section class="cred-space-tab__card" aria-label="Due dates">
+                <h3 class="cred-space-tab__card-title">Due dates</h3>
+                @if (vm.DueDates.length === 0) {
+                    <p class="cred-space-tab__muted">No due dates recorded.</p>
+                } @else {
+                    <ul class="cred-space-tab__list">
+                        @for (due of vm.DueDates; track due.Label) {
+                            <li class="cred-space-tab__list-row">
+                                <span class="cred-space-tab__list-label">{{ due.Label }}</span>
+                                <strong class="cred-space-tab__list-value">{{ due.Value }}</strong>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+
+        @if (vm.InScopeSections.length > 0) {
+            <section class="cred-space-tab__card" aria-label="Assigned sections">
+                <h3 class="cred-space-tab__card-title">Assigned sections</h3>
+                <ul class="cred-space-tab__chips">
+                    @for (sectionName of vm.InScopeSections; track sectionName) {
+                        <li class="cred-space-tab__chip">{{ sectionName }}</li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+</div>

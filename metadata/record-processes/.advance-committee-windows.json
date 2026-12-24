@@ -1,0 +1,25 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing: Advance Committee Windows",
+      "Description": "Every five minutes, advances each application at Committee whose passive-approval window has closed.",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Applications",
+      "Status": "Active",
+      "WorkType": "Action",
+      "ActionID": "@lookup:MJ: Actions.Name=Credentialing: Advance Committee Window",
+      "InputMapping": "{\"ApplicationID\":\"recordId\"}",
+      "ScopeType": "Filter",
+      "ScopeFilter": "Status = 'Committee' AND IsHistorical = 0 AND CommitteeWindowClosesAt <= GETUTCDATE()",
+      "SkipUnchanged": false,
+      "OnDemandEnabled": true,
+      "ScheduleEnabled": true,
+      "CronExpression": "0 */5 * * * *",
+      "Timezone": "UTC",
+      "BatchSize": 50,
+      "MaxConcurrency": 1
+    },
+    "primaryKey": {
+      "ID": "283701B0-EF40-4B82-8F70-150E1FBE6710"
+    }
+  }
+]

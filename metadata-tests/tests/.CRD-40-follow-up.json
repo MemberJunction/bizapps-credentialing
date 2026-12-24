@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-40 - Follow-up",
+    "Description": "Follow-up applications (layering plan Task 25): Monitoring Report, Interim Report, and Substantive Change scoping across workspace/submission gate/ContextPacket/ReviewWorkspace, Review Focus 5 anonymity scan on follow-up applicant workspace, running concurrently with open renewal, direct ResolveFollowUp (Met closes, Not Met preserves standing and notifies staff), FollowUpRequiresCommittee=1 committee decision signing resolving linked conditions in same transaction, concurrent monitoring reports on distinct conditions, and withdrawal reopening conditions.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All seven cred-follow-up checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-follow-up"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "40E8D2A1-6C3B-4B94-9E12-7F4B8A2D5011"
+  }
+}

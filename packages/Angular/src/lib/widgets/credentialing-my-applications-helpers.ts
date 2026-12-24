@@ -81,10 +81,13 @@ export function MyApplicationToneForStatus(status: ApplicationStatus): MyApplica
     switch (status) {
         case 'Draft':
         case 'Info Requested':
+        case 'Response to Report':
             return 'warning';
         case 'Submitted':
         case 'Screening':
         case 'In Review':
+        case 'Site Visit':
+        case 'Team Report':
         case 'Committee':
         case 'Executive Sign-Off':
             return 'info';
@@ -100,6 +103,7 @@ export function MyApplicationToneForStatus(status: ApplicationStatus): MyApplica
 export function MyApplicationIconForStatus(status: ApplicationStatus): MyApplicationIconName {
     switch (status) {
         case 'Info Requested':
+        case 'Response to Report':
             return 'alert-triangle';
         case 'Committee':
         case 'Executive Sign-Off':
@@ -107,6 +111,8 @@ export function MyApplicationIconForStatus(status: ApplicationStatus): MyApplica
         case 'Submitted':
         case 'Screening':
         case 'In Review':
+        case 'Site Visit':
+        case 'Team Report':
             return 'activity';
         case 'Decided':
         case 'Closed':
@@ -131,12 +137,15 @@ function formatShortDate(value: string | null | undefined): string | null {
 function statusSortRank(status: ApplicationStatus): number {
     switch (status) {
         case 'Info Requested':
+        case 'Response to Report':
             return 0;
         case 'Draft':
             return 1;
         case 'Submitted':
         case 'Screening':
         case 'In Review':
+        case 'Site Visit':
+        case 'Team Report':
             return 2;
         case 'Committee':
         case 'Executive Sign-Off':
@@ -176,7 +185,7 @@ export function BuildMyApplicationsSummary(
             if (app.Status === 'Draft') {
                 draftCount++;
                 actionNeededCount++;
-            } else if (app.Status === 'Info Requested') {
+            } else if (app.Status === 'Info Requested' || app.Status === 'Response to Report') {
                 actionNeededCount++;
             }
 

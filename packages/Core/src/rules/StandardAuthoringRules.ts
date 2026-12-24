@@ -1,4 +1,5 @@
 import type { mjBizAppsCredentialingStandardEntity } from '@mj-biz-apps/credentialing-entities';
+import type { AssessmentTiming } from './AssessmentRules.js';
 import { RequiredTextRule, type RuleResult } from './RuleResult.js';
 import type { VersionStatus } from './VersionLifecycleRules.js';
 
@@ -75,7 +76,8 @@ export class StandardAuthoringRules {
     }
 
     /**
-     * Validates saving a standard, checking tree editability, immutable links, evaluation mode rules, and interpretive rules in order.
+     * Validates saving a standard, checking tree editability, immutable links, evaluation mode rules,
+     * interpretive rules, and assessment timing / passing-score rules in order.
      */
     public static CanSaveStandard(input: {
         IsNew: boolean;
@@ -84,6 +86,9 @@ export class StandardAuthoringRules {
         ChangedFields: readonly string[];
         EvaluationMode: EvaluationMode;
         IsInterpretive: boolean;
+        ResponseType?: ResponseType;
+        AssessmentTiming?: AssessmentTiming | null;
+        PassingScore?: number | null;
     }): RuleResult {
         const treeEdit = StandardAuthoringRules.CanEditTree(input.VersionStatus);
         if (!treeEdit.Allowed) {
@@ -104,6 +109,51 @@ export class StandardAuthoringRules {
             return {
                 Allowed: false,
                 Reason: 'An interpretive standard is always reviewed by people.',
+            };
+        }
+
+        const assessmentCheck = StandardAuthoringRules.CheckAssessment({
+            ResponseType: input.ResponseType,
+            AssessmentTiming: input.AssessmentTiming,
+            PassingScore: input.PassingScore,
+        });
+        if (!assessmentCheck.Allowed) {
+            return assessmentCheck;
+        }
+
+        return { Allowed: true };
+    }
+
+    /**
+     * Validates Assessment-specific fields: an `Assessment` standard requires `AssessmentTiming`,
+     * and `PassingScore` (when provided) must lie between 0 and 1 inclusive.
+     */
+    public static CheckAssessment(input: {
+        ResponseType?: ResponseType;
+        AssessmentTiming?: AssessmentTiming | null;
+        PassingScore?: number | null;
+    }): RuleResult {
+        if (
+            input.ResponseType === 'Assessment' &&
+            input.AssessmentTiming !== 'Before Submission' &&
+            input.AssessmentTiming !== 'During Review'
+        ) {
+            return {
+                Allowed: false,
+                Reason: 'Choose when this assessment is completed (Before Submission or During Review).',
+            };
+        }
+
+        if (
+            input.PassingScore != null &&
+            (typeof input.PassingScore !== 'number' ||
+                !Number.isFinite(input.PassingScore) ||
+                input.PassingScore < 0 ||
+                input.PassingScore > 1)
+        ) {
+            return {
+                Allowed: false,
+                Reason: 'Passing score must be between 0 and 1.',
             };
         }
 

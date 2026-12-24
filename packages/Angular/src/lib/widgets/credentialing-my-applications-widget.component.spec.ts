@@ -3,6 +3,7 @@ import '@angular/compiler';
 import { TestBed, getTestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { type IMetadataProvider, UserInfo } from '@memberjunction/core';
+import { EntitiesOnlyProvider } from '@memberjunction/unit-testing';
 import { MJGlobal } from '@memberjunction/global';
 import type { WidgetHostProps } from '@memberjunction/interactive-component-types';
 import {
@@ -40,6 +41,8 @@ const SEEDED_SUBJECTS: readonly MySubject[] = [
                 SubmittedAt: null,
                 ConfirmedCount: 4,
                 StandardCount: 10,
+                IsRenewal: false,
+                RenewalBanner: null,
             },
             {
                 ApplicationID: 'app-2',
@@ -51,6 +54,8 @@ const SEEDED_SUBJECTS: readonly MySubject[] = [
                 SubmittedAt: '2026-10-05T10:00:00.000Z',
                 ConfirmedCount: 8,
                 StandardCount: 8,
+                IsRenewal: false,
+                RenewalBanner: null,
             },
             {
                 ApplicationID: 'app-3',
@@ -62,6 +67,8 @@ const SEEDED_SUBJECTS: readonly MySubject[] = [
                 SubmittedAt: '2025-11-01T10:00:00.000Z',
                 ConfirmedCount: 6,
                 StandardCount: 6,
+                IsRenewal: false,
+                RenewalBanner: null,
             },
         ],
     },
@@ -80,21 +87,23 @@ const SEEDED_SUBJECTS: readonly MySubject[] = [
                 SubmittedAt: '2026-10-12T08:00:00.000Z',
                 ConfirmedCount: 5,
                 StandardCount: 5,
+                IsRenewal: false,
+                RenewalBanner: null,
             },
         ],
     },
 ];
 
+/** A provider that knows no entities, signed in as the applicant. */
 function makeMockProvider(): IMetadataProvider {
-    return {
-        CurrentUser: new UserInfo(undefined, {
+    return new EntitiesOnlyProvider(
+        [],
+        new UserInfo(undefined, {
             ID: 'user-applicant-1',
             Name: 'Applicant User',
             Email: 'applicant@example.org',
         }),
-        Entities: [],
-        EntityByName: () => undefined,
-    } as IMetadataProvider;
+    );
 }
 
 function makeHostProps(overrides: Partial<WidgetHostProps> = {}): WidgetHostProps {
@@ -191,6 +200,25 @@ describe('CredentialingMyApplicationsWidgetComponent', () => {
         expect(MyApplicationIconForStatus('Committee')).toBe('chart-line');
     });
 
+    it('treats the review stages as in review, and a team report awaiting the applicant\'s response as needing action', () => {
+        const [seeded] = SEEDED_SUBJECTS;
+        const inStage = (id: string, status: (typeof seeded.Applications)[number]['Status']) => ({ ...seeded.Applications[0], ApplicationID: id, Status: status });
+        const subjects = [{ ...seeded, Applications: [inStage('visit', 'Site Visit'), inStage('report', 'Team Report'), inStage('response', 'Response to Report')] }];
+
+        for (const status of ['Site Visit', 'Team Report'] as const) {
+            expect(MyApplicationToneForStatus(status)).toBe('info');
+            expect(MyApplicationIconForStatus(status)).toBe('activity');
+        }
+        expect(MyApplicationToneForStatus('Response to Report')).toBe('warning');
+        expect(MyApplicationIconForStatus('Response to Report')).toBe('alert-triangle');
+
+        const summary = BuildMyApplicationsSummary(subjects, false, 8);
+        expect(summary.ActiveApplications).toBe(3);
+        expect(summary.DraftCount).toBe(0);
+        expect(summary.ActionNeededCount).toBe(1);
+        expect(summary.Items[0].ApplicationID).toBe('response');
+    });
+
     it('renders progress metric and interactive rows, emitting Standards nav intent on select', async () => {
         vi.spyOn(GetMySubjectsOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
@@ -219,7 +247,7 @@ describe('CredentialingMyApplicationsWidgetComponent', () => {
         const recordSpy = vi.fn();
         component.Panel = {
             id: 'panel-ma-1',
-            type: 'Component',
+            partTypeId: 'part-type-component',
             title: 'My Applications',
             config: {
                 type: 'Component',

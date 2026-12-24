@@ -1,0 +1,7 @@
+{
+  "entity": "MJ: User Roles",
+  "filePattern": "**/.*.json",
+  "pull": {
+    "filter": "UserID = 'BC14E836-589C-4434-AE6D-39885DF956B5'"
+  }
+}

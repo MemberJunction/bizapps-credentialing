@@ -181,6 +181,88 @@ describe('StandardAuthoringRules', () => {
                 })
             ).toEqual({ Allowed: false, Reason: evalModeReason });
         });
+
+        it('requires AssessmentTiming when ResponseType is Assessment', () => {
+            expect(
+                StandardAuthoringRules.CanSaveStandard({
+                    IsNew: true,
+                    IsVersionClone: false,
+                    VersionStatus: 'Draft',
+                    ChangedFields: ['SectionID', 'ProgramVersionID', 'Code', 'Statement', 'ResponseType'],
+                    EvaluationMode: 'Human Only',
+                    IsInterpretive: false,
+                    ResponseType: 'Assessment',
+                    AssessmentTiming: null,
+                    PassingScore: 0.7,
+                })
+            ).toEqual({
+                Allowed: false,
+                Reason: 'Choose when this assessment is completed (Before Submission or During Review).',
+            });
+
+            expect(
+                StandardAuthoringRules.CanSaveStandard({
+                    IsNew: true,
+                    IsVersionClone: false,
+                    VersionStatus: 'Draft',
+                    ChangedFields: ['SectionID', 'ProgramVersionID', 'Code', 'Statement', 'ResponseType', 'AssessmentTiming'],
+                    EvaluationMode: 'Human Only',
+                    IsInterpretive: false,
+                    ResponseType: 'Assessment',
+                    AssessmentTiming: 'Before Submission',
+                    PassingScore: 0.7,
+                })
+            ).toEqual({ Allowed: true });
+        });
+
+        it('requires PassingScore to be between 0 and 1 when set', () => {
+            for (const bad of [-0.01, 1.01, Number.NaN]) {
+                expect(
+                    StandardAuthoringRules.CanSaveStandard({
+                        IsNew: false,
+                        IsVersionClone: false,
+                        VersionStatus: 'Draft',
+                        ChangedFields: ['PassingScore'],
+                        EvaluationMode: 'Human Only',
+                        IsInterpretive: false,
+                        ResponseType: 'Assessment',
+                        AssessmentTiming: 'During Review',
+                        PassingScore: bad,
+                    })
+                ).toEqual({
+                    Allowed: false,
+                    Reason: 'Passing score must be between 0 and 1.',
+                });
+            }
+
+            expect(
+                StandardAuthoringRules.CanSaveStandard({
+                    IsNew: false,
+                    IsVersionClone: false,
+                    VersionStatus: 'Draft',
+                    ChangedFields: ['PassingScore'],
+                    EvaluationMode: 'Human Only',
+                    IsInterpretive: false,
+                    ResponseType: 'Assessment',
+                    AssessmentTiming: 'During Review',
+                    PassingScore: 0,
+                })
+            ).toEqual({ Allowed: true });
+
+            expect(
+                StandardAuthoringRules.CanSaveStandard({
+                    IsNew: false,
+                    IsVersionClone: false,
+                    VersionStatus: 'Draft',
+                    ChangedFields: ['PassingScore'],
+                    EvaluationMode: 'Human Only',
+                    IsInterpretive: false,
+                    ResponseType: 'Assessment',
+                    AssessmentTiming: 'During Review',
+                    PassingScore: 1,
+                })
+            ).toEqual({ Allowed: true });
+        });
     });
 
     describe('required text', () => {

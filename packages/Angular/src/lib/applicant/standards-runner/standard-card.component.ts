@@ -29,11 +29,14 @@ import {
     type WorkspaceStandard,
     type WorkspaceStandardResponse,
 } from '@mj-biz-apps/credentialing-core';
-import { DocumentViewerComponent, type ViewerCitation, type ViewerTab } from '../documents/document-viewer.component';
-import type { UploadResult } from '../documents/evidence-client';
+import { ConversationComponent } from '../../shared/conversation/conversation.component';
+import { DocumentViewerComponent, type ViewerCitation, type ViewerTab } from '../../shared/document-viewer.component';
+import type { UploadResult } from '../../shared/evidence-client';
 import { UploadDropzoneComponent } from '../documents/upload-dropzone.component';
 import { ApplicantMessages } from '../shared/applicant-messages';
+import { AssessmentPanelComponent } from './assessment-panel.component';
 import {
+    AssessmentStateLabel,
     FormatCitationChip,
     IntakeSentence,
     LOCATED_PASSAGES_SENTENCE,
@@ -42,6 +45,7 @@ import {
     STALE_SOURCE_SENTENCE,
     type CardActions,
 } from './runner-model';
+import { UUIDsEqual } from '@memberjunction/global';
 
 const DATE_FORMAT = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
 
@@ -61,6 +65,8 @@ const SELF_ASSESSMENT_OPTIONS: readonly { Value: SelfAssessment; Label: string }
         MJButtonDirective,
         UploadDropzoneComponent,
         DocumentViewerComponent,
+        ConversationComponent,
+        AssessmentPanelComponent,
     ],
     templateUrl: './standard-card.component.html',
     styleUrls: ['./standard-card.component.scss'],
@@ -85,7 +91,7 @@ export class StandardCardComponent extends BaseAngularComponent {
     public set Standard(value: WorkspaceStandard) {
         const previousID = this._standard?.StandardID;
         this._standard = value;
-        if (previousID !== value.StandardID) {
+        if (!UUIDsEqual(previousID, value.StandardID)) {
             this.IsEditing = false;
             this.ShowEvidenceUpload = false;
             this.UploadedDocument = null;
@@ -95,6 +101,8 @@ export class StandardCardComponent extends BaseAngularComponent {
     }
 
     @Output() public readonly ResponseUpdated = new EventEmitter<WorkspaceStandardResponse>();
+    /** The applicant closed an online assessment, whose state may have changed. */
+    @Output() public readonly AssessmentClosed = new EventEmitter<void>();
 
     public readonly SelfAssessmentOptions = SELF_ASSESSMENT_OPTIONS;
     public readonly StaleSourceSentence = STALE_SOURCE_SENTENCE;
@@ -129,12 +137,39 @@ export class StandardCardComponent extends BaseAngularComponent {
         return ResolveCardActions(this.Application, this.Standard, this.IsEditing, this.HasUnsavedEdits);
     }
 
+    public get IsAssessment(): boolean {
+        return this.Standard.ResponseType === 'Assessment';
+    }
+
+    public get IsDecided(): boolean {
+        return this.Application.Status === 'Decided' || this.Application.Status === 'Closed';
+    }
+
+    public get AssessmentStateLabelText(): string {
+        return AssessmentStateLabel(this.Standard.Assessment?.Status ?? 'Pending');
+    }
+
+    public get AssessmentTimingLabel(): string {
+        return this.Standard.Assessment?.Timing === 'During Review'
+            ? 'Evaluated during review'
+            : 'Required before submission';
+    }
+
+    public FormatAssessmentScore(score: number | null): string {
+        if (score == null || !Number.isFinite(score)) {
+            return '';
+        }
+        return `${Math.round(Math.max(0, Math.min(1, score)) * 100)}%`;
+    }
+
     public get StateLabel(): string {
-        return ResponseStateLabel(this.Standard.Response.Status);
+        return this.IsAssessment
+            ? this.AssessmentStateLabelText
+            : ResponseStateLabel(this.Standard.Response.Status);
     }
 
     public get IntakeModeLine(): string {
-        return IntakeSentence(this.Standard.IntakeMode);
+        return IntakeSentence(this.Standard.IntakeMode, this.Standard.Response);
     }
 
     public FormatSelfAssessment(value: SelfAssessment | null): string {

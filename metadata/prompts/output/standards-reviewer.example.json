@@ -1,0 +1,9 @@
+{
+  "verdict": "Deficient",
+  "body": "The answer says the policy is reviewed yearly, but the minutes supplied record no review since 2023.",
+  "reasoning": "The standard asks for a yearly review; the only dated review in the documents is more than a year old.",
+  "confidence": 0.8,
+  "boardAction": false,
+  "excerpt": "The board last reviewed the governance policy on 4 May 2023.",
+  "documentId": "00000000-0000-4000-8000-000000000001"
+}

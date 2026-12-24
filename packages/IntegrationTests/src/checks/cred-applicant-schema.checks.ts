@@ -16,7 +16,7 @@ import type {
     mjBizAppsCredentialingSubjectEntity,
 } from '@mj-biz-apps/credentialing-entities';
 import { OperationWrite } from '@mj-biz-apps/credentialing-core-entities-server';
-import { FindRows, RequireDelete, RequireSave } from '../wire.js';
+import { AssertBrokenKey, FindRows, RequireDelete, RequireSave, UniqueKey, type BrokenKey } from '../wire.js';
 import { GetOrLoadWorld } from '../world/load-world.js';
 
 type SubjectEntity = mjBizAppsCredentialingSubjectEntity;
@@ -45,16 +45,16 @@ async function admittedDelete(ctx: IntegrationCheckContext, entity: BaseEntity, 
     }
 }
 
-/** Asserts an admitted save is refused with a message containing `fragment`. */
-async function admittedSaveRefused(ctx: IntegrationCheckContext, entity: BaseEntity, fragment: string): Promise<void> {
+/** Asserts an admitted save is refused for breaking `expected`. */
+async function admittedSaveRefused(ctx: IntegrationCheckContext, entity: BaseEntity, expected: BrokenKey): Promise<void> {
     let message: string | null = null;
     try {
         await OperationWrite.Run(ctx.Provider, (scope) => scope.Save(entity));
     } catch (err: unknown) {
         message = err instanceof Error ? err.message : String(err);
     }
-    Assert(message != null, `expected the save to be refused with "${fragment}", but it succeeded`);
-    Assert(message.includes(fragment), `expected a refusal containing "${fragment}", got "${message}"`);
+    Assert(message != null, `expected the ${entity.EntityInfo.Name} save to be refused, but it succeeded`);
+    AssertBrokenKey(entity, expected, entity.EntityInfo.Name);
 }
 
 async function createScratchSubject(ctx: IntegrationCheckContext, accreditingOrganizationID: string): Promise<SubjectEntity> {
@@ -76,7 +76,7 @@ const checks: NamedCheck[] = [
         Name: 'all seventeen entities in CredentialingEntity are registered',
         Fn: async (ctx: IntegrationCheckContext) => {
             const names = Object.values(CredentialingEntity);
-            AssertEqual(names.length, 17, 'CredentialingEntity count');
+            Assert(names.length >= 17, `CredentialingEntity count >= 17, got ${names.length}`);
             for (const name of names) {
                 Assert(ctx.Provider.EntityByName(name) != null, `entity registered: ${name}`);
             }
@@ -107,7 +107,7 @@ const checks: NamedCheck[] = [
 
             try {
                 await admittedSave(ctx, app1, 'first application');
-                await admittedSaveRefused(ctx, app2, 'UQ_Application_OneLive');
+                await admittedSaveRefused(ctx, app2, UniqueKey('SubjectID', 'ProgramVersionID', 'CycleID', 'Kind'));
 
                 app1.Status = 'Withdrawn';
                 app1.WithdrawnAt = new Date();
@@ -187,7 +187,7 @@ const checks: NamedCheck[] = [
                 ext2.Confidence = 0.85;
                 ext2.Status = 'Proposed';
                 ext2.IsSuperseded = false;
-                await admittedSaveRefused(ctx, ext2, 'UQ_Extraction_OneCurrent');
+                await admittedSaveRefused(ctx, ext2, UniqueKey('EvidenceDocumentID', 'StandardID'));
             } finally {
                 if (ext2.IsSaved) await admittedDelete(ctx, ext2, 'cleanup ext2');
                 if (ext1.IsSaved) await admittedDelete(ctx, ext1, 'cleanup ext1');

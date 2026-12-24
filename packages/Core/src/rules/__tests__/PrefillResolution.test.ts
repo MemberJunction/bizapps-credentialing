@@ -19,6 +19,7 @@ const sampleCitation: CitationDraft = {
 function makeCandidate(overrides: Partial<SourceCandidate> = {}): SourceCandidate {
     return {
         SourceID: 'src-1',
+        SourceType: 'Document Extraction',
         Rank: 1,
         Sequence: 0,
         Value: 'The board meets quarterly.',
@@ -126,7 +127,7 @@ describe('PrefillResolution', () => {
             });
         });
 
-        it('prefills an Empty response on a Prefill standard', () => {
+        it('prefills an Empty response on a Prefill standard carrying the candidate SourceType', () => {
             const picked = makeCandidate();
             expect(PrefillResolution.Apply(makeResponse(), 'Prefill', picked)).toEqual({
                 Kind: 'Prefilled',
@@ -139,9 +140,47 @@ describe('PrefillResolution', () => {
                 SourceRawValue: picked.Value,
                 Citation: picked.Citation,
             });
+
+            const hostPicked = makeCandidate({
+                SourceType: 'Host Query',
+                Label: 'Member Directory',
+                Reference: 'qry-1',
+                Citation: null,
+                Value: '42',
+            });
+            expect(PrefillResolution.Apply(makeResponse(), 'Prefill', hostPicked)).toEqual({
+                Kind: 'Prefilled',
+                Status: 'Prefilled',
+                AuthorType: 'Agent',
+                ResponseText: '42',
+                SourceType: 'Host Query',
+                SourceLabel: 'Member Directory',
+                SourceReference: 'qry-1',
+                SourceRawValue: '42',
+                Citation: null,
+            });
+
+            const priorPicked = makeCandidate({
+                SourceType: 'Prior Response',
+                Label: 'Prior application',
+                Reference: 'resp-0',
+                Citation: null,
+                Value: 'Last year answer.',
+            });
+            expect(PrefillResolution.Apply(makeResponse(), 'Prefill', priorPicked)).toEqual({
+                Kind: 'Prefilled',
+                Status: 'Prefilled',
+                AuthorType: 'Agent',
+                ResponseText: 'Last year answer.',
+                SourceType: 'Prior Response',
+                SourceLabel: 'Prior application',
+                SourceReference: 'resp-0',
+                SourceRawValue: 'Last year answer.',
+                Citation: null,
+            });
         });
 
-        it('locates a citation without writing response text on a Locate standard', () => {
+        it('locates a citation without writing response text on a Locate standard carrying the candidate SourceType', () => {
             const picked = makeCandidate();
             expect(PrefillResolution.Apply(makeResponse(), 'Locate', picked)).toEqual({
                 Kind: 'Located',
@@ -152,6 +191,24 @@ describe('PrefillResolution', () => {
                 SourceReference: picked.Reference,
                 SourceRawValue: picked.Value,
                 Citation: picked.Citation,
+            });
+
+            const hostPicked = makeCandidate({
+                SourceType: 'Host Query',
+                Label: 'Member Directory',
+                Reference: 'qry-1',
+                Citation: null,
+                Value: '42',
+            });
+            expect(PrefillResolution.Apply(makeResponse(), 'Locate', hostPicked)).toEqual({
+                Kind: 'Located',
+                Status: 'Located',
+                AuthorType: 'Agent',
+                SourceType: 'Host Query',
+                SourceLabel: 'Member Directory',
+                SourceReference: 'qry-1',
+                SourceRawValue: '42',
+                Citation: null,
             });
         });
 

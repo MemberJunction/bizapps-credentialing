@@ -2,10 +2,10 @@
   "fields": {
     "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
     "Name": "CRD-14 - Submission",
-    "Description": "Verify review and submit: gate evaluation, attestation validation, concurrent double-submit exclusion, post-submit freeze of responses/evidence/attestations/prefills/late-reading, applicant-only authorization, staff notifications (best effort), and durable ApplicationEvents dispatch/redispatch.",
+    "Description": "Verify review and submit: gate evaluation, attestation validation, concurrent double-submit exclusion, post-submit freeze of responses/evidence/attestations/prefills/late-reading, applicant-only authorization, staff notifications (best effort), durable ApplicationEvents dispatch/redispatch, and delivery of a notification backlog in bounded memory (newest first, paged, a row budget per pass, nothing kept in the platform's notification cache).",
     "InputDefinition": {},
     "ExpectedOutcomes": {
-      "summary": "All fifteen cred-submission checks pass."
+      "summary": "All sixteen cred-submission checks pass."
     },
     "Configuration": {
       "tier": "deterministic",

@@ -15,7 +15,9 @@ export class mjBizAppsCredentialingSubjectContactFormComponent extends BaseFormC
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true }
+            { sectionKey: 'contactDetails', sectionName: 'Contact Details', isExpanded: true },
+            { sectionKey: 'invitationDetails', sectionName: 'Invitation Details', isExpanded: true },
+            { sectionKey: 'systemMetadata', sectionName: 'System Metadata', isExpanded: false }
         ]);
     }
 }

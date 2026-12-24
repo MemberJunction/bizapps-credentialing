@@ -21,7 +21,8 @@ export interface CreateCommitteeOutput {
  * Creates a BizApps Committees committee owned by the organization of one of the caller's programs,
  * so a program version of an organization that has no committee yet can be given its deciding
  * committee (and then activated) without leaving Program Studio. The caller names a program, never an
- * organization: the server finds the owning organization itself.
+ * organization: the server finds the owning organization itself, then has BizApps Committees create the
+ * committee (`Committees.CreateCommittee`) under Committees' own rules.
  *
  * The contract only; the server subclass in `@mj-biz-apps/credentialing-core-entities-server` runs it.
  */

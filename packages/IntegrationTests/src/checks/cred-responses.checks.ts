@@ -27,10 +27,10 @@ import {
     STALE_RECORD_REASON,
     WithdrawApplicationOperation,
     type SelfAssessment,
+    OPERATION_ONLY_REASON,
 } from '@mj-biz-apps/credentialing-core';
 import {
     CredentialingServices,
-    OPERATION_ONLY_REASON,
     OperationWrite,
     SystemUser,
     type InvitationIssuer,
@@ -154,19 +154,6 @@ async function setApplicationSubmitted(
     await OperationWrite.Run(ctx.Provider, (scope) => scope.Save(app));
 }
 
-async function restoreApplicationDraft(ctx: IntegrationCheckContext, applicationID: string): Promise<void> {
-    const system = SystemUser.Get('Restoring application to Draft after cred-responses check');
-    const app = await ctx.Provider.GetEntityObject<mjBizAppsCredentialingApplicationEntity>(
-        CredentialingEntity.Application,
-        system,
-    );
-    Assert(await app.InnerLoad(CompositeKey.FromID(applicationID)), `load application ${applicationID} to restore`);
-    app.Status = 'Draft';
-    app.SubmittedAt = null;
-    app.SubmittedByUserID = null;
-    await OperationWrite.Run(ctx.Provider, (scope) => scope.Save(app));
-}
-
 /** Finds a response ID on SubjectOne whose standard has `ResponseType === 'Narrative'`. */
 async function narrativeResponseID(world: CredentialingWorld): Promise<string> {
     const narrativeStd = world.ApplicantProgram.Sections.flatMap((s) => s.Standards).find(
@@ -219,6 +206,8 @@ const checks: NamedCheck[] = [
             );
             Assert(narrativeStd != null, 'Narrative standard exists');
             const responseID = await responseIDForStandard(ctx, world.Applicants.SubjectOne.ApplicationID, narrativeStd.ID);
+            // A run killed before its `finally` leaves this shared response changed; start every check from an empty one.
+            await resetResponse(ctx, responseID);
 
             try {
                 const before = await readResponse(ctx, responseID);
@@ -260,6 +249,8 @@ const checks: NamedCheck[] = [
             const world = await GetOrLoadWorld(ctx);
             const contact = world.Applicants.SubjectOne.Contacts[0];
             const responseID = await narrativeResponseID(world);
+            // A run killed before its `finally` leaves this shared response changed; start every check from an empty one.
+            await resetResponse(ctx, responseID);
 
             try {
                 const initial = await readResponse(ctx, responseID);
@@ -309,6 +300,8 @@ const checks: NamedCheck[] = [
             );
             Assert(narrativeStd != null, 'Narrative standard exists');
             const responseID = await responseIDForStandard(ctx, world.Applicants.SubjectOne.ApplicationID, narrativeStd.ID);
+            // A run killed before its `finally` leaves this shared response changed; start every check from an empty one.
+            await resetResponse(ctx, responseID);
 
             try {
                 const initial = await readResponse(ctx, responseID);
@@ -356,6 +349,8 @@ const checks: NamedCheck[] = [
             );
             Assert(narrativeStd != null, 'Narrative standard exists');
             const responseID = await responseIDForStandard(ctx, world.Applicants.SubjectOne.ApplicationID, narrativeStd.ID);
+            // A run killed before its `finally` leaves this shared response changed; start every check from an empty one.
+            await resetResponse(ctx, responseID);
 
             try {
                 const initial = await readResponse(ctx, responseID);
@@ -405,6 +400,8 @@ const checks: NamedCheck[] = [
             );
             Assert(narrativeStd != null, 'Narrative standard exists');
             const responseID = await responseIDForStandard(ctx, world.Applicants.SubjectOne.ApplicationID, narrativeStd.ID);
+            // A run killed before its `finally` leaves this shared response changed; start every check from an empty one.
+            await resetResponse(ctx, responseID);
 
             try {
                 const originalText = `Locked confirmed text ${runHex()}`;
@@ -464,6 +461,8 @@ const checks: NamedCheck[] = [
             );
             Assert(narrativeStd != null, 'Narrative standard exists');
             const responseID = await responseIDForStandard(ctx, world.Applicants.SubjectOne.ApplicationID, narrativeStd.ID);
+            // A run killed before its `finally` leaves this shared response changed; start every check from an empty one.
+            await resetResponse(ctx, responseID);
 
             try {
                 const initial = await readResponse(ctx, responseID);
@@ -499,54 +498,63 @@ const checks: NamedCheck[] = [
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
-            const contact = world.Applicants.SubjectOne.Contacts[0];
+            const hex = runHex();
+            const email = `locked.${hex}@example.test`;
+            CredentialingServices.Register({ Invitations: makeFixtureIssuer() });
+
+            const invited = await new InviteApplicantOperation().Execute(
+                {
+                    ProgramVersionID: world.ApplicantProgram.Version.ID,
+                    Subject: { DisplayName: `Locked Subject ${hex}`, PrimaryEmail: email },
+                    Contact: { Email: email, FirstName: 'Locked', LastName: `User${hex}` },
+                },
+                { provider: ctx.Provider, user: world.StaffA },
+            );
+            Assert(invited.Success && invited.Output != null, `scratch invite succeeds (${describe(invited)})`);
+            const contact = await LoadUserInfo(ctx, email);
+
             const narrativeStd = world.ApplicantProgram.Sections.flatMap((s) => s.Standards).find(
                 (st) => st.ResponseType === 'Narrative',
             );
             Assert(narrativeStd != null, 'Narrative standard exists');
-            const responseID = await responseIDForStandard(ctx, world.Applicants.SubjectOne.ApplicationID, narrativeStd.ID);
+            const responseID = await responseIDForStandard(ctx, invited.Output.ApplicationID, narrativeStd.ID);
             const submittedAt = new Date('2026-11-17T12:00:00.000Z');
             const expectedLocked = 'This application was submitted on Nov 17, 2026 (UTC). Its answers and documents are locked.';
 
-            try {
-                const initial = await readResponse(ctx, responseID);
-                const saved = await new SaveResponseOperation().Execute(
-                    {
-                        ResponseID: responseID,
-                        ResponseText: `Draft before submit ${runHex()}`,
-                        SelfAssessment: 'Met',
-                        ExpectedUpdatedAt: toIso(initial.__mj_UpdatedAt),
-                    },
-                    { provider: ctx.Provider, user: contact },
-                );
-                Assert(saved.Success && saved.Output != null, 'SaveResponse before submit succeeds');
+            const initial = await readResponse(ctx, responseID);
+            const saved = await new SaveResponseOperation().Execute(
+                {
+                    ResponseID: responseID,
+                    ResponseText: `Draft before submit ${runHex()}`,
+                    SelfAssessment: 'Met',
+                    ExpectedUpdatedAt: toIso(initial.__mj_UpdatedAt),
+                },
+                { provider: ctx.Provider, user: contact },
+            );
+            Assert(saved.Success && saved.Output != null, 'SaveResponse before submit succeeds');
 
-                await setApplicationSubmitted(ctx, world.Applicants.SubjectOne.ApplicationID, contact.ID, submittedAt);
+            await setApplicationSubmitted(ctx, invited.Output.ApplicationID, contact.ID, submittedAt);
 
-                const saveAfter = await new SaveResponseOperation().Execute(
-                    {
-                        ResponseID: responseID,
-                        ResponseText: 'Edit after submit',
-                        SelfAssessment: 'Not Met',
-                        ExpectedUpdatedAt: saved.Output.Response.UpdatedAt,
-                    },
-                    { provider: ctx.Provider, user: contact },
-                );
-                Assert(!saveAfter.Success, 'SaveResponse after submit is refused');
-                AssertEqual(saveAfter.ResultCode, OPERATION_REFUSED, 'save ResultCode');
-                AssertEqual(saveAfter.ErrorMessage, expectedLocked, 'save locked sentence');
+            const saveAfter = await new SaveResponseOperation().Execute(
+                {
+                    ResponseID: responseID,
+                    ResponseText: 'Edit after submit',
+                    SelfAssessment: 'Not Met',
+                    ExpectedUpdatedAt: saved.Output.Response.UpdatedAt,
+                },
+                { provider: ctx.Provider, user: contact },
+            );
+            Assert(!saveAfter.Success, 'SaveResponse after submit is refused');
+            AssertEqual(saveAfter.ResultCode, OPERATION_REFUSED, 'save ResultCode');
+            AssertEqual(saveAfter.ErrorMessage, expectedLocked, 'save locked sentence');
 
-                const confirmAfter = await new ConfirmResponseOperation().Execute(
-                    { ResponseID: responseID, ExpectedUpdatedAt: saved.Output.Response.UpdatedAt },
-                    { provider: ctx.Provider, user: contact },
-                );
-                Assert(!confirmAfter.Success, 'ConfirmResponse after submit is refused');
-                AssertEqual(confirmAfter.ResultCode, OPERATION_REFUSED, 'confirm ResultCode');
-                AssertEqual(confirmAfter.ErrorMessage, expectedLocked, 'confirm locked sentence');
-            } finally {
-                await restoreApplicationDraft(ctx, world.Applicants.SubjectOne.ApplicationID);
-                await resetResponse(ctx, responseID);
-            }
+            const confirmAfter = await new ConfirmResponseOperation().Execute(
+                { ResponseID: responseID, ExpectedUpdatedAt: saved.Output.Response.UpdatedAt },
+                { provider: ctx.Provider, user: contact },
+            );
+            Assert(!confirmAfter.Success, 'ConfirmResponse after submit is refused');
+            AssertEqual(confirmAfter.ResultCode, OPERATION_REFUSED, 'confirm ResultCode');
+            AssertEqual(confirmAfter.ErrorMessage, expectedLocked, 'confirm locked sentence');
         },
     },
     {
@@ -612,6 +620,8 @@ const checks: NamedCheck[] = [
             );
             Assert(narrativeStd != null, 'Narrative standard exists');
             const responseID = await responseIDForStandard(ctx, world.Applicants.SubjectOne.ApplicationID, narrativeStd.ID);
+            // A run killed before its `finally` leaves this shared response changed; start every check from an empty one.
+            await resetResponse(ctx, responseID);
 
             try {
                 const initial = await readResponse(ctx, responseID);
@@ -663,6 +673,8 @@ const checks: NamedCheck[] = [
             );
             Assert(narrativeStd != null, 'Narrative standard exists');
             const responseID = await responseIDForStandard(ctx, world.Applicants.SubjectOne.ApplicationID, narrativeStd.ID);
+            // A run killed before its `finally` leaves this shared response changed; start every check from an empty one.
+            await resetResponse(ctx, responseID);
 
             try {
                 const answerText = `Confirmed text to reopen ${runHex()}`;
@@ -811,6 +823,8 @@ const checks: NamedCheck[] = [
             );
             Assert(narrativeStd != null, 'Narrative standard exists');
             const responseID = await responseIDForStandard(ctx, world.Applicants.SubjectOne.ApplicationID, narrativeStd.ID);
+            // A run killed before its `finally` leaves this shared response changed; start every check from an empty one.
+            await resetResponse(ctx, responseID);
 
             try {
                 const initial = await readResponse(ctx, responseID);
