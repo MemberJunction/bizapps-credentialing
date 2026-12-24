@@ -75,7 +75,7 @@ export class ProgramEntityServer extends mjBizAppsCredentialingProgramEntity {
      * Takes the organization's authoring lock, the organization resolved as the caller. An organization
      * the caller cannot read takes no lock; the save is then refused as not found during validation.
      */
-    protected async AcquireOrganizationLock(): Promise<void> {
+    protected async AcquireOrganizationLock(): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy protected member (>14d) — renaming breaks existing subclasses
         const organizationID = this.IsSaved ? LockedWrite.LoadedString(this, 'AccreditingOrganizationID') ?? this.AccreditingOrganizationID : this.AccreditingOrganizationID;
         if (organizationID == null) {
             return;

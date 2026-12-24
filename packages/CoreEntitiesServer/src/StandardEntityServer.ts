@@ -103,7 +103,7 @@ export class StandardEntityServer extends mjBizAppsCredentialingStandardEntity {
      * and the statement — all before the entity's own required-field validation runs. An unreadable
      * section takes no lock.
      */
-    protected async AcquireAuthoringLocks(): Promise<void> {
+    protected async AcquireAuthoringLocks(): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy protected member (>14d) — renaming breaks existing subclasses
         this.normalizeText();
         const sectionID = this.IsSaved ? LockedWrite.LoadedString(this, 'SectionID') : this.SectionID;
         const section = sectionID != null ? await ParentVersionLoader.LoadSection(sectionID, this.ActiveUser, this.provider) : null;

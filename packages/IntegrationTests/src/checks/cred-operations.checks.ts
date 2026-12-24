@@ -119,13 +119,13 @@ function runHex(): string {
 }
 
 /** Asserts a refused result whose message contains `fragment`. */
-function ExpectRefused<T>(result: RemoteOpResult<T>, fragment: string, label: string): void {
+function expectRefused<T>(result: RemoteOpResult<T>, fragment: string, label: string): void {
     Assert(!result.Success, `${label}: expected the operation to be refused with "${fragment}", but it succeeded`);
     Assert((result.ErrorMessage ?? '').includes(fragment), `${label}: expected "${fragment}", got ${result.ResultCode}: "${result.ErrorMessage}"`);
 }
 
 /** Asserts a successful result and returns its output. */
-function ExpectOutput<T>(result: RemoteOpResult<T>, label: string): T {
+function expectOutput<T>(result: RemoteOpResult<T>, label: string): T {
     Assert(result.Success && result.Output != null, `${label} failed: ${result.ResultCode}: ${result.ErrorMessage ?? 'no output'}`);
     return result.Output;
 }
@@ -206,15 +206,15 @@ function reversed(standards: StandardEntity[]): { ID: string; Sequence: number }
 }
 
 /** The static test seam of the server clone operation, reached through the class the server dispatches to. */
-interface CloneFailSeam {
+interface cloneFailSeam {
     FailAfterStandards: number | null;
 }
 
-function hasCloneFailSeam(candidate: object | null | undefined): candidate is CloneFailSeam {
+function hasCloneFailSeam(candidate: object | null | undefined): candidate is cloneFailSeam {
     return candidate != null && 'FailAfterStandards' in candidate;
 }
 
-function CloneFailSeam(): CloneFailSeam {
+function cloneFailSeam(): cloneFailSeam {
     const registration = MJGlobal.Instance.ClassFactory.GetRegistration(BaseRemotableOperation, CredentialingOperation.CloneVersionToDraft);
     const subClass: object | null = registration?.SubClass ?? null;
     if (!hasCloneFailSeam(subClass)) {
@@ -344,7 +344,7 @@ async function scratchOrganization(ctx: IntegrationCheckContext, world: Credenti
     const hex = runHex();
     const staffUser = await newStaffUser(ctx, hex);
     const name = `Deletion Body ${hex}`;
-    const output = ExpectOutput(
+    const output = expectOutput(
         await new CreateOrganizationOperation().Execute({ Name: name, FirstStaffEmail: staffUser.Email }, { provider: ctx.Provider, user: world.Admin }),
         'CreateOrganization',
     );
@@ -463,7 +463,7 @@ const checks: NamedCheck[] = [
             const world = await GetOrLoadWorld(ctx);
             const staff = world.StaffA;
             const input = programInput(world, '2027');
-            const output = ExpectOutput(await new CreateProgramOperation().Execute(input, { provider: ctx.Provider, user: staff }), 'CreateProgram');
+            const output = expectOutput(await new CreateProgramOperation().Execute(input, { provider: ctx.Provider, user: staff }), 'CreateProgram');
             const versions = await FindRows<{ ID: string; Label: string; Status: string }>(
                 ctx,
                 CredentialingEntity.ProgramVersion,
@@ -491,7 +491,7 @@ const checks: NamedCheck[] = [
             const staff = world.StaffA;
             const input = programInput(world, '   ');
             const result = await new CreateProgramOperation().Execute(input, { provider: ctx.Provider, user: staff });
-            ExpectRefused(result, BLANK_LABEL_SENTENCE, 'CreateProgram with a blank label');
+            expectRefused(result, BLANK_LABEL_SENTENCE, 'CreateProgram with a blank label');
             AssertEqual(result.ResultCode, 'REFUSED', 'ResultCode');
             const byName = `AccreditingOrganizationID = '${Quote(world.OrgA.ID)}' AND Name = '${Quote(input.Name)}'`;
             AssertEqual(await CountRows(ctx, CredentialingEntity.Program, byName), 0, 'program rows (the unit of work rolled back)');
@@ -509,7 +509,7 @@ const checks: NamedCheck[] = [
             await setEvaluationModeBySQL(ctx, assisted.ID, 'AI Assisted');
             const sourceBefore = await readStandards(ctx, source.Version.ID);
 
-            const output: CloneVersionToDraftOutput = ExpectOutput(
+            const output: CloneVersionToDraftOutput = expectOutput(
                 await new CloneVersionToDraftOperation().Execute({ SourceVersionID: source.Version.ID, NewLabel: '2028' }, { provider: ctx.Provider, user: staff }),
                 'CloneVersionToDraft',
             );
@@ -570,7 +570,7 @@ const checks: NamedCheck[] = [
             const before = await programCounts(ctx, tree.Program.ID);
 
             const result = await new CloneVersionToDraftOperation().Execute({ SourceVersionID: tree.Version.ID, NewLabel: '2029' }, { provider: ctx.Provider, user: staff });
-            ExpectRefused(result, oneDraftSentence('2028'), 'clone while a Draft exists');
+            expectRefused(result, oneDraftSentence('2028'), 'clone while a Draft exists');
             const after = await programCounts(ctx, tree.Program.ID);
             AssertEqual(JSON.stringify(after), JSON.stringify(before), 'version, section and standard counts of the program');
         },
@@ -585,7 +585,7 @@ const checks: NamedCheck[] = [
             const tree = await activatedScratch(ctx, world, { Sections: 1, StandardsPerSection: 2 });
             const before = await programCounts(ctx, tree.Program.ID);
             const result = await new CloneVersionToDraftOperation().Execute({ SourceVersionID: tree.Version.ID, NewLabel: '2027' }, { provider: ctx.Provider, user: staff });
-            ExpectRefused(result, 'A version labelled 2027 already exists for this program.', 'clone to an existing label');
+            expectRefused(result, 'A version labelled 2027 already exists for this program.', 'clone to an existing label');
             const after = await programCounts(ctx, tree.Program.ID);
             AssertEqual(JSON.stringify(after), JSON.stringify(before), 'version, section and standard counts of the program');
         },
@@ -599,7 +599,7 @@ const checks: NamedCheck[] = [
             const staff = world.StaffA;
             const tree = await activatedScratch(ctx, world, { Sections: 2, StandardsPerSection: 3 });
             const before = await programCounts(ctx, tree.Program.ID);
-            const seam = CloneFailSeam();
+            const seam = cloneFailSeam();
             seam.FailAfterStandards = 2;
             let result: RemoteOpResult<CloneVersionToDraftOutput>;
             try {
@@ -622,7 +622,7 @@ const checks: NamedCheck[] = [
 
             const draft = await MakeScratchProgram(ctx, world, { Sections: 1, StandardsPerSection: 3 }, ctx.User);
             const draftStandards = treeStandards(draft);
-            const output = ExpectOutput(
+            const output = expectOutput(
                 await new ReorderVersionTreeOperation().Execute({ VersionID: draft.Version.ID, Sections: [], Standards: reversed(draftStandards) }, { provider: ctx.Provider, user: staff }),
                 'reorder a Draft',
             );
@@ -636,7 +636,7 @@ const checks: NamedCheck[] = [
                 { VersionID: active.Version.ID, Sections: [], Standards: reversed(treeStandards(active)) },
                 { provider: ctx.Provider, user: staff },
             );
-            ExpectRefused(onActive, TREE_EDIT_SENTENCE, 'reorder an Active version');
+            expectRefused(onActive, TREE_EDIT_SENTENCE, 'reorder an Active version');
             const activeAfter = await readStandards(ctx, active.Version.ID);
             AssertEqual(JSON.stringify(activeAfter.map((s) => [s.ID, s.Sequence]).sort()), JSON.stringify(activeBefore.map((s) => [s.ID, s.Sequence]).sort()), 'no Sequence changed on the Active version');
 
@@ -647,7 +647,7 @@ const checks: NamedCheck[] = [
                 { VersionID: draft.Version.ID, Sections: [], Standards: [{ ID: draftStandards[0].ID, Sequence: 9 }, { ID: other.Sections[0].Standards[0].ID, Sequence: 1 }] },
                 { provider: ctx.Provider, user: staff },
             );
-            ExpectRefused(foreign, NOT_FOUND_SENTENCE, 'reorder naming another program\'s standard');
+            expectRefused(foreign, NOT_FOUND_SENTENCE, 'reorder naming another program\'s standard');
             AssertEqual(JSON.stringify(await readStandards(ctx, draft.Version.ID)), JSON.stringify(draftBefore), 'the draft is unchanged');
             AssertEqual(JSON.stringify(await readStandards(ctx, other.Version.ID)), JSON.stringify(otherBefore), 'the other program is unchanged');
 
@@ -668,8 +668,8 @@ const checks: NamedCheck[] = [
             const staffUser = await newStaffUser(ctx, hex);
             const name = `Operations Body ${hex}`;
             const input = { Name: `  Operations   Body ${hex} `, FirstStaffEmail: ` ${staffUser.Email.toUpperCase()} ` };
-            const first = ExpectOutput(await new CreateOrganizationOperation().Execute(input, { provider: ctx.Provider, user: world.Admin }), 'first CreateOrganization');
-            const second = ExpectOutput(await new CreateOrganizationOperation().Execute(input, { provider: ctx.Provider, user: world.Admin }), 'second CreateOrganization');
+            const first = expectOutput(await new CreateOrganizationOperation().Execute(input, { provider: ctx.Provider, user: world.Admin }), 'first CreateOrganization');
+            const second = expectOutput(await new CreateOrganizationOperation().Execute(input, { provider: ctx.Provider, user: world.Admin }), 'second CreateOrganization');
             Assert(sameOutput(first, second), `both calls return the same IDs (${JSON.stringify(first)} vs ${JSON.stringify(second)})`);
             AssertEqual(first.StaffUserID.toLowerCase(), staffUser.ID.toLowerCase(), 'the staff member is the user with the email');
             await expectOneOfEach(ctx, name, first);
@@ -688,7 +688,7 @@ const checks: NamedCheck[] = [
             const results = await WithActors(ctx, 2, (actors: IMetadataProvider[]) =>
                 Promise.all(actors.map((actor) => new CreateOrganizationOperation().Execute(input, { provider: actor, user: world.Admin }))),
             );
-            const [first, second] = results.map((r, i) => ExpectOutput(r, `concurrent CreateOrganization ${i + 1}`));
+            const [first, second] = results.map((r, i) => expectOutput(r, `concurrent CreateOrganization ${i + 1}`));
             Assert(sameOutput(first, second), `both calls return the same IDs (${JSON.stringify(first)} vs ${JSON.stringify(second)})`);
             await expectOneOfEach(ctx, name, first);
         },
@@ -711,7 +711,7 @@ const checks: NamedCheck[] = [
 
             const unknownEmail = `nobody.${hex}@example.test`;
             const unknown = await new CreateOrganizationOperation().Execute({ Name: name, FirstStaffEmail: unknownEmail }, { provider: ctx.Provider, user: world.Admin });
-            ExpectRefused(unknown, noUserSentence(unknownEmail), 'setup for an email no user has');
+            expectRefused(unknown, noUserSentence(unknownEmail), 'setup for an email no user has');
             AssertEqual(await CountRows(ctx, COMMON_ORGANIZATIONS_ENTITY, `Name = '${Quote(name)}'`), 0, 'Common organizations with the name');
             AssertEqual(await CountRows(ctx, CredentialingEntity.AccreditingOrganization, `Name = '${Quote(name)}'`), 0, 'accrediting organizations with the name');
         },
@@ -724,7 +724,7 @@ const checks: NamedCheck[] = [
             const world = await GetOrLoadWorld(ctx);
             const staff = world.StaffA;
             const input = programInput(world, '2027');
-            ExpectOutput(await new CreateProgramOperation().Execute(input, { provider: ctx.Provider, user: staff }), 'CreateProgram');
+            expectOutput(await new CreateProgramOperation().Execute(input, { provider: ctx.Provider, user: staff }), 'CreateProgram');
             const fresh = programInput(world, '2027');
             const attempts: { Input: CreateProgramInput; Sentence: string; Label: string }[] = [
                 { Input: { ...fresh, Name: input.Name }, Sentence: duplicateNameSentence(input.Name), Label: 'the same name' },
@@ -734,7 +734,7 @@ const checks: NamedCheck[] = [
             ];
             for (const attempt of attempts) {
                 const result = await new CreateProgramOperation().Execute(attempt.Input, { provider: ctx.Provider, user: staff });
-                ExpectRefused(result, attempt.Sentence, `CreateProgram with ${attempt.Label}`);
+                expectRefused(result, attempt.Sentence, `CreateProgram with ${attempt.Label}`);
                 AssertEqual(result.ErrorMessage, attempt.Sentence, `the refusal is the sentence alone (${attempt.Label})`);
             }
             AssertEqual(await programsLike(ctx, world, 'Name', input.Name), 1, 'programs with the name');
@@ -785,7 +785,7 @@ const checks: NamedCheck[] = [
             AssertEqual(JSON.stringify(await scratchCounts(ctx, org)), JSON.stringify({ Accrediting: 0, Common: 1, Programs: 0, Memberships: 0 }), 'rows after the delete: the Common organization remains');
 
             const late = await new CreateProgramOperation().Execute(programInputIn(org.Output.AccreditingOrganizationID), { provider: ctx.Provider, user: org.Staff });
-            ExpectRefused(late, NOT_FOUND_SENTENCE, 'CreateProgram in the deleted organization');
+            expectRefused(late, NOT_FOUND_SENTENCE, 'CreateProgram in the deleted organization');
             AssertEqual(late.ErrorMessage, NOT_FOUND_SENTENCE, 'the refusal is the not-found sentence alone');
             AssertEqual((await scratchCounts(ctx, org)).Programs, 0, 'programs of the deleted organization');
         },
@@ -797,7 +797,7 @@ const checks: NamedCheck[] = [
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await GetOrLoadWorld(ctx);
             const org = await scratchOrganization(ctx, world);
-            ExpectOutput(await new CreateProgramOperation().Execute(programInputIn(org.Output.AccreditingOrganizationID), { provider: ctx.Provider, user: org.Staff }), 'CreateProgram as the staff member');
+            expectOutput(await new CreateProgramOperation().Execute(programInputIn(org.Output.AccreditingOrganizationID), { provider: ctx.Provider, user: org.Staff }), 'CreateProgram as the staff member');
             const before = await scratchCounts(ctx, org);
             AssertEqual(JSON.stringify(before), JSON.stringify({ Accrediting: 1, Common: 1, Programs: 1, Memberships: 1 }), 'rows before the delete');
             const organization = await LoadEntity<AccreditingOrganizationEntity>(ctx, CredentialingEntity.AccreditingOrganization, org.Output.AccreditingOrganizationID, world.Admin);
@@ -826,7 +826,7 @@ const checks: NamedCheck[] = [
             ];
             for (const [change, sentence] of refusals) {
                 const result = await new CreateProgramOperation().Execute({ ...valid, ...change }, { provider: ctx.Provider, user: staff });
-                ExpectRefused(result, sentence, `CreateProgram with ${JSON.stringify(change)}`);
+                expectRefused(result, sentence, `CreateProgram with ${JSON.stringify(change)}`);
                 AssertEqual(result.ErrorMessage, sentence, 'the refusal is the sentence alone');
                 AssertEqual(result.ResultCode, 'REFUSED', 'ResultCode');
             }
@@ -852,7 +852,7 @@ const checks: NamedCheck[] = [
             const name = scratch.Input.Name;
             try {
                 const typed = `  ${name.replace(/ /g, '   ')} `;
-                const output = ExpectOutput(await createCommittee(ctx, { ...scratch.Input, Name: typed }, world.StaffA), 'CreateCommittee');
+                const output = expectOutput(await createCommittee(ctx, { ...scratch.Input, Name: typed }, world.StaffA), 'CreateCommittee');
                 AssertEqual(output.Name, name, 'the name returned is the name stored: trimmed, inner whitespace collapsed');
                 const stored = await committeesNamed(ctx, name);
                 AssertEqual(stored.length, 1, 'committees with the name');
@@ -879,7 +879,7 @@ const checks: NamedCheck[] = [
             const scratch = await committeeScratch(ctx, world);
             const existing = scratchCommitteeName();
             try {
-                ExpectOutput(await createCommittee(ctx, { ...scratch.Input, Name: existing }, world.StaffA), 'the committee the duplicates collide with');
+                expectOutput(await createCommittee(ctx, { ...scratch.Input, Name: existing }, world.StaffA), 'the committee the duplicates collide with');
                 const loud = `  ${existing.toUpperCase().replace(/ /g, '  ')} `;
                 const refusals: Array<[Partial<CreateCommitteeInput>, string]> = [
                     [{ Name: '' }, BLANK_COMMITTEE_NAME_SENTENCE],
@@ -892,7 +892,7 @@ const checks: NamedCheck[] = [
                 ];
                 for (const [change, sentence] of refusals) {
                     const result = await createCommittee(ctx, { ...scratch.Input, ...change }, world.StaffA);
-                    ExpectRefused(result, sentence, `CreateCommittee with ${JSON.stringify(change)}`);
+                    expectRefused(result, sentence, `CreateCommittee with ${JSON.stringify(change)}`);
                     AssertEqual(result.ErrorMessage, sentence, 'the refusal is the sentence alone');
                     AssertEqual(result.ResultCode, 'REFUSED', 'ResultCode');
                 }
@@ -923,7 +923,7 @@ const checks: NamedCheck[] = [
                 ];
                 for (const [label, input, user] of attempts) {
                     const result = await createCommittee(ctx, input, user);
-                    ExpectRefused(result, NOT_FOUND_SENTENCE, `CreateCommittee for ${label}`);
+                    expectRefused(result, NOT_FOUND_SENTENCE, `CreateCommittee for ${label}`);
                     AssertEqual(result.ErrorMessage, NOT_FOUND_SENTENCE, `the refusal is the not-found sentence alone (${label})`);
                     AssertEqual(result.ResultCode, 'REFUSED', `ResultCode (${label})`);
                 }

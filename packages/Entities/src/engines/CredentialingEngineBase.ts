@@ -225,7 +225,7 @@ export class CredentialingEngineBase extends BaseEngine<CredentialingEngineBase>
      * Property configurations for the bounded credentialing catalog.
      * Every entry sets `CacheLocal: false` because all three entities are RLS-scoped.
      */
-    public static buildPropertyConfigs(): Partial<BaseEnginePropertyConfig>[] {
+    public static buildPropertyConfigs(): Partial<BaseEnginePropertyConfig>[] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return [
             {
                 Type: 'entity',

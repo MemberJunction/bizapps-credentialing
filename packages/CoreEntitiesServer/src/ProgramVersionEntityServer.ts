@@ -108,7 +108,7 @@ export class ProgramVersionEntityServer extends mjBizAppsCredentialingProgramVer
      * writer follows. The program is resolved as the caller; an unreadable program takes no lock, and
      * the write is then refused as not found.
      */
-    protected async AcquireAuthoringLocks(): Promise<void> {
+    protected async AcquireAuthoringLocks(): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy protected member (>14d) — renaming breaks existing subclasses
         const programID = this.IsSaved ? LockedWrite.LoadedString(this, 'ProgramID') : this.ProgramID;
         if (programID == null) {
             return;
