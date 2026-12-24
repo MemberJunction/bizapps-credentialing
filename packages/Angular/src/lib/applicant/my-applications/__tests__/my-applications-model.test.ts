@@ -29,6 +29,20 @@ const S2: MySubject = {
 
 const FOREIGN = '99999999-9999-9999-9999-999999999999';
 
+const draftApplication = (applicationID: string): MyApplication => ({
+    ApplicationID: applicationID,
+    ProgramName: 'Clinic',
+    VersionLabel: '2027',
+    OrganizationName: 'Sample Council',
+    SubjectNoun: 'applicant',
+    Status: 'Draft',
+    SubmittedAt: null,
+    ConfirmedCount: 0,
+    StandardCount: 1,
+    IsRenewal: false,
+    RenewalBanner: null,
+});
+
 describe('ResolveApplicantView', () => {
     it('returns NotAvailable when the URL carries a subjectId the user has no contact row on', () => {
         expect(ResolveApplicantView({ subjectId: FOREIGN }, [S1], null)).toEqual({ Kind: 'NotAvailable' });
@@ -80,6 +94,40 @@ describe('ResolveApplicantView', () => {
             Subject: S2,
             NeedsUrlSync: true,
             CanSwitch: true,
+        });
+    });
+
+    describe('when the URL names an application and no subject', () => {
+        const forPerson: MySubject = { ...S1, Applications: [draftApplication('AAAAAAAA-1111-1111-1111-111111111111')] };
+        const forOrganization: MySubject = { ...S2, Applications: [draftApplication('BBBBBBBB-2222-2222-2222-222222222222')] };
+        const subjects = [forPerson, forOrganization];
+
+        it('opens the subject that owns the application instead of the picker', () => {
+            expect(ResolveApplicantView({ applicationId: 'bbbbbbbb-2222-2222-2222-222222222222' }, subjects, null)).toEqual({
+                Kind: 'Applications',
+                Subject: forOrganization,
+                NeedsUrlSync: true,
+                CanSwitch: true,
+            });
+        });
+
+        it('prefers the owner of the application over the subject chosen earlier', () => {
+            const view = ResolveApplicantView({ applicationId: 'BBBBBBBB-2222-2222-2222-222222222222' }, subjects, forPerson.SubjectID);
+            expect(view).toMatchObject({ Kind: 'Applications', Subject: { SubjectID: forOrganization.SubjectID } });
+        });
+
+        it('keeps the subject the URL names, even when another one owns the application', () => {
+            const view = ResolveApplicantView(
+                { subjectId: forPerson.SubjectID, applicationId: 'BBBBBBBB-2222-2222-2222-222222222222' },
+                subjects,
+                null,
+            );
+            expect(view).toMatchObject({ Kind: 'Applications', Subject: { SubjectID: forPerson.SubjectID } });
+        });
+
+        it('falls back to the picker for an application none of the subjects owns, and for a blank one', () => {
+            expect(ResolveApplicantView({ applicationId: FOREIGN }, subjects, null).Kind).toBe('PickSubject');
+            expect(ResolveApplicantView({ applicationId: '  ' }, subjects, null).Kind).toBe('PickSubject');
         });
     });
 });

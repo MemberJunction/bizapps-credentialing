@@ -16,7 +16,7 @@ import {
 } from '@memberjunction/ng-ui-components';
 import type { MySubject } from '@mj-biz-apps/credentialing-core';
 import { CredentialingResource } from '../application/area-nav';
-import type { ApplicantViewResolution } from '../applicant/my-applications/my-applications-model';
+import { SubjectOwningApplication, type ApplicantViewResolution } from '../applicant/my-applications/my-applications-model';
 import {
     ParseRunnerFilter,
     type RunnerFilter,
@@ -182,7 +182,9 @@ export class CredentialingApplicantStandardsResource extends BaseResourceCompone
     }
 
     protected override OnQueryParamsChanged(params: Record<string, string>, _source: 'popstate' | 'deeplink'): void {
-        const incomingSubject = params[SUBJECT_ID_PARAM]?.trim() || null;
+        const incomingSubject = params[SUBJECT_ID_PARAM]?.trim()
+            || SubjectOwningApplication(params, this.subjectController.Subjects)?.SubjectID
+            || null;
         if (incomingSubject && (!this.ActiveSubject || !UUIDsEqual(incomingSubject, this.ActiveSubject.SubjectID))) {
             this.subjectController.OnQueryParamsChanged(params, this.subjectHost());
             return;

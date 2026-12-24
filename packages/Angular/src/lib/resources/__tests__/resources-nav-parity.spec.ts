@@ -346,6 +346,59 @@ describe('Explorer Resource OpenApp navParity', () => {
         expect(host.querySelector('.standards-runner-stub')).not.toBeNull();
     });
 
+    it('switches to the subject that owns the application a later link names', async () => {
+        const applicationID = 'BBBBBBBB-2222-2222-2222-222222222222';
+        const owner: MySubject = {
+            SubjectID: '22222222-2222-2222-2222-222222222222',
+            DisplayName: 'Sample Applicant Two',
+            SubjectType: 'Person',
+            Applications: [{
+                ApplicationID: applicationID,
+                ProgramName: 'Clinic',
+                VersionLabel: '2027',
+                OrganizationName: 'Sample Council',
+                SubjectNoun: 'candidate',
+                Status: 'Draft',
+                SubmittedAt: null,
+                ConfirmedCount: 0,
+                StandardCount: 1,
+                IsRenewal: false,
+                RenewalBanner: null,
+            }],
+        };
+        vi.spyOn(StandingService, 'ForProvider').mockReturnValue(new StubStandingService(APPLICANT_STANDING));
+        vi.spyOn(GetMySubjectsOperation.prototype, 'Execute').mockResolvedValue({
+            Success: true,
+            Output: { Subjects: [SAMPLE_SUBJECT, owner] },
+            ErrorMessage: '',
+        });
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: NavigationService, useValue: createNavStub() },
+                { provide: SubjectContext, useValue: new SubjectContext() },
+            ],
+        });
+        TestBed.overrideComponent(CredentialingApplicantStandardsResource, {
+            remove: { imports: [StandardsRunnerPage, ReviewSubmitPage, ReportResponseComponent] },
+            add: { imports: [StandardsRunnerStubComponent, ReviewSubmitStubComponent, ReportResponseStubComponent] },
+        });
+        const fixture = TestBed.createComponent(CredentialingApplicantStandardsResource);
+        const component = fixture.componentInstance;
+        component.Data = {
+            Configuration: { tabId: 'tab-standards-2', queryParams: { subjectId: SAMPLE_SUBJECT.SubjectID } },
+        } as CredentialingApplicantStandardsResource['Data'];
+        fixture.detectChanges();
+        await flushMicrotasks();
+        await fixture.whenStable();
+        expect(component.ActiveSubject?.SubjectID).toBe(SAMPLE_SUBJECT.SubjectID);
+
+        component['OnQueryParamsChanged']({ applicationId: applicationID }, 'deeplink');
+        await flushMicrotasks();
+
+        expect(component.ActiveSubject?.SubjectID).toBe(owner.SubjectID);
+        expect(component.ApplicationID).toBe(applicationID);
+    });
+
     it('renders CredentialingApplicantDocumentsResource inside mj-page-layout and resolves active subject', async () => {
         vi.spyOn(StandingService, 'ForProvider').mockReturnValue(new StubStandingService(APPLICANT_STANDING));
         vi.spyOn(GetMySubjectsOperation.prototype, 'Execute').mockResolvedValue({

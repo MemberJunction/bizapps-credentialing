@@ -22,8 +22,24 @@ export type ApplicantViewResolution =
     | { Kind: 'Applications'; Subject: MySubject; NeedsUrlSync: boolean; CanSwitch: boolean };
 
 /**
+ * The subject owning the application URL `params` name when they name no subject, or null. A person
+ * can act for several subjects, and a link to an application carries only the application.
+ */
+export function SubjectOwningApplication(
+    params: Readonly<Record<string, string | undefined>>,
+    subjects: readonly MySubject[],
+): MySubject | null {
+    const applicationID = (params['applicationId'] ?? '').trim();
+    if (applicationID.length === 0 || (params[SUBJECT_ID_PARAM] ?? '').trim().length > 0) {
+        return null;
+    }
+    return subjects.find((s) => s.Applications.some((a) => UUIDsEqual(a.ApplicationID, applicationID))) ?? null;
+}
+
+/**
  * Resolves which state the Applicant area shows given URL `params`, the caller's `subjects`, and
- * any previously chosen `contextSubjectID` from {@link SubjectContext}.
+ * any previously chosen `contextSubjectID` from {@link SubjectContext}. A subject the URL names wins,
+ * then the owner of the application the URL names, then the earlier choice.
  */
 export function ResolveApplicantView(
     params: Readonly<Record<string, string | undefined>>,
@@ -48,6 +64,11 @@ export function ResolveApplicantView(
             NeedsUrlSync: needsUrlSync,
             CanSwitch: subjects.length > 1,
         };
+    }
+
+    const owner = SubjectOwningApplication(params, subjects);
+    if (owner != null) {
+        return { Kind: 'Applications', Subject: owner, NeedsUrlSync: true, CanSwitch: subjects.length > 1 };
     }
 
     if (contextSubjectID != null) {
