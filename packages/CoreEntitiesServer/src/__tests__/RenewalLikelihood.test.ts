@@ -217,6 +217,8 @@ function setValidSonarCache(): {
 }
 
 beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-26T05:30:00Z'));
     modelState.exists = true;
     modelState.Status = 'Draft';
     modelState.CurrentVersionID = null;
@@ -235,6 +237,7 @@ beforeEach(() => {
 
 afterEach(() => {
     RenewalLikelihood.Seams.ClaimStepName = undefined;
+    vi.useRealTimers();
     vi.restoreAllMocks();
 });
 
@@ -653,6 +656,57 @@ describe('RenewalLikelihood.Recompute', () => {
             'Scored 10 of 12 renewals. The rest keep their old score.',
         );
         expect(endSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('a run in which every save failed is a failure', async () => {
+        modelState.Status = 'Active';
+        modelState.CurrentVersionID = 'VER-1';
+        const yesterday = new Date('2026-12-25T05:30:00Z');
+        scoreRows = Array.from({ length: 12 }, () => ({ ComputedAt: yesterday }));
+
+        vi.spyOn(SweepClaims, 'StartRun').mockResolvedValue(makeFakeMarker(RENEWAL_SCORES_CLAIM_STEP));
+        const endSpy = vi.spyOn(SweepClaims, 'EndRun').mockResolvedValue(undefined);
+        setValidSonarCache();
+        vi.spyOn(RecomputeOrchestrator.prototype, 'recompute').mockResolvedValue({
+            runId: 'RUN-1',
+            status: 'Succeeded',
+            recordsScored: 12,
+        });
+
+        await expect(RenewalLikelihood.Recompute(new Date('2026-12-26T05:30:00Z'))).rejects.toThrow(
+            'Scored 0 of 12 renewals. The rest keep their old score.',
+        );
+        expect(endSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores null and unreadable ComputedAt values and compares against the real clock rather than as-of', async () => {
+        modelState.Status = 'Active';
+        modelState.CurrentVersionID = 'VER-1';
+        const runTime = new Date('2026-12-26T05:30:00Z');
+        scoreRows = [
+            { ComputedAt: runTime },
+            { ComputedAt: null },
+            { ComputedAt: 'not-a-date' },
+        ];
+
+        vi.spyOn(SweepClaims, 'StartRun').mockResolvedValue(makeFakeMarker(RENEWAL_SCORES_CLAIM_STEP));
+        vi.spyOn(SweepClaims, 'EndRun').mockResolvedValue(undefined);
+        setValidSonarCache();
+        vi.spyOn(RecomputeOrchestrator.prototype, 'recompute')
+            .mockResolvedValueOnce({ runId: 'RUN-1', status: 'Succeeded', recordsScored: 3 })
+            .mockResolvedValueOnce({ runId: 'RUN-2', status: 'Succeeded', recordsScored: 1 });
+
+        // Only the 1 row with a valid ComputedAt >= startedAt counts; null and unreadable do not.
+        await expect(RenewalLikelihood.Recompute(new Date('2027-01-25T05:30:00Z'))).rejects.toThrow(
+            'Scored 1 of 3 renewals. The rest keep their old score.',
+        );
+
+        // With a future as-of date, a row stamped at the real clock (startedAt) still counts as saved.
+        scoreRows = [{ ComputedAt: runTime }];
+        expect(await RenewalLikelihood.Recompute(new Date('2027-01-25T05:30:00Z'))).toEqual({
+            Kind: 'Scored',
+            Count: 1,
+        });
     });
 
     it('a second caller does nothing while a run is in progress', async () => {

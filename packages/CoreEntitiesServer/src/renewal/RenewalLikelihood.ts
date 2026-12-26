@@ -77,6 +77,7 @@ export class RenewalLikelihood {
             await RenewalLikelihood.refreshAndVerifyRules(system);
 
             const orchestrator = new RecomputeOrchestrator();
+            const startedAt = new Date();
             const runResult = await orchestrator.recompute(RenewalLikelihood.ModelID, now, system);
             if (runResult.status !== 'Succeeded') {
                 throw new Error(
@@ -85,7 +86,7 @@ export class RenewalLikelihood {
             }
 
             if (runResult.recordsScored > 0) {
-                await RenewalLikelihood.verifyAllScoresSaved(runResult.recordsScored, system);
+                await RenewalLikelihood.verifyAllScoresSaved(runResult.recordsScored, startedAt, system);
             }
 
             return { Kind: 'Scored', Count: runResult.recordsScored };
@@ -178,10 +179,16 @@ export class RenewalLikelihood {
     }
 
     /**
-     * Confirms every renewal the engine scored persisted with the run's shared `ComputedAt`
-     * timestamp; fewer rows carrying the newest timestamp indicates a partial save.
+     * Confirms every renewal the engine scored persisted during this run by counting rows whose
+     * `ComputedAt` is at or after `startedAt` (captured from the real clock right before
+     * `recompute`, matching `ScorePersister`'s in-process `new Date()` stamp). Rows with a null,
+     * unreadable, or earlier `ComputedAt` do not count as saved.
      */
-    private static async verifyAllScoresSaved(expectedCount: number, system: UserInfo): Promise<void> {
+    private static async verifyAllScoresSaved(
+        expectedCount: number,
+        startedAt: Date,
+        system: UserInfo,
+    ): Promise<void> {
         const rows = await CredentialingServices.InBackground(async (provider) => {
             const res = await RunView.FromMetadataProvider(provider).RunView<{ ComputedAt: Date | string | null }>(
                 {
@@ -200,26 +207,12 @@ export class RenewalLikelihood {
             return res.Results ?? [];
         });
 
-        let newestMs: number | null = null;
-        const timestamps: number[] = [];
+        const startedMs = startedAt.getTime();
+        let savedCount = 0;
         for (const row of rows) {
             const parsed = ParseDateOrNull(row.ComputedAt);
-            if (parsed == null) {
-                continue;
-            }
-            const ms = parsed.getTime();
-            timestamps.push(ms);
-            if (newestMs == null || ms > newestMs) {
-                newestMs = ms;
-            }
-        }
-
-        let savedCount = 0;
-        if (newestMs != null) {
-            for (const ms of timestamps) {
-                if (ms === newestMs) {
-                    savedCount += 1;
-                }
+            if (parsed != null && parsed.getTime() >= startedMs) {
+                savedCount += 1;
             }
         }
 
