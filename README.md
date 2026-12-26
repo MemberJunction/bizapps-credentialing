@@ -118,7 +118,7 @@ mj app install https://github.com/MemberJunction/bizapps-credentialing
 The installation process performs the following steps:
 1. Fetches `mj-app.json`;
 2. Validates MJ compatibility (`>=6.3.0-edge.6 <7.0.0`);
-3. Installs [BizApps Common](https://github.com/MemberJunction/bizapps-common), [BizApps Tasks](https://github.com/MemberJunction/bizapps-tasks), [BizApps Committees](https://github.com/MemberJunction/bizapps-committees), [BizApps Collaboration](https://github.com/MemberJunction/bizapps-collaboration), [BizApps Forms](https://github.com/MemberJunction/bizapps-forms) and [BizApps Voting](https://github.com/MemberJunction/bizapps-voting) if not present;
+3. Installs [BizApps Common](https://github.com/MemberJunction/bizapps-common), [BizApps Tasks](https://github.com/MemberJunction/bizapps-tasks), [BizApps Committees](https://github.com/MemberJunction/bizapps-committees), [BizApps Collaboration](https://github.com/MemberJunction/bizapps-collaboration), [BizApps Forms](https://github.com/MemberJunction/bizapps-forms), [BizApps Voting](https://github.com/MemberJunction/bizapps-voting) and [BizApps Sonar](https://github.com/MemberJunction/bizapps-sonar) if not present;
 4. Creates the `__mj_BizAppsCredentialing` schema;
 5. Runs Skyway migrations from `migrations/` (programs and standards);
 6. Installs the npm packages into the MJAPI and MJExplorer workspaces;
