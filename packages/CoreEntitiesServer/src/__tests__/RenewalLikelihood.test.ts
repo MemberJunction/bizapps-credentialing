@@ -669,6 +669,24 @@ describe('RenewalLikelihood.Recompute', () => {
         expect(endSpy).toHaveBeenCalledTimes(1);
     });
 
+    it('a run that ends with a Failed status is a failure and still ends the run marker', async () => {
+        modelState.Status = 'Active';
+        modelState.CurrentVersionID = 'VER-1';
+        vi.spyOn(SweepClaims, 'StartRun').mockResolvedValue(makeFakeMarker(RENEWAL_SCORES_CLAIM_STEP));
+        const endSpy = vi.spyOn(SweepClaims, 'EndRun').mockResolvedValue(undefined);
+        setValidSonarCache();
+        vi.spyOn(RecomputeOrchestrator.prototype, 'recompute').mockResolvedValue({
+            runId: 'RUN-1',
+            status: 'Failed',
+            recordsScored: 0,
+        });
+
+        await expect(RenewalLikelihood.Recompute(new Date('2026-12-26T05:30:00Z'))).rejects.toThrow(
+            "BizApps Sonar recompute run RUN-1 ended with status 'Failed'.",
+        );
+        expect(endSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('a run in which every save failed is a failure', async () => {
         modelState.Status = 'Active';
         modelState.CurrentVersionID = 'VER-1';

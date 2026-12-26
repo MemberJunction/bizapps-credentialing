@@ -16,6 +16,7 @@
         }
       ]
     },
+    "MaxExecutionTimeMS": 600000,
     "Status": "Active"
   },
   "primaryKey": {
