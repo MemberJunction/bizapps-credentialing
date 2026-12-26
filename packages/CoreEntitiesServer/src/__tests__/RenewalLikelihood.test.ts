@@ -67,6 +67,8 @@ let scoreRows: Array<{ ComputedAt: Date | string | null }> = [];
 let scoreReadError: string | null = null;
 let modelLoadCount = 0;
 let scoreReadCount = 0;
+let runViewsHandler: ((params: RunViewParams[], user: UserInfo) => Promise<RunViewResult<unknown>[]>) | null = null;
+const runViewsCalls: RunViewParams[][] = [];
 
 class FakeScoreModelEntity {
     public ID = '';
@@ -147,6 +149,13 @@ vi.mock('@memberjunction/core', async (importOriginal) => {
                         ErrorMessage: `Unexpected entity ${params.EntityName}`,
                         UserViewRunID: '',
                     };
+                },
+                async RunViews(params: RunViewParams[], user: UserInfo): Promise<RunViewResult<unknown>[]> {
+                    runViewsCalls.push(params);
+                    if (runViewsHandler == null) {
+                        throw new Error('Unexpected RunViews call in test.');
+                    }
+                    return runViewsHandler(params, user);
                 },
             }),
         },
@@ -230,6 +239,8 @@ beforeEach(() => {
     scoreReadError = null;
     modelLoadCount = 0;
     scoreReadCount = 0;
+    runViewsHandler = null;
+    runViewsCalls.length = 0;
     logErrorMock.mockReset();
     RenewalLikelihood.Seams.ClaimStepName = undefined;
     registerFakeProviders();
@@ -815,5 +826,215 @@ describe('RenewalLikelihood.Recompute', () => {
         const outcome = await RenewalLikelihood.Recompute(new Date('2026-12-26T05:30:00Z'));
         expect(outcome).toEqual({ Kind: 'In Progress' });
         expect(startSpy).toHaveBeenCalledWith('test-renewal-scores', expect.any(Date));
+    });
+});
+
+// ─── 3. RenewalLikelihood.For batch read behavior ────────────────────────────
+
+describe('RenewalLikelihood.For', () => {
+    const provider = {} as IMetadataProvider;
+    const BAND_LIKELY = '5D2A05CA-BCB9-4B13-88EA-971617A27D76';
+    const BAND_UNCERTAIN = '6C2FA743-CCA2-4461-A174-C75D403EA258';
+
+    function okResult<T>(rows: T[]): RunViewResult<T> {
+        return {
+            Success: true,
+            Results: rows,
+            RowCount: rows.length,
+            TotalRowCount: rows.length,
+            ExecutionTime: 0,
+            ErrorMessage: '',
+            UserViewRunID: '',
+        };
+    }
+
+    function failResult(message: string): RunViewResult<unknown> {
+        return {
+            Success: false,
+            Results: [],
+            RowCount: 0,
+            TotalRowCount: 0,
+            ExecutionTime: 0,
+            ErrorMessage: message,
+            UserViewRunID: '',
+        };
+    }
+
+    it('returns the score, label and ISO time for each cycle keyed by lowercase ID', async () => {
+        const cycleA = 'A1111111-1111-1111-1111-111111111111';
+        const cycleB = 'b2222222-2222-2222-2222-222222222222';
+        const dateA = new Date('2026-12-26T05:30:05.000Z');
+        const dateBString = '2026-12-26T06:00:00.000Z';
+
+        runViewsHandler = async (queries, user) => {
+            expect(user).toBe(SYSTEM);
+            expect(queries).toHaveLength(2);
+            expect(queries[0].EntityName).toBe('MJ_BizApps_Sonar: Scores');
+            expect(queries[0].IgnoreMaxRows).toBe(true);
+            expect(queries[0].ExtraFilter).toContain(`ScoreModelID = '${RenewalLikelihood.ModelID}'`);
+            expect(queries[0].ExtraFilter).toContain(`'${cycleA}'`);
+            expect(queries[0].ExtraFilter).toContain(`'${cycleB}'`);
+            expect(queries[1].EntityName).toBe('MJ_BizApps_Sonar: Score Bands');
+            expect(queries[1].Fields).toEqual(['ID', 'Label']);
+            return [
+                okResult([
+                    { AnchorRecordID: cycleA, NormalizedScore: 70, BandID: BAND_LIKELY.toLowerCase(), ComputedAt: dateA },
+                    { AnchorRecordID: cycleB.toUpperCase(), NormalizedScore: 55, BandID: BAND_UNCERTAIN, ComputedAt: dateBString },
+                ]),
+                okResult([
+                    { ID: BAND_LIKELY, Label: 'Likely' },
+                    { ID: BAND_UNCERTAIN.toLowerCase(), Label: 'Uncertain' },
+                ]),
+            ];
+        };
+
+        const map = await RenewalLikelihood.For([cycleA, cycleB], provider);
+        expect(runViewsCalls).toHaveLength(1);
+        expect(map.get(cycleA.toLowerCase())).toEqual({
+            Score: 70,
+            Label: 'Likely',
+            ScoredAt: '2026-12-26T05:30:05.000Z',
+        });
+        expect(map.get(cycleB.toLowerCase())).toEqual({
+            Score: 55,
+            Label: 'Uncertain',
+            ScoredAt: '2026-12-26T06:00:00.000Z',
+        });
+    });
+
+    it('rounds the score to a whole number and keeps the stored band label', async () => {
+        const cycleA = 'A1111111-1111-1111-1111-111111111111';
+        const cycleB = 'B2222222-2222-2222-2222-222222222222';
+        runViewsHandler = async () => [
+            okResult([
+                { AnchorRecordID: cycleA, NormalizedScore: 69.6, BandID: BAND_LIKELY, ComputedAt: '2026-12-26T05:30:00.000Z' },
+                { AnchorRecordID: cycleB, NormalizedScore: 64.6, BandID: BAND_UNCERTAIN, ComputedAt: '2026-12-26T05:30:00.000Z' },
+            ]),
+            okResult([
+                { ID: BAND_LIKELY, Label: 'Likely' },
+                { ID: BAND_UNCERTAIN, Label: 'Uncertain' },
+            ]),
+        ];
+
+        const map = await RenewalLikelihood.For([cycleA, cycleB], provider);
+        expect(map.get(cycleA.toLowerCase())?.Score).toBe(70);
+        expect(map.get(cycleA.toLowerCase())?.Label).toBe('Likely');
+        expect(map.get(cycleB.toLowerCase())?.Score).toBe(65);
+        expect(map.get(cycleB.toLowerCase())?.Label).toBe('Uncertain');
+    });
+
+    it('reads nothing for an empty list', async () => {
+        const untouchedProvider = new Proxy({} as IMetadataProvider, {
+            get() {
+                throw new Error('Provider must not be touched for empty cycle IDs.');
+            },
+        });
+        const map = await RenewalLikelihood.For([], untouchedProvider);
+        expect(map.size).toBe(0);
+        expect(runViewsCalls).toHaveLength(0);
+    });
+
+    it('reads any number of cycles in one RunViews call split into filters of at most 200', async () => {
+        const ids = Array.from(
+            { length: 450 },
+            (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+        );
+        runViewsHandler = async (queries) => {
+            expect(queries).toHaveLength(4);
+            const scoreQueries = queries.slice(0, 3);
+            const counts = scoreQueries.map((q) => {
+                const filter = typeof q.ExtraFilter === 'string' ? q.ExtraFilter : '';
+                return filter.match(/'00000000-/g)?.length ?? 0;
+            });
+            expect(counts).toEqual([200, 200, 50]);
+            for (const q of scoreQueries) {
+                expect(q.EntityName).toBe('MJ_BizApps_Sonar: Scores');
+                expect(q.IgnoreMaxRows).toBe(true);
+            }
+            expect(queries[3].EntityName).toBe('MJ_BizApps_Sonar: Score Bands');
+            return [okResult([]), okResult([]), okResult([]), okResult([{ ID: BAND_LIKELY, Label: 'Likely' }])];
+        };
+
+        const map = await RenewalLikelihood.For(ids, provider);
+        expect(runViewsCalls).toHaveLength(1);
+        expect(map.size).toBe(0);
+    });
+
+    it('deduplicates IDs case-insensitively and preserves original DB casing with SQL escaping', async () => {
+        const rawID = "A1111111-1111-1111-1111-1111111111'1";
+        runViewsHandler = async (queries) => {
+            const filter = typeof queries[0].ExtraFilter === 'string' ? queries[0].ExtraFilter : '';
+            expect(filter).toContain("'A1111111-1111-1111-1111-1111111111''1'");
+            expect(filter.match(/A1111111/gi)).toHaveLength(1);
+            return [okResult([]), okResult([])];
+        };
+
+        await RenewalLikelihood.For([rawID, rawID.toLowerCase()], provider);
+        expect(runViewsCalls).toHaveLength(1);
+    });
+
+    it('omits score rows with no number, missing or blank band, or unreadable date', async () => {
+        const ids = [
+            '11111111-1111-4000-8000-000000000001',
+            '11111111-1111-4000-8000-000000000002',
+            '11111111-1111-4000-8000-000000000003',
+            '11111111-1111-4000-8000-000000000004',
+            '11111111-1111-4000-8000-000000000005',
+            '11111111-1111-4000-8000-000000000006',
+            '11111111-1111-4000-8000-000000000007',
+        ];
+        runViewsHandler = async () => [
+            okResult([
+                { AnchorRecordID: ids[0], NormalizedScore: null, BandID: BAND_LIKELY, ComputedAt: '2026-12-26T05:30:00.000Z' },
+                { AnchorRecordID: ids[1], NormalizedScore: Number.NaN, BandID: BAND_LIKELY, ComputedAt: '2026-12-26T05:30:00.000Z' },
+                { AnchorRecordID: ids[2], NormalizedScore: 70, BandID: null, ComputedAt: '2026-12-26T05:30:00.000Z' },
+                { AnchorRecordID: ids[3], NormalizedScore: 70, BandID: '99999999-9999-4000-8000-000000000099', ComputedAt: '2026-12-26T05:30:00.000Z' },
+                { AnchorRecordID: ids[4], NormalizedScore: 70, BandID: BAND_UNCERTAIN, ComputedAt: '2026-12-26T05:30:00.000Z' },
+                { AnchorRecordID: ids[5], NormalizedScore: 70, BandID: BAND_LIKELY, ComputedAt: null },
+                { AnchorRecordID: ids[6], NormalizedScore: 70, BandID: BAND_LIKELY, ComputedAt: '2026-12-26T05:30:00.000Z' },
+            ]),
+            okResult([
+                { ID: BAND_LIKELY, Label: 'Likely' },
+                { ID: BAND_UNCERTAIN, Label: '   ' },
+            ]),
+        ];
+
+        const map = await RenewalLikelihood.For(ids, provider);
+        expect(map.size).toBe(1);
+        expect(map.get(ids[6].toLowerCase())).toEqual({
+            Score: 70,
+            Label: 'Likely',
+            ScoredAt: '2026-12-26T05:30:00.000Z',
+        });
+    });
+
+    it('throws when the scores read fails', async () => {
+        runViewsHandler = async () => [
+            failResult('scores table unavailable'),
+            okResult([{ ID: BAND_LIKELY, Label: 'Likely' }]),
+        ];
+
+        await expect(
+            RenewalLikelihood.For(['11111111-1111-4000-8000-000000000001'], provider),
+        ).rejects.toThrow('scores table unavailable');
+    });
+
+    it('throws when the bands read fails', async () => {
+        runViewsHandler = async () => [
+            okResult([]),
+            failResult('bands table unavailable'),
+        ];
+
+        await expect(
+            RenewalLikelihood.For(['11111111-1111-4000-8000-000000000001'], provider),
+        ).rejects.toThrow('bands table unavailable');
+    });
+
+    it('throws when RunViews returns fewer results than queries', async () => {
+        runViewsHandler = async () => [okResult([])];
+
+        await expect(
+            RenewalLikelihood.For(['11111111-1111-4000-8000-000000000001'], provider),
+        ).rejects.toThrow(/expected 2 results, got 1/);
     });
 });

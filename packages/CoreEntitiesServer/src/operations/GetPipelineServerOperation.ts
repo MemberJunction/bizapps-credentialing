@@ -1,4 +1,4 @@
-import { BaseRemotableOperation, RunView, type IMetadataProvider, type RunViewParams, type UserInfo } from '@memberjunction/core';
+import { BaseRemotableOperation, LogError, RunView, type IMetadataProvider, type RunViewParams, type UserInfo } from '@memberjunction/core';
 import { EscapeSQLString, IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import {
     ApplicationLifecycleRules,
@@ -27,11 +27,13 @@ import {
     type PipelineKpis,
     type PipelineProgramOption,
     type PipelineRow,
+    type RenewalLikelihoodScore,
 } from '@mj-biz-apps/credentialing-core';
 import { CommitteeWindow } from '../committee/CommitteeWindow.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { Notifications } from '../notify/Notifications.js';
 import { FormatDateOnlyIso } from '../decisions/DecisionProjection.js';
+import { RenewalLikelihood } from '../renewal/RenewalLikelihood.js';
 import { StagePlanLoader } from '../stages/StagePlanLoader.js';
 import { OperationSupport } from './OperationSupport.js';
 import {
@@ -129,6 +131,11 @@ interface RawOutcomeReqRow {
 }
 interface RawIDRow {
     ID: string;
+}
+/** Pairs a renewal row with its open cycle ID on the server so cycle IDs never reach the browser. */
+interface ServerRenewalEntry {
+    Row: Omit<PipelineRenewalRow, 'Likelihood'>;
+    OpenCycleID: string | null;
 }
 
 @RegisterClass(BaseRemotableOperation, CredentialingOperation.GetPipeline)
@@ -285,11 +292,14 @@ export class GetPipelineServerOperation extends GetPipelineOperation {
         const pausesByApp = this.groupPauses(rawPauses);
 
         const now = PipelineSeams.Now();
-        const renewals = this.renewalRows(rawCredentials, rawCycles, rawApps, rawVersions, rawPrograms, subjectsByID, programID, now);
+        const renewalEntries = this.renewalRows(rawCredentials, rawCycles, rawApps, rawVersions, rawPrograms, subjectsByID, programID, now);
         const kpis = {
             ...this.computeKpis(rawApps, pausesByApp, rawCredentials.filter((c) => c.Status === 'Active'), now),
-            OpenCyclesWithoutApplication: renewals.filter((r) => r.State === 'Window open, no application').length,
+            OpenCyclesWithoutApplication: renewalEntries.filter((e) => e.Row.State === 'Window open, no application').length,
         };
+        const openRenewalCycleIDs = renewalEntries
+            .map((e) => e.OpenCycleID)
+            .filter((id): id is string => id != null);
 
         const statusFilter =
             input.Status != null && input.Status.length > 0 ? new Set<ApplicationStatus>(input.Status) : null;
@@ -315,7 +325,12 @@ export class GetPipelineServerOperation extends GetPipelineOperation {
         const offset = (safePage - 1) * PIPELINE_PAGE_SIZE;
         const pagedApps = filteredApps.slice(offset, offset + PIPELINE_PAGE_SIZE);
 
-        const [{ assignmentsByApp, findingsByApp, decisionsByApp, objectionsByApp, conditionCountsByDecision, outcomeReqByID }, notices, plansByVersion] = await Promise.all([
+        const [
+            { assignmentsByApp, findingsByApp, decisionsByApp, objectionsByApp, conditionCountsByDecision, outcomeReqByID },
+            notices,
+            plansByVersion,
+            likelihoodResult,
+        ] = await Promise.all([
             this.loadPagedCounts(pagedApps, orgID, provider, user),
             this.loadNotices(input.AccreditingOrganizationID, provider, subjectsByID, rawApps),
             StagePlanLoader.ForVersions(
@@ -323,6 +338,7 @@ export class GetPipelineServerOperation extends GetPipelineOperation {
                 provider,
                 user,
             ),
+            this.loadLikelihoods(openRenewalCycleIDs, provider),
         ]);
 
         const windowNow = CommitteeWindow.Now();
@@ -406,8 +422,23 @@ export class GetPipelineServerOperation extends GetPipelineOperation {
             };
         });
 
+        const renewals: PipelineRenewalRow[] = renewalEntries.map((entry) => ({
+            ...entry.Row,
+            Likelihood:
+                entry.OpenCycleID != null
+                    ? (likelihoodResult.Scores.get(entry.OpenCycleID.toLowerCase()) ?? null)
+                    : null,
+        }));
         const programs: PipelineProgramOption[] = rawPrograms.map((p) => ({ ID: p.ID, Name: p.Name }));
-        return { Kpis: kpis, Rows: rows, Total: total, Programs: programs, Notices: notices, Renewals: renewals };
+        return {
+            Kpis: kpis,
+            Rows: rows,
+            Total: total,
+            Programs: programs,
+            Notices: notices,
+            Renewals: renewals,
+            LikelihoodUnavailable: likelihoodResult.Unavailable,
+        };
     }
 
     /**
@@ -425,8 +456,8 @@ export class GetPipelineServerOperation extends GetPipelineOperation {
         subjectsByID: ReadonlyMap<string, RawSubjectRow>,
         programID: string | null,
         now: Date,
-    ): PipelineRenewalRow[] {
-        const rows: PipelineRenewalRow[] = [];
+    ): ServerRenewalEntry[] {
+        const entries: ServerRenewalEntry[] = [];
         for (const credential of credentials) {
             if (programID != null && !UUIDsEqual(credential.ProgramID, programID)) {
                 continue;
@@ -445,24 +476,46 @@ export class GetPipelineServerOperation extends GetPipelineOperation {
             if (listed == null) {
                 continue;
             }
-            rows.push({
-                CredentialID: credential.ID,
-                SubjectID: credential.SubjectID,
-                SubjectName: subjectsByID.get(credential.SubjectID.toLowerCase())?.DisplayName ?? 'Unknown subject',
-                ProgramName: programs.find((p) => UUIDsEqual(p.ID, credential.ProgramID))?.Name ?? 'Unknown program',
-                CredentialNumber: credential.CredentialNumber,
-                CredentialStatus: credential.Status,
-                ExpiresOn: FormatDateOnlyIso(credential.ExpiresOn) ?? '',
-                CycleStatus: cycle?.Status ?? null,
-                WindowOpensOn: cycle != null ? FormatDateOnlyIso(cycle.WindowOpensOn) : null,
-                WindowClosesOn: cycle != null ? FormatDateOnlyIso(cycle.WindowClosesOn) : null,
-                State: listed.State,
-                Note: listed.Note,
-                RenewalApplicationID: renewal?.ID ?? null,
-                RenewalApplicationStatus: renewal?.Status ?? null,
+            entries.push({
+                Row: {
+                    CredentialID: credential.ID,
+                    SubjectID: credential.SubjectID,
+                    SubjectName: subjectsByID.get(credential.SubjectID.toLowerCase())?.DisplayName ?? 'Unknown subject',
+                    ProgramName: programs.find((p) => UUIDsEqual(p.ID, credential.ProgramID))?.Name ?? 'Unknown program',
+                    CredentialNumber: credential.CredentialNumber,
+                    CredentialStatus: credential.Status,
+                    ExpiresOn: FormatDateOnlyIso(credential.ExpiresOn) ?? '',
+                    CycleStatus: cycle?.Status ?? null,
+                    WindowOpensOn: cycle != null ? FormatDateOnlyIso(cycle.WindowOpensOn) : null,
+                    WindowClosesOn: cycle != null ? FormatDateOnlyIso(cycle.WindowClosesOn) : null,
+                    State: listed.State,
+                    Note: listed.Note,
+                    RenewalApplicationID: renewal?.ID ?? null,
+                    RenewalApplicationStatus: renewal?.Status ?? null,
+                },
+                OpenCycleID: cycle != null && cycle.Status === 'Open' ? cycle.ID : null,
             });
         }
-        return rows;
+        return entries;
+    }
+
+    /**
+     * Reads renewal scores for the admitted open cycles as the system user. A failure leaves the
+     * Pipeline loaded with every `Likelihood` null and `LikelihoodUnavailable` true.
+     */
+    private async loadLikelihoods(
+        openCycleIDs: readonly string[],
+        provider: IMetadataProvider,
+    ): Promise<{ Scores: ReadonlyMap<string, RenewalLikelihoodScore>; Unavailable: boolean }> {
+        if (openCycleIDs.length === 0) {
+            return { Scores: new Map(), Unavailable: false };
+        }
+        try {
+            return { Scores: await RenewalLikelihood.For(openCycleIDs, provider), Unavailable: false };
+        } catch (err: unknown) {
+            LogError(`Reading renewal scores for the Pipeline failed: ${err instanceof Error ? err.message : String(err)}`);
+            return { Scores: new Map(), Unavailable: true };
+        }
     }
 
     /**

@@ -278,7 +278,7 @@ export class PipelinePage extends BaseAngularComponent {
     public readonly AllStatuses = ALL_STATUSES;
 
     public SelectedOrganizationID: string | null = null;
-    public Pipeline: GetPipelineOutput = { Kpis: EMPTY_KPIS, Rows: [], Total: 0, Programs: [], Notices: [], Renewals: [] };
+    public Pipeline: GetPipelineOutput = { Kpis: EMPTY_KPIS, Rows: [], Total: 0, Programs: [], Notices: [], Renewals: [], LikelihoodUnavailable: false };
     /** The ledger shown below the toolbar. */
     public Ledger: PipelineLedger = 'Applications';
     public Conditions: DecisionConditionView[] = [];

@@ -1,4 +1,6 @@
-import { LogError, RunView, type UserInfo } from '@memberjunction/core';
+import { LogError, RunView, type IMetadataProvider, type RunViewParams, type UserInfo } from '@memberjunction/core';
+import { EscapeSQLString } from '@memberjunction/global';
+import type { RenewalLikelihoodScore } from '@mj-biz-apps/credentialing-core';
 import { RecomputeOrchestrator } from '@mj-biz-apps/sonar-engine';
 import {
     SONAR_CACHED_ENTITY_NAMES,
@@ -6,7 +8,7 @@ import {
     type mjBizAppsSonarScoreModelEntity,
 } from '@mj-biz-apps/sonar-entities';
 import { SystemUser } from '../guards/SystemUser.js';
-import { ParseDateOrNull } from '../operations/PipelineSupport.js';
+import { IsoStringOrNull, ParseDateOrNull } from '../operations/PipelineSupport.js';
 import { QuoteSql } from '../operations/WorkspaceSupport.js';
 import { CredentialingServices } from '../services/CredentialingServices.js';
 import { SweepClaims } from './SweepClaim.js';
@@ -16,6 +18,21 @@ export const RENEWAL_SCORES_CLAIM_STEP = 'renewal-scores';
 
 /** Entity name for Sonar's persisted score rows. */
 const SONAR_SCORES_ENTITY = 'MJ_BizApps_Sonar: Scores';
+
+/** Maximum number of cycle IDs included in a single `AnchorRecordID IN (...)` filter. */
+const SCORE_ID_CHUNK_SIZE = 200;
+
+interface RawScoreLookupRow {
+    AnchorRecordID: string | null;
+    NormalizedScore: number | null;
+    BandID: string | null;
+    ComputedAt: Date | string | null;
+}
+
+interface RawBandLabelRow {
+    ID: string;
+    Label: string | null;
+}
 
 /** Statuses in which the renewal scoring rules are turned off and left alone. */
 export type RenewalScoringOffStatus = 'Draft' | 'Paused' | 'Archived';
@@ -51,6 +68,103 @@ export class RenewalLikelihood {
     public static readonly ModelID = 'D4DE9990-7B13-4764-9DAF-67C21DB0CE13';
 
     public static readonly Seams: RenewalLikelihoodSeams = {};
+
+    /**
+     * Reads the current renewal likelihood score and band label for each given cycle ID in a single
+     * `RunViews` batch as the system user. Keyed by lowercase cycle ID. Makes no read for an empty
+     * list, omits rows without a finite score, valid band label, or readable timestamp, and throws
+     * when any query fails.
+     */
+    public static async For(
+        cycleIDs: readonly string[],
+        provider: IMetadataProvider,
+    ): Promise<ReadonlyMap<string, RenewalLikelihoodScore>> {
+        const seen = new Set<string>();
+        const uniqueIDs: string[] = [];
+        for (const id of cycleIDs) {
+            if (id.length === 0) continue;
+            const key = id.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            uniqueIDs.push(id);
+        }
+        if (uniqueIDs.length === 0) {
+            return new Map();
+        }
+
+        const escapedModelID = EscapeSQLString(RenewalLikelihood.ModelID);
+        const queries: RunViewParams[] = [];
+        for (let i = 0; i < uniqueIDs.length; i += SCORE_ID_CHUNK_SIZE) {
+            const chunkList = uniqueIDs
+                .slice(i, i + SCORE_ID_CHUNK_SIZE)
+                .map((id) => `'${EscapeSQLString(id)}'`)
+                .join(', ');
+            queries.push({
+                EntityName: SONAR_SCORES_ENTITY,
+                ExtraFilter: `ScoreModelID = '${escapedModelID}' AND AnchorRecordID IN (${chunkList})`,
+                Fields: ['AnchorRecordID', 'NormalizedScore', 'BandID', 'ComputedAt'],
+                IgnoreMaxRows: true,
+                SkipTotalRowCount: true,
+                ResultType: 'simple',
+            });
+        }
+        queries.push({
+            EntityName: SONAR_CACHED_ENTITY_NAMES.ScoreBands,
+            Fields: ['ID', 'Label'],
+            IgnoreMaxRows: true,
+            SkipTotalRowCount: true,
+            ResultType: 'simple',
+        });
+
+        const system = SystemUser.Get('Reading renewal scores for the Pipeline');
+        const results = await RunView.FromMetadataProvider(provider).RunViews<unknown>(queries, system);
+        if (results.length !== queries.length) {
+            throw new Error(`Reading renewal scores failed: expected ${queries.length} results, got ${results.length}.`);
+        }
+        for (const res of results) {
+            if (res == null || !res.Success) {
+                throw new Error(`Reading renewal scores failed: ${res?.ErrorMessage || 'unknown error'}`);
+            }
+        }
+
+        const bandLabels = new Map<string, string>();
+        for (const band of (results[results.length - 1].Results ?? []) as RawBandLabelRow[]) {
+            const label = typeof band.Label === 'string' ? band.Label.trim() : '';
+            if (band.ID != null && label.length > 0) {
+                bandLabels.set(band.ID.toLowerCase(), label);
+            }
+        }
+
+        const scores = new Map<string, RenewalLikelihoodScore>();
+        for (let i = 0; i < results.length - 1; i += 1) {
+            for (const row of (results[i].Results ?? []) as RawScoreLookupRow[]) {
+                if (row.AnchorRecordID == null || row.AnchorRecordID.length === 0) {
+                    continue;
+                }
+                if (typeof row.NormalizedScore !== 'number' || !Number.isFinite(row.NormalizedScore)) {
+                    continue;
+                }
+                if (row.BandID == null) {
+                    continue;
+                }
+                const label = bandLabels.get(row.BandID.toLowerCase());
+                if (label == null) {
+                    continue;
+                }
+                const scoredAt = IsoStringOrNull(row.ComputedAt);
+                if (scoredAt == null) {
+                    continue;
+                }
+                scores.set(row.AnchorRecordID.toLowerCase(), {
+                    Score: Math.round(row.NormalizedScore),
+                    Label: label,
+                    ScoredAt: scoredAt,
+                });
+            }
+        }
+
+        return scores;
+    }
 
     /**
      * Scores every open renewal cycle as of `now` as the system user. Requires isolated background

@@ -88,6 +88,7 @@ function samplePipeline(rows: PipelineRow[] = [sampleRow()]): GetPipelineOutput 
         Programs: [{ ID: 'P-1', Name: 'Sample Applicant Program' }],
         Notices: [],
         Renewals: [],
+        LikelihoodUnavailable: false,
     };
 }
 

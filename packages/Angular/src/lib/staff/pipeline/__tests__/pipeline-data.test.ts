@@ -46,6 +46,7 @@ describe('PipelineData', () => {
             Programs: [{ ID: 'P1', Name: 'Sample Program' }],
             Notices: [],
             Renewals: [],
+            LikelihoodUnavailable: false,
         };
         const spy = vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
