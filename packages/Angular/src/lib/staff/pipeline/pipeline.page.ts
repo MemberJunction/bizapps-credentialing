@@ -74,7 +74,9 @@ import {
     type Person,
     type PipelineKpis,
     type PipelineProgramOption,
+    type PipelineRenewalRow,
     type PipelineRow,
+    type RenewalLikelihoodScore,
     type ResponseStatus,
     type TeamReportForStaff,
     type TeamRole,
@@ -109,6 +111,8 @@ import {
     PIPELINE_PAGE_SIZE,
     PipelineData,
     PrimaryActionTargetStatus,
+    RenewalLikelihoodBadgeClass,
+    RenewalLikelihoodText,
     type PageBounds,
     type PipelineActiveTarget,
     type PipelineSubjectOption,
@@ -278,7 +282,7 @@ export class PipelinePage extends BaseAngularComponent {
     public readonly AllStatuses = ALL_STATUSES;
 
     public SelectedOrganizationID: string | null = null;
-    public Pipeline: GetPipelineOutput = { Kpis: EMPTY_KPIS, Rows: [], Total: 0, Programs: [], Notices: [], Renewals: [] };
+    public Pipeline: GetPipelineOutput = { Kpis: EMPTY_KPIS, Rows: [], Total: 0, Programs: [], Notices: [], Renewals: [], LikelihoodUnavailable: false };
     /** The ledger shown below the toolbar. */
     public Ledger: PipelineLedger = 'Applications';
     public Conditions: DecisionConditionView[] = [];
@@ -1566,6 +1570,18 @@ export class PipelinePage extends BaseAngularComponent {
         if (!day) return '—';
         const parsed = new Date(`${day.slice(0, 10)}T00:00:00Z`);
         return Number.isNaN(parsed.getTime()) ? day : UTC_DATE_FORMAT.format(parsed);
+    }
+
+    public LikelihoodScore(row: PipelineRenewalRow): RenewalLikelihoodScore | null {
+        return row.CycleStatus === 'Open' && row.RenewalApplicationID != null ? row.Likelihood : null;
+    }
+
+    public LikelihoodText(row: PipelineRenewalRow): string {
+        return RenewalLikelihoodText(row, this.Pipeline.LikelihoodUnavailable);
+    }
+
+    public LikelihoodBadgeClass(label: string): string {
+        return RenewalLikelihoodBadgeClass(label);
     }
 
     public FormatDate(iso: string | null | undefined): string {

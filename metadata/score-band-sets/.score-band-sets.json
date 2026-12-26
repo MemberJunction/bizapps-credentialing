@@ -1,0 +1,12 @@
+[
+  {
+    "fields": {
+      "Name": "Renewal Likelihood Bands",
+      "AnchorEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Cycles",
+      "Description": "Three bands on a 0 to 100 scale for renewal likelihood: Unlikely, Uncertain, Likely."
+    },
+    "primaryKey": {
+      "ID": "9AF8D393-7293-4FC0-B408-DF72035929D4"
+    }
+  }
+]

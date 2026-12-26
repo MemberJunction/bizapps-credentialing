@@ -118,7 +118,7 @@ mj app install https://github.com/MemberJunction/bizapps-credentialing
 The installation process performs the following steps:
 1. Fetches `mj-app.json`;
 2. Validates MJ compatibility (`>=6.3.0-edge.6 <7.0.0`);
-3. Installs [BizApps Common](https://github.com/MemberJunction/bizapps-common), [BizApps Tasks](https://github.com/MemberJunction/bizapps-tasks), [BizApps Committees](https://github.com/MemberJunction/bizapps-committees), [BizApps Collaboration](https://github.com/MemberJunction/bizapps-collaboration), [BizApps Forms](https://github.com/MemberJunction/bizapps-forms) and [BizApps Voting](https://github.com/MemberJunction/bizapps-voting) if not present;
+3. Installs [BizApps Common](https://github.com/MemberJunction/bizapps-common), [BizApps Tasks](https://github.com/MemberJunction/bizapps-tasks), [BizApps Committees](https://github.com/MemberJunction/bizapps-committees), [BizApps Collaboration](https://github.com/MemberJunction/bizapps-collaboration), [BizApps Forms](https://github.com/MemberJunction/bizapps-forms), [BizApps Voting](https://github.com/MemberJunction/bizapps-voting) and [BizApps Sonar](https://github.com/MemberJunction/bizapps-sonar) if not present;
 4. Creates the `__mj_BizAppsCredentialing` schema;
 5. Runs Skyway migrations from `migrations/` (programs and standards);
 6. Installs the npm packages into the MJAPI and MJExplorer workspaces;
@@ -179,7 +179,7 @@ Schema `__mj_BizAppsCredentialing` (FRD section 4):
 | `EvaluationRun`, `EvaluationMatch` | Replay evaluations against historical applications and their judged pairs. |
 | `ImportBatch` | Historical records imported by the operator command. |
 | `OrganizationReviewer`, `OrganizationSignatory`, `OrganizationTemplate` | An organization's reviewers, signatories and letter and certificate templates. |
-| `NotificationLog`, `SweepRun` | The notification outbox and the hourly sweep's claims. |
+| `NotificationLog`, `SweepRun` | The notification outbox; the hourly sweep's claims and the marker of a daily scoring run in progress (`renewal-scores`, slot `running`). |
 
 ### Roles
 
