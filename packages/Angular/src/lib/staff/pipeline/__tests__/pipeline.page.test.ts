@@ -1,6 +1,15 @@
+// @vitest-environment jsdom
 import '@angular/compiler';
-import { ChangeDetectorRef, ElementRef, Injector, runInInjectionContext } from '@angular/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ChangeDetectorRef, ElementRef, Injector, NO_ERRORS_SCHEMA, runInInjectionContext } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { TestBed, getTestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { MJDropdownComponent } from '@memberjunction/ng-ui-components';
+import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     AdvanceApplicationOperation,
     AssignReviewerOperation,
@@ -28,6 +37,7 @@ import {
     type ApplicationDetail,
     type DocumentLibrary,
     type GetPipelineOutput,
+    type PipelineRenewalRow,
     type PipelineRow,
     type WorkspaceStandard,
 } from '@mj-biz-apps/credentialing-core';
@@ -889,5 +899,203 @@ describe('PipelinePage', () => {
             expect.any(Object),
         );
         expect(page.RowPanelKind).toBeNull();
+    });
+});
+
+const PIPELINE_TEMPLATE = resolve(dirname(fileURLToPath(import.meta.url)), '../pipeline.page.html');
+
+function initTestBedEnv(): void {
+    try {
+        getTestBed().initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+    } catch {
+        // Already initialized in this worker.
+    }
+}
+
+function sampleRenewalRow(overrides: Partial<PipelineRenewalRow> = {}): PipelineRenewalRow {
+    return {
+        CredentialID: 'CRED-1',
+        SubjectID: 'SUB-1',
+        SubjectName: 'Sample Applicant One',
+        ProgramName: 'Sample Program',
+        CredentialNumber: 'SP-2026-0001',
+        CredentialStatus: 'Active',
+        ExpiresOn: '2027-02-01',
+        CycleStatus: 'Open',
+        WindowOpensOn: '2026-11-01',
+        WindowClosesOn: '2027-02-01',
+        State: 'Renewal in progress',
+        Note: null,
+        RenewalApplicationID: 'APP-R1',
+        RenewalApplicationStatus: 'Draft',
+        Likelihood: null,
+        ...overrides,
+    };
+}
+
+describe('PipelinePage Renewals table likelihood column', () => {
+    beforeAll(() => {
+        initTestBedEnv();
+    });
+
+    beforeEach(() => {
+        TestBed.overrideComponent(PipelinePage, {
+            set: {
+                imports: [FormsModule, SharedGenericModule, MJDropdownComponent],
+                schemas: [NO_ERRORS_SCHEMA],
+                template: readFileSync(PIPELINE_TEMPLATE, 'utf8'),
+                templateUrl: undefined,
+                styles: [],
+                styleUrls: undefined,
+            },
+        });
+    });
+
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+        document.body.innerHTML = '';
+    });
+
+    function renderRenewals(renewals: PipelineRenewalRow[], likelihoodUnavailable = false): HTMLElement {
+        const fixture = TestBed.createComponent(PipelinePage);
+        const page = fixture.componentInstance;
+        page.Pipeline = {
+            ...samplePipeline([]),
+            Renewals: renewals,
+            LikelihoodUnavailable: likelihoodUnavailable,
+        };
+        page.Ledger = 'Renewals';
+        page.IsLoading = false;
+        page.ErrorMessage = '';
+        fixture.detectChanges();
+        document.body.append(fixture.nativeElement);
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    it('renders the Likely to renew header with scope="col" and all four states with their classes', () => {
+        const host = renderRenewals(
+            [
+                sampleRenewalRow({
+                    CredentialID: 'C-LIKELY',
+                    Likelihood: { Score: 70, Label: 'Likely', ScoredAt: '2026-12-26T05:30:00.000Z' },
+                }),
+                sampleRenewalRow({
+                    CredentialID: 'C-UNCERTAIN',
+                    Likelihood: { Score: 45, Label: 'Uncertain', ScoredAt: '2026-12-26T05:30:00.000Z' },
+                }),
+                sampleRenewalRow({
+                    CredentialID: 'C-UNLIKELY',
+                    Likelihood: { Score: 10, Label: 'Unlikely', ScoredAt: '2026-12-26T05:30:00.000Z' },
+                }),
+                sampleRenewalRow({
+                    CredentialID: 'C-UNSCORED',
+                    Likelihood: null,
+                }),
+                sampleRenewalRow({
+                    CredentialID: 'C-CLOSED',
+                    CycleStatus: null,
+                    WindowOpensOn: null,
+                    WindowClosesOn: null,
+                    RenewalApplicationID: null,
+                    RenewalApplicationStatus: null,
+                    State: 'Expiring',
+                    Likelihood: null,
+                }),
+                sampleRenewalRow({
+                    CredentialID: 'C-NO-APP',
+                    CycleStatus: 'Open',
+                    RenewalApplicationID: null,
+                    RenewalApplicationStatus: null,
+                    State: 'Window open, no application',
+                    Likelihood: null,
+                }),
+            ],
+            false,
+        );
+
+        const headers = Array.from(host.querySelectorAll('table[aria-label="Renewals"] thead th'));
+        const headerTexts = headers.map((th) => th.textContent?.trim());
+        expect(headerTexts).toEqual([
+            'Applicant',
+            'Credential',
+            'Expires (UTC)',
+            'Renewal window (UTC)',
+            'Likely to renew',
+            'Renewal',
+            'Actions',
+        ]);
+        expect(headers[4].getAttribute('scope')).toBe('col');
+
+        const rows = Array.from(host.querySelectorAll('table[aria-label="Renewals"] tbody tr'));
+        expect(rows).toHaveLength(6);
+
+        const likelyCell = rows[0].querySelectorAll('td')[4];
+        const likelyBadge = likelyCell.querySelector('.cred-pipeline__badge');
+        expect(likelyBadge?.textContent?.trim()).toBe('70 · Likely');
+        expect(likelyBadge?.classList.contains('cred-pipeline__badge--flush')).toBe(true);
+        expect(likelyBadge?.classList.contains('cred-pipeline__badge--success')).toBe(true);
+        expect(likelyCell.querySelector('.cred-pipeline__muted')?.textContent?.trim()).toBe('Scored Dec 26, 2026 (UTC)');
+
+        const uncertainBadge = rows[1].querySelectorAll('td')[4].querySelector('.cred-pipeline__badge');
+        expect(uncertainBadge?.textContent?.trim()).toBe('45 · Uncertain');
+        expect(uncertainBadge?.classList.contains('cred-pipeline__badge--warning')).toBe(true);
+
+        const unlikelyBadge = rows[2].querySelectorAll('td')[4].querySelector('.cred-pipeline__badge');
+        expect(unlikelyBadge?.textContent?.trim()).toBe('10 · Unlikely');
+        expect(unlikelyBadge?.classList.contains('cred-pipeline__badge--overdue')).toBe(true);
+
+        const unscoredCell = rows[3].querySelectorAll('td')[4];
+        expect(unscoredCell.querySelector('.cred-pipeline__badge')).toBeNull();
+        expect(unscoredCell.querySelector('.cred-pipeline__muted')?.textContent?.trim()).toBe('Not scored yet');
+        expect(unscoredCell.textContent).not.toContain('Scored ');
+
+        const closedCell = rows[4].querySelectorAll('td')[4];
+        expect(closedCell.querySelector('.cred-pipeline__badge')).toBeNull();
+        expect(closedCell.querySelector('.cred-pipeline__muted')?.textContent?.trim()).toBe('—');
+
+        const noAppCell = rows[5].querySelectorAll('td')[4];
+        expect(noAppCell.querySelector('.cred-pipeline__badge')).toBeNull();
+        expect(noAppCell.querySelector('.cred-pipeline__muted')?.textContent?.trim()).toBe('—');
+    });
+
+    it('renders Unavailable for open renewals and dash for closed/no-app renewals when score read failed', () => {
+        const host = renderRenewals(
+            [
+                sampleRenewalRow({ CredentialID: 'C-OPEN', Likelihood: null }),
+                sampleRenewalRow({
+                    CredentialID: 'C-NO-APP',
+                    CycleStatus: 'Open',
+                    RenewalApplicationID: null,
+                    RenewalApplicationStatus: null,
+                    State: 'Window open, no application',
+                    Likelihood: null,
+                }),
+                sampleRenewalRow({
+                    CredentialID: 'C-EXPIRING',
+                    CycleStatus: null,
+                    WindowOpensOn: null,
+                    WindowClosesOn: null,
+                    RenewalApplicationID: null,
+                    RenewalApplicationStatus: null,
+                    State: 'Expiring',
+                    Likelihood: null,
+                }),
+            ],
+            true,
+        );
+
+        const rows = Array.from(host.querySelectorAll('table[aria-label="Renewals"] tbody tr'));
+        const openCell = rows[0].querySelectorAll('td')[4];
+        expect(openCell.querySelector('.cred-pipeline__badge')).toBeNull();
+        expect(openCell.querySelector('.cred-pipeline__muted')?.textContent?.trim()).toBe('Unavailable');
+
+        const noAppCell = rows[1].querySelectorAll('td')[4];
+        expect(noAppCell.querySelector('.cred-pipeline__badge')).toBeNull();
+        expect(noAppCell.querySelector('.cred-pipeline__muted')?.textContent?.trim()).toBe('—');
+
+        const expiringCell = rows[2].querySelectorAll('td')[4];
+        expect(expiringCell.querySelector('.cred-pipeline__badge')).toBeNull();
+        expect(expiringCell.querySelector('.cred-pipeline__muted')?.textContent?.trim()).toBe('—');
     });
 });

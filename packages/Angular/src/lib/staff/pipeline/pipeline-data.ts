@@ -19,6 +19,7 @@ import {
     type ApplicationStatus,
     type GetPipelineInput,
     type GetPipelineOutput,
+    type PipelineRenewalRow,
     type PipelineRow,
     type WorkspaceStandard,
 } from '@mj-biz-apps/credentialing-core';
@@ -181,6 +182,28 @@ export function CanAssignRow(status: ApplicationStatus): boolean {
         ActiveAssignmentCount: 0,
         PeerReviewerCount: 1,
     }).Allowed;
+}
+
+const LIKELIHOOD_BADGE_CLASSES: ReadonlyMap<string, string> = new Map<string, string>([
+    ['Likely', 'cred-pipeline__badge--success'],
+    ['Uncertain', 'cred-pipeline__badge--warning'],
+    ['Unlikely', 'cred-pipeline__badge--overdue'],
+]);
+
+/** Display text for the Renewals table's `Likely to renew` column. */
+export function RenewalLikelihoodText(row: PipelineRenewalRow, unavailable: boolean): string {
+    if (row.CycleStatus !== 'Open' || row.RenewalApplicationID == null) {
+        return '—';
+    }
+    if (row.Likelihood != null) {
+        return `${row.Likelihood.Score} · ${row.Likelihood.Label}`;
+    }
+    return unavailable ? 'Unavailable' : 'Not scored yet';
+}
+
+/** Modifier class for a renewal likelihood score badge, chosen by band label rather than score number. */
+export function RenewalLikelihoodBadgeClass(label: string): string {
+    return LIKELIHOOD_BADGE_CLASSES.get(label) ?? '';
 }
 
 /** Returns the target stage for an advance primary action, or `null` when handled by another operation. */
