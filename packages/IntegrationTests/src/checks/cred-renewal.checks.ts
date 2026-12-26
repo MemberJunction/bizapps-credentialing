@@ -1120,12 +1120,19 @@ const checks: NamedCheck[] = [
                 const versionsBefore = await countSystemRows(ctx, SONAR_SCORE_MODEL_VERSIONS_ENTITY, modelFilter);
                 RenewalLikelihood.Seams.ClaimStepName = stepName;
 
-                const [first, second] = await Promise.all([
+                // Both calls settle before anything is asserted, so the cleanup never runs beside a scoring run.
+                const settled = await Promise.allSettled([
                     RenewalLikelihood.Recompute(new Date()),
                     RenewalLikelihood.Recompute(new Date()),
                 ]);
-                const scored = [first, second].filter((r): r is { Kind: 'Scored'; Count: number } => r.Kind === 'Scored');
-                const inProgress = [first, second].filter((r) => r.Kind === 'In Progress');
+                const outcomes = settled.map((s) => {
+                    if (s.status === 'rejected') {
+                        throw s.reason;
+                    }
+                    return s.value;
+                });
+                const scored = outcomes.filter((r): r is { Kind: 'Scored'; Count: number } => r.Kind === 'Scored');
+                const inProgress = outcomes.filter((r) => r.Kind === 'In Progress');
                 AssertEqual(scored.length, 1, 'exactly one concurrent Recompute call scores');
                 AssertEqual(inProgress.length, 1, 'the competing Recompute call returns In Progress');
 

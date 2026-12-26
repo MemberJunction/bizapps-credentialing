@@ -67,6 +67,7 @@ const ENTITY_VIEWS = new Map<string, ReturnType<typeof MakeEntityInfo>>([
     [CredentialingEntity.ProgramVersion, MakeEntityInfo(CredentialingEntity.ProgramVersion, { SchemaName: '__mj_BizAppsCredentialing', BaseView: 'vwProgramVersions' })],
     [CredentialingEntity.Application, MakeEntityInfo(CredentialingEntity.Application, { SchemaName: '__mj_BizAppsCredentialing', BaseView: 'vwApplications' })],
     [CredentialingEntity.Decision, MakeEntityInfo(CredentialingEntity.Decision, { SchemaName: '__mj_BizAppsCredentialing', BaseView: 'vwDecisions' })],
+    ['MJ_BizApps_Sonar: Score Models', MakeEntityInfo('MJ_BizApps_Sonar: Score Models', { SchemaName: '__mj_BizAppsSonar', BaseView: 'vwScoreModels' })],
 ]);
 
 const PROVIDER = {

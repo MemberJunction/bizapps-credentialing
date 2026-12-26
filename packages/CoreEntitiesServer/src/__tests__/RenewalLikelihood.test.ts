@@ -832,7 +832,12 @@ describe('RenewalLikelihood.Recompute', () => {
 // ─── 3. RenewalLikelihood.For batch read behavior ────────────────────────────
 
 describe('RenewalLikelihood.For', () => {
-    const provider = {} as IMetadataProvider;
+    const provider = {
+        EntityByName: (name: string) =>
+            name === 'MJ_BizApps_Sonar: Score Models'
+                ? { SchemaName: '__mj_BizAppsSonar', BaseView: 'vwScoreModels' }
+                : undefined,
+    } as unknown as IMetadataProvider;
     const BAND_LIKELY = '5D2A05CA-BCB9-4B13-88EA-971617A27D76';
     const BAND_UNCERTAIN = '6C2FA743-CCA2-4461-A174-C75D403EA258';
 
@@ -876,6 +881,9 @@ describe('RenewalLikelihood.For', () => {
             expect(queries[0].ExtraFilter).toContain(`'${cycleB}'`);
             expect(queries[1].EntityName).toBe('MJ_BizApps_Sonar: Score Bands');
             expect(queries[1].Fields).toEqual(['ID', 'Label']);
+            expect(queries[1].ExtraFilter).toBe(
+                `BandSetID IN (SELECT m.BandSetID FROM [__mj_BizAppsSonar].[vwScoreModels] m WHERE m.ID = '${RenewalLikelihood.ModelID}')`,
+            );
             return [
                 okResult([
                     { AnchorRecordID: cycleA, NormalizedScore: 70, BandID: BAND_LIKELY.toLowerCase(), ComputedAt: dateA },
@@ -958,6 +966,14 @@ describe('RenewalLikelihood.For', () => {
         const map = await RenewalLikelihood.For(ids, provider);
         expect(runViewsCalls).toHaveLength(1);
         expect(map.size).toBe(0);
+    });
+
+    it('throws and reads nothing when the score model entity is not registered', async () => {
+        const withoutSonar = { EntityByName: () => undefined } as unknown as IMetadataProvider;
+        await expect(
+            RenewalLikelihood.For(['11111111-1111-4000-8000-000000000001'], withoutSonar),
+        ).rejects.toThrow('MJ_BizApps_Sonar: Score Models, which is not registered');
+        expect(runViewsCalls).toHaveLength(0);
     });
 
     it('deduplicates IDs case-insensitively and preserves original DB casing with SQL escaping', async () => {

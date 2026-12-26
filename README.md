@@ -179,7 +179,7 @@ Schema `__mj_BizAppsCredentialing` (FRD section 4):
 | `EvaluationRun`, `EvaluationMatch` | Replay evaluations against historical applications and their judged pairs. |
 | `ImportBatch` | Historical records imported by the operator command. |
 | `OrganizationReviewer`, `OrganizationSignatory`, `OrganizationTemplate` | An organization's reviewers, signatories and letter and certificate templates. |
-| `NotificationLog`, `SweepRun` | The notification outbox and the hourly sweep's claims. |
+| `NotificationLog`, `SweepRun` | The notification outbox; the hourly sweep's claims and the marker of a daily scoring run in progress (`renewal-scores`, slot `running`). |
 
 ### Roles
 

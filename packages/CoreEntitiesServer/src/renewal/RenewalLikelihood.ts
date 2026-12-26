@@ -9,7 +9,6 @@ import {
 } from '@mj-biz-apps/sonar-entities';
 import { SystemUser } from '../guards/SystemUser.js';
 import { IsoStringOrNull, ParseDateOrNull } from '../operations/PipelineSupport.js';
-import { QuoteSql } from '../operations/WorkspaceSupport.js';
 import { CredentialingServices } from '../services/CredentialingServices.js';
 import { SweepClaims } from './SweepClaim.js';
 
@@ -92,6 +91,11 @@ export class RenewalLikelihood {
             return new Map();
         }
 
+        const models = provider.EntityByName(SONAR_CACHED_ENTITY_NAMES.ScoreModels);
+        if (models == null) {
+            throw new Error(`Reading renewal scores needs entity ${SONAR_CACHED_ENTITY_NAMES.ScoreModels}, which is not registered.`);
+        }
+        const modelsView = `[${models.SchemaName}].[${models.BaseView}]`;
         const escapedModelID = EscapeSQLString(RenewalLikelihood.ModelID);
         const queries: RunViewParams[] = [];
         for (let i = 0; i < uniqueIDs.length; i += SCORE_ID_CHUNK_SIZE) {
@@ -110,6 +114,7 @@ export class RenewalLikelihood {
         }
         queries.push({
             EntityName: SONAR_CACHED_ENTITY_NAMES.ScoreBands,
+            ExtraFilter: `BandSetID IN (SELECT m.BandSetID FROM ${modelsView} m WHERE m.ID = '${escapedModelID}')`,
             Fields: ['ID', 'Label'],
             IgnoreMaxRows: true,
             SkipTotalRowCount: true,
@@ -307,7 +312,7 @@ export class RenewalLikelihood {
             const res = await RunView.FromMetadataProvider(provider).RunView<{ ComputedAt: Date | string | null }>(
                 {
                     EntityName: SONAR_SCORES_ENTITY,
-                    ExtraFilter: `ScoreModelID = '${QuoteSql(RenewalLikelihood.ModelID)}'`,
+                    ExtraFilter: `ScoreModelID = '${EscapeSQLString(RenewalLikelihood.ModelID)}'`,
                     Fields: ['ComputedAt'],
                     ResultType: 'simple',
                     IgnoreMaxRows: true,
