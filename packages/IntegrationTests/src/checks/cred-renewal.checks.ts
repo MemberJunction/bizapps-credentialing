@@ -19,13 +19,17 @@ import { Assert, AssertEqual, IntegrationCheckRegistry, type IntegrationCheckCon
 import {
     CloneVersionToDraftOperation,
     CloseApplicationOperation,
+    ConfirmResponseOperation,
     CreateCommitteeOperation,
     CredentialingEntity,
     GetMySubjectsOperation,
     GetPipelineOperation,
     NO_ACTIVE_VERSION_REASON,
+    NOT_FOUND_REASON,
     RecordDecisionOperation,
     RenewalRules,
+    SaveResponseOperation,
+    SubmitApplicationOperation,
     WithdrawApplicationOperation,
     type DecisionOutcome,
     type SignDecisionOutput,
@@ -34,6 +38,7 @@ import {
     CredentialingServices,
     OperationWrite,
     PipelineSeams,
+    RenewalLikelihood,
     RenewalSweep,
     SignAndIssue,
     SweepClaimRules,
@@ -51,10 +56,19 @@ import type {
     mjBizAppsCredentialingStandardResponseEntity,
     mjBizAppsCredentialingSubjectContactEntity,
     mjBizAppsCredentialingSubjectEntity,
+    mjBizAppsCredentialingSweepRunEntity,
 } from '@mj-biz-apps/credentialing-entities';
+import { RecomputeOrchestrator, type ScoreResult } from '@mj-biz-apps/sonar-engine';
+import {
+    SonarEngineBase,
+    type mjBizAppsSonarScoreBandTransitionEntity,
+    type mjBizAppsSonarScoreEntity,
+    type mjBizAppsSonarScoreFactorContributionEntity,
+    type mjBizAppsSonarScoreHistoryEntity,
+} from '@mj-biz-apps/sonar-entities';
 import { PdfRenderer, StorageEvidenceStore } from '@mj-biz-apps/credentialing-server';
 import { WithActors } from '../actors.js';
-import { FindRows, Quote } from '../wire.js';
+import { FindRows, Quote, RequireDelete, View } from '../wire.js';
 import { APPLICANT_ROLE, COMMITTEE_TYPE_NAME, COMMITTEE_TYPES_ENTITY, COMMITTEES_ENTITY, EnsureUser, GetOrLoadWorld } from '../world/load-world.js';
 import { EnsureProgramTree, type ProgramTree } from '../world/program-tree.js';
 import type { CredentialingWorld } from '../world/world.js';
@@ -122,6 +136,7 @@ function resetSeams(): void {
     RenewalSweep.Seams.OnlyCredentialIDs = undefined;
     RenewalSweep.Seams.ClaimStepName = undefined;
     RenewalSweep.Seams.Now = undefined;
+    RenewalLikelihood.Seams.ClaimStepName = undefined;
     SignAndIssue.Seams.Now = undefined;
     PipelineSeams.Seams.Now = undefined;
 }
@@ -332,6 +347,226 @@ async function setCredential(ctx: IntegrationCheckContext, credentialID: string,
 async function keysLike(ctx: IntegrationCheckContext, prefix: string): Promise<string[]> {
     const rows = await FindRows<{ EventKey: string }>(ctx, CredentialingEntity.NotificationLog, `EventKey LIKE '${Quote(prefix)}%'`, ['EventKey'], system());
     return rows.map((r) => r.EventKey);
+}
+
+const SONAR_SCORES_ENTITY = 'MJ_BizApps_Sonar: Scores';
+const SONAR_SCORE_HISTORIES_ENTITY = 'MJ_BizApps_Sonar: Score Histories';
+const SONAR_SCORE_FACTOR_CONTRIBUTIONS_ENTITY = 'MJ_BizApps_Sonar: Score Factor Contributions';
+const SONAR_SCORE_BAND_TRANSITIONS_ENTITY = 'MJ_BizApps_Sonar: Score Band Transitions';
+const SONAR_SCORE_MODEL_VERSIONS_ENTITY = 'MJ_BizApps_Sonar: Score Model Versions';
+
+/** The refusal the provider gives a read of an entity the user holds no read permission on. */
+function noReadSentence(entityName: string): string {
+    return `does not have read permissions on ${entityName}`;
+}
+
+/** What a user's read of an entity returned: the rows, or the refusal when the read itself was refused. */
+interface ReadOutcome<T> {
+    Rows: T[];
+    Refusal: string | null;
+}
+
+/** Reads `entityName` as `asUser`, keeping a refused read as its message instead of throwing. */
+async function readAs<T extends object>(
+    ctx: IntegrationCheckContext,
+    entityName: string,
+    filter: string,
+    fields: string[],
+    asUser: UserInfo,
+): Promise<ReadOutcome<T>> {
+    const res = await View(ctx).RunView<T>(
+        { EntityName: entityName, ExtraFilter: filter, Fields: fields, ResultType: 'simple', IgnoreMaxRows: true, SkipTotalRowCount: true },
+        asUser,
+    );
+    return res.Success ? { Rows: res.Results ?? [], Refusal: null } : { Rows: [], Refusal: res.ErrorMessage ?? 'unknown' };
+}
+
+/** Counts rows of `entityName` matching `filter` as the system user. */
+async function countSystemRows(ctx: IntegrationCheckContext, entityName: string, filter: string): Promise<number> {
+    const res = await View(ctx).RunView(
+        { EntityName: entityName, ExtraFilter: filter, ResultType: 'count_only' },
+        system(),
+    );
+    Assert(res.Success, `count_only ${entityName} failed: ${res.ErrorMessage ?? 'unknown'}`);
+    return res.TotalRowCount ?? 0;
+}
+
+/** Looks up a cycle's score result case-insensitively in the map returned by `computeScores`. */
+function scoreForCycle(scores: ReadonlyMap<string, ScoreResult>, cycleID: string): ScoreResult | undefined {
+    const exact = scores.get(cycleID);
+    if (exact != null) {
+        return exact;
+    }
+    for (const [key, value] of scores) {
+        if (UUIDsEqual(key, cycleID)) {
+            return value;
+        }
+    }
+    return undefined;
+}
+
+/** Saves a self-assessment and confirms up to `limit` (default: all) responses on `applicationID` as `applicant`. */
+async function confirmResponses(
+    ctx: IntegrationCheckContext,
+    applicationID: string,
+    applicant: UserInfo,
+    limit?: number,
+): Promise<void> {
+    const responses = await FindRows<{ ID: string; ResponseText: string | null; __mj_UpdatedAt: Date | string }>(
+        ctx,
+        CredentialingEntity.StandardResponse,
+        `ApplicationID = '${Quote(applicationID)}'`,
+        ['ID', 'ResponseText', '__mj_UpdatedAt'],
+        system(),
+    );
+    const targets = limit == null ? responses : responses.slice(0, limit);
+    Assert(targets.length > 0, `expected at least one response on application ${applicationID}`);
+    for (const r of targets) {
+        const updatedAt = r.__mj_UpdatedAt instanceof Date ? r.__mj_UpdatedAt.toISOString() : String(r.__mj_UpdatedAt);
+        const saved = expectOk(
+            await new SaveResponseOperation().Execute(
+                {
+                    ResponseID: r.ID,
+                    ResponseText: r.ResponseText ?? 'Confirmed renewal answer.',
+                    SelfAssessment: 'Met',
+                    ExpectedUpdatedAt: updatedAt,
+                },
+                { provider: ctx.Provider, user: applicant },
+            ),
+            `save response ${r.ID}`,
+        );
+        expectOk(
+            await new ConfirmResponseOperation().Execute(
+                { ResponseID: saved.Response.ResponseID, ExpectedUpdatedAt: saved.Response.UpdatedAt },
+                { provider: ctx.Provider, user: applicant },
+            ),
+            `confirm response ${r.ID}`,
+        );
+    }
+}
+
+/** Confirms every answer on `applicationID` and submits it as `applicant`. */
+async function confirmAndSubmitRenewal(
+    ctx: IntegrationCheckContext,
+    applicationID: string,
+    applicant: UserInfo,
+): Promise<void> {
+    await confirmResponses(ctx, applicationID, applicant);
+    expectOk(
+        await new SubmitApplicationOperation().Execute(
+            { ApplicationID: applicationID, Attestation: null },
+            { provider: ctx.Provider, user: applicant },
+        ),
+        `submit renewal ${applicationID}`,
+    );
+}
+
+/**
+ * Deletes every Sonar score, contribution, history, and band-transition row belonging to the scratch
+ * cycles of `credentialIDs`, closes any still-open scratch cycles so future scoring runs ignore them,
+ * and removes any leftover `SweepRun` row for `stepName`. Leaves the published model untouched.
+ */
+async function cleanupScratchScoring(
+    ctx: IntegrationCheckContext,
+    credentialIDs: readonly string[],
+    stepName?: string,
+): Promise<void> {
+    const sys = system();
+    const cycleIDs: string[] = [];
+    const openCycleIDs: string[] = [];
+    for (const credentialID of credentialIDs) {
+        const cycles = await cyclesOf(ctx, credentialID);
+        for (const c of cycles) {
+            cycleIDs.push(c.ID);
+            if (c.Status === 'Open') {
+                openCycleIDs.push(c.ID);
+            }
+        }
+    }
+
+    if (cycleIDs.length > 0) {
+        const modelFilter = `ScoreModelID = '${Quote(RenewalLikelihood.ModelID)}'`;
+        const anchorList = cycleIDs.map((id) => `'${Quote(id)}'`).join(', ');
+        const anchorFilter = `${modelFilter} AND AnchorRecordID IN (${anchorList})`;
+
+        const scoresRes = await View(ctx).RunView<mjBizAppsSonarScoreEntity>(
+            { EntityName: SONAR_SCORES_ENTITY, ExtraFilter: anchorFilter, ResultType: 'entity_object', IgnoreMaxRows: true },
+            sys,
+        );
+        Assert(scoresRes.Success, `cleanup load scores failed: ${scoresRes.ErrorMessage ?? 'unknown'}`);
+        const scoreRows = scoresRes.Results ?? [];
+
+        if (scoreRows.length > 0) {
+            const scoreIDList = scoreRows.map((s) => `'${Quote(s.ID)}'`).join(', ');
+            const contribRes = await View(ctx).RunView<mjBizAppsSonarScoreFactorContributionEntity>(
+                {
+                    EntityName: SONAR_SCORE_FACTOR_CONTRIBUTIONS_ENTITY,
+                    ExtraFilter: `ScoreID IN (${scoreIDList})`,
+                    ResultType: 'entity_object',
+                    IgnoreMaxRows: true,
+                },
+                sys,
+            );
+            Assert(contribRes.Success, `cleanup load contributions failed: ${contribRes.ErrorMessage ?? 'unknown'}`);
+            for (const contrib of contribRes.Results ?? []) {
+                await RequireDelete(contrib, `cleanup contribution ${contrib.ID}`);
+            }
+            for (const score of scoreRows) {
+                await RequireDelete(score, `cleanup score ${score.ID}`);
+            }
+        }
+
+        const histRes = await View(ctx).RunView<mjBizAppsSonarScoreHistoryEntity>(
+            { EntityName: SONAR_SCORE_HISTORIES_ENTITY, ExtraFilter: anchorFilter, ResultType: 'entity_object', IgnoreMaxRows: true },
+            sys,
+        );
+        Assert(histRes.Success, `cleanup load score histories failed: ${histRes.ErrorMessage ?? 'unknown'}`);
+        for (const hist of histRes.Results ?? []) {
+            await RequireDelete(hist, `cleanup score history ${hist.ID}`);
+        }
+
+        const transRes = await View(ctx).RunView<mjBizAppsSonarScoreBandTransitionEntity>(
+            { EntityName: SONAR_SCORE_BAND_TRANSITIONS_ENTITY, ExtraFilter: anchorFilter, ResultType: 'entity_object', IgnoreMaxRows: true },
+            sys,
+        );
+        Assert(transRes.Success, `cleanup load band transitions failed: ${transRes.ErrorMessage ?? 'unknown'}`);
+        for (const trans of transRes.Results ?? []) {
+            await RequireDelete(trans, `cleanup band transition ${trans.ID}`);
+        }
+    }
+
+    if (openCycleIDs.length > 0) {
+        await OperationWrite.Run(ctx.Provider, async (scope) => {
+            const closedAt = new Date();
+            for (const cycleID of openCycleIDs) {
+                const cycle = await load<CycleEntity>(ctx, CredentialingEntity.Cycle, cycleID);
+                if (cycle.Status === 'Open') {
+                    cycle.Status = 'Closed';
+                    cycle.ClosedAt = closedAt;
+                    await scope.Save(cycle);
+                }
+            }
+        });
+    }
+
+    if (stepName != null) {
+        const runsRes = await View(ctx).RunView<mjBizAppsCredentialingSweepRunEntity>(
+            {
+                EntityName: CredentialingEntity.SweepRun,
+                ExtraFilter: `StepName = '${Quote(stepName)}'`,
+                ResultType: 'entity_object',
+                IgnoreMaxRows: true,
+            },
+            sys,
+        );
+        if (runsRes.Success && (runsRes.Results?.length ?? 0) > 0) {
+            await OperationWrite.Run(ctx.Provider, async (scope) => {
+                for (const run of runsRes.Results ?? []) {
+                    await scope.Delete(run);
+                }
+            });
+        }
+    }
 }
 
 function zero(): RenewalCounts {
@@ -729,6 +964,269 @@ const checks: NamedCheck[] = [
                 Assert(cycle?.ClosedAt != null, `${how}: ClosedAt is set`);
                 const next = await sweep([issued.CredentialID], new Date(WINDOW_DAY.getTime() + DAY_MS));
                 AssertEqual(next.RenewalsRepaired + next.RenewalsCreated + next.CyclesOpened, 0, `${how}: no new renewal or cycle`);
+            }
+        },
+    },
+    {
+        Id: 'cred-renewal.11',
+        Name: 'scores a renewal by submission, progress and time',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const world = await GetOrLoadWorld(ctx);
+            useRealServices();
+            resetSeams();
+            const modelFilter = `ScoreModelID = '${Quote(RenewalLikelihood.ModelID)}'`;
+            const credentialIDs: string[] = [];
+
+            try {
+                await SonarEngineBase.Instance.Config(true, system());
+                const scoresBefore = await countSystemRows(ctx, SONAR_SCORES_ENTITY, modelFilter);
+                const historiesBefore = await countSystemRows(ctx, SONAR_SCORE_HISTORIES_ENTITY, modelFilter);
+                const versionsBefore = await countSystemRows(ctx, SONAR_SCORE_MODEL_VERSIONS_ENTITY, modelFilter);
+
+                const tree = await renewalProgram(ctx, world);
+
+                // 1. Submitted renewal with all answers confirmed.
+                const submitted = await issue(ctx, world, tree);
+                credentialIDs.push(submitted.CredentialID);
+                await sweep([submitted.CredentialID], WINDOW_DAY);
+                const [submittedRenewal] = await renewalsOf(ctx, submitted.SubjectID);
+                Assert(submittedRenewal != null && submittedRenewal.CycleID != null, 'submitted scratch renewal exists');
+                const submittedCycleID = submittedRenewal.CycleID;
+                await confirmAndSubmitRenewal(ctx, submittedRenewal.ID, submitted.Applicant);
+
+                // 2. Draft renewal with one confirmed answer.
+                const oneConfirmed = await issue(ctx, world, tree);
+                credentialIDs.push(oneConfirmed.CredentialID);
+                await sweep([oneConfirmed.CredentialID], WINDOW_DAY);
+                const [oneConfirmedRenewal] = await renewalsOf(ctx, oneConfirmed.SubjectID);
+                Assert(oneConfirmedRenewal != null && oneConfirmedRenewal.CycleID != null, 'one-confirmed scratch renewal exists');
+                const oneConfirmedCycleID = oneConfirmedRenewal.CycleID;
+                await confirmResponses(ctx, oneConfirmedRenewal.ID, oneConfirmed.Applicant, 1);
+
+                // 3. Untouched Draft renewal (carried-forward answers remain Prefilled, none Confirmed).
+                const untouched = await issue(ctx, world, tree);
+                credentialIDs.push(untouched.CredentialID);
+                await sweep([untouched.CredentialID], WINDOW_DAY);
+                const [untouchedRenewal] = await renewalsOf(ctx, untouched.SubjectID);
+                Assert(untouchedRenewal != null && untouchedRenewal.CycleID != null, 'untouched scratch renewal exists');
+                const untouchedCycleID = untouchedRenewal.CycleID;
+
+                // 4. Second renewal, untouched, after a first renewal that was submitted and approved.
+                const secondRenewal = await issue(ctx, world, tree);
+                credentialIDs.push(secondRenewal.CredentialID);
+                await sweep([secondRenewal.CredentialID], WINDOW_DAY);
+                const [firstRenewal] = await renewalsOf(ctx, secondRenewal.SubjectID);
+                Assert(firstRenewal != null, 'first renewal of second-renewal credential exists');
+                await confirmResponses(ctx, firstRenewal.ID, secondRenewal.Applicant);
+                const firstDecisionID = await toCommittee(ctx, firstRenewal.ID, '2029-11-01');
+                expectOk(
+                    await new RecordDecisionOperation().Execute({ DecisionID: firstDecisionID }, { provider: ctx.Provider, user: world.StaffA }),
+                    'approve the first renewal',
+                );
+                await sweep([secondRenewal.CredentialID], new Date('2032-05-05T12:00:00.000Z'));
+                const openSecondCycles = (await cyclesOf(ctx, secondRenewal.CredentialID)).filter((c) => c.Status === 'Open');
+                AssertEqual(openSecondCycles.length, 1, 'second renewal opened one cycle');
+                const secondRenewalCycleID = openSecondCycles[0].ID;
+
+                // 5. Credential whose renewal window has not opened yet (Pending cycle, no renewal application).
+                const pendingOnly = await issue(ctx, world, tree);
+                credentialIDs.push(pendingOnly.CredentialID);
+                const [pendingCycle] = await cyclesOf(ctx, pendingOnly.CredentialID);
+                Assert(pendingCycle != null && pendingCycle.Status === 'Pending', 'pending scratch cycle exists');
+                const pendingCycleID = pendingCycle.ID;
+
+                const orchestrator = new RecomputeOrchestrator();
+                const nowMs = Date.now();
+                const at30 = await orchestrator.computeScores(RenewalLikelihood.ModelID, new Date(nowMs + 30 * DAY_MS), system());
+                const at90 = await orchestrator.computeScores(RenewalLikelihood.ModelID, new Date(nowMs + 90 * DAY_MS), system());
+                const at150 = await orchestrator.computeScores(RenewalLikelihood.ModelID, new Date(nowMs + 150 * DAY_MS), system());
+
+                const submittedScore = scoreForCycle(at30, submittedCycleID);
+                Assert(submittedScore != null, 'submitted renewal is scored at 30 days');
+                AssertEqual(Math.round(submittedScore.normalizedScore), 100, 'submitted renewal scores 100 at 30 days');
+                AssertEqual(submittedScore.bandLabel, 'Likely', 'submitted renewal bands as Likely');
+
+                const oneConfirmedScore = scoreForCycle(at30, oneConfirmedCycleID);
+                Assert(oneConfirmedScore != null, 'one-confirmed renewal is scored at 30 days');
+                AssertEqual(Math.round(oneConfirmedScore.normalizedScore), 60, 'one-confirmed renewal scores 60 at 30 days');
+                AssertEqual(oneConfirmedScore.bandLabel, 'Uncertain', 'one-confirmed renewal bands as Uncertain');
+
+                const untouched30 = scoreForCycle(at30, untouchedCycleID);
+                Assert(untouched30 != null, 'untouched renewal is scored at 30 days');
+                AssertEqual(Math.round(untouched30.normalizedScore), 30, 'untouched renewal scores 30 at 30 days');
+                AssertEqual(untouched30.bandLabel, 'Uncertain', 'untouched renewal at 30 days bands as Uncertain');
+
+                const untouched90 = scoreForCycle(at90, untouchedCycleID);
+                Assert(untouched90 != null, 'untouched renewal is scored at 90 days');
+                AssertEqual(Math.round(untouched90.normalizedScore), 15, 'untouched renewal scores 15 at 90 days');
+                AssertEqual(untouched90.bandLabel, 'Unlikely', 'untouched renewal at 90 days bands as Unlikely');
+
+                const untouched150 = scoreForCycle(at150, untouchedCycleID);
+                Assert(untouched150 != null, 'untouched renewal is scored at 150 days');
+                AssertEqual(Math.round(untouched150.normalizedScore), 0, 'untouched renewal scores 0 at 150 days');
+                AssertEqual(untouched150.bandLabel, 'Unlikely', 'untouched renewal at 150 days bands as Unlikely');
+
+                const secondScore = scoreForCycle(at30, secondRenewalCycleID);
+                Assert(secondScore != null, 'second renewal is scored at 30 days');
+                AssertEqual(Math.round(secondScore.normalizedScore), 30, 'second renewal starts from its own work (30, not 100)');
+                AssertEqual(secondScore.bandLabel, 'Uncertain', 'second renewal bands as Uncertain');
+
+                AssertEqual(scoreForCycle(at30, pendingCycleID), undefined, 'pending cycle is not scored at 30 days');
+                AssertEqual(scoreForCycle(at90, pendingCycleID), undefined, 'pending cycle is not scored at 90 days');
+                AssertEqual(scoreForCycle(at150, pendingCycleID), undefined, 'pending cycle is not scored at 150 days');
+
+                AssertEqual(await countSystemRows(ctx, SONAR_SCORES_ENTITY, modelFilter), scoresBefore, 'computeScores writes no Scores rows');
+                AssertEqual(await countSystemRows(ctx, SONAR_SCORE_HISTORIES_ENTITY, modelFilter), historiesBefore, 'computeScores writes no Score Histories rows');
+                AssertEqual(await countSystemRows(ctx, SONAR_SCORE_MODEL_VERSIONS_ENTITY, modelFilter), versionsBefore, 'computeScores publishes no model version');
+            } finally {
+                resetSeams();
+                await cleanupScratchScoring(ctx, credentialIDs);
+            }
+        },
+    },
+    {
+        Id: 'cred-renewal.12',
+        Name: "saves one score per open renewal, once, and exposes it through GetPipeline only to the organization's staff",
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const world = await GetOrLoadWorld(ctx);
+            useRealServices();
+            resetSeams();
+            const modelFilter = `ScoreModelID = '${Quote(RenewalLikelihood.ModelID)}'`;
+            const stepName = `renewal-scores-check-${hex()}`;
+            const credentialIDs: string[] = [];
+
+            try {
+                const tree = await renewalProgram(ctx, world);
+
+                // Create untouched first so both renewal applications are created before Recompute(new Date()).
+                const untouched = await issue(ctx, world, tree);
+                credentialIDs.push(untouched.CredentialID);
+                await sweep([untouched.CredentialID], WINDOW_DAY);
+                const [untouchedRenewal] = await renewalsOf(ctx, untouched.SubjectID);
+                Assert(untouchedRenewal != null && untouchedRenewal.CycleID != null, 'untouched scratch renewal exists');
+                const untouchedCycleID = untouchedRenewal.CycleID;
+
+                const submitted = await issue(ctx, world, tree);
+                credentialIDs.push(submitted.CredentialID);
+                await sweep([submitted.CredentialID], WINDOW_DAY);
+                const [submittedRenewal] = await renewalsOf(ctx, submitted.SubjectID);
+                Assert(submittedRenewal != null && submittedRenewal.CycleID != null, 'submitted scratch renewal exists');
+                const submittedCycleID = submittedRenewal.CycleID;
+                await confirmAndSubmitRenewal(ctx, submittedRenewal.ID, submitted.Applicant);
+
+                const versionsBefore = await countSystemRows(ctx, SONAR_SCORE_MODEL_VERSIONS_ENTITY, modelFilter);
+                RenewalLikelihood.Seams.ClaimStepName = stepName;
+
+                const [first, second] = await Promise.all([
+                    RenewalLikelihood.Recompute(new Date()),
+                    RenewalLikelihood.Recompute(new Date()),
+                ]);
+                const scored = [first, second].filter((r): r is { Kind: 'Scored'; Count: number } => r.Kind === 'Scored');
+                const inProgress = [first, second].filter((r) => r.Kind === 'In Progress');
+                AssertEqual(scored.length, 1, 'exactly one concurrent Recompute call scores');
+                AssertEqual(inProgress.length, 1, 'the competing Recompute call returns In Progress');
+
+                const versionsAfterRace = await countSystemRows(ctx, SONAR_SCORE_MODEL_VERSIONS_ENTITY, modelFilter);
+                Assert(versionsAfterRace - versionsBefore <= 1, `at most one version of the model was added (before=${versionsBefore}, after=${versionsAfterRace})`);
+
+                const scratchFilter = `${modelFilter} AND AnchorRecordID IN ('${Quote(submittedCycleID)}', '${Quote(untouchedCycleID)}')`;
+                const afterRaceRows = await FindRows<{ AnchorRecordID: string; NormalizedScore: number | null }>(
+                    ctx,
+                    SONAR_SCORES_ENTITY,
+                    scratchFilter,
+                    ['AnchorRecordID', 'NormalizedScore'],
+                    system(),
+                );
+                const submittedAfterRace = afterRaceRows.filter((r) => UUIDsEqual(r.AnchorRecordID, submittedCycleID));
+                const untouchedAfterRace = afterRaceRows.filter((r) => UUIDsEqual(r.AnchorRecordID, untouchedCycleID));
+                AssertEqual(submittedAfterRace.length, 1, 'exactly one Score row for the submitted scratch renewal');
+                AssertEqual(untouchedAfterRace.length, 1, 'exactly one Score row for the untouched scratch renewal');
+                AssertEqual(Math.round(submittedAfterRace[0].NormalizedScore ?? -1), 100, 'persisted score for submitted renewal is 100');
+                AssertEqual(Math.round(untouchedAfterRace[0].NormalizedScore ?? -1), 30, 'persisted score for untouched renewal is 30');
+
+                const third = await RenewalLikelihood.Recompute(new Date());
+                AssertEqual(third.Kind, 'Scored', 'a third Recompute call straight after succeeds');
+                AssertEqual(await countSystemRows(ctx, SONAR_SCORE_MODEL_VERSIONS_ENTITY, modelFilter), versionsAfterRace, 'a subsequent Recompute adds no model version');
+
+                const afterThirdRows = await FindRows<{ AnchorRecordID: string }>(ctx, SONAR_SCORES_ENTITY, scratchFilter, ['AnchorRecordID'], system());
+                AssertEqual(afterThirdRows.filter((r) => UUIDsEqual(r.AnchorRecordID, submittedCycleID)).length, 1, 'still one Score row for the submitted scratch renewal');
+                AssertEqual(afterThirdRows.filter((r) => UUIDsEqual(r.AnchorRecordID, untouchedCycleID)).length, 1, 'still one Score row for the untouched scratch renewal');
+
+                const leftoverRuns = await FindRows<{ ID: string }>(
+                    ctx,
+                    CredentialingEntity.SweepRun,
+                    `StepName = '${Quote(stepName)}'`,
+                    ['ID'],
+                    system(),
+                );
+                AssertEqual(leftoverRuns.length, 0, 'no SweepRun row is left after Recompute finishes');
+
+                // Task 3 step 4: organization staff see the score through GetPipeline; other-org staff get Record not found.; applicant is refused.
+                const pipeline = expectOk(
+                    await new GetPipelineOperation().Execute(
+                        { AccreditingOrganizationID: world.OrgA.ID, ProgramID: tree.Program.ID, Page: 1 },
+                        { provider: ctx.Provider, user: world.StaffA },
+                    ),
+                    'GetPipeline as OrgA staff',
+                );
+                AssertEqual(pipeline.LikelihoodUnavailable, false, 'renewal likelihood is available in GetPipeline');
+                const submittedRow = pipeline.Renewals.find((r) => UUIDsEqual(r.CredentialID, submitted.CredentialID));
+                Assert(submittedRow != null, 'submitted scratch renewal appears in GetPipeline Renewals');
+                Assert(submittedRow.Likelihood != null, 'submitted scratch renewal carries a Likelihood score');
+                AssertEqual(submittedRow.Likelihood.Score, 100, 'GetPipeline shows submitted renewal as 100');
+                AssertEqual(submittedRow.Likelihood.Label, 'Likely', 'GetPipeline shows submitted renewal as Likely');
+                Assert(submittedRow.Likelihood.ScoredAt.length > 0, 'GetPipeline includes ScoredAt');
+
+                const untouchedRow = pipeline.Renewals.find((r) => UUIDsEqual(r.CredentialID, untouched.CredentialID));
+                Assert(untouchedRow != null && untouchedRow.Likelihood != null, 'untouched scratch renewal carries a Likelihood score in GetPipeline');
+                AssertEqual(untouchedRow.Likelihood.Score, 30, 'GetPipeline shows untouched renewal as 30');
+                AssertEqual(untouchedRow.Likelihood.Label, 'Uncertain', 'GetPipeline shows untouched renewal as Uncertain');
+
+                const asOtherOrgStaff = await new GetPipelineOperation().Execute(
+                    { AccreditingOrganizationID: world.OrgA.ID, ProgramID: tree.Program.ID, Page: 1 },
+                    { provider: ctx.Provider, user: world.StaffB },
+                );
+                Assert(!asOtherOrgStaff.Success, 'staff of another organization are refused GetPipeline');
+                AssertEqual(asOtherOrgStaff.ErrorMessage, NOT_FOUND_REASON, 'staff of another organization get Record not found.');
+
+                const asApplicant = await new GetPipelineOperation().Execute(
+                    { AccreditingOrganizationID: world.OrgA.ID, ProgramID: tree.Program.ID, Page: 1 },
+                    { provider: ctx.Provider, user: submitted.Applicant },
+                );
+                Assert(!asApplicant.Success, 'an applicant is refused GetPipeline');
+            } finally {
+                resetSeams();
+                await cleanupScratchScoring(ctx, credentialIDs, stepName);
+            }
+        },
+    },
+    {
+        Id: 'cred-renewal.13',
+        Name: 'applicants, reviewers and committee members cannot read renewal scores',
+        RequiresMutation: false,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const world = await GetOrLoadWorld(ctx);
+            const scoreEntities = [
+                SONAR_SCORES_ENTITY,
+                SONAR_SCORE_HISTORIES_ENTITY,
+                SONAR_SCORE_FACTOR_CONTRIBUTIONS_ENTITY,
+            ] as const;
+            const callers: readonly [string, UserInfo][] = [
+                ['Applicant', world.ApplicantA],
+                ['Reviewer', world.Review.ReviewerA],
+                ['Committee member', world.Review.CommitteeMemberA],
+            ];
+            for (const [label, user] of callers) {
+                for (const entityName of scoreEntities) {
+                    const outcome = await readAs<{ ID: string }>(ctx, entityName, '', ['ID'], user);
+                    AssertEqual(outcome.Rows.length, 0, `${label}: reads zero rows of ${entityName}`);
+                    Assert(
+                        outcome.Refusal != null && outcome.Refusal.includes(noReadSentence(entityName)),
+                        `${label}: reading ${entityName} is refused for want of permission (got ${outcome.Refusal ?? 'a successful read'})`,
+                    );
+                }
             }
         },
     },

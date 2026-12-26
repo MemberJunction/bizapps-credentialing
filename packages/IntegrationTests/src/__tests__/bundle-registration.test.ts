@@ -67,9 +67,9 @@ describe('Credentialing Integration Test Bundles', () => {
         expect(ids).toEqual(Array.from({ length: 23 }, (_, i) => `cred-issue.${i + 1}`));
     });
 
-    it('registers the cred-renewal bundle with its ten checks', () => {
+    it('registers the cred-renewal bundle with its thirteen checks', () => {
         const ids = IntegrationCheckRegistry.Instance.GetBundle('cred-renewal').map((c) => c.Id);
-        expect(ids).toEqual(Array.from({ length: 10 }, (_, i) => `cred-renewal.${i + 1}`));
+        expect(ids).toEqual(Array.from({ length: 13 }, (_, i) => `cred-renewal.${i + 1}`));
     });
 
     it('registers the cred-users bundle with its one check', () => {
