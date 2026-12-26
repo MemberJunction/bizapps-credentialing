@@ -559,7 +559,8 @@ async function cleanupScratchScoring(
             },
             sys,
         );
-        if (runsRes.Success && (runsRes.Results?.length ?? 0) > 0) {
+        Assert(runsRes.Success, `cleanup load sweep runs failed: ${runsRes.ErrorMessage ?? 'unknown'}`);
+        if ((runsRes.Results?.length ?? 0) > 0) {
             await OperationWrite.Run(ctx.Provider, async (scope) => {
                 for (const run of runsRes.Results ?? []) {
                     await scope.Delete(run);
