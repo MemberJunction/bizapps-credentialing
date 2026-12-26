@@ -1079,8 +1079,21 @@ export {
     type RenewalUnit,
     type RenewalUnitState,
 } from './renewal/RenewalSweep.js';
+export {
+    RenewalLikelihood,
+    RENEWAL_SCORES_CLAIM_STEP,
+    type RenewalLikelihoodSeams,
+    type RenewalScoringOffStatus,
+    type RenewalScoringOutcome,
+} from './renewal/RenewalLikelihood.js';
 export { DatabaseRenewalData } from './renewal/DatabaseRenewalData.js';
-export { SweepClaimRules, SweepClaims, type SweepClaimHandle } from './renewal/SweepClaim.js';
+export {
+    RUN_MARKER_STALE_AFTER_MINUTES,
+    SweepClaimRules,
+    SweepClaims,
+    type RunMarkerDecision,
+    type SweepClaimHandle,
+} from './renewal/SweepClaim.js';
 export { RenewalCycles } from './renewal/RenewalCycles.js';
 export { ApplicationCreation, type DraftApplicationSpec } from './operations/ApplicationCreation.js';
 export { InvitationSupport } from './operations/InvitationSupport.js';

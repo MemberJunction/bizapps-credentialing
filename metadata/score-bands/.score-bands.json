@@ -1,0 +1,44 @@
+[
+  {
+    "fields": {
+      "BandSetID": "9AF8D393-7293-4FC0-B408-DF72035929D4",
+      "Label": "Unlikely",
+      "MinScore": 0,
+      "MaxScore": 25,
+      "Severity": 3,
+      "IsTerminal": false,
+      "Description": "Low renewal progress or little time remaining."
+    },
+    "primaryKey": {
+      "ID": "42660358-6A48-459C-830E-2933422ECF29"
+    }
+  },
+  {
+    "fields": {
+      "BandSetID": "9AF8D393-7293-4FC0-B408-DF72035929D4",
+      "Label": "Uncertain",
+      "MinScore": 25,
+      "MaxScore": 65,
+      "Severity": 2,
+      "IsTerminal": false,
+      "Description": "Some renewal progress or moderate time remaining."
+    },
+    "primaryKey": {
+      "ID": "6C2FA743-CCA2-4461-A174-C75D403EA258"
+    }
+  },
+  {
+    "fields": {
+      "BandSetID": "9AF8D393-7293-4FC0-B408-DF72035929D4",
+      "Label": "Likely",
+      "MinScore": 65,
+      "MaxScore": 100,
+      "Severity": 1,
+      "IsTerminal": false,
+      "Description": "Renewal submitted or strong progress underway."
+    },
+    "primaryKey": {
+      "ID": "5D2A05CA-BCB9-4B13-88EA-971617A27D76"
+    }
+  }
+]

@@ -1854,5 +1854,75 @@
         }
       ]
     }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing: Score Renewals",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Scores how likely each open Credentialing renewal is to be completed.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing: Score Renewals",
+      "IconClass": "fa-solid fa-gauge-high",
+      "UserPrompt": "Scores how likely each open Credentialing renewal is to be completed.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active",
+      "IsIdempotent": true
+    },
+    "primaryKey": {
+      "ID": "DD8E28F9-AA9D-4AE8-A859-4A01896C7003"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "ScoreModelID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "Identifier of the renewal scoring configuration."
+          },
+          "primaryKey": {
+            "ID": "D15E8CA0-0530-4054-967C-62FD4D78FAF5"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "The record's scheduled work is done (or there was none due)."
+          },
+          "primaryKey": {
+            "ID": "676CD22D-1749-4456-8FA1-C83581748579"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "REFUSED",
+            "IsSuccess": false,
+            "Description": "Caller or parameters failed authorization or validation."
+          },
+          "primaryKey": {
+            "ID": "BA5F5725-962A-432D-A507-90D66DE446F9"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "Unexpected error running the record's scheduled work."
+          },
+          "primaryKey": {
+            "ID": "B2B39C11-E31B-4331-83B3-87086DF6AD63"
+          }
+        }
+      ]
+    }
   }
 ]

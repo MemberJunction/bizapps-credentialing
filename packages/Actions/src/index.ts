@@ -19,7 +19,12 @@ import { SignalStaffTaskAction } from './SignalStaffTaskAction.js';
 import { ReconcileTeamSpacesAction } from './ReconcileTeamSpacesAction.js';
 import { DispatchSubmissionAction } from './DispatchSubmissionAction.js';
 import { CompleteLetterAction } from './CompleteLetterAction.js';
-import { AdvanceCommitteeWindowAction, AdvanceRenewalAction, RecomputeAgreementAction } from './ScheduledRecordActions.js';
+import {
+    AdvanceCommitteeWindowAction,
+    AdvanceRenewalAction,
+    RecomputeAgreementAction,
+    ScoreRenewalsAction,
+} from './ScheduledRecordActions.js';
 import { ReconcileOrganizationTeamSpacesAction } from './ReconcileOrganizationTeamSpacesAction.js';
 import { NotifyOverdueConditionAction } from './NotifyOverdueConditionAction.js';
 import { CreateApplicationFromIntakeAction, SendIntakeInvitationAction } from './CreateApplicationFromIntakeAction.js';
@@ -44,7 +49,12 @@ export { SignalStaffTaskAction } from './SignalStaffTaskAction.js';
 export { ReconcileTeamSpacesAction } from './ReconcileTeamSpacesAction.js';
 export { DispatchSubmissionAction } from './DispatchSubmissionAction.js';
 export { CompleteLetterAction } from './CompleteLetterAction.js';
-export { AdvanceCommitteeWindowAction, AdvanceRenewalAction, RecomputeAgreementAction } from './ScheduledRecordActions.js';
+export {
+    AdvanceCommitteeWindowAction,
+    AdvanceRenewalAction,
+    RecomputeAgreementAction,
+    ScoreRenewalsAction,
+} from './ScheduledRecordActions.js';
 export { ReconcileOrganizationTeamSpacesAction } from './ReconcileOrganizationTeamSpacesAction.js';
 export { NotifyOverdueConditionAction } from './NotifyOverdueConditionAction.js';
 export {
@@ -72,6 +82,7 @@ export function LoadBizAppsCredentialingActions(): void {
         AdvanceCommitteeWindowAction,
         AdvanceRenewalAction,
         RecomputeAgreementAction,
+        ScoreRenewalsAction,
         ReconcileOrganizationTeamSpacesAction,
         NotifyOverdueConditionAction,
         CreateApplicationFromIntakeAction,

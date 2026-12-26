@@ -635,3 +635,12 @@ repaired within a day. Seat changes apply to closed applications too.
   or message (`This application is closed; its space is kept as it was.`) and is read-only for chat; seat changes stay
   allowed, since reads follow seats.
 
+### System-user work added by renewal likelihood scoring
+
+No Credentialing role holds entity permissions on BizApps Sonar's tables (`Score Models`, `Model Factors`,
+`Score Bands`, `Scores`, etc.), and the daily renewal scoring job runs without an interactive caller.
+
+| Path | Why the system user | What bounds it | Proof |
+|---|---|---|---|
+| `renewal/RenewalLikelihood.ts` (`Recompute`) and `renewal/SweepClaim.ts` (`StartRun`, `EndRun`), invoked by `Credentialing: Score Renewals` (`packages/Actions/src/ScheduledRecordActions.ts`) | background scoring has no interactive caller, and no Credentialing role holds permissions on `Sweep Runs` or BizApps Sonar entities | `ScoreRenewalsAction` admits only `SystemUser` or `Developer` and refuses every `ScoreModelID` other than `RenewalLikelihood.ModelID` with `Record not found.`; `StartRun`/`EndRun` serialize across servers on the fixed `SweepRun` (`renewal-scores`, `running`) marker under `AuthoringLock.ForSweepSlot`; `Recompute` reads/publishes only the single fixed `RenewalLikelihood.ModelID`, leaves `Draft` (once published), `Paused`, and `Archived` untouched, refreshes and verifies Sonar's cache before scoring, verifies persisted `Scores` timestamps, and returns no record data to any caller | `RunMarker.test.ts`, `RenewalLikelihood.test.ts`, `ScoreRenewalsAction.test.ts` |
+
