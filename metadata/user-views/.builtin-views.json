@@ -16,7 +16,6 @@
           { "field": "IsHistorical", "operator": "eq", "value": false }
         ]
       },
-      "WhereClause": "",
       "CustomWhereClause": false,
       "SortState": "[{\"field\":\"SubmittedAt\",\"direction\":\"desc\"}]",
       "ViewTypeID": "@lookup:MJ: View Types.Name=Kanban",
@@ -160,7 +159,6 @@
         "logic": "and",
         "filters": []
       },
-      "WhereClause": "",
       "CustomWhereClause": false,
       "SortState": "[{\"field\":\"Status\",\"direction\":\"asc\"},{\"field\":\"Name\",\"direction\":\"asc\"}]",
       "ViewTypeID": "@lookup:MJ: View Types.Name=Grid",
@@ -286,7 +284,6 @@
           { "field": "Status", "operator": "eq", "value": "Active" }
         ]
       },
-      "WhereClause": "",
       "CustomWhereClause": false,
       "SortState": "[{\"field\":\"DisplayName\",\"direction\":\"asc\"}]",
       "ViewTypeID": "@lookup:MJ: View Types.Name=Grid",
@@ -400,7 +397,6 @@
         "logic": "and",
         "filters": []
       },
-      "WhereClause": "",
       "CustomWhereClause": false,
       "SortState": "[{\"field\":\"__mj_UpdatedAt\",\"direction\":\"desc\"}]",
       "ViewTypeID": "@lookup:MJ: View Types.Name=Pivot",
@@ -466,7 +462,6 @@
           { "field": "Status", "operator": "neq", "value": "Superseded" }
         ]
       },
-      "WhereClause": "",
       "CustomWhereClause": false,
       "SortState": "[{\"field\":\"UploadedAt\",\"direction\":\"desc\"}]",
       "ViewTypeID": "@lookup:MJ: View Types.Name=Pivot",
