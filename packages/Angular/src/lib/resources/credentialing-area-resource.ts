@@ -23,12 +23,12 @@ export type AreaResourceState = 'Loading' | 'NotAvailable' | 'Error' | 'Open';
 export const AREA_NOT_AVAILABLE_MESSAGE = 'This area is not available to your account.';
 
 /** Minimal structural subscription contract compatible with RxJS streams and test stubs. */
-export interface AreaSubscribable<T> {
+export interface AreaSubscribable<T> {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     subscribe(next?: (value: T) => void): { unsubscribe(): void };
 }
 
 /** Options for {@link AreaResourceGuard.GuardAndOpen}. */
-export interface AreaResourceOpenOptions {
+export interface AreaResourceOpenOptions {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly driverClass: string;
     readonly standingLoader: () => StandingService;
     readonly onOpen: (standing: Standing) => Promise<void>;

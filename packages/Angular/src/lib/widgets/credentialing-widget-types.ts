@@ -17,14 +17,14 @@ export const CREDENTIALING_WIDGET_SUPPORTED_SURFACES: readonly WidgetSurface[] =
 ] as const;
 
 /** Default grid span descriptor for Credentialing compiled widgets. */
-export interface CredentialingWidgetSpan {
+export interface CredentialingWidgetSpan {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly colSpan: number;
     readonly rowSpan: number;
     readonly sizeClass: WidgetStandardSizeClass;
 }
 
 /** Complete widget discovery descriptor including Credentialing app and category metadata. */
-export interface CredentialingWidgetMetadata {
+export interface CredentialingWidgetMetadata {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly id: string;
     readonly name: string;
     readonly title: string;
@@ -39,7 +39,7 @@ export interface CredentialingWidgetMetadata {
 }
 
 /** Parsed per-placement settings accepted by Credentialing compiled widgets. */
-export interface CredentialingWidgetSettings {
+export interface CredentialingWidgetSettings {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly programId: string | null;
     readonly includeHistorical: boolean;
     readonly maxItems: number;
