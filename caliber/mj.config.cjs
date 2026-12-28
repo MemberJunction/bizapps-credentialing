@@ -53,7 +53,7 @@ module.exports = {
   includeSchemas: ['__mj_BizAppsCredentialingCaliber'],
   excludeSchemas: [
     'sys', 'staging', 'dbo', '__mj', '__mj_BizAppsCommon', '__mj_BizAppsTasks', '__mj_BizAppsCommittees',
-    '__mj_BizAppsCollaboration', '__mj_BizAppsForms', '__mj_BizAppsCredentialing', '__mj_BizAppsVoting', '__mj_BizAppsCaliber',
+    '__mj_BizAppsCollaboration', '__mj_BizAppsForms', '__mj_BizAppsCredentialing', '__mj_BizAppsVoting', '__mj_BizAppsSonar', '__mj_BizAppsCaliber',
   ],
 
   SQLOutput: {

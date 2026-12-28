@@ -283,6 +283,7 @@
                             <th scope="col">Credential</th>
                             <th scope="col">Expires (UTC)</th>
                             <th scope="col">Renewal window (UTC)</th>
+                            <th scope="col">Likely to renew</th>
                             <th scope="col">Renewal</th>
                             <th scope="col">Actions</th>
                         </tr>
@@ -302,6 +303,14 @@
                                         <div class="cred-pipeline__muted">{{ renewal.CycleStatus }}</div>
                                     } @else {
                                         —
+                                    }
+                                </td>
+                                <td>
+                                    @if (LikelihoodScore(renewal); as score) {
+                                        <span class="cred-pipeline__badge cred-pipeline__badge--flush {{ LikelihoodBadgeClass(score.Label) }}">{{ LikelihoodText(renewal) }}</span>
+                                        <div class="cred-pipeline__muted">Scored {{ FormatDateOnly(score.ScoredAt) }} (UTC)</div>
+                                    } @else {
+                                        <span class="cred-pipeline__muted">{{ LikelihoodText(renewal) }}</span>
                                     }
                                 </td>
                                 <td>

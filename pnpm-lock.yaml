@@ -295,6 +295,12 @@ importers:
       '@memberjunction/global':
         specifier: 6.3.0-edge.6
         version: 6.3.0-edge.6
+      '@memberjunction/record-set-processor':
+        specifier: 6.3.0-edge.6
+        version: 6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.7.6)(@types/node@25.9.5)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@4.6.7)
+      '@memberjunction/record-set-processor-base':
+        specifier: 6.3.0-edge.6
+        version: 6.3.0-edge.6
       '@memberjunction/rubrics':
         specifier: 6.3.0-edge.6
         version: 6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.7.6)(@types/node@25.9.5)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@4.6.7)
@@ -340,6 +346,12 @@ importers:
       '@mj-biz-apps/forms-entities':
         specifier: 7.1.0
         version: 7.1.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)
+      '@mj-biz-apps/sonar-engine':
+        specifier: 7.1.0
+        version: 7.1.0(@memberjunction/actions-base@6.3.0-edge.6)(@memberjunction/actions@6.3.0-edge.6)(@memberjunction/core-entities@6.3.0-edge.6)(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(@memberjunction/record-set-processor-base@6.3.0-edge.6)(@memberjunction/record-set-processor@6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.7.6)(@types/node@25.9.5)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@4.6.7))(@memberjunction/sqlserver-dataprovider@6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.7.6)(@types/node@25.9.5)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@4.6.7))(rxjs@7.8.2)
+      '@mj-biz-apps/sonar-entities':
+        specifier: 7.1.0
+        version: 7.1.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(rxjs@7.8.2)
       '@mj-biz-apps/tasks-entities':
         specifier: 7.1.0
         version: 7.1.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(@mj-biz-apps/common-entities@7.1.0(@memberjunction/core-entities@6.3.0-edge.6)(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6))
@@ -444,6 +456,15 @@ importers:
       '@mj-biz-apps/forms-entities':
         specifier: 7.1.0
         version: 7.1.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)
+      '@mj-biz-apps/sonar-core-entities-server':
+        specifier: 7.1.0
+        version: 7.1.0(@memberjunction/core-entities@6.3.0-edge.6)(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(@memberjunction/sqlserver-dataprovider@6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@22.20.1)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76))(rxjs@7.8.2)
+      '@mj-biz-apps/sonar-engine':
+        specifier: 7.1.0
+        version: 7.1.0(@memberjunction/actions-base@6.3.0-edge.6)(@memberjunction/actions@6.3.0-edge.6)(@memberjunction/core-entities@6.3.0-edge.6)(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(@memberjunction/record-set-processor-base@6.3.0-edge.6)(@memberjunction/record-set-processor@6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@22.20.1)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76))(@memberjunction/sqlserver-dataprovider@6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@22.20.1)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76))(rxjs@7.8.2)
+      '@mj-biz-apps/sonar-entities':
+        specifier: 7.1.0
+        version: 7.1.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(rxjs@7.8.2)
       '@mj-biz-apps/tasks-entities':
         specifier: 7.1.0
         version: 7.1.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(@mj-biz-apps/common-entities@7.1.0(@memberjunction/core-entities@6.3.0-edge.6)(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6))
@@ -3844,6 +3865,33 @@ packages:
     peerDependencies:
       '@memberjunction/core': 6.3.0-edge.6
       '@memberjunction/global': 6.3.0-edge.6
+
+  '@mj-biz-apps/sonar-core-entities-server@7.1.0':
+    resolution: {integrity: sha512-7KRhe5WOhjc2FuOZwCsdeHosTNp9R9BERt7zcNgIfQjLkegk9inlATKR0PAQdS47OotNeIqXUjDysfyRZ0R54g==}
+    peerDependencies:
+      '@memberjunction/core': 6.3.0-edge.6
+      '@memberjunction/core-entities': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/global': 6.3.0-edge.6
+      '@memberjunction/sqlserver-dataprovider': '>=6.3.0-edge.4 <6.4.0'
+
+  '@mj-biz-apps/sonar-engine@7.1.0':
+    resolution: {integrity: sha512-LTPQXrkBM3jhPG+zOW1NlyJsh72tO7wQM4LLlPbPDxpcPY2gBGv0Tsz2/oiy9R4k869y1F+N/1N1DxboYiUs3w==}
+    peerDependencies:
+      '@memberjunction/actions': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/actions-base': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/core': 6.3.0-edge.6
+      '@memberjunction/core-entities': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/global': 6.3.0-edge.6
+      '@memberjunction/record-set-processor': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/record-set-processor-base': '>=6.3.0-edge.4 <6.4.0'
+      '@memberjunction/sqlserver-dataprovider': '>=6.3.0-edge.4 <6.4.0'
+
+  '@mj-biz-apps/sonar-entities@7.1.0':
+    resolution: {integrity: sha512-em7p3DgmLRl2jBNdsaB6Z8iemRhSoYCfmF4A8U0MbB1UnnMIKQx3NCQLFX3Ad52eRNrK/YK9Ty8n2c+Q3g45bQ==}
+    peerDependencies:
+      '@memberjunction/core': 6.3.0-edge.6
+      '@memberjunction/global': 6.3.0-edge.6
+      rxjs: ^7.8.2
 
   '@mj-biz-apps/tasks-core@7.1.0':
     resolution: {integrity: sha512-N/a6UJBqYaDTg7ENAWr1GR/4AVk8uBSX1D6P76lNALN4df5rSZ6hiNoeu6mUQlJCJbjHjAvcGXp0aiTOZWR3Ww==}
@@ -25332,6 +25380,51 @@ snapshots:
     dependencies:
       '@memberjunction/core': 6.3.0-edge.6
       '@memberjunction/global': 6.3.0-edge.6
+      zod: 3.25.76
+
+  '@mj-biz-apps/sonar-core-entities-server@7.1.0(@memberjunction/core-entities@6.3.0-edge.6)(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(@memberjunction/sqlserver-dataprovider@6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@22.20.1)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76))(rxjs@7.8.2)':
+    dependencies:
+      '@memberjunction/core': 6.3.0-edge.6
+      '@memberjunction/core-entities': 6.3.0-edge.6
+      '@memberjunction/global': 6.3.0-edge.6
+      '@memberjunction/sqlserver-dataprovider': 6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@22.20.1)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
+      '@mj-biz-apps/sonar-entities': 7.1.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(rxjs@7.8.2)
+    transitivePeerDependencies:
+      - rxjs
+
+  '@mj-biz-apps/sonar-engine@7.1.0(@memberjunction/actions-base@6.3.0-edge.6)(@memberjunction/actions@6.3.0-edge.6)(@memberjunction/core-entities@6.3.0-edge.6)(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(@memberjunction/record-set-processor-base@6.3.0-edge.6)(@memberjunction/record-set-processor@6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@22.20.1)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76))(@memberjunction/sqlserver-dataprovider@6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@22.20.1)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76))(rxjs@7.8.2)':
+    dependencies:
+      '@memberjunction/actions': 6.3.0-edge.6
+      '@memberjunction/actions-base': 6.3.0-edge.6
+      '@memberjunction/core': 6.3.0-edge.6
+      '@memberjunction/core-entities': 6.3.0-edge.6
+      '@memberjunction/global': 6.3.0-edge.6
+      '@memberjunction/record-set-processor': 6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@22.20.1)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
+      '@memberjunction/record-set-processor-base': 6.3.0-edge.6
+      '@memberjunction/sqlserver-dataprovider': 6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@22.20.1)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
+      '@mj-biz-apps/sonar-entities': 7.1.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(rxjs@7.8.2)
+    transitivePeerDependencies:
+      - rxjs
+
+  '@mj-biz-apps/sonar-engine@7.1.0(@memberjunction/actions-base@6.3.0-edge.6)(@memberjunction/actions@6.3.0-edge.6)(@memberjunction/core-entities@6.3.0-edge.6)(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(@memberjunction/record-set-processor-base@6.3.0-edge.6)(@memberjunction/record-set-processor@6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.7.6)(@types/node@25.9.5)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@4.6.7))(@memberjunction/sqlserver-dataprovider@6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.7.6)(@types/node@25.9.5)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@4.6.7))(rxjs@7.8.2)':
+    dependencies:
+      '@memberjunction/actions': 6.3.0-edge.6
+      '@memberjunction/actions-base': 6.3.0-edge.6
+      '@memberjunction/core': 6.3.0-edge.6
+      '@memberjunction/core-entities': 6.3.0-edge.6
+      '@memberjunction/global': 6.3.0-edge.6
+      '@memberjunction/record-set-processor': 6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.7.6)(@types/node@25.9.5)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@4.6.7)
+      '@memberjunction/record-set-processor-base': 6.3.0-edge.6
+      '@memberjunction/sqlserver-dataprovider': 6.3.0-edge.6(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.7.6)(@types/node@25.9.5)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@4.6.7)
+      '@mj-biz-apps/sonar-entities': 7.1.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(rxjs@7.8.2)
+    transitivePeerDependencies:
+      - rxjs
+
+  '@mj-biz-apps/sonar-entities@7.1.0(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(rxjs@7.8.2)':
+    dependencies:
+      '@memberjunction/core': 6.3.0-edge.6
+      '@memberjunction/global': 6.3.0-edge.6
+      rxjs: 7.8.2
       zod: 3.25.76
 
   '@mj-biz-apps/tasks-core@7.1.0(@memberjunction/core-entities@6.3.0-edge.6)(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6)(@mj-biz-apps/common-entities@7.1.0(@memberjunction/core-entities@6.3.0-edge.6)(@memberjunction/core@6.3.0-edge.6)(@memberjunction/global@6.3.0-edge.6))':

@@ -127,6 +127,12 @@ import { UserCache } from '@memberjunction/generic-database-provider';
  *   the system user because applicants hold no grant, returning only `{ PersonName, Finished }`; and
  *   `PostObservation` calls `VisitInterviews.ReviewerMayNoteStandard` inside the lock so an attested
  *   visiting-team reviewer can post a new note on a standard their team has a non-cancelled interview on.
+ * - Daily renewal likelihood scoring (`renewal/RenewalLikelihood.ts`, `renewal/SweepClaim.ts` `StartRun`/`EndRun`,
+ *   triggered by `ScoreRenewalsAction` for `SystemUser` or `Developer`): claims the `SweepRun` run marker
+ *   (`renewal-scores`, slot `running`), reads and auto-publishes the shipped `Likelihood to renew` score model on
+ *   first run, refreshes `SonarEngineBase`, runs `RecomputeOrchestrator.recompute`, and verifies persisted `Scores`
+ *   rows as the system user, because background scoring has no interactive caller and no Credentialing role holds
+ *   permissions on BizApps Sonar tables.
  *
  * Any new use must be added to that list.
  */

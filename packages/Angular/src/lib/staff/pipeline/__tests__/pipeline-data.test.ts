@@ -5,6 +5,7 @@ import {
     GetApplicationDetailOperation,
     GetPipelineOperation,
     type GetPipelineOutput,
+    type PipelineRenewalRow,
 } from '@mj-biz-apps/credentialing-core';
 import {
     ApplyDetailResponseUpdate,
@@ -20,6 +21,8 @@ import {
     PIPELINE_PAGE_SIZE,
     PipelineData,
     PrimaryActionTargetStatus,
+    RenewalLikelihoodBadgeClass,
+    RenewalLikelihoodText,
     RequestedPipelineApplicationID,
 } from '../pipeline-data';
 
@@ -46,6 +49,7 @@ describe('PipelineData', () => {
             Programs: [{ ID: 'P1', Name: 'Sample Program' }],
             Notices: [],
             Renewals: [],
+            LikelihoodUnavailable: false,
         };
         const spy = vi.spyOn(GetPipelineOperation.prototype, 'Execute').mockResolvedValue({
             Success: true,
@@ -173,5 +177,49 @@ describe('RequestedPipelineApplicationID', () => {
         expect(RequestedPipelineApplicationID({ applicationId: ` ${APPLICATION} ` }, { applicationId: CREDENTIALING_APP })).toBe(APPLICATION);
         expect(RequestedPipelineApplicationID({}, { applicationId: CREDENTIALING_APP, [PIPELINE_APPLICATION_CONFIG_KEY]: APPLICATION })).toBe(APPLICATION);
         expect(RequestedPipelineApplicationID({}, null)).toBeNull();
+    });
+});
+
+function sampleRenewal(overrides: Partial<PipelineRenewalRow> = {}): PipelineRenewalRow {
+    return {
+        CredentialID: 'CRED-1',
+        SubjectID: 'SUB-1',
+        SubjectName: 'Sample Applicant One',
+        ProgramName: 'Sample Program',
+        CredentialNumber: 'SP-2026-0001',
+        CredentialStatus: 'Active',
+        ExpiresOn: '2027-02-01',
+        CycleStatus: 'Open',
+        WindowOpensOn: '2026-11-01',
+        WindowClosesOn: '2027-02-01',
+        State: 'Renewal in progress',
+        Note: null,
+        RenewalApplicationID: 'APP-R1',
+        RenewalApplicationStatus: 'Draft',
+        Likelihood: null,
+        ...overrides,
+    };
+}
+
+describe('RenewalLikelihoodText and RenewalLikelihoodBadgeClass', () => {
+    const scored = { Score: 70, Label: 'Likely', ScoredAt: '2026-12-26T05:30:00.000Z' };
+
+    it('formats the four renewal likelihood states in the defined rule order', () => {
+        expect(RenewalLikelihoodText(sampleRenewal({ Likelihood: scored }), false)).toBe('70 · Likely');
+        expect(RenewalLikelihoodText(sampleRenewal({ Likelihood: scored }), true)).toBe('70 · Likely');
+        expect(RenewalLikelihoodText(sampleRenewal({ Likelihood: null }), false)).toBe('Not scored yet');
+        expect(RenewalLikelihoodText(sampleRenewal({ Likelihood: null }), true)).toBe('Unavailable');
+        expect(RenewalLikelihoodText(sampleRenewal({ CycleStatus: null, RenewalApplicationID: null, Likelihood: null }), true)).toBe('—');
+        expect(RenewalLikelihoodText(sampleRenewal({ CycleStatus: 'Closed', Likelihood: scored }), true)).toBe('—');
+        expect(RenewalLikelihoodText(sampleRenewal({ CycleStatus: 'Open', RenewalApplicationID: null, Likelihood: scored }), true)).toBe('—');
+    });
+
+    it('maps band labels to badge modifier classes and returns empty string for unknown labels', () => {
+        expect(RenewalLikelihoodBadgeClass('Likely')).toBe('cred-pipeline__badge--success');
+        expect(RenewalLikelihoodBadgeClass('Uncertain')).toBe('cred-pipeline__badge--warning');
+        expect(RenewalLikelihoodBadgeClass('Unlikely')).toBe('cred-pipeline__badge--overdue');
+        expect(RenewalLikelihoodBadgeClass('Unknown')).toBe('');
+        expect(RenewalLikelihoodBadgeClass('')).toBe('');
+        expect(RenewalLikelihoodBadgeClass('toString')).toBe('');
     });
 });

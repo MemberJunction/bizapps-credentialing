@@ -6,6 +6,7 @@ import {
     AgreementStatistics,
     CommitteeWindow,
     OperationSupport,
+    RenewalLikelihood,
     RenewalSweep,
     SystemUser,
 } from '@mj-biz-apps/credentialing-core-entities-server';
@@ -75,5 +76,26 @@ export class RecomputeAgreementAction extends ScheduledRecordAction {
     protected async RunFor(programID: string): Promise<string> {
         const { Lineages } = await AgreementStatistics.Recompute(programID, AgreementStatistics.Now());
         return `Recomputed ${Lineages} lineage(s).`;
+    }
+}
+
+/** Action: `Credentialing: Score Renewals` — scores every open renewal cycle once per day. */
+@RegisterClass(BaseAction, 'Credentialing: Score Renewals')
+export class ScoreRenewalsAction extends ScheduledRecordAction {
+    protected readonly RecordParam = 'ScoreModelID';
+
+    protected async RunFor(scoreModelID: string): Promise<string> {
+        if (!UUIDsEqual(scoreModelID, RenewalLikelihood.ModelID)) {
+            OperationSupport.Refuse(NOT_FOUND_REASON);
+        }
+        const outcome = await RenewalLikelihood.Recompute(new Date());
+        switch (outcome.Kind) {
+            case 'Scored':
+                return `Scored ${outcome.Count} renewal(s).`;
+            case 'Off':
+                return `Renewal scoring is off (${outcome.Status}).`;
+            case 'In Progress':
+                return 'Another run is scoring renewals now.';
+        }
     }
 }

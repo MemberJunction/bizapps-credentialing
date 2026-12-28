@@ -1,0 +1,28 @@
+[
+  {
+    "fields": {
+      "ScoreModelID": "D4DE9990-7B13-4764-9DAF-67C21DB0CE13",
+      "RelatedEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Applications",
+      "Alias": "Applications",
+      "RelationshipPath": "[]",
+      "JoinType": "Left",
+      "Description": "Renewal applications linked directly to the renewal cycle."
+    },
+    "primaryKey": {
+      "ID": "AE643BDB-C32A-4B0E-8717-92D576D2A0EB"
+    }
+  },
+  {
+    "fields": {
+      "ScoreModelID": "D4DE9990-7B13-4764-9DAF-67C21DB0CE13",
+      "RelatedEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Standard Responses",
+      "Alias": "Standard Responses",
+      "RelationshipPath": "[{\"fk\":\"ApplicationID\"}]",
+      "JoinType": "Left",
+      "Description": "Standard responses on the cycle's renewal application."
+    },
+    "primaryKey": {
+      "ID": "2904F1CB-3C15-4B43-A51B-AC7317CA9E52"
+    }
+  }
+]

@@ -7,6 +7,8 @@ import { LoadGeneratedEntities as LoadFormsEntities } from '@mj-biz-apps/forms-e
 import { LoadGeneratedEntities as LoadTasksEntities } from '@mj-biz-apps/tasks-entities';
 import { LoadBizAppsTasksEntitiesServer } from '@mj-biz-apps/tasks-entities-server';
 import { LoadBizAppsVotingServer } from '@mj-biz-apps/voting-server';
+import { LoadGeneratedEntities as LoadSonarEntities } from '@mj-biz-apps/sonar-entities';
+import { SONAR_CORE_ENTITIES_SERVER_LOADED } from '@mj-biz-apps/sonar-core-entities-server';
 import { LoadBizAppsCredentialingActions } from '@mj-biz-apps/credentialing-actions';
 import '@mj-biz-apps/credentialing-entities';
 import '@mj-biz-apps/credentialing-core';
@@ -40,6 +42,9 @@ LoadTasksEntities();
 LoadBizAppsTasksEntitiesServer();
 // BizApps Voting's server startup, as MJAPI runs it: panel votes are its elections (cred-panel.12-14).
 LoadBizAppsVotingServer();
+// BizApps Sonar's entity subclasses and server hooks, as MJAPI loads them: renewal scoring runs here (cred-renewal).
+LoadSonarEntities();
+void SONAR_CORE_ENTITIES_SERVER_LOADED;
 LoadBizAppsCredentialingEntitiesServer();
 LoadBizAppsCredentialingActions();
 // Registers isolated provider creation directly against Metadata.Provider (matching CreateIsolatedProvider)

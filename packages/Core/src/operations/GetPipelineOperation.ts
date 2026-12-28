@@ -20,6 +20,16 @@ export interface PipelineKpis {
     OpenCyclesWithoutApplication: number;
 }
 
+/** Renewal likelihood score attached to an open renewal cycle in the Pipeline. */
+export interface RenewalLikelihoodScore {
+    /** Whole-number score on a 0 to 100 scale. */
+    Score: number;
+    /** Label of the score band assigned to this cycle. */
+    Label: string;
+    /** ISO-8601 timestamp when the score was computed. */
+    ScoredAt: string;
+}
+
 /** One credential in the Pipeline's `Renewals` filter (FR-13.5): upcoming expirations, open cycles without an application, live and lapsed renewals. */
 export interface PipelineRenewalRow {
     CredentialID: string;
@@ -39,6 +49,8 @@ export interface PipelineRenewalRow {
     Note: string | null;
     RenewalApplicationID: string | null;
     RenewalApplicationStatus: ApplicationStatus | null;
+    /** Renewal likelihood score for this open cycle, or null when unscored, not open, or unavailable. */
+    Likelihood: RenewalLikelihoodScore | null;
 }
 
 /** One application row in the Staff Pipeline ledger. */
@@ -103,6 +115,8 @@ export interface GetPipelineOutput {
     Notices: PipelineNotice[];
     /** The `Renewals` filter's credentials, soonest expiry first (not paged, not filtered by search or status). */
     Renewals: PipelineRenewalRow[];
+    /** True when reading renewal scores failed; every renewal row's `Likelihood` is null. */
+    LikelihoodUnavailable: boolean;
 }
 
 /**

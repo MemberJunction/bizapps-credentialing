@@ -584,14 +584,24 @@
     gap: var(--mj-space-2, 0.5rem);
 }
 
-.cred-pipeline__badge--flush {
-    margin-left: 0;
-}
-
 .cred-pipeline__badge--overdue {
     margin-left: var(--mj-space-1, 0.25rem);
     background: var(--mj-status-error-bg, color-mix(in srgb, var(--mj-status-error) 12%, transparent));
     color: var(--mj-status-error);
+}
+
+.cred-pipeline__badge--success {
+    background: var(--mj-status-success-bg, color-mix(in srgb, var(--mj-status-success) 12%, transparent));
+    color: var(--mj-status-success-text, var(--mj-status-success));
+}
+
+.cred-pipeline__badge--warning {
+    background: var(--mj-status-warning-bg, color-mix(in srgb, var(--mj-status-warning) 12%, transparent));
+    color: var(--mj-status-warning-text, var(--mj-status-warning));
+}
+
+.cred-pipeline__badge--flush {
+    margin-left: 0;
 }
 
 .cred-pipeline__conditions-bar {

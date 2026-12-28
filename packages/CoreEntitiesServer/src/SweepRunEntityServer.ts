@@ -1,6 +1,7 @@
 /**
- * Server-side subclass of SweepRun — the claim of one step of the hourly sweep for one slot. Its
- * step and slot never change.
+ * Server-side subclass of SweepRun — the claim of one step of the hourly sweep for one slot, or the
+ * marker of a renewal scoring run in progress (step `renewal-scores`, slot `running`), which is
+ * deleted when the run ends. Its step and slot never change.
  *
  * Written only inside one of the application's own operations (guards/OperationWrite.ts). Any other
  * save or delete is refused for every caller (guards/ReviewRow.ts), so the generated GraphQL mutations

@@ -111,7 +111,7 @@ module.exports = {
   // you consume one — its entities ship in ITS published packages, so regenerating
   // them locally would produce a duplicate set. See
   // docs/template-docs/codegen-and-metadata-migrations.md.
-  excludeSchemas: ['sys', 'staging', 'dbo', '__mj', '__mj_BizAppsCommon', '__mj_BizAppsTasks', '__mj_BizAppsCommittees', '__mj_BizAppsCollaboration', '__mj_BizAppsForms', '__mj_BizAppsVoting'],
+  excludeSchemas: ['sys', 'staging', 'dbo', '__mj', '__mj_BizAppsCommon', '__mj_BizAppsTasks', '__mj_BizAppsCommittees', '__mj_BizAppsCollaboration', '__mj_BizAppsForms', '__mj_BizAppsVoting', '__mj_BizAppsSonar'],
 
   // Schema → npm package for peer entity classes this app's CodeGen does NOT
   // generate (embeds + related-record collections). Distinct from:
@@ -130,6 +130,7 @@ module.exports = {
     '__mj_BizAppsCollaboration': '@mj-biz-apps/collaboration-entities',
     '__mj_BizAppsForms': '@mj-biz-apps/forms-entities',
     '__mj_BizAppsVoting': '@mj-biz-apps/voting-entities',
+    '__mj_BizAppsSonar': '@mj-biz-apps/sonar-entities',
   },
 
   // ==========================================================================
