@@ -61,7 +61,7 @@ export class CancelOralBoardSessionServerOperation extends CancelOralBoardSessio
             session.Status = 'Cancelled';
             await scope.Save(session);
             scope.CacheParentSubject(CredentialingEntity.OralBoardSession, session.ID, fresh.Subject.ID);
-            await OralBoardSessionMeetings.Cancel(scope, session.ID, user);
+            await OralBoardSessionMeetings.Cancel(scope, session.ID, session.ReviewTeamID, user, session.MeetingID);
 
             return {
                 OralBoardSessionID: session.ID,

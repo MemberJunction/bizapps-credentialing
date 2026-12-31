@@ -111,7 +111,7 @@ export class SiteVisitSupport {
         visit.Status = 'Cancelled';
         await scope.Save(visit);
         scope.CacheParentSubject(CredentialingEntity.SiteVisit, visit.ID, subjectID);
-        await SiteVisitMeetings.Cancel(scope, visit.ID, user);
+        await SiteVisitMeetings.Cancel(scope, visit.ID, visit.ReviewTeamID, user, visit.MeetingID);
 
         const startsAt = ParseDateOrNull(visit.StartsAt) ?? new Date(0);
         const endsAt = ParseDateOrNull(visit.EndsAt) ?? new Date(0);

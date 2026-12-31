@@ -3115,6 +3115,12 @@ export const mjBizAppsCredentialingOralBoardSessionSchema = /* @__PURE__ */ defe
         * * Display Name: Completed At
         * * SQL Data Type: datetimeoffset
         * * Description: When the session was marked Completed.`),
+    MeetingID: z.string().nullable().describe(`
+        * * Field Name: MeetingID
+        * * Display Name: Meeting
+        * * SQL Data Type: uniqueidentifier
+        * * Related Entity/Foreign Key: MJ_BizApps_Tasks: Meetings (vwMeetings.ID)
+        * * Description: Canonical BizApps Tasks meeting scheduled for this oral board session, when one exists.`),
     __mj_CreatedAt: z.date().describe(`
         * * Field Name: __mj_CreatedAt
         * * Display Name: Created At
@@ -5626,6 +5632,12 @@ export const mjBizAppsCredentialingSiteVisitSchema = /* @__PURE__ */ deferredEnt
         * * Display Name: Completed At
         * * SQL Data Type: datetimeoffset
         * * Description: Timestamp when the site visit was marked Completed.`),
+    MeetingID: z.string().nullable().describe(`
+        * * Field Name: MeetingID
+        * * Display Name: Meeting
+        * * SQL Data Type: uniqueidentifier
+        * * Related Entity/Foreign Key: MJ_BizApps_Tasks: Meetings (vwMeetings.ID)
+        * * Description: Canonical BizApps Tasks meeting scheduled for this site visit, when one exists.`),
     __mj_CreatedAt: z.date().describe(`
         * * Field Name: __mj_CreatedAt
         * * Display Name: Created At

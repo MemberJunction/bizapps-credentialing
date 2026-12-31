@@ -97,12 +97,17 @@ import { UserCache } from '@memberjunction/generic-database-provider';
  *   work added by C9" in that document).
  * - Team meetings (`meetings/DatabaseTeamMeetingsData.ts`, through `meetings/SiteVisitMeetings.ts` and
  *   `meetings/OralBoardSessionMeetings.ts`): `ScheduleSiteVisit`, `UpdateSiteVisit`, `CancelSiteVisit`,
- *   `ScheduleOralBoardSession`, `UpdateOralBoardSession` and `CancelOralBoardSession`, after `ReviewAccess` has
- *   established the caller as Staff of the application and inside their `OperationWrite` transaction, read and write
- *   the visit's or session's BizApps Tasks meeting, its attendees and its links (to the review team, its space and the
- *   visit or session) as the system user, because Credentialing roles only read Tasks' meeting entities (Read through
- *   Collaboration's `Meetings In Reach` filters) and Tasks admits the system user as a meetings administrator; when the scheduling staff member has no Common person to organize the meeting, it is found by
- *   email or made and linked to their user (`InvitationSupport.EnsureUserAndPerson`, as `SetCommitteeMember` does).
+ *   `DissolveReviewTeam`, `ScheduleOralBoardSession`, `UpdateOralBoardSession` and `CancelOralBoardSession`, after
+ *   `ReviewAccess` has established the caller as Staff of the application and inside their `OperationWrite`
+ *   transaction, read and write the visit's or session's BizApps Tasks meeting, its attendees and its links (to the
+ *   review team, its space and the visit or session) — plus `MJ: Record Changes` provenance checks on legacy
+ *   `MeetingLink` fallback — as the system user, because `Credentialing Staff`, `Credentialing Reviewer`, and
+ *   `Credentialing Applicant` hold filtered Read-only permissions on Tasks' meeting entities (`Tasks: Visible
+ *   Meetings`, `Tasks: Visible Meeting Links`, `Tasks: Rows Of Visible Meetings`, with Collaboration's `Space
+ *   Participant` adding `Meetings In Reach`) and no Credentialing role holds write permission on Tasks meetings or
+ *   read permission on `MJ: Record Changes`, while Tasks admits the system user as a meetings administrator; when the
+ *   scheduling staff member has no Common person to organize the meeting, it is found by email or made and linked to
+ *   their user (`InvitationSupport.EnsureUserAndPerson`, as `SetCommitteeMember` does).
  * - Panel vote results (`packages/Server/src/voting/CredentialingPanelServerDriver.ts`): the Voting administrator who
  *   certifies a panel election holds no permission on `Panel Vote`, so inside Voting's certification transaction the
  *   certified result is recorded through `PanelVotes.RecordResult` as the system user.
