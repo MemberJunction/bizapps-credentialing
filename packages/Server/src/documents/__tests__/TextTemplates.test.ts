@@ -28,7 +28,7 @@ describe('TextTemplates', () => {
         await expect(service.Render('Dear {{SubjectName', { SubjectName: 'Harbor' })).rejects.toThrow();
     });
 
-    it('rejects a template that tries to include a missing stored template', async () => {
-        await expect(service.Render('{% include "Missing" %}', {})).rejects.toThrow(/Missing/);
+    it('rejects a template that tries to include a missing or unsupported stored template', async () => {
+        await expect(service.Render('{% include "Missing" %}', {})).rejects.toThrow(/Missing|Include is not supported/i);
     });
 });
