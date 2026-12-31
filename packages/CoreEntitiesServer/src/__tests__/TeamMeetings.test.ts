@@ -11,17 +11,20 @@ import {
     type TeamMeetingRequest,
     type TeamMeetingSchedule,
     type TeamMeetingSource,
+    type TeamMeetingStatus,
+    type TeamMeetingVisibility,
     type TeamMeetingsData,
 } from '../meetings/TeamMeetings.js';
 
 const SITE_VISITS = 'MJ_BizApps_Credentialing: Site Visits';
-const TEAM = 'AAAAAAAA-0000-0000-0000-000000000001';
-const VISIT = 'BBBBBBBB-0000-0000-0000-000000000001';
+const TEAM = 'AAAAAAAA-0000-4000-8000-000000000001';
+const VISIT = 'BBBBBBBB-0000-4000-8000-000000000001';
 
 interface FakeMeeting {
     ID: string;
     Fields: TeamMeetingFields;
-    Status: string;
+    Status: TeamMeetingStatus;
+    Visibility: TeamMeetingVisibility;
     CancellationReason: string | null;
     Attendees: TeamMeetingAttendee[];
     Links: TeamMeetingLinkTarget[];
@@ -43,6 +46,7 @@ class FakeData implements TeamMeetingsData {
         return {
             MeetingID: found.ID,
             Status: found.Status,
+            Visibility: found.Visibility,
             Attendees: found.Attendees.map((a) => ({ ...a })),
             Links: found.Links.map((l) => ({ ...l })),
         };
@@ -58,6 +62,7 @@ class FakeData implements TeamMeetingsData {
             ID: id,
             Fields: { ...fields },
             Status: 'Scheduled',
+            Visibility: 'Private',
             CancellationReason: null,
             Attendees: [{ ID: `ATT-${id}-ORG`, UserID: fields.OrganizerUserID, Role: 'Organizer' }],
             Links: [],
@@ -85,10 +90,9 @@ class FakeData implements TeamMeetingsData {
         this.Log.push(`attend ${userID}`);
     }
 
-    public async RemoveAttendee(attendeeID: string): Promise<void> {
-        for (const m of this.Meetings) {
-            m.Attendees = m.Attendees.filter((a) => a.ID !== attendeeID);
-        }
+    public async RemoveAttendee(meetingID: string, attendeeID: string): Promise<void> {
+        const m = this.meeting(meetingID);
+        m.Attendees = m.Attendees.filter((a) => a.ID !== attendeeID);
         this.Log.push(`unattend ${attendeeID}`);
     }
 
@@ -108,7 +112,7 @@ class FakeData implements TeamMeetingsData {
 
 function request(overrides: Partial<TeamMeetingRequest> = {}): TeamMeetingRequest {
     return {
-        Source: { EntityName: SITE_VISITS, RecordID: VISIT },
+        Source: { EntityName: SITE_VISITS, RecordID: VISIT, ReviewTeamID: TEAM },
         ReviewTeamID: TEAM,
         Title: 'Site visit: Acme Clinic',
         Description: 'Agenda',
@@ -132,7 +136,7 @@ describe('TeamMeetings.LocationType', () => {
 
 describe('TeamMeetings.LinkTargets', () => {
     it('links the meeting to the review team, its space, and the scheduling record', () => {
-        expect(TeamMeetings.LinkTargets({ EntityName: SITE_VISITS, RecordID: VISIT }, TEAM)).toEqual([
+        expect(TeamMeetings.LinkTargets({ EntityName: SITE_VISITS, RecordID: VISIT, ReviewTeamID: TEAM }, TEAM)).toEqual([
             { EntityName: REVIEW_TEAMS_ENTITY, RecordID: TEAM },
             { EntityName: COLLABORATION_SPACES_ENTITY, RecordID: TEAM },
             { EntityName: SITE_VISITS, RecordID: VISIT },
@@ -249,7 +253,7 @@ describe('TeamMeetings.Cancel', () => {
     it('cancels the linked meeting with the reason', async () => {
         const data = new FakeData();
         await TeamMeetings.Sync(request(), data);
-        const id = await TeamMeetings.Cancel({ EntityName: SITE_VISITS, RecordID: VISIT }, 'Site visit cancelled.', data);
+        const id = await TeamMeetings.Cancel({ EntityName: SITE_VISITS, RecordID: VISIT, ReviewTeamID: TEAM }, 'Site visit cancelled.', data);
         expect(id).toBe('MEETING-1');
         expect(data.Meetings[0].Status).toBe('Cancelled');
         expect(data.Meetings[0].CancellationReason).toBe('Site visit cancelled.');
@@ -257,11 +261,11 @@ describe('TeamMeetings.Cancel', () => {
 
     it('does nothing when no meeting was made, or it is already over', async () => {
         const data = new FakeData();
-        expect(await TeamMeetings.Cancel({ EntityName: SITE_VISITS, RecordID: VISIT }, 'x', data)).toBeNull();
+        expect(await TeamMeetings.Cancel({ EntityName: SITE_VISITS, RecordID: VISIT, ReviewTeamID: TEAM }, 'x', data)).toBeNull();
         await TeamMeetings.Sync(request(), data);
         data.Meetings[0].Status = 'Completed';
         data.Log.length = 0;
-        expect(await TeamMeetings.Cancel({ EntityName: SITE_VISITS, RecordID: VISIT }, 'x', data)).toBe('MEETING-1');
+        expect(await TeamMeetings.Cancel({ EntityName: SITE_VISITS, RecordID: VISIT, ReviewTeamID: TEAM }, 'x', data)).toBe('MEETING-1');
         expect(data.Log).toEqual([]);
     });
 });

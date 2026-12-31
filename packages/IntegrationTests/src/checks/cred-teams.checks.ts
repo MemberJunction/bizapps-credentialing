@@ -1551,6 +1551,18 @@ const checks: NamedCheck[] = [
                 links.some((l) => UUIDsEqual(l.EntityID, visitEntityID) && UUIDsEqual(l.RecordID, scheduled.SiteVisitID)),
                 'The meeting is linked to the site visit',
             );
+            const visitRows = await FindRows<{ MeetingID: string | null }>(
+                ctx,
+                CredentialingEntity.SiteVisit,
+                `ID = '${Quote(scheduled.SiteVisitID)}'`,
+                ['MeetingID'],
+                sys(),
+            );
+            AssertEqual(visitRows.length, 1, 'The site visit row exists');
+            Assert(
+                visitRows[0].MeetingID != null && UUIDsEqual(visitRows[0].MeetingID, meetingID),
+                'The site visit persists its direct MeetingID FK to the Tasks meeting',
+            );
 
             const readMeeting = async (): Promise<TasksMeetingRow> => {
                 const rows = await FindRows<TasksMeetingRow>(
@@ -1725,6 +1737,18 @@ const checks: NamedCheck[] = [
             Assert(
                 links.some((l) => UUIDsEqual(l.EntityID, sessionEntityID) && UUIDsEqual(l.RecordID, scheduled.OralBoardSessionID)),
                 'The meeting is linked to the oral board session',
+            );
+            const sessionRows = await FindRows<{ MeetingID: string | null }>(
+                ctx,
+                CredentialingEntity.OralBoardSession,
+                `ID = '${Quote(scheduled.OralBoardSessionID)}'`,
+                ['MeetingID'],
+                sys(),
+            );
+            AssertEqual(sessionRows.length, 1, 'The oral board session row exists');
+            Assert(
+                sessionRows[0].MeetingID != null && UUIDsEqual(sessionRows[0].MeetingID, meetingID),
+                'The oral board session persists its direct MeetingID FK to the Tasks meeting',
             );
 
             const readMeeting = async (): Promise<TasksMeetingRow> => {

@@ -5962,6 +5962,10 @@ export class mjBizAppsCredentialingOralBoardSession_ {
     @Field({nullable: true, description: "When the session was marked Completed."}) 
     CompletedAt?: Date;
         
+    @Field({nullable: true, description: "Canonical BizApps Tasks meeting scheduled for this oral board session, when one exists."})
+    @MaxLength(36)
+    MeetingID?: string;
+
     @Field() 
     _mj__CreatedAt: Date;
         
@@ -6029,6 +6033,9 @@ export class CreatemjBizAppsCredentialingOralBoardSessionInput {
     @Field({ nullable: true })
     CompletedAt: Date | null;
 
+    @Field({ nullable: true })
+    MeetingID: string | null;
+
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
@@ -6071,6 +6078,9 @@ export class UpdatemjBizAppsCredentialingOralBoardSessionInput {
 
     @Field({ nullable: true })
     CompletedAt?: Date | null;
+
+    @Field({ nullable: true })
+    MeetingID?: string | null;
 
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];
@@ -10663,6 +10673,10 @@ export class mjBizAppsCredentialingSiteVisit_ {
     @Field({nullable: true, description: "Timestamp when the site visit was marked Completed."}) 
     CompletedAt?: Date;
         
+    @Field({nullable: true, description: "Canonical BizApps Tasks meeting scheduled for this site visit, when one exists."})
+    @MaxLength(36)
+    MeetingID?: string;
+
     @Field() 
     _mj__CreatedAt: Date;
         
@@ -10730,6 +10744,9 @@ export class CreatemjBizAppsCredentialingSiteVisitInput {
     @Field({ nullable: true })
     CompletedAt: Date | null;
 
+    @Field({ nullable: true })
+    MeetingID: string | null;
+
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
@@ -10772,6 +10789,9 @@ export class UpdatemjBizAppsCredentialingSiteVisitInput {
 
     @Field({ nullable: true })
     CompletedAt?: Date | null;
+
+    @Field({ nullable: true })
+    MeetingID?: string | null;
 
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];

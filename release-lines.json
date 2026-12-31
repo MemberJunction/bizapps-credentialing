@@ -3,7 +3,8 @@
   "next": {
     "edgeOnlyMigrations": [
       "V202612140900__v6.3.x__Review_To_Credential_And_Spaces.sql",
-      "V202612232045__v6.3.x__Site_Visit_Interviews.sql"
+      "V202612232045__v6.3.x__Site_Visit_Interviews.sql",
+      "V202612302300__v6.3.x__OralBoardSession_SiteVisit_MeetingID.sql"
     ]
   },
   "lines": {

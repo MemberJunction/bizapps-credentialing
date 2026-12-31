@@ -7842,6 +7842,20 @@ export class mjBizAppsCredentialingOralBoardSessionEntity extends BaseEntity<mjB
     }
 
     /**
+    * * Field Name: MeetingID
+    * * Display Name: Meeting
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Tasks: Meetings (vwMeetings.ID)
+    * * Description: Canonical BizApps Tasks meeting scheduled for this oral board session, when one exists.
+    */
+    get MeetingID(): string | null {
+        return this.Get('MeetingID');
+    }
+    set MeetingID(value: string | null) {
+        this.Set('MeetingID', value);
+    }
+
+    /**
     * * Field Name: __mj_CreatedAt
     * * Display Name: Created At
     * * SQL Data Type: datetimeoffset
@@ -14209,6 +14223,20 @@ export class mjBizAppsCredentialingSiteVisitEntity extends BaseEntity<mjBizAppsC
     }
     set CompletedAt(value: Date | null) {
         this.Set('CompletedAt', value);
+    }
+
+    /**
+    * * Field Name: MeetingID
+    * * Display Name: Meeting
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Tasks: Meetings (vwMeetings.ID)
+    * * Description: Canonical BizApps Tasks meeting scheduled for this site visit, when one exists.
+    */
+    get MeetingID(): string | null {
+        return this.Get('MeetingID');
+    }
+    set MeetingID(value: string | null) {
+        this.Set('MeetingID', value);
     }
 
     /**

@@ -1,5 +1,7 @@
-import type { IMetadataProvider, UserInfo } from '@memberjunction/core';
-import { SQLServerDataProvider } from '@memberjunction/sqlserver-dataprovider';
+import { createHash } from 'node:crypto';
+import { LogError, RemoteOperationError, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
+import { OPERATION_REFUSED } from '@mj-biz-apps/credentialing-core';
+import { asSQLServerLockProvider } from './SQLServerLockProvider.js';
 
 /**
  * Milliseconds a writer waits for another writer's lock before its write fails with the lock's
@@ -245,26 +247,51 @@ export class AuthoringLock {
     }
 
     /**
+     * Produces a non-identifying log token (`<category>#<sha256-prefix>`) so server-side diagnostics never
+     * write sensitive lock keys such as organization names or user email addresses into logs.
+     */
+    private static redactResourceForLog(resource: string): string {
+        const colon = resource.indexOf(':');
+        const category = colon > 0 ? resource.slice(0, colon) : 'unknown';
+        const digest = createHash('sha256').update(resource).digest('hex').slice(0, 12);
+        return `${category}#${digest}`;
+    }
+
+    /**
      * Takes `resource` exclusively for the caller's transaction, waiting at most {@link LOCK_TIMEOUT_MS}.
-     * A wait that expires throws `busySentence`; any other failure throws a sentence naming the resource.
+     * Logs redacted lock diagnostics server-side and refuses callers with `busySentence` so raw SQL,
+     * provider details, or customer-identifying lock keys never leak to callers or logs.
      */
     private static async acquire(resource: string, busySentence: string, provider: IMetadataProvider, contextUser: UserInfo): Promise<void> {
-        if (!(provider instanceof SQLServerDataProvider)) {
-            throw new Error(`The authoring lock ${resource} needs the SQL Server provider; this write is not running on the server.`);
+        const logRef = AuthoringLock.redactResourceForLog(resource);
+        const sqlProvider = asSQLServerLockProvider(provider);
+        if (sqlProvider == null) {
+            LogError(
+                `[AuthoringLock] The authoring lock ${logRef} needs a SQL Server provider; received '${provider.constructor?.name ?? 'unknown'}'.`,
+            );
+            throw new RemoteOperationError(OPERATION_REFUSED, busySentence);
         }
-        const rows: Array<{ Result: number }> = await provider.ExecuteSQL(
-            `DECLARE @Result INT;
-             EXEC @Result = sp_getapplock @Resource = @LockResource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = ${LOCK_TIMEOUT_MS};
-             SELECT @Result AS Result;`,
-            { LockResource: resource },
-            { description: `Authoring lock ${resource}` },
-            contextUser,
-        );
+        let rows: Array<{ Result: number }>;
+        try {
+            rows = await sqlProvider.ExecuteSQL<{ Result: number }>(
+                `DECLARE @Result INT;
+                 EXEC @Result = sp_getapplock @Resource = @LockResource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = ${LOCK_TIMEOUT_MS};
+                 SELECT @Result AS Result;`,
+                { LockResource: resource },
+                { description: `Authoring lock ${logRef}`, ignoreLogging: true },
+                contextUser,
+            );
+        } catch (err) {
+            const errName = err instanceof Error ? err.name : typeof err;
+            LogError(`[AuthoringLock] Acquiring ${logRef} failed (${errName}).`);
+            throw new RemoteOperationError(OPERATION_REFUSED, busySentence);
+        }
         const result = rows?.[0]?.Result;
         if (result == null || result < 0) {
-            throw new Error(
-                result === -1 ? busySentence : `The authoring lock ${resource} could not be taken (sp_getapplock returned ${result ?? 'nothing'}).`,
-            );
+            if (result !== -1) {
+                LogError(`[AuthoringLock] The authoring lock ${logRef} could not be taken (sp_getapplock returned ${result ?? 'nothing'}).`);
+            }
+            throw new RemoteOperationError(OPERATION_REFUSED, busySentence);
         }
     }
 }
