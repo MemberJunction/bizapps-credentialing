@@ -15,6 +15,7 @@ import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite } from '../guards/OperationWrite.js';
 import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
+import { NotificationActionCompletion } from '../notify/NotificationActionCompletion.js';
 import { OperationSupport } from './OperationSupport.js';
 import { RequireRule } from './ResponseWorkspaceHelper.js';
 
@@ -62,7 +63,7 @@ export class CompleteAssignmentServerOperation extends CompleteAssignmentOperati
         const initial = await ReviewAccess.Application(lookup.ApplicationID, provider, user);
         ReviewAccess.Require(initial, 'Reviewer');
 
-        return OperationWrite.Run(provider, async (scope) => {
+        const output = await OperationWrite.Run(provider, async (scope) => {
             await AuthoringLock.ForSubject(initial.Subject.ID, provider, user);
             await AuthoringLock.ForApplication(initial.Application.ID, provider, user);
 
@@ -92,5 +93,14 @@ export class CompleteAssignmentServerOperation extends CompleteAssignmentOperati
                 Status: assignment.Status,
             };
         });
+
+        await NotificationActionCompletion.StampCompleted({
+            ResourceRecordID: lookup.ApplicationID,
+            NotificationTypeNames: ['Credentialing: Review assigned'],
+            UserID: user.ID,
+            Provider: provider,
+        });
+
+        return output;
     }
 }

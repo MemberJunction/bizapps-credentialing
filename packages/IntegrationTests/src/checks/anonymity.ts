@@ -191,6 +191,7 @@ export const OPERATION_CALLERS: Readonly<Record<CredentialingOperationKey, Opera
     [CredentialingOperation.StartAssessment]: APPLICANT,
     [CredentialingOperation.ClosePanelVote]: STAFF,
     [CredentialingOperation.CloseOralBoard]: { Roles: [CREDENTIALING_STAFF_ROLE, CREDENTIALING_REVIEWER_ROLE], Audiences: ['Staff', 'Reviewer'] },
+    [CredentialingOperation.AcknowledgeNotification]: { Roles: 'Any', Audiences: ['Staff', 'Reviewer', 'Committee', 'Applicant', 'Signatory'] },
 };
 
 /** Every operation key, from `CredentialingOperation` (not from the table), so a missing row is visible at run time too. */

@@ -138,6 +138,12 @@ import { UserCache } from '@memberjunction/generic-database-provider';
  *   first run, refreshes `SonarEngineBase`, runs `RecomputeOrchestrator.recompute`, and verifies persisted `Scores`
  *   rows as the system user, because background scoring has no interactive caller and no Credentialing role holds
  *   permissions on BizApps Sonar tables.
+ * - Unified Inbox action completion (`notify/NotificationActionCompletion.ts`, `operations/AcknowledgeNotificationServerOperation.ts`):
+ *   stamps `ActionCompletedAt` on open `MJ: User Notifications` rows via `RunView` (`ResultType: 'entity_object'`)
+ *   post-commit when a domain action resolves (for all affected recipients) or when a signed-in user explicitly
+ *   acknowledges their own Credentialing notification via `Credentialing.AcknowledgeNotification` (strictly
+ *   enforcing `UserID = user.ID` in SQL and in-memory plus Credentialing-only scope, since external roles hold no
+ *   direct update grant on `MJ: User Notifications`).
  *
  * Any new use must be added to that list.
  */

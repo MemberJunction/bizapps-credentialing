@@ -1,5 +1,5 @@
 import { BaseRemotableOperation, CompositeKey, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
-import { IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
+import { EscapeSQLString, IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import {
     CREDENTIALING_STAFF_ROLE,
     CredentialingEntity,
@@ -19,6 +19,7 @@ import { OperationWrite } from '../guards/OperationWrite.js';
 import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { Notifications } from '../notify/Notifications.js';
+import { NotificationActionCompletion } from '../notify/NotificationActionCompletion.js';
 import { OperationSupport } from './OperationSupport.js';
 import { TrimmedOrNull } from './PipelineSupport.js';
 import { RequireRule } from './ResponseWorkspaceHelper.js';
@@ -72,7 +73,7 @@ export class DecideReleaseServerOperation extends DecideReleaseOperation {
         const initial = await ReviewAccess.Application(located.ApplicationID, provider, user);
         ReviewAccess.Require(initial, 'Staff');
 
-        return OperationSupport.InTransaction(provider, async () => {
+        const output = await OperationSupport.InTransaction(provider, async () => {
             await AuthoringLock.ForSubject(initial.Subject.ID, provider, user);
             await AuthoringLock.ForApplication(initial.Application.ID, provider, user);
             const access = await ReviewAccess.Application(initial.Application.ID, provider, user);
@@ -139,6 +140,20 @@ export class DecideReleaseServerOperation extends DecideReleaseOperation {
                 return ProjectMessage(toRow(spoken, user.Name ?? user.Email), standing, user.ID, ReviewerNumberMap(assignments), new Map([[held.ID.toLowerCase(), heldRow]]));
             });
         });
+
+        await NotificationActionCompletion.StampIfNoneOpen(
+            {
+                EntityName: CredentialingEntity.ReviewMessage,
+                OpenFilter: `ApplicationID = '${EscapeSQLString(initial.Application.ID)}' AND ReleaseState = 'Held'`,
+            },
+            {
+                ResourceRecordID: initial.Application.ID,
+                NotificationTypeNames: ['Credentialing: Message awaiting release'],
+                Provider: provider,
+            },
+        );
+
+        return output;
     }
 }
 

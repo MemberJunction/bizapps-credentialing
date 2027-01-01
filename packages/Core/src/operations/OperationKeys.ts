@@ -136,6 +136,7 @@ export const CredentialingOperation = {
     SubmitOralBoardScore: 'Credentialing.SubmitOralBoardScore',
     CloseOralBoard: 'Credentialing.CloseOralBoard',
     ClosePanelVote: 'Credentialing.ClosePanelVote',
+    AcknowledgeNotification: 'Credentialing.AcknowledgeNotification',
 } as const;
 
 /** One of the {@link CredentialingOperation} keys. */

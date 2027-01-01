@@ -15,6 +15,7 @@ import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite } from '../guards/OperationWrite.js';
 import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { DurableSteps } from '../hooks/HookTriggers.js';
+import { NotificationActionCompletion } from '../notify/NotificationActionCompletion.js';
 import { OperationSupport } from './OperationSupport.js';
 
 interface AssignmentLookupRow {
@@ -62,7 +63,7 @@ export class WithdrawAssignmentServerOperation extends WithdrawAssignmentOperati
             OperationSupport.Refuse(IMPORTED_RECORD_REASON);
         }
 
-        return OperationWrite.Run(provider, async (scope) => {
+        const { output, reviewerUserID } = await OperationWrite.Run(provider, async (scope) => {
             await AuthoringLock.ForSubject(initial.Subject.ID, provider, user);
             await AuthoringLock.ForApplication(initial.Application.ID, provider, user);
 
@@ -92,9 +93,23 @@ export class WithdrawAssignmentServerOperation extends WithdrawAssignmentOperati
                 ApplicationID: fresh.Application.ID,
             });
             return {
-                ReviewAssignmentID: assignment.ID,
-                Status: assignment.Status,
+                reviewerUserID: assignment.ReviewerUserID,
+                output: {
+                    ReviewAssignmentID: assignment.ID,
+                    Status: assignment.Status,
+                },
             };
         });
+
+        if (reviewerUserID != null && IsValidUUID(reviewerUserID)) {
+            await NotificationActionCompletion.StampCompleted({
+                ResourceRecordID: lookup.ApplicationID,
+                NotificationTypeNames: ['Credentialing: Review assigned'],
+                UserID: reviewerUserID,
+                Provider: provider,
+            });
+        }
+
+        return output;
     }
 }

@@ -1,6 +1,11 @@
 import { CompositeKey, LogError, RunView, type IMetadataProvider, type RunViewParams, type UserInfo } from '@memberjunction/core';
 import { BaseSingleton, IsValidUUID } from '@memberjunction/global';
-import { CredentialingEntity, ParseNotificationTarget, type NotificationTarget } from '@mj-biz-apps/credentialing-core';
+import {
+    CredentialingEntity,
+    FindCredentialingNotificationType,
+    ParseNotificationTarget,
+    type NotificationTarget,
+} from '@mj-biz-apps/credentialing-core';
 import type { mjBizAppsCredentialingNotificationLogEntity } from '@mj-biz-apps/credentialing-entities';
 import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite, type OperationWriteScope } from '../guards/OperationWrite.js';
@@ -16,6 +21,7 @@ import {
     type RecipientSet,
 } from './NotificationCatalogue.js';
 import { OutboxSignal } from './OutboxSignal.js';
+import { NotificationActionCompletion } from './NotificationActionCompletion.js';
 import { CREDENTIALING_TOPICS, CredentialingWorkQueue } from '../queue/CredentialingWorkQueue.js';
 import { LiveWork, SafetyNetCutoff, SafetyNetSelection } from '../queue/LiveWork.js';
 
@@ -554,25 +560,47 @@ export class Notifications {
     }
 
     private static deliverOne(notificationID: string): Promise<'Delivered' | 'Failed' | 'Skipped'> {
-        return CredentialingServices.InBackground((provider) =>
-            OperationWrite.Run(provider, async (scope) => {
-                const system = SystemUser.Get('Delivering a credentialing notification');
+        return CredentialingServices.InBackground(async (provider) => {
+            const system = SystemUser.Get('Delivering a credentialing notification');
+            const delivery = await OperationWrite.Run(provider, async (scope) => {
                 await AuthoringLock.ForNotification(notificationID, provider, system);
                 const log = await provider.GetEntityObject<NotificationLogEntity>(CredentialingEntity.NotificationLog, system);
                 if (!(await log.InnerLoad(CompositeKey.FromID(notificationID)))) {
-                    return 'Skipped' as const;
+                    return { Outcome: 'Skipped' as const, RecheckAfterCommit: null };
                 }
                 if (log.DeliveredAt != null || log.Attempts >= Notifications.MaxAttempts) {
-                    return 'Skipped' as const;
+                    return { Outcome: 'Skipped' as const, RecheckAfterCommit: null };
                 }
                 const answer = (await Notifications.Seams.BeforeSend?.(log.EventKey)) ?? 'Send';
                 if (answer === 'Stop') {
                     throw new DeliveryStopped();
                 }
                 const target: NotificationTarget = ParseNotificationTarget(log.Target) ?? { Screen: 'My Applications' };
+                const fullTypeName = `${NOTIFICATION_TYPE_PREFIX}${log.TypeName}`;
+                const descriptor = FindCredentialingNotificationType(fullTypeName);
+                const sentAsActionNeeded =
+                    descriptor?.DefaultNeedsAction === true &&
+                    !(await NotificationActionCompletion.IsCauseAlreadyResolved(
+                        fullTypeName,
+                        target,
+                        log.UserID,
+                        provider,
+                        system,
+                    ));
                 let error: string | null = null;
                 try {
-                    await CredentialingServices.Notifier.Send(log.UserID, `${NOTIFICATION_TYPE_PREFIX}${log.TypeName}`, log.Title, log.Body, target);
+                    const sendOptions =
+                        descriptor != null
+                            ? {
+                                  Priority: descriptor.DefaultPriority,
+                                  NeedsAction: sentAsActionNeeded,
+                              }
+                            : undefined;
+                    if (sendOptions != null) {
+                        await CredentialingServices.Notifier.Send(log.UserID, fullTypeName, log.Title, log.Body, target, sendOptions);
+                    } else {
+                        await CredentialingServices.Notifier.Send(log.UserID, fullTypeName, log.Title, log.Body, target);
+                    }
                 } catch (err: unknown) {
                     error = Notifications.errorText(err);
                 }
@@ -584,9 +612,40 @@ export class Notifications {
                     log.LastError = error.slice(0, LAST_ERROR_LIMIT);
                 }
                 await scope.Save(log);
-                return error == null ? ('Delivered' as const) : ('Failed' as const);
-            }),
-        );
+                return {
+                    Outcome: error == null ? ('Delivered' as const) : ('Failed' as const),
+                    RecheckAfterCommit:
+                        error == null && sentAsActionNeeded
+                            ? { FullTypeName: fullTypeName, Target: target, UserID: log.UserID }
+                            : null,
+                };
+            });
+
+            // Close the narrow race where the domain cause resolved between pre-Send check and Send insert:
+            // re-check post-commit and stamp ActionCompletedAt immediately if now resolved.
+            if (delivery.RecheckAfterCommit != null) {
+                const { FullTypeName, Target, UserID } = delivery.RecheckAfterCommit;
+                const resolvedDuringSend = await NotificationActionCompletion.IsCauseAlreadyResolved(
+                    FullTypeName,
+                    Target,
+                    UserID,
+                    provider,
+                    system,
+                );
+                const recordId = Target.ApplicationID ?? Target.CredentialID;
+                if (resolvedDuringSend && recordId != null) {
+                    await NotificationActionCompletion.StampCompleted({
+                        ResourceRecordID: recordId,
+                        NotificationTypeNames: [FullTypeName],
+                        UserID,
+                        Provider: provider,
+                        ContextUser: system,
+                    });
+                }
+            }
+
+            return delivery.Outcome;
+        });
     }
 
     private static now(): Date {

@@ -7,6 +7,7 @@ import type {
     CREDENTIALING_COMMITTEE_ROLE,
     CREDENTIALING_REVIEWER_ROLE,
     IntakeMode,
+    NotificationPriority,
     NotificationTarget,
     ResponseType,
 } from '@mj-biz-apps/credentialing-core';
@@ -128,6 +129,14 @@ export interface EvidenceReader {
     Read(request: ReadingRequest, contextUser: UserInfo): Promise<ReadingResult>;
 }
 
+/** Optional Edge 10 Unified Inbox metadata forwarded when sending a notification. */
+export interface NotifierSendOptions {
+    Priority?: NotificationPriority;
+    NeedsAction?: boolean;
+    ResourceEntityName?: string;
+    SourceApplicationID?: string;
+}
+
 /**
  * Delivers one notification to one user through the platform (review plan Task 11). Only the
  * notification outbox calls it (`Notifications.Deliver`); a failure throws, and the outbox records it
@@ -135,13 +144,30 @@ export interface EvidenceReader {
  * and records the notification opens.
  */
 export interface Notifier {
-    Send(userID: string, typeName: string, title: string, body: string, target: NotificationTarget): Promise<void>;
+    Send(
+        userID: string,
+        typeName: string,
+        title: string,
+        body: string,
+        target: NotificationTarget,
+        options?: NotifierSendOptions,
+    ): Promise<void>;
     /**
      * Drops whatever the notifier (or the platform under it) still holds in this process of the
      * notifications it sent. The outbox calls it after every page it delivers and when a pass ends,
      * so a long delivery never grows the server's memory per notification. Optional; never throws.
      */
     Release?(): void;
+    /**
+     * Stamps `ActionCompletedAt` on open `MJ: User Notifications` rows for a resolved domain record.
+     * Optional; best-effort and never throws.
+     */
+    StampActionCompleted?(
+        resourceRecordId: string,
+        notificationTypeName?: string | readonly string[],
+        contextUser?: UserInfo,
+        userId?: string,
+    ): Promise<number>;
 }
 
 /**

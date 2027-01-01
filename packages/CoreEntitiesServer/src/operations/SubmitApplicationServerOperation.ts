@@ -12,6 +12,7 @@ import {
     CREDENTIALING_STAFF_ROLE,
     CredentialingEntity,
     CredentialingOperation,
+    FollowUpRules,
     NOT_FOUND_REASON,
     ONLY_APPLICANT_SUBMIT_REASON,
     SubmissionGate,
@@ -32,6 +33,7 @@ import { SubjectAccess } from '../guards/SubjectAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { DurableSteps, HookTriggers } from '../hooks/HookTriggers.js';
 import { Notifications } from '../notify/Notifications.js';
+import { NotificationActionCompletion } from '../notify/NotificationActionCompletion.js';
 import { StagePlanLoader } from '../stages/StagePlanLoader.js';
 import { OperationSupport } from './OperationSupport.js';
 import { RequireRule } from './ResponseWorkspaceHelper.js';
@@ -41,6 +43,8 @@ type ApplicationDocumentEntity = mjBizAppsCredentialingApplicationDocumentEntity
 
 interface CommittedSubmission {
     ApplicationID: string;
+    ApplicationKind: string;
+    CycleID: string | null;
     SubjectName: string;
     ProgramName: string;
     VersionLabel: string;
@@ -136,6 +140,8 @@ export class SubmitApplicationServerOperation extends SubmitApplicationOperation
 
             return {
                 ApplicationID: fresh.Application.ID,
+                ApplicationKind: fresh.Application.Kind ?? 'Initial',
+                CycleID: fresh.Application.CycleID ?? null,
                 SubjectName: fresh.Subject.DisplayName,
                 ProgramName: fresh.Program.Name,
                 VersionLabel: fresh.Version.Label,
@@ -143,6 +149,41 @@ export class SubmitApplicationServerOperation extends SubmitApplicationOperation
                 SubmittedAt: now.toISOString(),
             } satisfies CommittedSubmission;
         });
+
+        if (FollowUpRules.IsFollowUpKind(committed.ApplicationKind)) {
+            await NotificationActionCompletion.StampCompleted({
+                ResourceRecordID: committed.ApplicationID,
+                NotificationTypeNames: ['Credentialing: Follow-up requested'],
+                Provider: provider,
+            });
+        }
+        if (committed.CycleID != null) {
+            try {
+                const cycleRes = await RunView.FromMetadataProvider(provider).RunView<{ CredentialID: string }>(
+                    {
+                        EntityName: CredentialingEntity.Cycle,
+                        ExtraFilter: `ID = '${EscapeSQLString(committed.CycleID)}'`,
+                        Fields: ['CredentialID'],
+                        MaxRows: 1,
+                        SkipTotalRowCount: true,
+                        ResultType: 'simple',
+                    },
+                    SystemUser.Get('Resolving credential expiring notification on renewal submission'),
+                );
+                const credentialID = cycleRes.Success ? cycleRes.Results?.[0]?.CredentialID : undefined;
+                if (credentialID != null) {
+                    await NotificationActionCompletion.StampCompleted({
+                        ResourceRecordID: credentialID,
+                        NotificationTypeNames: ['Credentialing: Credential expiring'],
+                        Provider: provider,
+                    });
+                }
+            } catch (err: unknown) {
+                LogError(
+                    `SubmitApplication: stamping expiring credential notification failed: ${err instanceof Error ? err.message : String(err)}`,
+                );
+            }
+        }
 
         return { SubmittedAt: committed.SubmittedAt };
     }

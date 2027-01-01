@@ -16,6 +16,10 @@ import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { RenewalCycles } from '../renewal/RenewalCycles.js';
 import { StagePlanLoader } from '../stages/StagePlanLoader.js';
 import { HookTriggers } from '../hooks/HookTriggers.js';
+import {
+    APPLICATION_ACTION_NOTIFICATION_TYPES,
+    NotificationActionCompletion,
+} from '../notify/NotificationActionCompletion.js';
 import { VisitInterviews } from '../visits/VisitInterviews.js';
 import { OperationSupport } from './OperationSupport.js';
 import {
@@ -90,6 +94,11 @@ export class CloseApplicationServerOperation extends CloseApplicationOperation {
         });
 
         await VisitInterviews.TurnOffLinks(applicationID, provider);
+        await NotificationActionCompletion.StampCompleted({
+            ResourceRecordID: applicationID,
+            NotificationTypeNames: APPLICATION_ACTION_NOTIFICATION_TYPES,
+            Provider: provider,
+        });
         return output;
     }
 }

@@ -15,6 +15,7 @@ import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { ReviewRunPlanning } from '../review/ReviewRunData.js';
 import { ReviewRunQueue } from '../review/ReviewRunQueue.js';
+import { NotificationActionCompletion } from '../notify/NotificationActionCompletion.js';
 import { OperationSupport } from './OperationSupport.js';
 import { TrimmedOrNull } from './PipelineSupport.js';
 import { RequireRule } from './ResponseWorkspaceHelper.js';
@@ -57,7 +58,17 @@ export class RequestReviewRunServerOperation extends RequestReviewRunOperation {
             OperationSupport.Refuse(REVIEW_RUN_NOT_IN_REVIEW_REASON);
         }
         // A new run's work-queue message is published in the enqueue's transaction.
-        return ReviewRunQueue.Enqueue({ ApplicationID: access.Application.ID, Kind: kind, SectionID: sectionID, RequestedByUserID: user.ID }, provider, user);
+        const output = await ReviewRunQueue.Enqueue(
+            { ApplicationID: access.Application.ID, Kind: kind, SectionID: sectionID, RequestedByUserID: user.ID },
+            provider,
+            user,
+        );
+        await NotificationActionCompletion.StampCompleted({
+            ResourceRecordID: access.Application.ID,
+            NotificationTypeNames: ['Credentialing: Agent run failed'],
+            Provider: provider,
+        });
+        return output;
     }
 
     private static async requireSectionOfVersion(provider: IMetadataProvider, sectionID: string, versionID: string): Promise<void> {

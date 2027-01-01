@@ -10,6 +10,7 @@ import {
 } from '@mj-biz-apps/credentialing-core';
 import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { PanelVotes } from '../panel/PanelVotes.js';
+import { NotificationActionCompletion } from '../notify/NotificationActionCompletion.js';
 import { OperationSupport } from './OperationSupport.js';
 
 /** The voting system checks that the caller may run votes; the result reaches the application through `PanelVotes.RecordResult`. */
@@ -57,6 +58,13 @@ export class ClosePanelVoteServerOperation extends ClosePanelVoteOperation {
         const recorded = await PanelVotes.LatestVote(access.Application.ID, provider);
         if (recorded == null || !UUIDsEqual(recorded.ID, vote.ID) || recorded.Status === 'Open') {
             throw new Error(`Panel vote ${vote.ID} was closed, but its result was not recorded on the application.`);
+        }
+        if (recorded.Status === 'Passed') {
+            await NotificationActionCompletion.StampCompleted({
+                ResourceRecordID: access.Application.ID,
+                NotificationTypeNames: ['Credentialing: Panel vote'],
+                Provider: provider,
+            });
         }
         return { Result: recorded.Status };
     }

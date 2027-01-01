@@ -19,6 +19,7 @@ import { CREDENTIAL_LIST_FIELDS, CredentialAccess, STATUS_CHANGE_FIELDS, type Cr
 import { SignAndIssue } from '../decisions/SignAndIssue.js';
 import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite, type OperationWriteScope } from '../guards/OperationWrite.js';
+import { NotificationActionCompletion } from '../notify/NotificationActionCompletion.js';
 import { OperationSupport } from './OperationSupport.js';
 import { RequireRule } from './ResponseWorkspaceHelper.js';
 
@@ -50,7 +51,7 @@ export class ChangeCredentialStandingServerOperation extends ChangeCredentialSta
             OperationSupport.Refuse('Choose Full, Conditional or Probation standing.');
         }
 
-        return OperationWrite.Run(provider, async (scope) => {
+        const { view, issuingApplicationID } = await OperationWrite.Run(provider, async (scope) => {
             await AuthoringLock.ForSubject(before.Subject.ID, provider, user);
             await AuthoringLock.ForCredential(before.Credential.ID, provider, user);
 
@@ -80,8 +81,22 @@ export class ChangeCredentialStandingServerOperation extends ChangeCredentialSta
                 provider,
             );
 
-            return ChangeCredentialStandingServerOperation.view(credential.ID, before.Subject.DisplayName, provider, user);
+            return {
+                issuingApplicationID: credential.IssuingApplicationID ?? null,
+                view: await ChangeCredentialStandingServerOperation.view(
+                    credential.ID,
+                    before.Subject.DisplayName,
+                    provider,
+                    user,
+                ),
+            };
         });
+
+        if (issuingApplicationID != null) {
+            await NotificationActionCompletion.StampConditionNotMetForCredential(issuingApplicationID, provider);
+        }
+
+        return view;
     }
 
     private static async recordChange(

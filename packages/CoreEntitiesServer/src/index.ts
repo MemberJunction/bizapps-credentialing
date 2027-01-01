@@ -230,6 +230,7 @@ import { ClosePanelVoteServerOperation } from './operations/ClosePanelVoteServer
 import { StartAssessmentServerOperation } from './operations/StartAssessmentServerOperation.js';
 import { SubmitOralBoardScoreServerOperation } from './operations/SubmitOralBoardScoreServerOperation.js';
 import { CloseOralBoardServerOperation } from './operations/CloseOralBoardServerOperation.js';
+import { AcknowledgeNotificationServerOperation } from './operations/AcknowledgeNotificationServerOperation.js';
 import { SignAndIssue } from './decisions/SignAndIssue.js';
 import { RenewalSweep } from './renewal/RenewalSweep.js';
 import { AgreementStatistics } from './trust/AgreementStatistics.js';
@@ -360,6 +361,7 @@ export {
     type ReplayJudge,
     type ReplayJudgeAnswer,
     type Notifier,
+    type NotifierSendOptions,
     type ConversationReplier,
     type ReplyAnswer,
     type ReplyPacket,
@@ -602,6 +604,13 @@ export { LoadComparableAnswers, type ComparableAnswersScope } from './operations
 export { ApplicantFlagsParams, ApplicantMessageCountParams, CountApplicantMessages, LoadApplicantFlags, ProjectApplicantFlags, type ApplicantFlagRow, type ApplicantMessageRow } from './operations/ApplicantFlags.js';
 export { MessageWriter } from './conversation/MessageWriter.js';
 export { Notifications, type NotificationEvent, type NotificationContext, type NotificationSeams, type DeliveryCounts, type DeliverySeamAnswer } from './notify/Notifications.js';
+export {
+    APPLICATION_ACTION_NOTIFICATION_TYPES,
+    NotificationActionCompletion,
+    USER_NOTIFICATIONS_ENTITY,
+    type NotificationActionCompletionSeams,
+    type StampActionCompletedParams,
+} from './notify/NotificationActionCompletion.js';
 export {
     NOTIFICATION_CATALOGUE,
     NOTIFICATION_TYPE_PREFIX,
@@ -987,6 +996,7 @@ export function LoadBizAppsCredentialingEntitiesServer(): void {
         StartAssessmentServerOperation,
         SubmitOralBoardScoreServerOperation,
         CloseOralBoardServerOperation,
+        AcknowledgeNotificationServerOperation,
     ];
     // Naming each class keeps the bundler from dropping its @RegisterClass; a missing one is an import that resolved
     // to nothing. (A hand-kept count here stopped the server package loading whenever a class was added.)
@@ -1170,3 +1180,4 @@ export { ClosePanelVoteServerOperation } from './operations/ClosePanelVoteServer
 export { StartAssessmentServerOperation } from './operations/StartAssessmentServerOperation.js';
 export { SubmitOralBoardScoreServerOperation } from './operations/SubmitOralBoardScoreServerOperation.js';
 export { CloseOralBoardServerOperation } from './operations/CloseOralBoardServerOperation.js';
+export { AcknowledgeNotificationServerOperation } from './operations/AcknowledgeNotificationServerOperation.js';
