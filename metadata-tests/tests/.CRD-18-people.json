@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-18 - People",
+    "Description": "Verify reviewer, committee member, and signatory management: InviteReviewer, SetCommitteeMember, SetSignatory, SendReviewLink, and GetPeople enforce staff organization isolation, support internal accounts without issuing magic links, serialize concurrent committee term creation and shared-email user creation, keep ReviewAccess.IsCommitteeMember working for both User.LinkedEntityID/RecordID and legacy People.LinkedUserID, and redeem reviewer/committee links into the Review area.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-people checks pass on the server transport; live issuance, redemption, and parallel GraphQL checks pass in cred-people-wire."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-people"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "E527D3FA-3F8E-4788-89E2-D92437A5FC62"
+  }
+}

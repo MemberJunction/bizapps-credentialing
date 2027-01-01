@@ -1,0 +1,25 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-36 - Hooks",
+    "Description": "Automation principal and hook Actions (layering plan Task 6): HookRunAccess authorization, Get Hook Context anonymity and credential-only runs, Record Check Result check writes and supersession without ending the run, Post Observation Internal/proposed agent observations, and Flow agent execution principal verification.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-hooks checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-hooks"
+        }
+      ]
+    },
+    "Status": "Active",
+    "MaxExecutionTimeMS": 600000
+  },
+  "primaryKey": {
+    "ID": "95436FB1-F68C-42CF-87F8-C3E6979F5ED9"
+  }
+}

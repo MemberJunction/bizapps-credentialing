@@ -1,0 +1,21 @@
+[
+  {
+    "fields": {
+      "Name": "Likelihood to renew",
+      "Slug": "credentialing-renewal-likelihood",
+      "Description": "Scores each open renewal cycle from 0 to 100 based on submission, confirmed answers, and time since the renewal opened.",
+      "AnchorEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Cycles",
+      "ScoreScaleMin": 0,
+      "ScoreScaleMax": 100,
+      "CombineStrategy": "WeightedSum",
+      "BandSetID": "9AF8D393-7293-4FC0-B408-DF72035929D4",
+      "PopulationFilter": "{\"logic\":\"and\",\"filters\":[{\"field\":\"Status\",\"operator\":\"eq\",\"value\":\"Open\"},{\"relatedEntity\":\"MJ_BizApps_Credentialing: Applications\",\"operator\":\"exists\"}]}",
+      "RecomputeMode": "OnDemand",
+      "AsOfStrategy": "RunTime",
+      "IsCalibrated": false
+    },
+    "primaryKey": {
+      "ID": "D4DE9990-7B13-4764-9DAF-67C21DB0CE13"
+    }
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-34 - Studio",
+    "Description": "Program Studio additions (review plan Task 19, FR-2.8-2.10, NFR-2.2): handbook propose writes nothing, refuses scans and oversize files; handbook apply writes Draft only, skips existing codes, sets Human Only and new lineage keys, and refuses edited-in-transit invalid proposals; GetStandardUsage returns cited document counts, confirmed answers, and lineage observations scoped to the organization; GetRecordHistory serves the frozen allowlist of four entities, refuses a fifth, refuses staff-b and applicants as Record not found., and labels actors by role without letter text diffs for committee viewers.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-studio-more checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-studio-more"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "B5E8C3A1-4F29-4A6D-9B71-3E0D8A2C6F14"
+  }
+}

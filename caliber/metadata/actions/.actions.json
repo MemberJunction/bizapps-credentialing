@@ -1,0 +1,290 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing Caliber: Send Interview Invite",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Credentialing hook target (bind On Enter on In Review). Invites the applicant of a live Running application hook run to the Caliber interview of each During Review assessment standard mapped in Credentialing Caliber: Interview Standards, mails the link to the subject's contacts, and records Needs Review 'Interview invitation sent.' on the hook's check.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing Caliber: Send Interview Invite",
+      "IconClass": "fa-solid fa-user-check",
+      "UserPrompt": "Send Caliber interview invitations for a Credentialing application entering In Review.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active"
+    },
+    "primaryKey": {
+      "ID": "E7F9FB89-9C25-4405-84DC-8244E73ECC4E"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "HookRunID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": true,
+            "Description": "ID of the Running HookRun this hook target serves."
+          },
+          "primaryKey": {
+            "ID": "5F240547-A5C8-4701-AD5C-257A7AC3DF95"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "ApplicationID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "The hook run's application (checked against the run when supplied)."
+          },
+          "primaryKey": {
+            "ID": "1CFC872D-F92A-4591-9442-EC105E97E322"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "SubjectID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "The hook run's subject (part of the hook payload; not used)."
+          },
+          "primaryKey": {
+            "ID": "1B366EB0-7F02-40DB-AE5E-983E7B2B60EC"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "StageCode",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "The hook run's stage (part of the hook payload; not used)."
+          },
+          "primaryKey": {
+            "ID": "7E5B37B6-3CCA-4C35-8B4D-7423B11C483E"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "InvitesSent",
+            "Type": "Output",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "How many interview invitations were sent."
+          },
+          "primaryKey": {
+            "ID": "C5C66504-5515-4DDB-ACCC-7273EF775F9B"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Interview invitations sent and the check recorded."
+          },
+          "primaryKey": {
+            "ID": "F589E20E-9D3A-4C5F-B2EC-5D2A0E9715B9"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "NOTHING_TO_SEND",
+            "IsSuccess": true,
+            "Description": "No During Review assessment of the application is mapped to a Caliber interview."
+          },
+          "primaryKey": {
+            "ID": "90FF7D0D-760D-4196-B700-627D8D4C4E76"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "NOT_FOUND",
+            "IsSuccess": false,
+            "Description": "The hook run is not Running or the caller may not serve it."
+          },
+          "primaryKey": {
+            "ID": "445FFC8F-DAA3-40A9-BCFC-65B82265C85B"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "An invitation could not be minted, mailed or recorded."
+          },
+          "primaryKey": {
+            "ID": "016E1AFE-282E-4355-8874-5C0F40E2EA3F"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing Caliber: Send Pre-Submission Invites",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Invites the applicants of live Draft applications to the Caliber interview of each Before Submission assessment standard mapped in Credentialing Caliber: Interview Standards, and mails the link to the subject's contacts. Run every five minutes by the add-on's scheduled job as the Credentialing Caliber service user, for every Draft still waiting for an invitation; with ApplicationID, for that application only. Skips standards already invited.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing Caliber: Send Pre-Submission Invites",
+      "IconClass": "fa-solid fa-envelope-open-text",
+      "UserPrompt": "Send Caliber interview invitations for a new Credentialing application's Before Submission assessments.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active"
+    },
+    "primaryKey": {
+      "ID": "306566B9-FA25-4C50-BCB9-164A1F16EB98"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "ApplicationID",
+            "Type": "Input",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "The one application to invite. Omitted, every live Draft still waiting for an invitation."
+          },
+          "primaryKey": {
+            "ID": "4A940335-4BC7-4C18-8274-AA3825B13511"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "InvitesSent",
+            "Type": "Output",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "How many interview invitations were sent."
+          },
+          "primaryKey": {
+            "ID": "3780D3CA-67E2-49B9-A2EA-D2ABD0F52749"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Interview invitations sent."
+          },
+          "primaryKey": {
+            "ID": "FFCB2D4C-F45D-4452-B3AF-F21CAC7C98D7"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "NOTHING_TO_SEND",
+            "IsSuccess": true,
+            "Description": "Nothing to send: no mapped Before Submission assessment, every one already sent, or not a live Draft."
+          },
+          "primaryKey": {
+            "ID": "383DE9AB-14CC-4903-A2BD-0D8AA522EF01"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "NOT_FOUND",
+            "IsSuccess": false,
+            "Description": "ApplicationID is not a UUID."
+          },
+          "primaryKey": {
+            "ID": "4A4755C3-7222-465A-BC4A-A6D08CFFC3BC"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "An invitation could not be minted, mailed or recorded."
+          },
+          "primaryKey": {
+            "ID": "4ADB489C-79DC-4820-A4C1-F82CA9C863CF"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fields": {
+      "Name": "Credentialing Caliber: Turn Off Cancelled Visit Links",
+      "CategoryID": "@lookup:MJ: Action Categories.Name=Business Apps",
+      "Description": "Turns off every interview link that is still on although its site visit interview was cancelled. Run every five minutes by the add-on's scheduled job as the Credentialing Caliber service user. Does nothing to an interview that was sent again.",
+      "Type": "Custom",
+      "DriverClass": "Credentialing Caliber: Turn Off Cancelled Visit Links",
+      "IconClass": "fa-solid fa-link-slash",
+      "UserPrompt": "Turn off interview links that are still active for cancelled site visit interviews.",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active"
+    },
+    "primaryKey": {
+      "ID": "607D7FDA-EB7E-41AA-BBA9-FAA7E3BFA86B"
+    },
+    "relatedEntities": {
+      "MJ: Action Params": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "Name": "LinksTurnedOff",
+            "Type": "Output",
+            "ValueType": "Scalar",
+            "IsArray": false,
+            "IsRequired": false,
+            "Description": "How many cancelled site visit interview links were turned off."
+          },
+          "primaryKey": {
+            "ID": "E928FBBA-16A3-444E-9D8D-2A993BC6C601"
+          }
+        }
+      ],
+      "MJ: Action Result Codes": [
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "SUCCESS",
+            "IsSuccess": true,
+            "Description": "Checked cancelled site visit interviews and turned off any active links."
+          },
+          "primaryKey": {
+            "ID": "06F696A4-7A37-4B98-A6EC-B446D76E8FE5"
+          }
+        },
+        {
+          "fields": {
+            "ActionID": "@parent:ID",
+            "ResultCode": "ERROR",
+            "IsSuccess": false,
+            "Description": "One or more cancelled site visit interview links could not be turned off."
+          },
+          "primaryKey": {
+            "ID": "9028FDFE-B3DE-4027-9695-F6FA65169883"
+          }
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-16 - Review schema",
+    "Description": "Verify all forty-three BizApps Credentialing entities are registered, the review/cycle/credential/renewal unique indexes enforce invariants, and no UI permission row exists on any new entity.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All six cred-review-schema checks pass."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-review-schema"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "0AEDCF24-9855-43F0-A3E0-7893AF1E1999"
+  }
+}

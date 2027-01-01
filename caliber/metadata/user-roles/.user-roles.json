@@ -1,0 +1,20 @@
+[
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=credentialing.caliber@memberjunction.local",
+      "RoleID": "@lookup:MJ: Roles.Name=Credentialing Caliber Service"
+    },
+    "primaryKey": {
+      "ID": "B48B8FD3-139F-404F-97E5-E991BE7A423C"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=credentialing.caliber@memberjunction.local",
+      "RoleID": "@lookup:MJ: Roles.Name=Caliber Operator"
+    },
+    "primaryKey": {
+      "ID": "CD0154B0-DAF5-434F-84FA-CE467D1EA0A7"
+    }
+  }
+]

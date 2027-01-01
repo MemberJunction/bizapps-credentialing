@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-39 - Team report",
+    "Description": "Team report & applicant response (layering plan Task 22): chair-only save/submit, release-before-submit refusal, Team Report stage leave gate, Review Focus 5 ReviewerLabels.Scan leak test across applicant projection/workspace/notifications, SubmitReportResponse freezing cited documents via ReportResponseID, notifications, and Response to Report window leave gate.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All five cred-team-report checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-team-report"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "39F6C1B8-4A5D-4D7E-8C21-B6E9A3F14022"
+  }
+}

@@ -1,15 +1,20 @@
 {
   "name": "@mj-biz-apps/credentialing-actions",
-  "version": "0.0.0",
+  "version": "7.0.0",
   "type": "module",
   "description": "MJ Actions exposed by this app (generated subclasses + hand-written actions). TODO(template): rename.",
   "main": "dist/index.js",
-  "files": ["/dist"],
-  "publishConfig": { "access": "public" },
+  "files": [
+    "/dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc && tsc-alias -f",
-    "test": "echo \"No tests configured yet\""
+    "test": "vitest run",
+    "typecheck:tests": "tsc -p tsconfig.test.json"
   },
   "repository": {
     "type": "git",
@@ -17,16 +22,33 @@
   },
   "license": "BUSL-1.1",
   "dependencies": {
+    "@mj-biz-apps/credentialing-core": "7.0.0",
+    "@mj-biz-apps/credentialing-core-entities-server": "7.0.0",
+    "@mj-biz-apps/credentialing-entities": "7.0.0",
     "zod": "^3.25.76"
   },
   "peerDependencies": {
-    "@memberjunction/actions": "^6.1.0-edge.5",
-    "@memberjunction/actions-base": "^6.1.0-edge.5",
-    "@memberjunction/core": "^6.1.0-edge.5",
-    "@memberjunction/core-entities": "^6.1.0-edge.5",
-    "@memberjunction/global": "^6.1.0-edge.5"
+    "@memberjunction/actions": "^6.3.0-edge.6",
+    "@memberjunction/actions-base": "^6.3.0-edge.6",
+    "@memberjunction/ai-agents": "^6.3.0-edge.6",
+    "@memberjunction/aiengine": "^6.3.0-edge.6",
+    "@memberjunction/core": "^6.3.0-edge.6",
+    "@memberjunction/core-entities": "^6.3.0-edge.6",
+    "@memberjunction/global": "^6.3.0-edge.6",
+    "@mj-biz-apps/forms-core-entities-server": ">=7.1.0 <8.0.0",
+    "@mj-biz-apps/forms-entities": ">=7.1.0 <8.0.0"
   },
   "devDependencies": {
+    "@memberjunction/actions": "6.3.0-edge.6",
+    "@memberjunction/actions-base": "6.3.0-edge.6",
+    "@memberjunction/ai-agents": "6.3.0-edge.6",
+    "@memberjunction/aiengine": "6.3.0-edge.6",
+    "@memberjunction/core": "6.3.0-edge.6",
+    "@memberjunction/core-entities": "6.3.0-edge.6",
+    "@memberjunction/global": "6.3.0-edge.6",
+    "@memberjunction/unit-testing": "6.3.0-edge.6",
+    "@mj-biz-apps/forms-core-entities-server": "7.1.0",
+    "@mj-biz-apps/forms-entities": "7.1.0",
     "typescript": "^5.9.3"
   }
 }

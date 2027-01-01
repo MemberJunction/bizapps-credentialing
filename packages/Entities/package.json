@@ -1,15 +1,19 @@
 {
   "name": "@mj-biz-apps/credentialing-entities",
-  "version": "0.0.0",
+  "version": "7.0.0",
   "type": "module",
   "description": "Generated entity subclasses for the app schema. TODO(template): rename package + description.",
   "main": "dist/index.js",
-  "files": ["/dist"],
-  "publishConfig": { "access": "public" },
+  "files": [
+    "/dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc && tsc-alias -f",
-    "test": "echo \"No tests configured yet\""
+    "test": "vitest run"
   },
   "repository": {
     "type": "git",
@@ -20,10 +24,14 @@
     "zod": "^3.25.76"
   },
   "peerDependencies": {
-    "@memberjunction/core": "^6.1.0-edge.5",
-    "@memberjunction/global": "^6.1.0-edge.5"
+    "@mj-biz-apps/collaboration-entities": ">=7.2.0 <8.0.0",
+    "@memberjunction/core": "^6.3.0-edge.6",
+    "@memberjunction/global": "^6.3.0-edge.6"
   },
   "devDependencies": {
+    "@mj-biz-apps/collaboration-entities": "7.2.0",
+    "@memberjunction/core": "6.3.0-edge.6",
+    "@memberjunction/global": "6.3.0-edge.6",
     "typescript": "^5.9.3"
   }
 }

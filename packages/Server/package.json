@@ -1,15 +1,31 @@
 {
   "name": "@mj-biz-apps/credentialing-server",
-  "version": "0.0.0",
+  "version": "7.0.0",
   "type": "module",
   "description": "Server bootstrap package - loaded by MJAPI at startup via the manifest's startupExport. TODO(template): rename.",
   "main": "dist/index.js",
-  "files": ["/dist"],
-  "publishConfig": { "access": "public" },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./notifications": {
+      "types": "./dist/notifications/EngineNotifier.d.ts",
+      "default": "./dist/notifications/EngineNotifier.js"
+    }
+  },
+  "files": [
+    "/dist",
+    "/fonts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc && tsc-alias -f",
-    "test": "echo \"No tests configured yet\""
+    "test": "vitest run",
+    "typecheck:tests": "tsc -p tsconfig.test.json"
   },
   "repository": {
     "type": "git",
@@ -17,19 +33,62 @@
   },
   "license": "BUSL-1.1",
   "dependencies": {
-    "@mj-biz-apps/credentialing-actions": "0.0.0",
-    "@mj-biz-apps/credentialing-core": "0.0.0",
-    "@mj-biz-apps/credentialing-core-entities-server": "0.0.0",
-    "@mj-biz-apps/credentialing-entities": "0.0.0",
-    "class-validator": "^0.14.3"
+    "@mj-biz-apps/credentialing-actions": "7.0.0",
+    "@mj-biz-apps/credentialing-core": "7.0.0",
+    "@mj-biz-apps/credentialing-core-entities-server": "7.0.0",
+    "@mj-biz-apps/credentialing-entities": "7.0.0",
+    "class-validator": "^0.14.3",
+    "fontkit": "^2.0.4",
+    "pdfkit": "^0.17.2"
   },
   "peerDependencies": {
-    "@memberjunction/core": "^6.1.0-edge.5",
-    "@memberjunction/global": "^6.1.0-edge.5",
-    "@memberjunction/server": "^6.1.0-edge.5",
-    "@memberjunction/sqlserver-dataprovider": "^6.1.0-edge.5"
+    "@memberjunction/ai": "^6.3.0-edge.6",
+    "@memberjunction/ai-core-plus": "^6.3.0-edge.6",
+    "@memberjunction/ai-engine-base": "^6.3.0-edge.6",
+    "@memberjunction/ai-prompts": "^6.3.0-edge.6",
+    "@memberjunction/core": "^6.3.0-edge.6",
+    "@memberjunction/core-entities": "^6.3.0-edge.6",
+    "@memberjunction/document-parsing": "^6.3.0-edge.6",
+    "@memberjunction/global": "^6.3.0-edge.6",
+    "@memberjunction/notifications": "^6.3.0-edge.6",
+    "@memberjunction/server": "^6.3.0-edge.6",
+    "@memberjunction/server-extensions-core": "^6.3.0-edge.6",
+    "@memberjunction/sqlserver-dataprovider": "^6.3.0-edge.6",
+    "@memberjunction/storage": "^6.3.0-edge.6",
+    "@memberjunction/templates": "^6.3.0-edge.6",
+    "@mj-biz-apps/voting-core-entities-server": ">=7.0.0 <8.0.0",
+    "@mj-biz-apps/voting-engine-base": ">=7.0.0 <8.0.0",
+    "@mj-biz-apps/voting-entities": ">=7.0.0 <8.0.0",
+    "@mj-biz-apps/voting-server": ">=7.0.0 <8.0.0",
+    "express": "^5.2.1",
+    "mssql": "^12.2.0"
   },
   "devDependencies": {
+    "@memberjunction/ai": "6.3.0-edge.6",
+    "@memberjunction/ai-core-plus": "6.3.0-edge.6",
+    "@memberjunction/ai-engine-base": "6.3.0-edge.6",
+    "@memberjunction/ai-prompts": "6.3.0-edge.6",
+    "@memberjunction/core": "6.3.0-edge.6",
+    "@memberjunction/core-entities": "6.3.0-edge.6",
+    "@memberjunction/document-parsing": "6.3.0-edge.6",
+    "@memberjunction/global": "6.3.0-edge.6",
+    "@memberjunction/notifications": "6.3.0-edge.6",
+    "@memberjunction/server": "6.3.0-edge.6",
+    "@memberjunction/server-extensions-core": "6.3.0-edge.6",
+    "@memberjunction/sqlserver-dataprovider": "6.3.0-edge.6",
+    "@memberjunction/storage": "6.3.0-edge.6",
+    "@memberjunction/templates": "6.3.0-edge.6",
+    "@memberjunction/unit-testing": "6.3.0-edge.6",
+    "@mj-biz-apps/voting-core-entities-server": "7.0.0",
+    "@mj-biz-apps/voting-engine-base": "7.0.0",
+    "@mj-biz-apps/voting-entities": "7.0.0",
+    "@mj-biz-apps/voting-server": "7.0.0",
+    "@types/express": "^5.0.6",
+    "@types/fontkit": "^2.0.8",
+    "@types/mssql": "^9.1.9",
+    "@types/pdfkit": "^0.17.6",
+    "express": "^5.2.1",
+    "mssql": "12.7.0",
     "typescript": "^5.9.3"
   }
 }

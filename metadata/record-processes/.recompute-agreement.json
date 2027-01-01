@@ -1,0 +1,25 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing: Recompute Agreement",
+      "Description": "Hourly recompute of reviewer agreement statistics for every program.",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Credentialing: Programs",
+      "Status": "Active",
+      "WorkType": "Action",
+      "ActionID": "@lookup:MJ: Actions.Name=Credentialing: Recompute Agreement",
+      "InputMapping": "{\"ProgramID\":\"recordId\"}",
+      "ScopeType": "Filter",
+      "ScopeFilter": "1 = 1",
+      "SkipUnchanged": false,
+      "OnDemandEnabled": true,
+      "ScheduleEnabled": true,
+      "CronExpression": "0 15 * * * *",
+      "Timezone": "UTC",
+      "BatchSize": 50,
+      "MaxConcurrency": 1
+    },
+    "primaryKey": {
+      "ID": "D404B919-6278-4861-89C6-7EE3AFF45A98"
+    }
+  }
+]

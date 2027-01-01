@@ -72,6 +72,11 @@ counts honestly.
   code together with its migration.
 - **Never edit an applied migration** — add a new `V*` file (checksum drift
   breaks every install). Additive-only within a published major version.
+- **Dependency schemas are read-only:** this repo never generates, migrates or
+  alters them (`mj.config.cjs` `excludeSchemas` + `entityImportPackages`).
+  Shipping our own data rows into a dependency's metadata — a space type, an
+  election type, entity permissions on its entities — is allowed and goes
+  through `mj-sync` like our other metadata.
 
 
 ## MJ's own words

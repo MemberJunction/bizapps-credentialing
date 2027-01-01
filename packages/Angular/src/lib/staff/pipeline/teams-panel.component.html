@@ -1,0 +1,160 @@
+<section class="cred-teams-panel" aria-label="Review teams">
+    <div class="cred-teams-panel__header">
+        <h3 class="cred-teams-panel__title">Review teams ({{ SortedTeams.length }})</h3>
+    </div>
+
+    @if (ErrorMessage) {
+        <mj-alert
+            Variant="error"
+            [Message]="ErrorMessage"
+            [Dismissible]="true"
+            (Dismissed)="ErrorMessage = ''">
+        </mj-alert>
+    }
+
+    @if (SortedTeams.length === 0) {
+        <p class="cred-teams-panel__muted">No review teams created yet.</p>
+    } @else {
+        <ul class="cred-teams-panel__list">
+            @for (team of SortedTeams; track team.ReviewTeamID) {
+                <li class="cred-teams-panel__team" [class.cred-teams-panel__team--dissolved]="team.Status === 'Dissolved'">
+                    <div class="cred-teams-panel__team-head">
+                        <div class="cred-teams-panel__team-titles">
+                            <strong class="cred-teams-panel__team-name">{{ team.Name }}</strong>
+                            <span class="cred-teams-panel__badge">{{ team.Kind }}</span>
+                            <span
+                                class="cred-teams-panel__badge"
+                                [class.cred-teams-panel__badge--muted]="team.Status !== 'Active'">
+                                {{ team.Status }}
+                            </span>
+                        </div>
+                        @if (CanEditTeam(team)) {
+                            <button
+                                mjButton
+                                Variant="outline"
+                                type="button"
+                                [disabled]="BusyKey !== null"
+                                (click)="DissolveTeam(team)">
+                                {{ BusyKey === 'dissolve:' + team.ReviewTeamID ? 'Dissolving…' : 'Dissolve team' }}
+                            </button>
+                        }
+                    </div>
+
+                    @if (team.Members.length === 0) {
+                        <p class="cred-teams-panel__muted">No members assigned to this team yet.</p>
+                    } @else {
+                        <ul class="cred-teams-panel__members">
+                            @for (member of team.Members; track member.ReviewAssignmentID) {
+                                <li class="cred-teams-panel__member">
+                                    <div class="cred-teams-panel__member-info">
+                                        <strong>Reviewer {{ member.ReviewerNumber }} — {{ member.ReviewerName }}</strong>
+                                        <span class="cred-teams-panel__muted">· {{ member.Status }}</span>
+                                    </div>
+                                    <div class="cred-teams-panel__member-controls">
+                                        @if (CanEditTeam(team)) {
+                                            <label class="cred-teams-panel__sr-only" [for]="'cred-team-role-' + member.ReviewAssignmentID">
+                                                Role for Reviewer {{ member.ReviewerNumber }}
+                                            </label>
+                                            <select
+                                                [id]="'cred-team-role-' + member.ReviewAssignmentID"
+                                                class="mj-input cred-teams-panel__select"
+                                                [disabled]="BusyKey !== null"
+                                                [ngModel]="member.Role"
+                                                (ngModelChange)="ChangeMemberRole(member.ReviewAssignmentID, $event)">
+                                                @for (role of Roles; track role) {
+                                                    <option [value]="role">{{ role }}</option>
+                                                }
+                                            </select>
+                                            <button
+                                                mjButton
+                                                Variant="outline"
+                                                type="button"
+                                                [disabled]="BusyKey !== null"
+                                                (click)="RemoveMemberFromTeam(member.ReviewAssignmentID)">
+                                                Remove
+                                            </button>
+                                        } @else {
+                                            <span class="cred-teams-panel__badge cred-teams-panel__badge--muted">{{ member.Role }}</span>
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    @if (CanEditTeam(team) && UnassignedReviewers.length > 0) {
+                        <div class="cred-teams-panel__add-member">
+                            <label class="cred-teams-panel__sr-only" [for]="'cred-team-add-' + team.ReviewTeamID">
+                                Add reviewer to {{ team.Name }}
+                            </label>
+                            <select
+                                [id]="'cred-team-add-' + team.ReviewTeamID"
+                                class="mj-input cred-teams-panel__select"
+                                [disabled]="BusyKey !== null"
+                                [ngModel]="PendingAssignmentFor(team.ReviewTeamID)"
+                                (ngModelChange)="SetPendingAssignmentFor(team.ReviewTeamID, $event)">
+                                <option value="">Add assigned reviewer to team…</option>
+                                @for (rev of UnassignedReviewers; track rev.ReviewAssignmentID) {
+                                    <option [value]="rev.ReviewAssignmentID">
+                                        Reviewer {{ rev.ReviewerNumber }} — {{ rev.ReviewerName }}
+                                    </option>
+                                }
+                            </select>
+                            <button
+                                mjButton
+                                Variant="outline"
+                                type="button"
+                                [disabled]="BusyKey !== null || !PendingAssignmentFor(team.ReviewTeamID)"
+                                (click)="AddUnassignedToTeam(team)">
+                                {{ BusyKey === 'add:' + team.ReviewTeamID ? 'Adding…' : 'Add to team' }}
+                            </button>
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (CanManage) {
+        <form class="cred-teams-panel__create" (ngSubmit)="CreateTeam()">
+            <div class="cred-teams-panel__create-fields">
+                <div class="cred-teams-panel__field">
+                    <label for="cred-team-new-name" class="cred-teams-panel__label">New team name</label>
+                    <input
+                        id="cred-team-new-name"
+                        name="NewTeamName"
+                        type="text"
+                        class="mj-input"
+                        maxlength="255"
+                        placeholder="e.g., East Coast Site Visit Team"
+                        [disabled]="BusyKey !== null"
+                        [(ngModel)]="NewTeamName" />
+                </div>
+                <div class="cred-teams-panel__field">
+                    <label for="cred-team-new-kind" class="cred-teams-panel__label">Kind</label>
+                    <select
+                        id="cred-team-new-kind"
+                        name="NewTeamKind"
+                        class="mj-input cred-teams-panel__select"
+                        [disabled]="BusyKey !== null"
+                        [(ngModel)]="NewTeamKind">
+                        @for (opt of KindOptions; track opt.Kind) {
+                            <option [value]="opt.Kind" [disabled]="!opt.Enabled">
+                                {{ opt.Label }}{{ opt.DisabledReason ? ' (' + opt.DisabledReason + ')' : '' }}
+                            </option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="cred-teams-panel__create-actions">
+                <button
+                    mjButton
+                    Variant="outline"
+                    type="submit"
+                    [disabled]="BusyKey !== null">
+                    {{ BusyKey === 'create' ? 'Creating…' : 'Create team' }}
+                </button>
+            </div>
+        </form>
+    }
+</section>

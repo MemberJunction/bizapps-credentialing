@@ -1,0 +1,13 @@
+{
+  "entity": "MJ: Users",
+  "filePattern": "**/.*.json",
+  "pull": {
+    "createNewFileIfNotFound": true,
+    "newFileName": ".users.json",
+    "appendRecordsToExistingFile": true,
+    "updateExistingRecords": true,
+    "filter": "Email = 'credentialing.automation@memberjunction.local'",
+    "ignoreNullFields": true,
+    "ignoreVirtualFields": true
+  }
+}

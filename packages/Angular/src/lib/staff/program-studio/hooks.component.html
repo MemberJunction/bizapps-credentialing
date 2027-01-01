@@ -1,0 +1,215 @@
+@if (Version) {
+    <fieldset class="cred-hooks" aria-describedby="cred-hooks-note">
+        <legend class="cred-hooks__heading">Automations &amp; hooks</legend>
+        <div class="cred-hooks__header">
+            <p class="cred-hooks__note" id="cred-hooks-note">{{ Note }}</p>
+            @if (CanEdit && !IsFormOpen) {
+                <button mjButton Variant="outline" type="button" (click)="OpenNewHook()">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    Add hook
+                </button>
+            }
+        </div>
+
+        @if (TargetLoadError) {
+            <mj-alert Variant="warning" [Message]="TargetLoadError"></mj-alert>
+        }
+
+        @if (ErrorMessage && !IsFormOpen) {
+            <mj-alert Variant="error" [Message]="ErrorMessage"></mj-alert>
+        }
+
+        @if (SavedMessage) {
+            <p class="cred-hooks__saved" role="status">{{ SavedMessage }}</p>
+        }
+
+        @if (VersionHooks.length === 0) {
+            <p class="cred-hooks__empty">No automation hooks bound to this version yet.</p>
+        } @else {
+            <ul class="cred-hooks__list">
+                @for (hook of VersionHooks; track hook.ID) {
+                    <li class="cred-hooks__item">
+                        <div class="cred-hooks__item-main">
+                            <div class="cred-hooks__item-title">
+                                <span class="cred-hooks__name">{{ hook.Name }}</span>
+                                <span class="cred-hooks__badge">{{ hook.HookPoint }}</span>
+                                @if (hook.StageCode) {
+                                    <span class="cred-hooks__stage">{{ hook.StageCode }}</span>
+                                }
+                                @if (hook.IsBlocking) {
+                                    <span class="cred-hooks__blocking">Blocking</span>
+                                }
+                            </div>
+                            <div class="cred-hooks__item-meta">
+                                <span>{{ hook.TargetKind }}: {{ TargetLabel(hook) }}</span>
+                                @if (hook.TimeoutHours != null) {
+                                    <span>Timeout: {{ hook.TimeoutHours }}h</span>
+                                }
+                                <span>On failure: {{ hook.OnFailure }}</span>
+                                <span>Order: {{ hook.Sequence }}</span>
+                            </div>
+                        </div>
+                        @if (CanEdit) {
+                            <div class="cred-hooks__item-actions">
+                                <button
+                                    mjButton
+                                    Variant="outline"
+                                    type="button"
+                                    [disabled]="IsSaving || DeletingHookID === hook.ID"
+                                    (click)="OpenEditHook(hook)">
+                                    Edit
+                                </button>
+                                <button
+                                    mjButton
+                                    Variant="outline"
+                                    type="button"
+                                    [disabled]="IsSaving || DeletingHookID === hook.ID"
+                                    (click)="DeleteHook(hook)">
+                                    {{ DeletingHookID === hook.ID ? 'Removing…' : 'Delete' }}
+                                </button>
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (CanEdit && IsFormOpen) {
+            <div class="cred-hooks__form" role="region" aria-label="Hook editor">
+                <h3 class="cred-hooks__form-title">{{ Form.HookID ? 'Edit hook' : 'New hook' }}</h3>
+
+                <div class="cred-hooks__grid">
+                    <div class="cred-hooks__field cred-hooks__field--full">
+                        <label class="cred-hooks__label" for="cred-hook-name">Hook name</label>
+                        <input
+                            id="cred-hook-name"
+                            name="hookName"
+                            class="mj-input"
+                            type="text"
+                            maxlength="200"
+                            [(ngModel)]="Form.Name"
+                            placeholder="e.g. License Registry Check" />
+                    </div>
+
+                    <div class="cred-hooks__field">
+                        <label class="cred-hooks__label" for="cred-hook-point">Hook point</label>
+                        <mj-dropdown
+                            inputId="cred-hook-point"
+                            [Data]="HookPointOptions"
+                            [ngModel]="Form.HookPoint"
+                            (ngModelChange)="OnHookPointChange($event)">
+                        </mj-dropdown>
+                    </div>
+
+                    @if (NeedsStage) {
+                        <div class="cred-hooks__field">
+                            <span class="cred-hooks__label" id="cred-hook-stage-label">Stage</span>
+                            <mj-dropdown
+                                [AriaLabelledBy]="'cred-hook-stage-label'"
+                                [Data]="StageChoices"
+                                TextField="Label"
+                                ValueField="Code"
+                                [ValuePrimitive]="true"
+                                Placeholder="Choose a stage"
+                                [(ngModel)]="Form.StageCode">
+                            </mj-dropdown>
+                        </div>
+                    }
+
+                    <div class="cred-hooks__field">
+                        <label class="cred-hooks__label" for="cred-hook-target-kind">Target type</label>
+                        <mj-dropdown
+                            inputId="cred-hook-target-kind"
+                            [Data]="['Agent', 'Action']"
+                            [ngModel]="Form.TargetKind"
+                            (ngModelChange)="OnTargetKindChange($event)">
+                        </mj-dropdown>
+                    </div>
+
+                    <div class="cred-hooks__field">
+                        <span class="cred-hooks__label" id="cred-hook-target-label">
+                            {{ Form.TargetKind === 'Agent' ? 'AI Agent' : 'Action' }}
+                        </span>
+                        <mj-dropdown
+                            [AriaLabelledBy]="'cred-hook-target-label'"
+                            [Data]="TargetChoices"
+                            TextField="Label"
+                            ValueField="ID"
+                            [ValuePrimitive]="true"
+                            [Filterable]="true"
+                            Placeholder="Choose a target"
+                            [(ngModel)]="Form.TargetID">
+                        </mj-dropdown>
+                    </div>
+
+                    @if (Form.HookPoint === 'Gate') {
+                        <div class="cred-hooks__field">
+                            <label class="cred-hooks__label" for="cred-hook-blocking">Blocks stage exit</label>
+                            <mj-switch
+                                InputId="cred-hook-blocking"
+                                [(ngModel)]="Form.IsBlocking"
+                                OnLabel="Blocking"
+                                OffLabel="Advisory">
+                            </mj-switch>
+                        </div>
+                    }
+
+                    <div class="cred-hooks__field">
+                        <label class="cred-hooks__label" for="cred-hook-timeout">Time limit (hours)</label>
+                        <mj-numeric-input
+                            InputId="cred-hook-timeout"
+                            [(ngModel)]="Form.TimeoutHours"
+                            [Min]="1"
+                            [Step]="1"
+                            [Decimals]="0"
+                            Placeholder="e.g. 24">
+                        </mj-numeric-input>
+                    </div>
+
+                    <div class="cred-hooks__field">
+                        <label class="cred-hooks__label" for="cred-hook-failure">On failure</label>
+                        <mj-dropdown
+                            inputId="cred-hook-failure"
+                            [Data]="OnFailureOptions"
+                            [(ngModel)]="Form.OnFailure">
+                        </mj-dropdown>
+                    </div>
+
+                    <div class="cred-hooks__field">
+                        <label class="cred-hooks__label" for="cred-hook-sequence">Sequence</label>
+                        <mj-numeric-input
+                            InputId="cred-hook-sequence"
+                            [(ngModel)]="Form.Sequence"
+                            [Min]="1"
+                            [Step]="1"
+                            [Decimals]="0">
+                        </mj-numeric-input>
+                    </div>
+                </div>
+
+                @if (ErrorMessage) {
+                    <mj-alert Variant="error" [Message]="ErrorMessage"></mj-alert>
+                }
+
+                <div class="cred-hooks__form-actions">
+                    <button
+                        mjButton
+                        Variant="primary"
+                        type="button"
+                        [disabled]="IsSaving"
+                        (click)="SaveHook()">
+                        {{ IsSaving ? 'Saving…' : 'Save hook' }}
+                    </button>
+                    <button
+                        mjButton
+                        Variant="outline"
+                        type="button"
+                        [disabled]="IsSaving"
+                        (click)="CancelEdit()">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        }
+    </fieldset>
+}

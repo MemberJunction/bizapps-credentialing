@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-24 - Verification",
+    "Description": "Verify confirmed answers against host instance data (review plan Task 10): equal writes nothing; numeric difference writes a discrepancy with both values; free text judged same writes nothing; free text judged different writes a discrepancy with the judge's confidence and fixed body; judge unavailable counts and notes the run without inventing a discrepancy; a second verify supersedes only its own rows; a Review run waits until Verify finishes; a response with an open discrepancy reads Flagged to applicant and reviewer and returns to Confirmed when resolved; Prior Response bindings are never used.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-verify checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-verify"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "E6FBE220-9340-4580-8120-2C2532EAB73D"
+  }
+}

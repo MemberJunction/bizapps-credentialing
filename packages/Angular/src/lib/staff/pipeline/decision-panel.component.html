@@ -1,0 +1,430 @@
+<section id="cred-pipeline-decision-section" class="cred-decision" aria-label="Decision, recommendations and letter">
+    <div class="cred-decision__header">
+        <div>
+            <h3 class="cred-decision__title">Decision &amp; letter</h3>
+            @if (Data?.Decision; as dec) {
+                <span class="cred-decision__badge" [class.cred-decision__badge--locked]="!dec.CanEdit">{{ dec.Status }}</span>
+            } @else {
+                <span class="cred-decision__badge">Not drafted yet</span>
+            }
+        </div>
+        @if (Data?.Decision; as dec) {
+            @if (dec.Status === 'With Executive' && !ReturnOpen) {
+                <button mjButton Variant="outline" type="button" [disabled]="BusyAction !== null" (click)="ToggleReturnForm(true)">
+                    Return to draft
+                </button>
+            }
+        }
+    </div>
+
+    @if (Loading) {
+        <mj-loading Text="Loading decision..."></mj-loading>
+    } @else {
+        @if (ErrorMessage) {
+            <mj-alert Variant="error" [Message]="ErrorMessage" [Dismissible]="true" (Dismissed)="ErrorMessage = ''"></mj-alert>
+        }
+        @if (NoticeMessage) {
+            <mj-alert Variant="info" Role="status" [Message]="NoticeMessage" [Dismissible]="true" (Dismissed)="NoticeMessage = ''"></mj-alert>
+        }
+
+        @if (Data?.Decision; as dec) {
+            @if (dec.ReturnedAt != null && dec.Status === 'Draft') {
+                <mj-alert
+                    Variant="warning"
+                    Title="Returned to draft"
+                    [Message]="(dec.ReturnNote ? dec.ReturnNote + ' — ' : '') + 'Returned ' + FormatTimestamp(dec.ReturnedAt) + '. Edit and send again when ready.'">
+                </mj-alert>
+            }
+            @if (!dec.CanEdit && dec.CannotEditReason) {
+                <mj-alert Variant="warning" [Message]="dec.CannotEditReason"></mj-alert>
+            }
+            @if (dec.Status === 'With Executive' && ReturnOpen) {
+                <div class="cred-decision__return-box">
+                    <label for="cred-decision-return-note" class="cred-decision__label">Reason for returning to draft</label>
+                    <textarea
+                        id="cred-decision-return-note"
+                        name="ReturnDecisionNote"
+                        class="cred-decision__textarea"
+                        rows="2"
+                        [disabled]="BusyAction !== null"
+                        placeholder="Explain what needs to change before the executive reviews it again."
+                        [(ngModel)]="ReturnNote"></textarea>
+                    <div class="cred-decision__actions">
+                        <button mjButton Variant="primary" type="button" [disabled]="BusyAction !== null" (click)="SubmitReturnToDraft()">
+                            {{ BusyAction === 'return' ? 'Returning...' : 'Confirm return to draft' }}
+                        </button>
+                        <button mjButton Variant="outline" type="button" [disabled]="BusyAction !== null" (click)="ToggleReturnForm(false)">
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+            }
+        }
+
+        @if (ShowDecisionEditor && Data; as data) {
+            <div class="cred-decision__grid">
+                <div class="cred-decision__field">
+                    <label for="cred-decision-outcome" class="cred-decision__label">Outcome</label>
+                    <select
+                        id="cred-decision-outcome"
+                        name="DecisionOutcome"
+                        class="mj-input cred-decision__select"
+                        [disabled]="!CanEdit || BusyAction !== null"
+                        [ngModel]="Form.ProgramOutcomeID"
+                        (ngModelChange)="OnProgramOutcomeSelected($event)">
+                        <option [ngValue]="null">Choose outcome...</option>
+                        @for (outcome of ProgramOutcomeOptions; track outcome.OutcomeID) {
+                            <option [ngValue]="outcome.OutcomeID">{{ outcome.Label }}</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="cred-decision__field">
+                    <label for="cred-decision-effective-date" class="cred-decision__label">Effective date</label>
+                    <input
+                        id="cred-decision-effective-date"
+                        name="DecisionEffectiveDate"
+                        type="date"
+                        class="mj-input"
+                        [disabled]="!CanEdit || BusyAction !== null"
+                        [(ngModel)]="Form.EffectiveDate" />
+                </div>
+            </div>
+
+            @if (ScopeCandidates.length > 0 || SavedScopeSites.length > 0) {
+                <div class="cred-decision__subblock" aria-label="Covered sites">
+                    <div class="cred-decision__subhead">
+                        <h4 class="cred-decision__subtitle">
+                            Covered sites ({{ CanEdit ? SelectedSiteIDs.length : SavedScopeSites.length }})
+                        </h4>
+                        @if (CanEdit) {
+                            <button
+                                mjButton
+                                Variant="outline"
+                                type="button"
+                                [disabled]="BusyAction !== null || (!IsScopeDirty && Data.Decision != null)"
+                                (click)="SaveScope()">
+                                {{ BusyAction === 'scope' ? 'Saving...' : 'Save sites' }}
+                            </button>
+                        }
+                    </div>
+                    @if (CanEdit) {
+                        @if (ScopeCandidates.length > 0) {
+                            <div class="cred-decision__scope-list">
+                                @for (site of ScopeCandidates; track site.OrganizationID) {
+                                    <label class="cred-decision__check">
+                                        <input
+                                            type="checkbox"
+                                            [checked]="IsSiteSelected(site.OrganizationID)"
+                                            [disabled]="BusyAction !== null"
+                                            (change)="ToggleSite(site.OrganizationID)" />
+                                        <span>{{ site.Name }}</span>
+                                    </label>
+                                }
+                            </div>
+                        } @else {
+                            <p class="cred-decision__muted">No active child sites are available for this applicant.</p>
+                        }
+                    } @else {
+                        <ul class="cred-decision__scope-readonly">
+                            @for (site of SavedScopeSites; track site.ScopeID) {
+                                <li>{{ site.Label }}</li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
+
+            <div class="cred-decision__subblock">
+                <div class="cred-decision__subhead">
+                    <h4 class="cred-decision__subtitle">
+                        Conditions ({{ Conditions.length }})
+                        @if (SelectedOutcomeRequiresConditions) {
+                            <span class="cred-decision__badge">Required for this outcome</span>
+                        }
+                    </h4>
+                    @if (CanEdit) {
+                        <div class="cred-decision__actions">
+                            <button mjButton Variant="outline" type="button" [disabled]="BusyAction !== null" (click)="AddCondition()">
+                                Add condition
+                            </button>
+                            <button
+                                mjButton
+                                Variant="outline"
+                                type="button"
+                                [disabled]="BusyAction !== null || (!IsConditionsDirty && Data.Decision != null)"
+                                (click)="SaveConditions()">
+                                {{ BusyAction === 'conds' ? 'Saving...' : 'Save conditions' }}
+                            </button>
+                        </div>
+                    }
+                </div>
+
+                @if (Conditions.length === 0) {
+                    <p class="cred-decision__muted">
+                        @if (SelectedOutcomeRequiresConditions) {
+                            Add at least one condition with a due date before leaving draft.
+                        } @else {
+                            No structured conditions added yet.
+                        }
+                    </p>
+                } @else {
+                    <ul class="cred-decision__rec-list">
+                        @for (cond of Conditions; track $index; let idx = $index) {
+                            <li class="cred-decision__rec-item">
+                                @if (CanEdit) {
+                                    <div class="cred-decision__cond-grid">
+                                        <div class="cred-decision__field">
+                                            <label [for]="'cred-decision-cond-body-' + idx" class="cred-decision__label">Condition</label>
+                                            <textarea
+                                                [id]="'cred-decision-cond-body-' + idx"
+                                                [name]="'CondBody_' + idx"
+                                                class="cred-decision__textarea"
+                                                rows="2"
+                                                [disabled]="BusyAction !== null"
+                                                placeholder="What must the organization satisfy?"
+                                                [(ngModel)]="cond.Body"></textarea>
+                                        </div>
+                                        <div class="cred-decision__field">
+                                            <label [for]="'cred-decision-cond-due-' + idx" class="cred-decision__label">Due date</label>
+                                            <input
+                                                [id]="'cred-decision-cond-due-' + idx"
+                                                [name]="'CondDue_' + idx"
+                                                type="date"
+                                                class="mj-input"
+                                                [disabled]="BusyAction !== null"
+                                                [(ngModel)]="cond.DueOn" />
+                                        </div>
+                                    </div>
+                                    @if (VersionStandards.length > 0) {
+                                        <div class="cred-decision__cond-standards">
+                                            <span class="cred-decision__label">Standards (optional)</span>
+                                            <div class="cred-decision__cond-std-list">
+                                                @for (std of VersionStandards; track std.LineageKey) {
+                                                    <label class="cred-decision__check">
+                                                        <input
+                                                            type="checkbox"
+                                                            [checked]="IsConditionStandardSelected(cond, std.LineageKey)"
+                                                            [disabled]="BusyAction !== null"
+                                                            (change)="ToggleConditionStandard(idx, std.LineageKey)" />
+                                                        <span>{{ std.Code }}</span>
+                                                    </label>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+                                    <div class="cred-decision__rec-controls">
+                                        <button mjButton Variant="outline" type="button" [disabled]="BusyAction !== null" (click)="RemoveCondition(idx)">
+                                            Remove condition
+                                        </button>
+                                    </div>
+                                } @else {
+                                    <div class="cred-decision__rec-top">
+                                        <span>
+                                            <strong>Due {{ FormatTimestamp(cond.DueOn ? cond.DueOn + 'T00:00:00Z' : null) }}</strong>
+                                            @if (cond.StandardCodes.length > 0) {
+                                                <span class="cred-decision__muted"> · Standards {{ cond.StandardCodes.join(', ') }}</span>
+                                            }
+                                        </span>
+                                        <span class="cred-decision__badge" [class.cred-decision__badge--locked]="cond.IsOverdue">
+                                            {{ cond.IsOverdue ? 'Overdue' : cond.Status }}
+                                        </span>
+                                    </div>
+                                    <p class="cred-decision__cand-body">{{ cond.Body }}</p>
+                                    @if (cond.ResolutionNote) {
+                                        <p class="cred-decision__muted">Note: {{ cond.ResolutionNote }}</p>
+                                    }
+                                    @if (Data.Decision?.Status === 'Signed' && (cond.Status === 'Open' || cond.Status === 'Submitted') && cond.ConditionID) {
+                                        @if (WaivingConditionID === cond.ConditionID) {
+                                            <div class="cred-decision__return-box">
+                                                <label class="cred-decision__label" [for]="'cred-cond-waive-' + idx">Reason for waiving</label>
+                                                <textarea
+                                                    [id]="'cred-cond-waive-' + idx"
+                                                    rows="2"
+                                                    class="cred-decision__textarea"
+                                                    [disabled]="BusyAction !== null"
+                                                    placeholder="Why is this condition being waived?"
+                                                    [(ngModel)]="WaiveReason"></textarea>
+                                                <div class="cred-decision__actions">
+                                                    <button mjButton Variant="primary" type="button" [disabled]="BusyAction !== null" (click)="SubmitWaiveCondition()">
+                                                        {{ BusyAction === 'waive' ? 'Waiving...' : 'Confirm waive' }}
+                                                    </button>
+                                                    <button mjButton Variant="outline" type="button" [disabled]="BusyAction !== null" (click)="CancelWaiveCondition()">
+                                                        Cancel
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        } @else {
+                                            <div class="cred-decision__rec-controls">
+                                                <button mjButton Variant="outline" type="button" [disabled]="BusyAction !== null" (click)="StartWaiveCondition(cond.ConditionID!)">
+                                                    Waive condition
+                                                </button>
+                                            </div>
+                                        }
+                                    }
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+
+            <div class="cred-decision__field">
+                <label for="cred-decision-conditions" class="cred-decision__label">Condition notes (optional)</label>
+                <textarea
+                    id="cred-decision-conditions"
+                    name="DecisionConditions"
+                    class="cred-decision__textarea"
+                    rows="2"
+                    [disabled]="!CanEdit || BusyAction !== null"
+                    placeholder="Additional condition notes for the decision record..."
+                    [(ngModel)]="Form.Conditions"></textarea>
+            </div>
+
+            <div class="cred-decision__subblock">
+                <div class="cred-decision__subhead">
+                    <h4 class="cred-decision__subtitle">Recommendations ({{ Recommendations.length }})</h4>
+                    @if (CanEdit) {
+                        <button
+                            mjButton
+                            Variant="outline"
+                            type="button"
+                            [disabled]="BusyAction !== null || (!IsRecommendationsDirty && Data.Decision != null)"
+                            (click)="SaveRecommendations()">
+                            {{ BusyAction === 'recs' ? 'Saving...' : 'Save recommendations' }}
+                        </button>
+                    }
+                </div>
+
+                @if (Recommendations.length === 0) {
+                    <p class="cred-decision__muted">No recommendations added yet. Assemble from open findings/discrepancies below or add a staff note.</p>
+                } @else {
+                    <ul class="cred-decision__rec-list">
+                        @for (rec of Recommendations; track $index; let idx = $index) {
+                            <li class="cred-decision__rec-item">
+                                <div class="cred-decision__rec-top">
+                                    <label class="cred-decision__check">
+                                        <input
+                                            type="checkbox"
+                                            [name]="'RecIncluded_' + idx"
+                                            [disabled]="!CanEdit || BusyAction !== null"
+                                            [(ngModel)]="rec.IsIncluded" />
+                                        <span>Include in decision &amp; letter</span>
+                                    </label>
+                                    <span class="cred-decision__muted">
+                                        @if (rec.SourceStandardCode) {
+                                            Standard {{ rec.SourceStandardCode }}
+                                        } @else {
+                                            Staff note
+                                        }
+                                    </span>
+                                    @if (CanEdit) {
+                                        <div class="cred-decision__rec-controls">
+                                            <button mjButton Variant="outline" type="button" [disabled]="idx === 0 || BusyAction !== null" (click)="MoveRecommendation(idx, -1)" aria-label="Move recommendation up">↑</button>
+                                            <button mjButton Variant="outline" type="button" [disabled]="idx === Recommendations.length - 1 || BusyAction !== null" (click)="MoveRecommendation(idx, 1)" aria-label="Move recommendation down">↓</button>
+                                            <button mjButton Variant="outline" type="button" [disabled]="BusyAction !== null" (click)="RemoveRecommendation(idx)">Remove</button>
+                                        </div>
+                                    }
+                                </div>
+                                <textarea
+                                    class="cred-decision__textarea"
+                                    rows="2"
+                                    [name]="'RecBody_' + idx"
+                                    [disabled]="!CanEdit || BusyAction !== null"
+                                    [(ngModel)]="rec.Body"></textarea>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @if (CanEdit) {
+                    <div class="cred-decision__note-add">
+                        <input
+                            id="cred-decision-new-note"
+                            name="NewRecommendationNote"
+                            type="text"
+                            class="mj-input"
+                            placeholder="Add a staff recommendation note..."
+                            [disabled]="BusyAction !== null"
+                            [(ngModel)]="NewNoteBody" />
+                        <button mjButton Variant="outline" type="button" [disabled]="BusyAction !== null" (click)="AddStaffNote()">
+                            Add note
+                        </button>
+                    </div>
+
+                    @if (AvailableCandidateList.length > 0) {
+                        <div class="cred-decision__candidates">
+                            <p class="cred-decision__label">Open findings &amp; discrepancies</p>
+                            <ul class="cred-decision__cand-list">
+                                @for (cand of AvailableCandidateList; track cand.ObservationID) {
+                                    <li class="cred-decision__cand-item">
+                                        <div class="cred-decision__cand-text">
+                                            <strong>Standard {{ cand.StandardCode }}</strong>
+                                            <span class="cred-decision__muted"> · {{ cand.RunID ? 'AI observation' : 'Reviewer finding' }}</span>
+                                            <p class="cred-decision__cand-body">{{ cand.Body }}</p>
+                                        </div>
+                                        <button mjButton Variant="outline" type="button" [disabled]="BusyAction !== null" (click)="AddCandidate(cand)">
+                                            Add
+                                        </button>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                }
+            </div>
+
+            <div class="cred-decision__subblock">
+                <div class="cred-decision__subhead">
+                    <label for="cred-decision-letter" class="cred-decision__label">Decision letter (plain text)</label>
+                    @if (CanEdit) {
+                        <button mjButton Variant="outline" type="button" [disabled]="BusyAction !== null" (click)="ComposeLetter()">
+                            {{ BusyAction === 'compose' ? 'Composing...' : 'Compose letter' }}
+                        </button>
+                    }
+                </div>
+                @if (LetterPreviewPendingSave) {
+                    <p class="cred-decision__hint">Composed from your organization's template (not saved yet). Edit as needed and save draft.</p>
+                }
+                <textarea
+                    id="cred-decision-letter"
+                    name="DecisionLetterText"
+                    class="cred-decision__textarea cred-decision__textarea--letter"
+                    rows="8"
+                    [disabled]="!CanEdit || BusyAction !== null"
+                    placeholder="Compose from the organization template or write the letter text..."
+                    [(ngModel)]="Form.LetterText"></textarea>
+            </div>
+
+            <div class="cred-decision__footer">
+                @if (CanEdit) {
+                    <div class="cred-decision__actions">
+                        <button mjButton Variant="outline" type="button" [disabled]="BusyAction !== null" (click)="SaveDraft()">
+                            {{ BusyAction === 'save' ? 'Saving...' : 'Save draft' }}
+                        </button>
+                        @if (data.NextStep === 'Send to executive') {
+                            <button mjButton Variant="primary" type="button" [disabled]="BusyAction !== null" (click)="SendToExecutive()">
+                                {{ BusyAction === 'send' ? 'Sending...' : 'Send to executive' }}
+                            </button>
+                        } @else if (data.NextStep === 'Record decision') {
+                            <button mjButton Variant="primary" type="button" [disabled]="BusyAction !== null" (click)="RecordDecision()">
+                                {{ BusyAction === 'record' ? 'Recording...' : 'Record decision' }}
+                            </button>
+                        }
+                    </div>
+                    @if (data.BlockedReason) {
+                        <p class="cred-decision__blocked">{{ data.BlockedReason }}</p>
+                    }
+                }
+            </div>
+        }
+        @if (Data?.Decision; as dec) {
+            <bizapps-cred-record-history
+                [Provider]="Provider"
+                Entity="Decision"
+                [RecordID]="dec.DecisionID"
+                Title="Decision change history">
+            </bizapps-cred-record-history>
+        }
+    }
+</section>

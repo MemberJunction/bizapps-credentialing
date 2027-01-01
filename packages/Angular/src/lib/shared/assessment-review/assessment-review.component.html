@@ -1,0 +1,16 @@
+@if (IsAvailable) {
+    <button mjButton Variant="primary" type="button" (click)="Open()">Review the interview</button>
+
+    <dialog #panel class="cred-assessment__panel" [attr.aria-labelledby]="'cred-review-title-' + Reference" (keydown.escape)="$event.stopPropagation()" (close)="OnClosed()">
+        <header class="cred-assessment__head">
+            <h3 class="cred-assessment__title" [id]="'cred-review-title-' + Reference">Interview for {{ Title }}</h3>
+            <button mjButton Variant="outline" type="button" (click)="panel.close()">Done</button>
+        </header>
+        @if (ErrorMessage) {
+            <mj-alert Variant="error" [Message]="ErrorMessage"></mj-alert>
+        }
+        <div class="cred-assessment__review" [hidden]="ErrorMessage !== ''">
+            <ng-container #review></ng-container>
+        </div>
+    </dialog>
+}

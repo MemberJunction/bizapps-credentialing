@@ -1,0 +1,49 @@
+{
+  "name": "credentialing-caliber",
+  "version": "0.1.0",
+  "private": true,
+  "license": "BUSL-1.1",
+  "description": "BizApps Credentialing Caliber - Caliber interviews as BizApps Credentialing assessments",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "prebuild": "node -e \"try { require.resolve('turbo') } catch (e) { console.error('\\n[ERROR] Dependencies not installed. Run: pnpm install\\n'); process.exit(1); }\"",
+    "build": "pnpm run build:stream",
+    "build:stream": "turbo --log-order=stream build",
+    "build:packages": "turbo --log-order=stream build --filter=\"@mj-biz-apps/credentialing-caliber-*\"",
+    "metadata:strip-sync": "node ../scripts/dev/strip-sync-blocks.mjs caliber/metadata caliber/metadata-tests",
+    "test": "turbo --log-order=stream test --filter=\"@mj-biz-apps/credentialing-caliber-*\"",
+    "mj": "mj",
+    "mj:migrate": "mj migrate --schema __mj_BizAppsCredentialingCaliber --dir ./migrations",
+    "mj:codegen": "mj codegen"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MemberJunction/bizapps-credentialing"
+  },
+  "packageManager": "pnpm@10.33.0",
+  "devDependencies": {
+    "@memberjunction/cli": "6.3.0-edge.6",
+    "@memberjunction/core": "6.3.0-edge.6",
+    "@memberjunction/global": "6.3.0-edge.6",
+    "@memberjunction/testing-integration": "6.3.0-edge.6",
+    "@types/node": "^22.10.0",
+    "@vitest/coverage-v8": "^4.0.18",
+    "dotenv": "^17.2.4",
+    "tsc-alias": "^1.8.16",
+    "turbo": "^2.7.3",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.18"
+  },
+  "pnpm": {
+    "overrides": {
+      "@memberjunction/core": "6.3.0-edge.6",
+      "@memberjunction/global": "6.3.0-edge.6"
+    }
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=10.0.0"
+  }
+}

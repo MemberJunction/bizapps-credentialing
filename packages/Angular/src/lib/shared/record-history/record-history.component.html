@@ -1,0 +1,52 @@
+<section class="cred-history" [attr.aria-label]="Title">
+    <div class="cred-history__bar">
+        <button
+            mjButton
+            Variant="outline"
+            type="button"
+            class="cred-history__toggle"
+            [attr.aria-expanded]="IsOpen"
+            [attr.aria-controls]="RegionID"
+            (click)="Toggle()">
+            <i class="fa-solid" [class.fa-chevron-down]="IsOpen" [class.fa-chevron-right]="!IsOpen" aria-hidden="true"></i>
+            {{ Title }}
+        </button>
+        @if (IsOpen && HasLoaded) {
+            <button mjButton Variant="flat" type="button" [disabled]="IsLoading" (click)="Load()">
+                <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                Refresh
+            </button>
+        }
+    </div>
+
+    @if (IsOpen) {
+        <div class="cred-history__panel" [id]="RegionID" role="region" [attr.aria-label]="Title">
+            @if (IsLoading) {
+                <mj-loading Text="Loading change history..."></mj-loading>
+            } @else if (ErrorMessage) {
+                <mj-alert Variant="error" [Message]="ErrorMessage"></mj-alert>
+            } @else if (Changes.length === 0) {
+                <p class="cred-history__empty">No changes recorded yet.</p>
+            } @else {
+                <ol class="cred-history__list">
+                    @for (entry of Changes; track $index) {
+                        <li class="cred-history__entry">
+                            <div class="cred-history__meta">
+                                <strong class="cred-history__actor">{{ entry.ChangedBy }}</strong>
+                                <span class="cred-history__time">{{ FormatTimestamp(entry.ChangedAt) }}</span>
+                            </div>
+                            <dl class="cred-history__fields">
+                                @for (field of entry.Fields; track $index) {
+                                    <div class="cred-history__field">
+                                        <dt>{{ field.Name }}</dt>
+                                        <dd>{{ DescribeChange(field) }}</dd>
+                                    </div>
+                                }
+                            </dl>
+                        </li>
+                    }
+                </ol>
+            }
+        </div>
+    }
+</section>

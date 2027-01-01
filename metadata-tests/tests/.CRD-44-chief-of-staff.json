@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-44 - Chief of Staff",
+    "Description": "The read-only Credentialing skill of the Chief of Staff agent, run LIVE through AgentRunner on the model the agent's metadata names: a staff member of OrgA asks which applications are in review or waiting on a committee and in which programs. Asserted: the answer names at least one real seeded application or program the staff member can see; Applications and Decisions row counts are unchanged before and after the run (the skill binds only Get Records / Get Record); the agent run spent real model tokens. Needs the AI vendor key in the process environment and the metadata/chief-of-staff-skills skill pushed; with no model the check fails.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "The cred-chief-of-staff check passes on the live model."
+    },
+    "Configuration": {
+      "tier": "live-model",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-chief-of-staff"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "8D2A2E40-75F9-4E6A-9CB6-469E80135F40"
+  }
+}

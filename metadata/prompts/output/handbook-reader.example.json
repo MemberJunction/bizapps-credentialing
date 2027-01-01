@@ -1,0 +1,21 @@
+{
+  "sections": [
+    {
+      "number": "1",
+      "name": "Governance and Oversight",
+      "standards": [
+        {
+          "code": "1.1",
+          "statement": "The governing body reviews and approves the conflict-of-interest policy annually.",
+          "guidance": "Include the date of the most recent board approval.",
+          "responseType": "Evidence",
+          "intakeMode": "Locate",
+          "evidenceHint": "Signed board minutes and current conflict-of-interest policy"
+        }
+      ]
+    }
+  ],
+  "notUsed": [
+    "Cover page and table of contents (pages 1-2)"
+  ]
+}

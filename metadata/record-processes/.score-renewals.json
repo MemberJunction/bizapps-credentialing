@@ -1,0 +1,25 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing: Score Renewals",
+      "Description": "Daily scoring of how likely each open renewal is to be completed.",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Sonar: Score Models",
+      "Status": "Active",
+      "WorkType": "Action",
+      "ActionID": "@lookup:MJ: Actions.Name=Credentialing: Score Renewals",
+      "InputMapping": "{\"ScoreModelID\":\"recordId\"}",
+      "ScopeType": "Filter",
+      "ScopeFilter": "ID = 'D4DE9990-7B13-4764-9DAF-67C21DB0CE13'",
+      "SkipUnchanged": false,
+      "OnDemandEnabled": true,
+      "ScheduleEnabled": true,
+      "CronExpression": "0 30 5 * * *",
+      "Timezone": "UTC",
+      "BatchSize": 1,
+      "MaxConcurrency": 1
+    },
+    "primaryKey": {
+      "ID": "6ED2BD43-EEAF-4501-9930-9B67978A85E3"
+    }
+  }
+]

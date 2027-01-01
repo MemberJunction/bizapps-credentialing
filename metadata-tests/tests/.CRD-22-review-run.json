@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-22 - Review run",
+    "Description": "Verify the AI review run queue (review plan Task 8) with a fixture Standards Reviewer keyed by standard code: the submission subscriber enqueues one Review run per application and a redispatched submission adds none and supersedes nothing; a staff re-run while one is Running waits and starts afterwards; a drain writes one routed Agent row per AI-reviewed standard linked to the run, with checkpoints, computed counts, a summary and the Agent run completed outbox row; a section re-run supersedes only that section's Agent rows and keeps their reactions; RequestReviewRun refuses out-of-scope reviewers, applicants and other organizations; the AI Automated standard's automated-result row is unreactable; Human Only standards are skipped; a quote absent from the document is refused on an Evidence standard, counted, and fails the run with the FR-8.12 sentence; Injection Attempt becomes a High Internal flag; a board-action answer adds the applicant-visible flag that asserts no defect, and it is the only row the applicant's workspace shows; a commit while a reviewer reacts loses neither; a run abandoned after two of five standards is resumed by the sweep from its checkpoints (five model calls in all) and a 40-standard run with a moving clock is never taken over; GetProvenance resolves an observation and an extraction to their prompt run and refuses applicants and other organizations.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-review-run checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-review-run"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "3A145CD6-F2CB-4A92-8023-2F8CF2A03D8E"
+  }
+}

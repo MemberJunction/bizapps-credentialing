@@ -1,0 +1,38 @@
+{
+  "name": "@mj-biz-apps/credentialing-caliber-entities",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Generated entity subclasses for the Credentialing Caliber add-on schema (__mj_BizAppsCredentialingCaliber).",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "/dist"
+  ],
+  "publishConfig": {
+    "access": "restricted"
+  },
+  "scripts": {
+    "build": "tsc && tsc-alias -f",
+    "test": "vitest run --passWithNoTests"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MemberJunction/bizapps-credentialing",
+    "directory": "caliber/packages/Entities"
+  },
+  "license": "BUSL-1.1",
+  "dependencies": {
+    "zod": "^3.25.76"
+  },
+  "peerDependencies": {
+    "@memberjunction/core": "^6.3.0-edge.6",
+    "@memberjunction/global": "^6.3.0-edge.6"
+  },
+  "devDependencies": {
+    "@memberjunction/core": "6.3.0-edge.6",
+    "@memberjunction/global": "6.3.0-edge.6",
+    "tsc-alias": "^1.8.16",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.18"
+  }
+}

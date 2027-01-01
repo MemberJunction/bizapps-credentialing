@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-27 - Decisions",
+    "Description": "Decisions, recommendations, letter composition, organization templates and executive handoff (review plan Task 13): drafting before Committee is allowed while leaving Draft requires committee stage and closed window; CanLeaveDraft refusals fire in order; outcome words match program type; recommendations keep source observation and order; ComposeLetter writes nothing and renders unescaped ampersands; templates validate placeholders and syntax; SendToExecutive freezes content and ReturnDecision recalls to Draft on Executive Sign-Off; AdvanceApplication cannot leave Committee or Executive Sign-Off; isolation and applicant projection anonymity.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-decisions checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-decisions"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "AB1DC627-09A1-471E-A52A-4DE6928A10CF"
+  }
+}

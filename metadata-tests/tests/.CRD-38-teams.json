@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-38 - Review teams",
+    "Description": "Review teams with a chair and member roles (layering plan Task 19): CreateReviewTeam stage-plan and Oral Board gating, single active chair enforcement, Site Visit vs Desk Review Collaboration sub-space seating, GetApplicationDetail teams by role, GetMyAssignments team name/role, applicant workspace isolation, and DissolveReviewTeam.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-teams checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-teams"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "8F70A723-6111-4EC3-B67C-A47E271B5F1C"
+  }
+}

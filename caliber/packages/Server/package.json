@@ -1,0 +1,59 @@
+{
+  "name": "@mj-biz-apps/credentialing-caliber-server",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Server bootstrap for Credentialing Caliber: the Credentialing review-advance driver for Caliber, the add-on's Actions and its generated resolvers. Loaded by MJAPI at startup via the manifest's startupExport.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "/dist"
+  ],
+  "publishConfig": {
+    "access": "restricted"
+  },
+  "scripts": {
+    "build": "tsc && tsc-alias -f",
+    "test": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MemberJunction/bizapps-credentialing",
+    "directory": "caliber/packages/Server"
+  },
+  "license": "BUSL-1.1",
+  "dependencies": {
+    "@mj-biz-apps/credentialing-caliber-actions": "0.1.0",
+    "@mj-biz-apps/credentialing-caliber-entities": "0.1.0",
+    "class-validator": "^0.14.3"
+  },
+  "peerDependencies": {
+    "@memberjunction/core": "^6.3.0-edge.6",
+    "@memberjunction/core-entities": "^6.3.0-edge.6",
+    "@memberjunction/global": "^6.3.0-edge.6",
+    "@memberjunction/server": "^6.3.0-edge.6",
+    "@mj-biz-apps/caliber-entities": ">=7.1.0 <8.0.0",
+    "@mj-biz-apps/caliber-server": ">=7.1.0 <8.0.0",
+    "@mj-biz-apps/credentialing-core": ">=6.3.0-edge.1 <7.0.0",
+    "@mj-biz-apps/credentialing-core-entities-server": ">=6.3.0-edge.1 <7.0.0"
+  },
+  "devDependencies": {
+    "@memberjunction/core": "6.3.0-edge.6",
+    "@memberjunction/core-entities": "6.3.0-edge.6",
+    "@memberjunction/global": "6.3.0-edge.6",
+    "@memberjunction/server": "6.3.0-edge.6",
+    "@mj-biz-apps/caliber-entities": "7.1.0",
+    "@mj-biz-apps/caliber-server": "7.1.0",
+    "@mj-biz-apps/credentialing-core": "6.3.0-edge.1",
+    "@mj-biz-apps/credentialing-core-entities-server": "6.3.0-edge.1",
+    "@types/node": "^22.10.0",
+    "tsc-alias": "^1.8.16",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.18"
+  }
+}

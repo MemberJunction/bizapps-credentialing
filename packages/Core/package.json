@@ -1,15 +1,20 @@
 {
   "name": "@mj-biz-apps/credentialing-core",
-  "version": "0.0.0",
+  "version": "7.0.0",
   "type": "module",
   "description": "Shared services and business logic for BizApps Credentialing: engines, services, and lifecycle helpers usable on both server and client.",
   "main": "dist/index.js",
-  "files": ["/dist"],
-  "publishConfig": { "access": "public" },
+  "files": [
+    "/dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc && tsc-alias -f",
-    "test": "echo \"No tests configured yet\""
+    "test": "vitest run",
+    "typecheck:tests": "tsc -p tsconfig.test.json"
   },
   "repository": {
     "type": "git",
@@ -17,15 +22,21 @@
   },
   "license": "BUSL-1.1",
   "dependencies": {
-    "@mj-biz-apps/credentialing-entities": "0.0.0",
-    "@mj-biz-apps/common-entities": "^5.40.0",
-    "@mj-biz-apps/tasks-entities": "^1.4.3"
+    "@mj-biz-apps/credentialing-entities": "7.0.0"
   },
   "peerDependencies": {
-    "@memberjunction/core": "^6.1.0-edge.5",
-    "@memberjunction/global": "^6.1.0-edge.5"
+    "@memberjunction/core": "^6.3.0-edge.6",
+    "@memberjunction/global": "^6.3.0-edge.6",
+    "@mj-biz-apps/committees-entities": ">=7.3.0 <8.0.0",
+    "@mj-biz-apps/common-entities": ">=7.1.0 <8.0.0",
+    "@mj-biz-apps/tasks-entities": ">=7.1.0 <8.0.0"
   },
   "devDependencies": {
+    "@memberjunction/core": "6.3.0-edge.6",
+    "@memberjunction/global": "6.3.0-edge.6",
+    "@mj-biz-apps/committees-entities": "7.3.0",
+    "@mj-biz-apps/common-entities": "7.1.0",
+    "@mj-biz-apps/tasks-entities": "7.1.0",
     "typescript": "^5.9.3"
   }
 }

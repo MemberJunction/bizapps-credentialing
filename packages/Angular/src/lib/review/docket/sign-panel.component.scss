@@ -1,0 +1,41 @@
+:host { display: block; }
+
+.cred-sign {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-3);
+    padding: var(--mj-space-4);
+    border: 1px solid color-mix(in srgb, var(--mj-brand-primary) 35%, var(--mj-border-default));
+    border-radius: var(--mj-radius-lg, 8px);
+    background: var(--mj-bg-surface);
+}
+
+.cred-sign__title { margin: 0; font-size: var(--mj-text-lg, 1.125rem); }
+.cred-sign__meta, .cred-sign__conditions { margin: var(--mj-space-1) 0 0; color: var(--mj-text-secondary); }
+
+.cred-sign__letter {
+    padding: var(--mj-space-4);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-md, 6px);
+    background: var(--mj-bg-surface-sunken, var(--mj-bg-surface));
+    max-height: 28rem;
+    overflow: auto;
+}
+
+.cred-sign__org { margin: 0 0 var(--mj-space-3); font-weight: 600; border-bottom: 1px solid var(--mj-border-default); padding-bottom: var(--mj-space-2); }
+.cred-sign__text { margin: 0; white-space: pre-wrap; font-family: inherit; line-height: 1.5; color: var(--mj-text-primary); }
+.cred-sign__signature { display: flex; flex-direction: column; margin-top: var(--mj-space-4); }
+.cred-sign__stamp { font-size: var(--mj-text-xs, 0.75rem); color: var(--mj-text-secondary); }
+
+.cred-sign__actions { display: flex; flex-wrap: wrap; gap: var(--mj-space-2); }
+.cred-sign__dialog-text { margin: 0 0 var(--mj-space-3); }
+.cred-sign__field { display: flex; flex-direction: column; gap: var(--mj-space-1); }
+.cred-sign__field textarea { width: 100%; box-sizing: border-box; padding: var(--mj-space-2); border: 1px solid var(--mj-border-default); border-radius: var(--mj-radius-md, 6px); background: var(--mj-bg-surface); color: var(--mj-text-primary); font: inherit; }
+
+/* 44 px targets for this component's text fields and pickers (release verification interface pass);
+   MJ's form controls are 38 px by default. */
+input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='file']),
+select {
+    min-height: 44px;
+    box-sizing: border-box;
+}

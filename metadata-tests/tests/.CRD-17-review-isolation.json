@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-17 - Review isolation",
+    "Description": "Verify the isolation and guards of the 26 review, decision, credential, trust and import tables: external roles hold no permission and read nothing from any of them; staff read only their organization's rows; ReviewAccess derives reviewer, committee and signatory standing from rows naming the caller (assignment, active BizApps Committees membership, active signatory) and refuses everything else exactly like a random ID; a conflicted reviewer and a deactivated signatory have no standing; every new table refuses a save or delete outside OperationWrite; inside it, append-only content and deletes, signed decisions, credential numbers and imported history are refused with their sentences; and the output of every operation an applicant, reviewer, committee member or signatory can call (enumerated from CredentialingOperation through the anonymity table) carries no identity of anyone else and, to the applicant, no ID of a review row.",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All ten cred-review-isolation checks pass, including the anonymity scan of every operation an applicant, reviewer, committee member or signatory can call, enumerated from CredentialingOperation."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-review-isolation"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "74405086-AAD8-4C06-B688-80F9113429A9"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "TypeID": "@lookup:MJ: Test Types.Name=Integration Test",
+    "Name": "CRD-21 - Workspace",
+    "Description": "Verify Task 7 Section Workspace: section-scoped GetReviewWorkspace (stamping LastVisitedAt, rollout flag gating Agent rows, excluding superseded and evaluation-lane rows, reviewer anonymity, <= 8 round trips on a 150-standard section), PostObservation (root Internal, one-level reply inheriting lane, reply-to-reply and reviewer With Applicant reply refused), ResolveObservation, ReactToObservation (change history, disagree rationale, second-reviewer tally, concurrent reactions, supersession seam), completed-assignment write refusal, GetComparableAnswers (lineage/org/live filtering and deterministic redaction), and review document download route (200 frozen, 404 unfrozen/foreign).",
+    "InputDefinition": {},
+    "ExpectedOutcomes": {
+      "summary": "All cred-workspace checks pass on the server transport."
+    },
+    "Configuration": {
+      "tier": "deterministic",
+      "transport": "server",
+      "checks": [
+        {
+          "type": "cred-workspace"
+        }
+      ]
+    },
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "ADE2D637-EA5F-42FE-8987-F5111DFFBD48"
+  }
+}

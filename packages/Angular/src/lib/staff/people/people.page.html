@@ -1,0 +1,419 @@
+<div class="cred-people">
+    <header class="cred-people__header">
+        <div>
+            <h1 class="cred-people__title">People</h1>
+            <p class="cred-people__subtitle">
+                Reviewers, deciding committees, and executive signatories
+                @if (SelectedOrganizationName) {
+                    for {{ SelectedOrganizationName }}
+                }
+            </p>
+        </div>
+        @if (Organizations.length > 1) {
+            <div class="cred-people__org-picker">
+                <label id="cred-people-org-label" class="cred-people__label">Organization</label>
+                <mj-dropdown
+                    name="SelectedOrganizationID"
+                    AriaLabelledBy="cred-people-org-label"
+                    [Data]="Organizations"
+                    TextField="Name"
+                    ValueField="ID"
+                    [ValuePrimitive]="true"
+                    [ngModel]="SelectedOrganizationID"
+                    (ngModelChange)="OnOrganizationChange($event)">
+                </mj-dropdown>
+            </div>
+        }
+    </header>
+
+    @if (ActionError) {
+        <mj-alert Variant="error" [Message]="ActionError" [Dismissible]="true" (Dismissed)="ActionError = ''"></mj-alert>
+    }
+
+    @if (IsLoading) {
+        <mj-loading Text="Loading people..."></mj-loading>
+    } @else if (ErrorMessage) {
+        <mj-alert Variant="error" Title="People could not load" [Message]="ErrorMessage"></mj-alert>
+    } @else {
+        <!-- 1. Reviewers -->
+        <section class="cred-people__section" aria-labelledby="cred-people-reviewers-heading">
+            <div class="cred-people__section-head">
+                <div>
+                    <h2 id="cred-people-reviewers-heading" class="cred-people__section-title">Reviewers</h2>
+                    <p class="cred-people__section-hint">Registered peer reviewers available for assignment.</p>
+                </div>
+                <button mjButton Variant="primary" type="button" (click)="OpenInviteDialog('Reviewer')">
+                    <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
+                    Invite reviewer
+                </button>
+            </div>
+
+            @if (People.Reviewers.length === 0) {
+                <mj-empty-state
+                    Icon="fa-solid fa-user-check"
+                    Title="No reviewers yet"
+                    Message="Invite a reviewer to make them available for application assignments.">
+                </mj-empty-state>
+            } @else {
+                @let revPage = ReviewersPage;
+                <div class="cred-people__table-wrap">
+                    <table class="cred-people__table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Open assignments</th>
+                                <th scope="col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (reviewer of revPage.Items; track reviewer.UserID) {
+                                <tr>
+                                    <td class="cred-people__name">{{ reviewer.Name }}</td>
+                                    <td class="cred-people__email">{{ reviewer.Email }}</td>
+                                    <td>{{ reviewer.OpenAssignments ?? 0 }}</td>
+                                    <td>
+                                        <button
+                                            mjButton
+                                            Variant="outline"
+                                            type="button"
+                                            [disabled]="BusyPersonKey !== null"
+                                            (click)="SendNewLink(reviewer, 'Reviewer')">
+                                            Send a new link
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (revPage.TotalCount > PageSize) {
+                    <div class="cred-people__pager" role="navigation" aria-label="Reviewers pagination">
+                        <span class="cred-people__pager-summary" id="cred-people-reviewers-pager-summary">
+                            Showing {{ revPage.StartIndex }}–{{ revPage.EndIndex }} of {{ revPage.TotalCount }}
+                        </span>
+                        <div class="cred-people__pager-actions">
+                            <button mjButton Variant="outline" type="button" [disabled]="revPage.PageIndex === 0" aria-describedby="cred-people-reviewers-pager-summary" (click)="SetReviewerPage(revPage.PageIndex - 1)">
+                                Previous
+                            </button>
+                            <button mjButton Variant="outline" type="button" [disabled]="revPage.PageIndex + 1 >= revPage.TotalPages" aria-describedby="cred-people-reviewers-pager-summary" (click)="SetReviewerPage(revPage.PageIndex + 1)">
+                                Next
+                            </button>
+                        </div>
+                    </div>
+                }
+            }
+        </section>
+
+        <!-- 2. Committees -->
+        <section class="cred-people__section" aria-labelledby="cred-people-committees-heading">
+            <div class="cred-people__section-head">
+                <div>
+                    <h2 id="cred-people-committees-heading" class="cred-people__section-title">Committees</h2>
+                    <p class="cred-people__section-hint">Active members of your organization's deciding committees.</p>
+                </div>
+            </div>
+
+            @if (People.Committees.length === 0) {
+                <mj-empty-state
+                    Icon="fa-solid fa-users-rectangle"
+                    Title="No committees yet"
+                    Message="Create a committee from a program's Settings tab in Program Studio.">
+                </mj-empty-state>
+            } @else {
+                <div class="cred-people__committees">
+                    @for (committee of People.Committees; track committee.CommitteeID) {
+                        <article class="cred-people__committee-card">
+                            <div class="cred-people__committee-head">
+                                <h3 class="cred-people__committee-title">{{ committee.Name }}</h3>
+                                <button mjButton Variant="outline" type="button" (click)="OpenInviteDialog('Committee', committee)">
+                                    <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
+                                    Add committee member
+                                </button>
+                            </div>
+
+                            @if (committee.Members.length === 0) {
+                                <p class="cred-people__muted">No active members in this committee yet.</p>
+                            } @else {
+                                @let cmPage = CommitteeMembersPage(committee);
+                                <div class="cred-people__table-wrap">
+                                    <table class="cred-people__table">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Name</th>
+                                                <th scope="col">Email</th>
+                                                <th scope="col">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @for (member of cmPage.Items; track member.UserID) {
+                                                <tr>
+                                                    <td class="cred-people__name">{{ member.Name }}</td>
+                                                    <td class="cred-people__email">{{ member.Email }}</td>
+                                                    <td>
+                                                        <div class="cred-people__row-actions">
+                                                            <button
+                                                                mjButton
+                                                                Variant="outline"
+                                                                type="button"
+                                                                [disabled]="BusyPersonKey !== null"
+                                                                (click)="SendNewLink(member, 'Committee')">
+                                                                Send a new link
+                                                            </button>
+                                                            <button
+                                                                mjButton
+                                                                Variant="outline"
+                                                                type="button"
+                                                                [disabled]="BusyPersonKey !== null"
+                                                                (click)="DeactivateCommitteeMember(committee, member)">
+                                                                Deactivate
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                                @if (cmPage.TotalCount > PageSize) {
+                                    <div class="cred-people__pager" role="navigation" [attr.aria-label]="committee.Name + ' pagination'">
+                                        <span class="cred-people__pager-summary" [id]="'cred-people-committee-pager-' + committee.CommitteeID">
+                                            Showing {{ cmPage.StartIndex }}–{{ cmPage.EndIndex }} of {{ cmPage.TotalCount }}
+                                        </span>
+                                        <div class="cred-people__pager-actions">
+                                            <button mjButton Variant="outline" type="button" [disabled]="cmPage.PageIndex === 0" [attr.aria-describedby]="'cred-people-committee-pager-' + committee.CommitteeID" (click)="SetCommitteePage(committee.CommitteeID, cmPage.PageIndex - 1)">
+                                                Previous
+                                            </button>
+                                            <button mjButton Variant="outline" type="button" [disabled]="cmPage.PageIndex + 1 >= cmPage.TotalPages" [attr.aria-describedby]="'cred-people-committee-pager-' + committee.CommitteeID" (click)="SetCommitteePage(committee.CommitteeID, cmPage.PageIndex + 1)">
+                                                Next
+                                            </button>
+                                        </div>
+                                    </div>
+                                }
+                            }
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+
+        <!-- 3. Signatories -->
+        <section class="cred-people__section" aria-labelledby="cred-people-signatories-heading">
+            <div class="cred-people__section-head">
+                <div>
+                    <h2 id="cred-people-signatories-heading" class="cred-people__section-title">Signatories</h2>
+                    <p class="cred-people__section-hint">Executives authorized to sign approved credentialing decisions.</p>
+                </div>
+                <button mjButton Variant="primary" type="button" (click)="OpenInviteDialog('Signatory')">
+                    <i class="fa-solid fa-pen-nib" aria-hidden="true"></i>
+                    Name a signatory
+                </button>
+            </div>
+
+            @if (People.Signatories.length === 0) {
+                <mj-empty-state
+                    Icon="fa-solid fa-pen-nib"
+                    Title="No signatories named yet"
+                    Message="Name a signatory to authorize executive sign-off on decisions.">
+                </mj-empty-state>
+            } @else {
+                @let sigPage = SignatoriesPage;
+                <div class="cred-people__table-wrap">
+                    <table class="cred-people__table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Title</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (signatory of sigPage.Items; track signatory.UserID) {
+                                <tr>
+                                    <td class="cred-people__name">{{ signatory.Name }}</td>
+                                    <td class="cred-people__email">{{ signatory.Email }}</td>
+                                    <td>{{ signatory.Title }}</td>
+                                    <td>
+                                        <span class="cred-people__status" [class.cred-people__status--inactive]="!signatory.IsActive">
+                                            {{ signatory.IsActive ? 'Active' : 'Inactive' }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="cred-people__row-actions">
+                                            @if (signatory.IsActive) {
+                                                <button
+                                                    mjButton
+                                                    Variant="outline"
+                                                    type="button"
+                                                    [disabled]="BusyPersonKey !== null"
+                                                    (click)="SendNewLink(signatory, 'Committee')">
+                                                    Send a new link
+                                                </button>
+                                                <button
+                                                    mjButton
+                                                    Variant="outline"
+                                                    type="button"
+                                                    [disabled]="BusyPersonKey !== null"
+                                                    (click)="ToggleSignatory(signatory, false)">
+                                                    Deactivate
+                                                </button>
+                                            } @else {
+                                                <button
+                                                    mjButton
+                                                    Variant="outline"
+                                                    type="button"
+                                                    [disabled]="BusyPersonKey !== null"
+                                                    (click)="ToggleSignatory(signatory, true)">
+                                                    Reactivate
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (sigPage.TotalCount > PageSize) {
+                    <div class="cred-people__pager" role="navigation" aria-label="Signatories pagination">
+                        <span class="cred-people__pager-summary" id="cred-people-signatories-pager-summary">
+                            Showing {{ sigPage.StartIndex }}–{{ sigPage.EndIndex }} of {{ sigPage.TotalCount }}
+                        </span>
+                        <div class="cred-people__pager-actions">
+                            <button mjButton Variant="outline" type="button" [disabled]="sigPage.PageIndex === 0" aria-describedby="cred-people-signatories-pager-summary" (click)="SetSignatoryPage(sigPage.PageIndex - 1)">
+                                Previous
+                            </button>
+                            <button mjButton Variant="outline" type="button" [disabled]="sigPage.PageIndex + 1 >= sigPage.TotalPages" aria-describedby="cred-people-signatories-pager-summary" (click)="SetSignatoryPage(sigPage.PageIndex + 1)">
+                                Next
+                            </button>
+                        </div>
+                    </div>
+                }
+            }
+        </section>
+
+        <bizapps-cred-templates-panel
+            [Provider]="ProviderToUse"
+            [OrganizationID]="SelectedOrganizationID"
+            [RefreshKey]="RefreshKey">
+        </bizapps-cred-templates-panel>
+    }
+
+    <!-- Invite / Add / Name dialog with B2 result panel -->
+    <mj-dialog [Visible]="InviteDialogOpen" [Title]="InviteDialogTitle" Size="md" (Close)="CloseInviteDialog()">
+        <div class="cred-people__dialog-body">
+            @if (FormError) {
+                <mj-alert Variant="error" [Message]="FormError"></mj-alert>
+            }
+
+            @if (FormStep === 'Form') {
+                <div class="cred-people__field">
+                    <label for="cred-people-email" class="cred-people__label">Email</label>
+                    <input
+                        id="cred-people-email"
+                        name="PeopleEmail"
+                        type="email"
+                        class="mj-input"
+                        autocomplete="off"
+                        [readonly]="IsSubmitting"
+                        [(ngModel)]="Form.Email" />
+                </div>
+                <div class="cred-people__field">
+                    <label for="cred-people-first-name" class="cred-people__label">First name</label>
+                    <input
+                        id="cred-people-first-name"
+                        name="PeopleFirstName"
+                        type="text"
+                        class="mj-input"
+                        autocomplete="off"
+                        [readonly]="IsSubmitting"
+                        [(ngModel)]="Form.FirstName" />
+                </div>
+                <div class="cred-people__field">
+                    <label for="cred-people-last-name" class="cred-people__label">Last name</label>
+                    <input
+                        id="cred-people-last-name"
+                        name="PeopleLastName"
+                        type="text"
+                        class="mj-input"
+                        autocomplete="off"
+                        [readonly]="IsSubmitting"
+                        [(ngModel)]="Form.LastName" />
+                </div>
+                @if (Form.Kind === 'Signatory') {
+                    <div class="cred-people__field">
+                        <label for="cred-people-title" class="cred-people__label">Signature title</label>
+                        <input
+                            id="cred-people-title"
+                            name="PeopleSignatoryTitle"
+                            type="text"
+                            class="mj-input"
+                            autocomplete="off"
+                            [readonly]="IsSubmitting"
+                            [(ngModel)]="Form.Title" />
+                    </div>
+                }
+            } @else if (Outcome) {
+                <mj-alert [Variant]="Outcome.Variant" [Message]="Outcome.PrimaryMessage"></mj-alert>
+                @if (Outcome.InvitationUrl) {
+                    <div class="cred-people__field">
+                        <label for="cred-people-invite-url" class="cred-people__label">Sign-in link</label>
+                        <div class="cred-people__copy-row">
+                            <input
+                                id="cred-people-invite-url"
+                                type="text"
+                                class="mj-input cred-people__url-input"
+                                [value]="Outcome.InvitationUrl"
+                                readonly />
+                            <button mjButton Variant="primary" type="button" (click)="CopyOutcomeLink()">
+                                {{ CopiedLink ? 'Copied' : 'Copy link' }}
+                            </button>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+
+        <mj-dialog-actions>
+            @if (FormStep === 'Result') {
+                <button mjButton Variant="primary" type="button" (click)="CloseInviteDialog()">Done</button>
+            } @else {
+                <button mjButton Variant="primary" type="button" [disabled]="IsSubmitting || !Form.CanSubmit()" (click)="SubmitInvite()">
+                    @if (IsSubmitting) {
+                        <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+                    }
+                    {{ InviteSubmitLabel }}
+                </button>
+                <button mjButton Variant="outline" type="button" [disabled]="IsSubmitting" (click)="CloseInviteDialog()">Cancel</button>
+            }
+        </mj-dialog-actions>
+    </mj-dialog>
+
+    <!-- Send a new link result panel -->
+    <mj-dialog [Visible]="OutcomeDialogOpen" [Title]="OutcomeTitle" Size="md" (Close)="CloseOutcomeDialog()">
+        <div class="cred-people__dialog-body">
+            @if (Outcome) {
+                <mj-alert [Variant]="Outcome.Variant" [Message]="Outcome.PrimaryMessage"></mj-alert>
+                @if (Outcome.InvitationUrl) {
+                    <div class="cred-people__copy-row">
+                        <input
+                            id="cred-people-reissue-url"
+                            type="text"
+                            class="mj-input cred-people__url-input"
+                            aria-label="New sign-in link"
+                            [value]="Outcome.InvitationUrl"
+                            readonly />
+                        <button mjButton Variant="primary" type="button" (click)="CopyOutcomeLink()">
+                            {{ CopiedLink ? 'Copied' : 'Copy link' }}
+                        </button>
+                    </div>
+                }
+            }
+        </div>
+        <mj-dialog-actions>
+            <button mjButton Variant="primary" type="button" (click)="CloseOutcomeDialog()">Done</button>
+        </mj-dialog-actions>
+    </mj-dialog>
+</div>

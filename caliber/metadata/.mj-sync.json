@@ -1,0 +1,16 @@
+{
+  "version": "1.0.0",
+  "push": {
+    "autoCreateMissingRecords": true
+  },
+  "directoryOrder": [
+    "roles",
+    "users",
+    "user-roles",
+    "row-level-security-filters",
+    "entity-permissions",
+    "actions",
+    "scheduled-jobs"
+  ],
+  "emitSyncNotes": false
+}

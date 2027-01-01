@@ -1,0 +1,42 @@
+{
+  "name": "@mj-biz-apps/credentialing-caliber-ng",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Client bootstrap for Credentialing Caliber: lets staff read and decide an interview from the application it belongs to. Loaded by MJExplorer.",
+  "main": "dist/public-api.js",
+  "types": "dist/public-api.d.ts",
+  "files": [
+    "/dist"
+  ],
+  "publishConfig": {
+    "access": "restricted"
+  },
+  "scripts": {
+    "build": "ngc",
+    "test": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MemberJunction/bizapps-credentialing",
+    "directory": "caliber/packages/Angular"
+  },
+  "license": "BUSL-1.1",
+  "peerDependencies": {
+    "@angular/common": "^21.2.22",
+    "@angular/core": "^21.2.22",
+    "@memberjunction/global": "^6.3.0-edge.6",
+    "@mj-biz-apps/caliber-ng": ">=7.1.0 <8.0.0",
+    "@mj-biz-apps/credentialing-ng": ">=6.3.0-edge.1 <7.0.0"
+  },
+  "devDependencies": {
+    "@angular/common": "21.2.22",
+    "@angular/compiler": "21.2.22",
+    "@angular/compiler-cli": "21.2.22",
+    "@angular/core": "21.2.22",
+    "@memberjunction/global": "6.3.0-edge.6",
+    "@mj-biz-apps/caliber-ng": "7.1.0",
+    "@mj-biz-apps/credentialing-ng": "6.3.0-edge.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.18"
+  }
+}

@@ -1,0 +1,151 @@
+<section class="cred-team-report" aria-label="Team report">
+    @if (IsLoading) {
+        <mj-loading Text="Loading team report..."></mj-loading>
+    } @else if (ErrorMessage) {
+        <mj-alert
+            Variant="error"
+            [Message]="ErrorMessage"
+            [Dismissible]="true"
+            (Dismissed)="ErrorMessage = ''">
+        </mj-alert>
+    }
+
+    @if (NoticeMessage) {
+        <mj-alert
+            Variant="info"
+            Role="status"
+            [Message]="NoticeMessage"
+            [Dismissible]="true"
+            (Dismissed)="NoticeMessage = ''">
+        </mj-alert>
+    }
+
+    @if (!IsLoading && Report == null) {
+        <p class="cred-team-report__muted">You are not assigned to a review team on this application.</p>
+    } @else if (Report; as report) {
+        <header class="cred-team-report__header">
+            <div class="cred-team-report__titles">
+                <h2 class="cred-team-report__title">Team report — {{ report.ReviewTeamName }}</h2>
+                <span class="cred-team-report__badge">{{ report.TeamKind }}</span>
+                <span class="cred-team-report__badge">{{ report.MyRole }}</span>
+                <span class="cred-team-report__badge">{{ StatusLabel(report) }}</span>
+            </div>
+            @if (FormatDate(report.SubmittedAt); as submittedAt) {
+                <p class="cred-team-report__muted">Submitted {{ submittedAt }}</p>
+            }
+            @if (FormatDate(report.ReleasedAt); as releasedAt) {
+                <p class="cred-team-report__muted">Released to applicant {{ releasedAt }}</p>
+            }
+        </header>
+
+        @if (report.CanEdit) {
+            <form class="cred-team-report__form" (ngSubmit)="SaveDraft()">
+                <div class="cred-team-report__field">
+                    <label for="cred-team-report-body" class="cred-team-report__label">Report narrative</label>
+                    <textarea
+                        id="cred-team-report-body"
+                        name="teamReportBody"
+                        class="mj-input cred-team-report__textarea"
+                        rows="6"
+                        placeholder="Summarize the review team's evaluation and findings..."
+                        [(ngModel)]="DraftBody"></textarea>
+                </div>
+
+                <div class="cred-team-report__findings-picker">
+                    <h3 class="cred-team-report__subheading">
+                        Include findings from team observations ({{ SelectedIDs.length }} selected)
+                    </h3>
+                    @if (report.AvailableObservations.length === 0) {
+                        <p class="cred-team-report__muted">No observations from this team yet.</p>
+                    } @else {
+                        <ul class="cred-team-report__obs-list">
+                            @for (obs of report.AvailableObservations; track obs.ObservationID) {
+                                <li class="cred-team-report__obs-item">
+                                    <label class="cred-team-report__obs-label">
+                                        <input
+                                            type="checkbox"
+                                            class="cred-team-report__checkbox"
+                                            [checked]="IsObservationSelected(obs.ObservationID)"
+                                            (change)="ToggleFinding(obs.ObservationID)" />
+                                        <div class="cred-team-report__obs-content">
+                                            <div class="cred-team-report__obs-meta">
+                                                @if (obs.StandardCode) {
+                                                    <strong>{{ obs.StandardCode }}</strong>
+                                                }
+                                                <span class="cred-team-report__badge">{{ obs.ObservationType }}</span>
+                                                <span class="cred-team-report__badge">{{ obs.Severity }}</span>
+                                                <span class="cred-team-report__muted">{{ obs.AuthorLabel }} · {{ obs.Lane }}</span>
+                                            </div>
+                                            <p class="cred-team-report__obs-body">{{ obs.Body }}</p>
+                                        </div>
+                                    </label>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+
+                <div class="cred-team-report__actions">
+                    <button
+                        mjButton
+                        Variant="outline"
+                        type="submit"
+                        [disabled]="IsSaving || IsSubmitting">
+                        {{ IsSaving ? 'Saving...' : 'Save draft' }}
+                    </button>
+                    <button
+                        mjButton
+                        Variant="primary"
+                        type="button"
+                        [disabled]="IsSaving || IsSubmitting || DraftBody.trim().length === 0"
+                        (click)="SubmitReport()">
+                        {{ IsSubmitting ? 'Submitting...' : 'Submit report' }}
+                    </button>
+                </div>
+            </form>
+        } @else {
+            @if (report.MyRole !== 'Chair' && (report.Status == null || report.Status === 'Draft')) {
+                <p class="cred-team-report__muted">Only the team's chair can edit and submit the team report.</p>
+            }
+            <div class="cred-team-report__readonly">
+                <p class="cred-team-report__body">{{ report.Body || 'No report text saved yet.' }}</p>
+                @let selected = SelectedFindingsList(report);
+                @if (selected.length > 0) {
+                    <div class="cred-team-report__findings-view">
+                        <h3 class="cred-team-report__subheading">Included findings ({{ selected.length }})</h3>
+                        <ul class="cred-team-report__obs-list">
+                            @for (obs of selected; track obs.ObservationID) {
+                                <li class="cred-team-report__obs-item">
+                                    <div class="cred-team-report__obs-meta">
+                                        @if (obs.StandardCode) {
+                                            <strong>{{ obs.StandardCode }}</strong>
+                                        }
+                                        <span class="cred-team-report__badge">{{ obs.Severity }}</span>
+                                    </div>
+                                    <p class="cred-team-report__obs-body">{{ obs.Body }}</p>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (report.Response; as response) {
+            <div class="cred-team-report__response">
+                <h3 class="cred-team-report__subheading">Applicant response</h3>
+                @if (FormatDate(response.SubmittedAt); as respAt) {
+                    <p class="cred-team-report__muted">Submitted {{ respAt }}</p>
+                }
+                <p class="cred-team-report__body">{{ response.Body }}</p>
+                @if (response.DocumentNames.length > 0) {
+                    <ul class="cred-team-report__doc-list">
+                        @for (docName of response.DocumentNames; track docName) {
+                            <li>{{ docName }}</li>
+                        }
+                    </ul>
+                }
+            </div>
+        }
+    }
+</section>

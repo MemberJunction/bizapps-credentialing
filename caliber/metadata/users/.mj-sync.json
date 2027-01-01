@@ -1,0 +1,7 @@
+{
+  "entity": "MJ: Users",
+  "filePattern": "**/.*.json",
+  "pull": {
+    "filter": "Email = 'credentialing.caliber@memberjunction.local'"
+  }
+}

@@ -1,0 +1,11 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing Caliber Service",
+      "Description": "Service principal role for the Credentialing Caliber add-on: records interview invitations and owns the scheduled pre-submission invitation job. Its user also holds Caliber Operator, to mint Caliber invites. Holds no grant on any Credentialing entity; Credentialing reads run as the system user inside the add-on's code."
+    },
+    "primaryKey": {
+      "ID": "2743D354-E099-47B3-A82B-4B5671DCE7E5"
+    }
+  }
+]

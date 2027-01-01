@@ -1,0 +1,7 @@
+{
+  "entity": "MJ: Roles",
+  "filePattern": "**/.*.json",
+  "pull": {
+    "filter": "Name = 'Credentialing Caliber Service'"
+  }
+}

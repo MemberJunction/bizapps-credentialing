@@ -1,0 +1,29 @@
+[
+  {
+    "fields": {
+      "Name": "Credentialing Panel",
+      "Code": "credentialing-panel",
+      "Description": "A credentialing committee's secret panel vote on one application, opened by BizApps Credentialing when the application enters Committee and recorded back on the application when the result is certified",
+      "IconClass": "fa-solid fa-certificate",
+      "Status": "Active",
+      "ServerDriverClass": "CredentialingPanelServerDriver",
+      "UIDriverClass": null,
+      "ElectionExtensionEntityID": null,
+      "Configuration": {
+        "SecrecyMode": "Secret",
+        "ResultsTiming": "AfterClose",
+        "ResultsAudience": "Administrators",
+        "AllowRevote": false,
+        "AllowedContestKinds": [
+          "Motion"
+        ],
+        "OverridableKeys": [
+          "SecrecyMode"
+        ]
+      }
+    },
+    "primaryKey": {
+      "ID": "AF2B6AB3-8A92-4F6B-B620-D8E8B34B0A05"
+    }
+  }
+]

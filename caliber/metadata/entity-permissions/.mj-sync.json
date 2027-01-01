@@ -1,0 +1,7 @@
+{
+  "entity": "MJ: Entity Permissions",
+  "filePattern": "**/.*.json",
+  "pull": {
+    "filter": "RoleID IN (SELECT ID FROM __mj.Role WHERE Name = 'Credentialing Caliber Service') OR EntityID IN (SELECT ID FROM __mj.Entity WHERE SchemaName = '__mj_BizAppsCredentialingCaliber')"
+  }
+}
