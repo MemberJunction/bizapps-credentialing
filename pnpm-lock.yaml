@@ -97,13 +97,13 @@ importers:
   packages/Actions:
     dependencies:
       '@mj-biz-apps/credentialing-core':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Core
       '@mj-biz-apps/credentialing-core-entities-server':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../CoreEntitiesServer
       '@mj-biz-apps/credentialing-entities':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Entities
       zod:
         specifier: ^3.25.76
@@ -158,10 +158,10 @@ importers:
         specifier: ^21.2.22
         version: 21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2))
       '@mj-biz-apps/credentialing-core':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Core
       '@mj-biz-apps/credentialing-entities':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Entities
     devDependencies:
       '@angular/compiler':
@@ -246,7 +246,7 @@ importers:
   packages/Core:
     dependencies:
       '@mj-biz-apps/credentialing-entities':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Entities
     devDependencies:
       '@memberjunction/core':
@@ -271,10 +271,10 @@ importers:
   packages/CoreEntitiesServer:
     dependencies:
       '@mj-biz-apps/credentialing-core':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Core
       '@mj-biz-apps/credentialing-entities':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Entities
     devDependencies:
       '@memberjunction/actions':
@@ -384,19 +384,19 @@ importers:
   packages/IntegrationTests:
     dependencies:
       '@mj-biz-apps/credentialing-actions':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Actions
       '@mj-biz-apps/credentialing-core':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Core
       '@mj-biz-apps/credentialing-core-entities-server':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../CoreEntitiesServer
       '@mj-biz-apps/credentialing-entities':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Entities
       '@mj-biz-apps/credentialing-server':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Server
     devDependencies:
       '@memberjunction/actions':
@@ -499,16 +499,16 @@ importers:
   packages/Server:
     dependencies:
       '@mj-biz-apps/credentialing-actions':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Actions
       '@mj-biz-apps/credentialing-core':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Core
       '@mj-biz-apps/credentialing-core-entities-server':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../CoreEntitiesServer
       '@mj-biz-apps/credentialing-entities':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Entities
       class-validator:
         specifier: ^0.14.3
@@ -9553,7 +9553,7 @@ packages:
     engines: {node: '>=20'}
 
   xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz:
-    resolution: {tarball: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz}
+    resolution: {integrity: sha512-oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA==, tarball: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz}
     version: 0.20.3
     engines: {node: '>=0.8'}
     hasBin: true
@@ -11722,23 +11722,6 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
-  '@hyperframes/core@0.8.134(@types/node@22.20.1)':
-    dependencies:
-      '@chenglou/pretext': 0.0.5
-      '@hyperframes/lint': 0.8.134
-      '@hyperframes/parsers': 0.8.134
-      '@hyperframes/studio-server': 0.8.134(@types/node@22.20.1)
-      bpm-detective: 2.0.5
-      linkedom: 0.18.15
-      postcss: 8.5.33
-      wawoff2: 2.0.1
-    optionalDependencies:
-      esbuild: 0.25.12
-    transitivePeerDependencies:
-      - '@types/node'
-      - canvas
-    optional: true
-
   '@hyperframes/core@0.8.134(@types/node@24.10.11)':
     dependencies:
       '@chenglou/pretext': 0.0.5
@@ -11759,23 +11742,6 @@ snapshots:
   '@hyperframes/engine@0.8.134':
     dependencies:
       '@hono/node-server': 2.1.1(hono@4.13.3)
-      '@hyperframes/core': 0.8.134(@types/node@22.20.1)
-      '@hyperframes/parsers': 0.8.134
-      hono: 4.13.3
-      linkedom: 0.18.15
-      puppeteer: 25.17.0
-      puppeteer-core: 25.17.0
-    transitivePeerDependencies:
-      - bufferutil
-      - canvas
-      - proxy-agent
-      - utf-8-validate
-      - yauzl
-    optional: true
-
-  '@hyperframes/engine@0.8.134(@types/node@24.10.11)':
-    dependencies:
-      '@hono/node-server': 2.1.1(hono@4.13.3)
       '@hyperframes/core': 0.8.134(@types/node@24.10.11)
       '@hyperframes/parsers': 0.8.134
       hono: 4.13.3
@@ -11783,7 +11749,6 @@ snapshots:
       puppeteer: 25.17.0
       puppeteer-core: 25.17.0
     transitivePeerDependencies:
-      - '@types/node'
       - bufferutil
       - canvas
       - proxy-agent
@@ -11819,7 +11784,7 @@ snapshots:
   '@hyperframes/producer@0.8.134(@types/node@22.20.1)':
     dependencies:
       '@hono/node-server': 2.1.1(hono@4.13.3)
-      '@hyperframes/core': 0.8.134(@types/node@22.20.1)
+      '@hyperframes/core': 0.8.134(@types/node@24.10.11)
       '@hyperframes/engine': 0.8.134
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
@@ -11842,7 +11807,7 @@ snapshots:
     dependencies:
       '@hono/node-server': 2.1.1(hono@4.13.3)
       '@hyperframes/core': 0.8.134(@types/node@24.10.11)
-      '@hyperframes/engine': 0.8.134(@types/node@24.10.11)
+      '@hyperframes/engine': 0.8.134
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/studio-server': 0.8.134(@types/node@24.10.11)
@@ -11862,7 +11827,7 @@ snapshots:
 
   '@hyperframes/studio-server@0.8.134(@types/node@22.20.1)':
     dependencies:
-      '@hyperframes/core': 0.8.134(@types/node@22.20.1)
+      '@hyperframes/core': 0.8.134(@types/node@24.10.11)
       '@hyperframes/parsers': 0.8.134
       hono: 4.13.3
       linkedom: 0.18.15
@@ -26362,7 +26327,7 @@ snapshots:
 
   '@memberjunction/video-studio-render-worker@6.3.0-edge.6(@types/node@22.20.1)':
     dependencies:
-      '@hyperframes/core': 0.8.134(@types/node@22.20.1)
+      '@hyperframes/core': 0.8.134(@types/node@24.10.11)
       '@hyperframes/engine': 0.8.134
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
@@ -26383,7 +26348,7 @@ snapshots:
   '@memberjunction/video-studio-render-worker@6.3.0-edge.6(@types/node@24.10.11)':
     dependencies:
       '@hyperframes/core': 0.8.134(@types/node@24.10.11)
-      '@hyperframes/engine': 0.8.134(@types/node@24.10.11)
+      '@hyperframes/engine': 0.8.134
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/producer': 0.8.134(@types/node@24.10.11)

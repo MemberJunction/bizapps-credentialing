@@ -1,6 +1,6 @@
 {
   "name": "@mj-biz-apps/credentialing-core-entities-server",
-  "version": "6.3.0-edge.1",
+  "version": "7.0.0",
   "type": "module",
   "description": "Server-side entity subclass overrides (validation, computed fields, save hooks). TODO(template): rename.",
   "main": "dist/index.js",
@@ -22,8 +22,8 @@
   },
   "license": "BUSL-1.1",
   "dependencies": {
-    "@mj-biz-apps/credentialing-core": "6.3.0-edge.1",
-    "@mj-biz-apps/credentialing-entities": "6.3.0-edge.1"
+    "@mj-biz-apps/credentialing-core": "7.0.0",
+    "@mj-biz-apps/credentialing-entities": "7.0.0"
   },
   "peerDependencies": {
     "@memberjunction/actions": "^6.3.0-edge.6",

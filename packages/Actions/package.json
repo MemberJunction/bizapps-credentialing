@@ -1,6 +1,6 @@
 {
   "name": "@mj-biz-apps/credentialing-actions",
-  "version": "6.3.0-edge.1",
+  "version": "7.0.0",
   "type": "module",
   "description": "MJ Actions exposed by this app (generated subclasses + hand-written actions). TODO(template): rename.",
   "main": "dist/index.js",
@@ -22,9 +22,9 @@
   },
   "license": "BUSL-1.1",
   "dependencies": {
-    "@mj-biz-apps/credentialing-core": "6.3.0-edge.1",
-    "@mj-biz-apps/credentialing-core-entities-server": "6.3.0-edge.1",
-    "@mj-biz-apps/credentialing-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/credentialing-core": "7.0.0",
+    "@mj-biz-apps/credentialing-core-entities-server": "7.0.0",
+    "@mj-biz-apps/credentialing-entities": "7.0.0",
     "zod": "^3.25.76"
   },
   "peerDependencies": {
