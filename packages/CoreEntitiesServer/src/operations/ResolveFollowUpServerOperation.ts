@@ -1,4 +1,4 @@
-import { BaseRemotableOperation, RunView, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
+import { BaseRemotableOperation, LogError, RunView, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { EscapeSQLString, IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import {
     CREDENTIALING_STAFF_ROLE,
@@ -17,6 +17,7 @@ import { OperationWrite } from '../guards/OperationWrite.js';
 import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
 import { Notifications } from '../notify/Notifications.js';
+import { NotificationActionCompletion } from '../notify/NotificationActionCompletion.js';
 import { StagePlanLoader } from '../stages/StagePlanLoader.js';
 import { OperationSupport } from './OperationSupport.js';
 import {
@@ -52,7 +53,7 @@ export class ResolveFollowUpServerOperation extends ResolveFollowUpOperation {
             }
         }
 
-        return OperationWrite.Run(provider, async (scope) => {
+        const { applicationID, decisionIDs } = await OperationWrite.Run(provider, async (scope) => {
             await AuthoringLock.ForSubject(initial.Subject.ID, provider, user);
             await AuthoringLock.ForApplication(initial.Application.ID, provider, user);
 
@@ -92,6 +93,7 @@ export class ResolveFollowUpServerOperation extends ResolveFollowUpOperation {
 
             const now = PipelineSeams.Now();
             let notMetCount = 0;
+            const touchedDecisionIDs = new Set<string>();
             for (const cond of linkedConditions) {
                 const res = input.Resolutions.find((r) => UUIDsEqual(r.ConditionID, cond.ID));
                 if (res == null) continue;
@@ -101,6 +103,7 @@ export class ResolveFollowUpServerOperation extends ResolveFollowUpOperation {
                 cond.ResolvedAt = now;
                 cond.ResolutionNote = TrimmedOrNull(res.Note);
                 await scope.Save(cond);
+                touchedDecisionIDs.add(cond.DecisionID);
                 if (res.Outcome === 'Not Met') {
                     notMetCount += 1;
                 }
@@ -124,7 +127,48 @@ export class ResolveFollowUpServerOperation extends ResolveFollowUpOperation {
                 });
             }
 
-            return { ApplicationID: app.ID };
+            return { applicationID: app.ID, decisionIDs: [...touchedDecisionIDs] };
         });
+
+        await NotificationActionCompletion.StampCompleted({
+            ResourceRecordID: applicationID,
+            NotificationTypeNames: ['Credentialing: Follow-up requested'],
+            Provider: provider,
+        });
+
+        if (decisionIDs.length > 0) {
+            try {
+                const todayIso = NotificationActionCompletion.TodayUtcIso();
+                const system = SystemUser.Get('Resolving overdue condition notifications after follow-up');
+                const decisionIn = decisionIDs.map((id) => `'${EscapeSQLString(id)}'`).join(', ');
+                const decRes = await RunView.FromMetadataProvider(provider).RunView<{ ID: string; ApplicationID: string }>(
+                    {
+                        EntityName: CredentialingEntity.Decision,
+                        ExtraFilter: `ID IN (${decisionIn})`,
+                        Fields: ['ID', 'ApplicationID'],
+                        IgnoreMaxRows: true,
+                        SkipTotalRowCount: true,
+                        ResultType: 'simple',
+                    },
+                    system,
+                );
+                if (decRes.Success) {
+                    for (const dec of decRes.Results ?? []) {
+                        await NotificationActionCompletion.StampConditionOverdueIfNoneRemain(
+                            dec.ID,
+                            dec.ApplicationID,
+                            provider,
+                            todayIso,
+                        );
+                    }
+                }
+            } catch (err: unknown) {
+                LogError(
+                    `ResolveFollowUp: stamping overdue condition notifications failed: ${err instanceof Error ? err.message : String(err)}`,
+                );
+            }
+        }
+
+        return { ApplicationID: applicationID };
     }
 }

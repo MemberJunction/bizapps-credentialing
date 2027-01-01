@@ -41,6 +41,7 @@ import { LoadCredentialingApplicantDocumentsResource } from './lib/resources/app
 import { LoadCredentialingApplicantCredentialsResource } from './lib/resources/applicant-credentials.resource';
 import { LoadCredentialingTeamSpacesResource } from './lib/resources/team-spaces.resource';
 import { LoadApplicationRecordRedirectForm } from './lib/staff/pipeline/application-record-redirect.form';
+import { LoadCredentialingActionNotificationCard } from './lib/notifications/credentialing-action-notification-card.component';
 import { LoadCredentialingSpaceUIDriver } from './lib/collaboration/credentialing-space-ui-driver';
 import { LoadCredentialingMeetingsTab } from './lib/collaboration/tabs/credentialing-meetings-tab.component';
 import { LoadCredentialingPipelineSummaryWidget } from './lib/widgets/credentialing-pipeline-summary-widget.component';
@@ -104,6 +105,18 @@ export {
     ApplicationRecordRedirectFormComponent,
     LoadApplicationRecordRedirectForm,
 } from './lib/staff/pipeline/application-record-redirect.form';
+export {
+    CredentialingActionNotificationCardController,
+    type CredentialingActionCardCallbacks,
+    type CredentialingActionCardState,
+} from './lib/notifications/credentialing-action-notification-card.controller';
+export {
+    CredentialingActionNotificationCardComponent,
+    CredentialingBaseNotificationCardComponent,
+    LoadCredentialingActionNotificationCard,
+    RegisterCredentialingActionNotificationCard,
+    type AcknowledgeNotificationExecutor,
+} from './lib/notifications/credentialing-action-notification-card.component';
 export { InviteWizardComponent } from './lib/staff/pipeline/invite-wizard.component';
 export {
     PipelineData,
@@ -598,6 +611,7 @@ export function LoadBizAppsCredentialingClient(): void {
     LoadCredentialingApplicantCredentialsResource();
     LoadCredentialingTeamSpacesResource();
     LoadApplicationRecordRedirectForm();
+    LoadCredentialingActionNotificationCard();
     LoadCredentialingSpaceUIDriver();
     LoadCredentialingMeetingsTab();
     LoadCredentialingPipelineSummaryWidget();

@@ -36,6 +36,7 @@ import { DurableSteps, HookTriggers } from '../hooks/HookTriggers.js';
 import { LiveWork, SafetyNetSelection } from '../queue/LiveWork.js';
 import { StageGates } from '../hooks/StageGates.js';
 import { Notifications } from '../notify/Notifications.js';
+import { NotificationActionCompletion } from '../notify/NotificationActionCompletion.js';
 import { OperationSupport } from '../operations/OperationSupport.js';
 import { ParseDateOrNull } from '../operations/PipelineSupport.js';
 import { RequireRule } from '../operations/ResponseWorkspaceHelper.js';
@@ -252,6 +253,29 @@ export class SignAndIssue {
             return written;
         });
         await SignAndIssue.letterAfterCommit(decisionID);
+        await NotificationActionCompletion.StampCompleted({
+            ResourceRecordID: plan.ApplicationID,
+            NotificationTypeNames: [
+                'Credentialing: Agent run failed',
+                'Credentialing: Committee objection raised',
+                'Credentialing: Panel vote',
+                'Credentialing: Info requested',
+                'Credentialing: Review assigned',
+                'Credentialing: Message awaiting release',
+                'Credentialing: Follow-up requested',
+            ],
+            Provider: provider,
+        });
+        const resolvedCredentialIDs = new Set<string>();
+        if (plan.CredentialID != null) resolvedCredentialIDs.add(plan.CredentialID);
+        if (result.CredentialID != null) resolvedCredentialIDs.add(result.CredentialID);
+        for (const credId of resolvedCredentialIDs) {
+            await NotificationActionCompletion.StampCompleted({
+                ResourceRecordID: credId,
+                NotificationTypeNames: ['Credentialing: Credential expiring'],
+                Provider: provider,
+            });
+        }
         return result;
     }
 

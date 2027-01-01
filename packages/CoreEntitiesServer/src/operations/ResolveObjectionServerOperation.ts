@@ -1,5 +1,5 @@
 import { BaseRemotableOperation, CompositeKey, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
-import { IsValidUUID, RegisterClass } from '@memberjunction/global';
+import { EscapeSQLString, IsValidUUID, RegisterClass } from '@memberjunction/global';
 import {
     CREDENTIALING_STAFF_ROLE,
     CredentialingEntity,
@@ -16,6 +16,7 @@ import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite } from '../guards/OperationWrite.js';
 import { ReviewAccess } from '../guards/ReviewAccess.js';
 import { SystemUser } from '../guards/SystemUser.js';
+import { NotificationActionCompletion } from '../notify/NotificationActionCompletion.js';
 import { OperationSupport } from './OperationSupport.js';
 
 /**
@@ -48,7 +49,7 @@ export class ResolveObjectionServerOperation extends ResolveObjectionOperation {
         const initialAccess = await ReviewAccess.Application(initial.ApplicationID, provider, user);
         ReviewAccess.Require(initialAccess, 'Staff');
 
-        return OperationWrite.Run(provider, async (scope) => {
+        const output = await OperationWrite.Run(provider, async (scope) => {
             await AuthoringLock.ForSubject(initialAccess.Subject.ID, provider, user);
             await AuthoringLock.ForApplication(initialAccess.Application.ID, provider, user);
 
@@ -77,5 +78,19 @@ export class ResolveObjectionServerOperation extends ResolveObjectionOperation {
 
             return {};
         });
+
+        await NotificationActionCompletion.StampIfNoneOpen(
+            {
+                EntityName: CredentialingEntity.CommitteeObjection,
+                OpenFilter: `ApplicationID = '${EscapeSQLString(initialAccess.Application.ID)}' AND Status = 'Open'`,
+            },
+            {
+                ResourceRecordID: initialAccess.Application.ID,
+                NotificationTypeNames: ['Credentialing: Committee objection raised'],
+                Provider: provider,
+            },
+        );
+
+        return output;
     }
 }

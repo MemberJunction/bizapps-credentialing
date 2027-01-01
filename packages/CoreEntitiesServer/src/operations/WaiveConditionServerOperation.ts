@@ -20,6 +20,7 @@ import { LoadStaffDecisionAccess } from '../decisions/DecisionSupport.js';
 import { IMPORTED_RECORD_REASON } from '../guards/AppendOnly.js';
 import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite } from '../guards/OperationWrite.js';
+import { NotificationActionCompletion } from '../notify/NotificationActionCompletion.js';
 import { OperationSupport } from './OperationSupport.js';
 import { RequireRule } from './ResponseWorkspaceHelper.js';
 
@@ -49,7 +50,7 @@ export class WaiveConditionServerOperation extends WaiveConditionOperation {
         }
         const initialDecision = await LoadStaffDecisionAccess(initialCondition.DecisionID, provider, user);
 
-        return OperationWrite.Run(provider, async (scope) => {
+        const output = await OperationWrite.Run(provider, async (scope) => {
             await AuthoringLock.ForSubject(initialDecision.Access.Subject.ID, provider, user);
             await AuthoringLock.ForApplication(initialDecision.Access.Application.ID, provider, user);
 
@@ -87,5 +88,14 @@ export class WaiveConditionServerOperation extends WaiveConditionOperation {
             const views = await HydrateConditionViews(refreshedRes.Results ?? [], provider, user);
             return { Condition: views[0] };
         });
+
+        await NotificationActionCompletion.StampConditionOverdueIfNoneRemain(
+            initialDecision.Decision.ID,
+            initialDecision.Access.Application.ID,
+            provider,
+            NotificationActionCompletion.TodayUtcIso(),
+        );
+
+        return output;
     }
 }

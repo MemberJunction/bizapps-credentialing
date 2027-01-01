@@ -14,6 +14,7 @@ import { IMPORTED_RECORD_REASON } from '../guards/AppendOnly.js';
 import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite } from '../guards/OperationWrite.js';
 import { ReviewAccess } from '../guards/ReviewAccess.js';
+import { NotificationActionCompletion } from '../notify/NotificationActionCompletion.js';
 import { OperationSupport } from './OperationSupport.js';
 import { LoadStaffMutableApplication, PipelineSeams, RecordStageChange } from './PipelineSupport.js';
 import { RequireRule } from './ResponseWorkspaceHelper.js';
@@ -32,7 +33,7 @@ export class ResumeReviewServerOperation extends ResumeReviewOperation {
         const initial = await ReviewAccess.Application(input.ApplicationID, provider, user);
         ReviewAccess.Require(initial, 'Staff');
 
-        return OperationWrite.Run(provider, async (scope) => {
+        const output = await OperationWrite.Run(provider, async (scope) => {
             await AuthoringLock.ForSubject(initial.Subject.ID, provider, user);
             await AuthoringLock.ForApplication(initial.Application.ID, provider, user);
 
@@ -80,5 +81,13 @@ export class ResumeReviewServerOperation extends ResumeReviewOperation {
                 ResumedAt: now.toISOString(),
             };
         });
+
+        await NotificationActionCompletion.StampCompleted({
+            ResourceRecordID: initial.Application.ID,
+            NotificationTypeNames: ['Credentialing: Info requested'],
+            Provider: provider,
+        });
+
+        return output;
     }
 }

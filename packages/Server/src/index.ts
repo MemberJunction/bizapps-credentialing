@@ -102,7 +102,12 @@ export {
     STANDARDS_REVIEWER_PROMPT,
     VERDICT_OUTSIDE_SET_REASON,
 } from './review/PromptReviewer.js';
-export { EngineNotifier, type CredentialingResourceConfiguration, type EngineNotifierOptions } from './notifications/EngineNotifier.js';
+export {
+    EngineNotifier,
+    type CredentialingResourceConfiguration,
+    type Edge10SendNotificationParams,
+    type EngineNotifierOptions,
+} from './notifications/EngineNotifier.js';
 export { CONVERSATION_REPLY_PROMPT, LaneNote, PromptConversationReplier, ReplyPromptData } from './review/PromptConversationReplier.js';
 export {
     EQUIVALENCE_ANSWER_SHAPE_REASON,

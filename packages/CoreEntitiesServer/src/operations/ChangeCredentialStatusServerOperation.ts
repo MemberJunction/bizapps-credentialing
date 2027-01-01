@@ -21,6 +21,7 @@ import { SignAndIssue } from '../decisions/SignAndIssue.js';
 import { AuthoringLock } from '../guards/AuthoringLock.js';
 import { OperationWrite, type OperationWriteScope } from '../guards/OperationWrite.js';
 import { Notifications } from '../notify/Notifications.js';
+import { NotificationActionCompletion } from '../notify/NotificationActionCompletion.js';
 import { OperationSupport } from './OperationSupport.js';
 import { RequireRule } from './ResponseWorkspaceHelper.js';
 
@@ -48,7 +49,7 @@ export class ChangeCredentialStatusServerOperation extends ChangeCredentialStatu
         if (to == null) {
             OperationSupport.Refuse('Choose Suspended, Active or Revoked.');
         }
-        return OperationWrite.Run(provider, async (scope) => {
+        const { view, issuingApplicationID, credentialID } = await OperationWrite.Run(provider, async (scope) => {
             await AuthoringLock.ForSubject(before.Subject.ID, provider, user);
             await AuthoringLock.ForCredential(before.Credential.ID, provider, user);
             const credential = await provider.GetEntityObject<mjBizAppsCredentialingCredentialEntity>(CredentialingEntity.Credential, user);
@@ -75,8 +76,25 @@ export class ChangeCredentialStatusServerOperation extends ChangeCredentialStatu
             if (to === 'Revoked') {
                 await ChangeCredentialStatusServerOperation.closeCycles(scope, credential.ID, now, provider, user);
             }
-            return ChangeCredentialStatusServerOperation.view(credential.ID, before.Subject.DisplayName, provider, user);
+            return {
+                credentialID: credential.ID,
+                issuingApplicationID: credential.IssuingApplicationID ?? null,
+                view: await ChangeCredentialStatusServerOperation.view(credential.ID, before.Subject.DisplayName, provider, user),
+            };
         });
+
+        if (issuingApplicationID != null) {
+            await NotificationActionCompletion.StampConditionNotMetForCredential(issuingApplicationID, provider);
+        }
+        if (to === 'Revoked') {
+            await NotificationActionCompletion.StampCompleted({
+                ResourceRecordID: credentialID,
+                NotificationTypeNames: ['Credentialing: Credential expiring'],
+                Provider: provider,
+            });
+        }
+
+        return view;
     }
 
     private static async recordChange(
