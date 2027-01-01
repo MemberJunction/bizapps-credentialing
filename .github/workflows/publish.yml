@@ -340,7 +340,7 @@ jobs:
       # Red on failure for the same reason as the back-merge: npm already has the release, and a
       # stale changeset on `next` would be released a second time at the next cut.
       - name: Remove this release's changesets from next
-        if: steps.tag.outputs.released == 'true'
+        if: steps.tag.outputs.released == 'true' && needs.resolve.outputs.back_merge != 'next'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           VERSION: ${{ steps.tag.outputs.version }}
