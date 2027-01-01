@@ -37,9 +37,12 @@ import { CredentialingActionNotificationCardController } from './credentialing-a
  */
 @Directive()
 export abstract class CredentialingBaseNotificationCardComponent {
-    @Input() public Notification: NotificationFeedRecord | null = null;
-    @Input() public ResolvedBanner: NotificationResolvedBanner | null = null;
-    @Input() public Busy = false;
+    public abstract get Notification(): NotificationFeedRecord | null;
+    public abstract set Notification(value: NotificationFeedRecord | null);
+    public abstract get ResolvedBanner(): NotificationResolvedBanner | null;
+    public abstract set ResolvedBanner(value: NotificationResolvedBanner | null);
+    public abstract get Busy(): boolean;
+    public abstract set Busy(value: boolean);
 
     @Output() public Navigate = new EventEmitter<NotificationNavigationIntent>();
     @Output() public MarkReadChange = new EventEmitter<{ NotificationID: string; Unread: boolean }>();
@@ -352,11 +355,48 @@ export class CredentialingActionNotificationCardComponent
     public AcknowledgeExecutor: AcknowledgeNotificationExecutor = defaultAcknowledgeExecutor;
     public ProviderToUse: IMetadataProvider | null = null;
 
+    private _notification: NotificationFeedRecord | null = null;
+    private _resolvedBanner: NotificationResolvedBanner | null = null;
+    private _busy = false;
+
+    @Input()
+    public override get Notification(): NotificationFeedRecord | null {
+        return this._notification;
+    }
+    public override set Notification(value: NotificationFeedRecord | null) {
+        this._notification = value;
+        this.Controller?.SetNotification(value);
+        this.cdr?.markForCheck();
+    }
+
+    @Input()
+    public override get ResolvedBanner(): NotificationResolvedBanner | null {
+        return this._resolvedBanner;
+    }
+    public override set ResolvedBanner(value: NotificationResolvedBanner | null) {
+        this._resolvedBanner = value;
+        this.Controller?.SetResolvedBanner(value);
+        this.cdr?.markForCheck();
+    }
+
+    @Input()
+    public override get Busy(): boolean {
+        return this._busy;
+    }
+    public override set Busy(value: boolean) {
+        this._busy = value;
+        this.Controller?.SetBusy(value);
+        this.cdr?.markForCheck();
+    }
+
     public constructor() {
         super();
         this.Controller = new CredentialingActionNotificationCardController(
             new CredentialingActionNotificationCardDriver(),
         );
+        if (this._busy) this.Controller.SetBusy(this._busy);
+        if (this._resolvedBanner) this.Controller.SetResolvedBanner(this._resolvedBanner);
+        if (this._notification) this.Controller.SetNotification(this._notification);
     }
 
     public get Model(): NotificationCardModel | null {
