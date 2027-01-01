@@ -24,7 +24,7 @@ name: Version Packages
 
 on:
   push:
-    branches: ['lts/**']
+    branches: ['next', 'lts/**']
   workflow_dispatch:
 
 permissions:
