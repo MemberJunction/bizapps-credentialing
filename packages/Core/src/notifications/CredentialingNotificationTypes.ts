@@ -200,7 +200,7 @@ export const CREDENTIALING_NOTIFICATION_TYPES: readonly CredentialingNotificatio
         DefaultNeedsAction: false,
         CardDriverClass: null,
         WrapInBrandKit: true,
-        Icon: 'fa-calendar-pen',
+        Icon: 'fa-solid fa-calendar-day',
         Color: '#B26B00',
         WorkflowStage: 'Site Visit',
         PrimaryActionLabel: 'View Site Visit',

@@ -48,7 +48,7 @@ All 23 types keep `DefaultInApp: true`, `DefaultEmail: false` (host opt-in per D
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `Credentialing: Credential status changed` | `70E38C1A-1146-4DAE-8DA9-E737EA860045` | Credential suspended, revoked, or reinstated | Subject contacts & organization staff | `Normal` | Yes / No / No | `fa-id-badge` `#B3261E` | Standard |
 | `Credentialing: Reviewer mentioned` | `87245181-4595-4A44-99D4-5A01069D0AEE` | Reviewer mentioned in internal discussion or observation | Mentioned reviewers | `Normal` | Yes / No / No | `fa-at` `#264FAF` | Standard |
-| `Credentialing: Site visit changed` | `AA4F07B8-58C7-4273-8759-B0A413A2FA41` | Scheduled site visit updated or cancelled | Subject contacts & site-visit team | `Normal` | Yes / No / No | `fa-calendar-pen` `#B26B00` | Standard |
+| `Credentialing: Site visit changed` | `AA4F07B8-58C7-4273-8759-B0A413A2FA41` | Scheduled site visit updated or cancelled | Subject contacts & site-visit team | `Normal` | Yes / No / No | `fa-solid fa-calendar-day` `#B26B00` | Standard |
 | `Credentialing: Application Submitted` | `1D92FBE7-822E-430E-BAFD-CB0B3CA80EFF` | Applicant submits an application | Organization staff | `Low` | Yes / No / No | `fa-file-circle-check` `#264FAF` | Standard |
 | `Credentialing: Decision issued` | `82F1C596-6FED-4AB9-A539-1400E38A1AB7` | Decision signed or recorded | Subject contacts & organization staff | `Low` | Yes / No / No | `fa-gavel` `#264FAF` | Standard |
 | `Credentialing: Cycle opened` | `7D48C679-B433-45B6-AE3E-BA5BA8DBF17D` | Credential renewal window opens | Subject contacts | `Low` | Yes / No / No | `fa-rotate` `#264FAF` | Standard |
